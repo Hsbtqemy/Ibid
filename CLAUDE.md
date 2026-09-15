@@ -1,0 +1,117 @@
+# Instructions du dépôt
+
+## Pilotage
+
+Un chantier interrompu a un fichier `pilotage/<CODE>.md`. Une QA visuelle est une
+passe rejouable dans `pilotage/qa/<nom>.md`. Voir `pilotage/_TEMPLATE.md`.
+
+IMPORTANT — respecter exactement `## Reste` et les H3 de zone : l'outil ne lit que
+ces sections.
+
+- Fin de session : mettre à jour le `Reste` du chantier travaillé.
+- `statut:` se prend dans `à venir` · `interrompu` · `différé` · `clos` · `livré` ·
+  `abandonné`,
+  et rien d'autre — le contrôleur refuse le reste. `différé` = mis en attente exprès
+  (autre chose doit aboutir d'abord), à distinguer d'`interrompu` = arrêté en plein
+  travail. `abandonné` = décidé de ne pas le faire : fermé mais pas fait, et la fiche
+  garde son `Reste` ouvert exprès plutôt que d'être supprimée avec son raisonnement.
+  `livré` est démenti par l'écran si le dernier commit n'est sur aucune ref d'intégration.
+- Le commit de code d'abord, le commit de fiche ensuite, **séparément** : une fiche
+  ne peut pas citer le commit qui la met à jour, et les commits qui ne touchent que
+  `pilotage/` sont exclus du datage.
+- **Le commit de code doit CITER le code du chantier**, dans son sujet ou son corps.
+  Un chantier n'est daté que par les commits qui le citent ET qui touchent autre chose
+  que `pilotage/` — les deux à la fois. Sans citation, la fiche affiche `0 commit`,
+  aucune date, aucune barre sur la fresque, quel que soit le travail fait.
+- Avant de clore une session : `pilote verifier` (code de retour non nul
+  = l'outil lira mal le dossier ; `--strict` rend les avertissements bloquants).
+- QA visuelle : écrire une passe dans `pilotage/qa/`, jamais dans le fil de
+  conversation. Regrouper les points par zone en H3.
+- Ne jamais cocher soi-même une case d'une passe de QA.
+- Ne pas créer de fichier pour un finding traité en un seul commit.
+
+Le journal se lit avec `pilote` puis `localhost:4123` — la commande est idempotente,
+se retaper sans vérifier si un serveur tourne est le geste prévu (`pilote arreter` ferme,
+`pilote aide` liste tout) (git + `pilotage/`, lecture
+seule sauf les cases, dont l'écriture est bornée à `pilotage/`).
+
+---
+
+## Ce qu'on construit
+
+Une base de citations pour les humanités. L'unité première est la **citation**, pas le
+document — c'est ce qui distingue ce projet de Zotero, qui gère les sources, et de
+Readwise, qui gère des surlignages sans appareil critique.
+
+Deux publics, deux verbes sur le même objet : *mémoriser* une citation (étudiants en
+dissertation, prépa, agrégation) et *citer* une citation (mémoire, thèse, article, HDR).
+
+## Vocabulaire des codes
+
+Un code = une aire = un paquet. Le préfixe de commit, le préfixe de chemin dans
+`aires` et le dossier sur le disque portent le même mot.
+
+| Code | Aire | Périmètre |
+|---|---|---|
+| `MOD` | `core/modele/` | Schéma, migrations, entités |
+| `TYP` | `core/typo/` | Normalisation, Unicode, insécables, bidi, césures |
+| `ZOT` | `core/zotero/` | API locale et web, sync, annotations |
+| `IMP` | `core/import/` | EPUB, PDF, CSV, Kindle, Kobo, OCR |
+| `RCH` | `core/recherche/` | FTS, thésaurus, facettes, recherches sauvegardées |
+| `REN` | `core/rendu/` | Profils, CSL, presse-papier, docx, LaTeX |
+| `MEM` | `core/memo/` | FSRS, cartes, export .apkg |
+| `IHM` | `coques/` | Interfaces |
+| `INF` | racine, CI, packaging | Outillage |
+
+Sujet de commit : `MOD-3 : ancrage des versions sur le passage`.
+
+**Le code suit le chantier, pas le chemin.** Un commit motivé par TYP-1 porte `TYP-1`
+même s'il touche `core/rendu/`. Le datage des chantiers prime sur les statistiques par
+aire.
+
+## Architecture
+
+```
+core/       le noyau, sans dépendance d'interface
+coques/     les interfaces
+tests/
+docs/       notes de conception
+pilotage/   le journal
+```
+
+**Rien dans `core/` n'importe quoi que ce soit de `coques/`, et tout dans `core/`
+s'exerce en ligne de commande.** C'est cette étanchéité qui rend réversible le choix de
+la première coque (greffon Zotero ou application autonome) — décision reportée, à
+trancher au plus tôt à REN-1.
+
+## Invariants
+
+Cinq règles qui ne se négocient pas au fil de l'eau. Toute proposition qui les contredit
+doit être signalée comme telle, pas appliquée.
+
+1. **`text_raw` est intouchable.** Fidèle à la source, jamais modifié. Toute mise en
+   forme s'applique au rendu, selon un profil.
+2. **Une citation pend d'un `passage`, pas d'une édition.** Le passage est un lieu
+   textuel dans l'œuvre, indépendant de toute édition. Les versions (original,
+   traductions, translittération) pendent du passage et pointent vers leur édition.
+3. **La page appartient à la version, jamais au passage.** Une traduction n'a pas la
+   pagination de l'original.
+4. **Zotero possède les métadonnées bibliographiques ; nous possédons les citations.**
+   Propriété par champ, jamais de fusion. Rien n'est stocké dans une note Zotero.
+5. **Rien ne se supprime en cascade depuis une source externe.** Un item disparu côté
+   Zotero laisse ses citations orphelines, jamais détruites.
+
+## Langue
+
+**Code, identifiants, schéma et messages d'erreur en anglais** — `passage`,
+`text_version`, `quote_use`, `locator`. Le noyau a vocation à être publié et à recevoir
+des contributions ; un schéma en français fermerait cette porte, et les noms de tables
+se retrouvent tels quels dans les exports, les API et la documentation technique.
+
+**Français pour le pilotage et le domaine** : fiches `pilotage/`, notes de `docs/`,
+libellés d'interface. Les commentaires de code peuvent être en français quand ils
+expliquent une règle philologique ou typographique qui n'a pas d'équivalent anglais
+naturel — mieux vaut un commentaire juste en français qu'une traduction approximative.
+
+Les codes de chantier (`MOD`, `TYP`, `ZOT`…) restent tels quels : ce sont des étiquettes,
+pas du vocabulaire.
