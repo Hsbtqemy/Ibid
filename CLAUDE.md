@@ -48,45 +48,57 @@ dissertation, prépa, agrégation) et *citer* une citation (mémoire, thèse, ar
 
 ## Vocabulaire des codes
 
-Un code = une aire = un paquet. Le préfixe de commit, le préfixe de chemin dans
-`aires` et le dossier sur le disque portent le même mot.
+Un code = une aire ; une aire = un paquet, sauf `OCR`, qui invoque un outil externe
+plutôt que d'exporter du code. Le préfixe de commit, le préfixe de chemin dans `aires`
+et le dossier sur le disque portent le même mot.
 
 | Code | Aire | Périmètre |
 |---|---|---|
-| `MOD` | `core/modele/` | Schéma, migrations, entités |
-| `TYP` | `core/typo/` | Normalisation, Unicode, insécables, bidi, césures |
-| `ZOT` | `core/zotero/` | API locale et web, sync, annotations |
-| `IMP` | `core/import/` | EPUB, PDF, CSV, Kindle, Kobo, OCR |
-| `RCH` | `core/recherche/` | FTS, thésaurus, facettes, recherches sauvegardées |
-| `REN` | `core/rendu/` | Profils, CSL, presse-papier, docx, LaTeX |
-| `MEM` | `core/memo/` | FSRS, cartes, export .apkg |
+| `MOD` | `noyau/modele/` | Schéma, migrations, entités |
+| `TYP` | `noyau/typo/` | Normalisation, Unicode, insécables, bidi, césures |
+| `ZOT` | `noyau/zotero/` | API locale et web, sync, annotations |
+| `IMP` | `noyau/import/` | EPUB, PDF, CSV, Kindle, Kobo |
+| `RCH` | `noyau/recherche/` | FTS, thésaurus, facettes, recherches sauvegardées |
+| `REN` | `noyau/rendu/` | Profils, CSL, presse-papier, docx, LaTeX |
+| `MEM` | `noyau/memo/` | FSRS, cartes, export .apkg |
+| `OCR` | `outils/ocr/` | Océrisation, hors processus |
 | `IHM` | `coques/` | Interfaces |
 | `INF` | racine, CI, packaging | Outillage |
 
-Sujet de commit : `MOD-3 : ancrage des versions sur le passage`.
+Sujet de commit : `MOD-1 : ancrage des versions sur le passage`.
 
 **Le code suit le chantier, pas le chemin.** Un commit motivé par TYP-1 porte `TYP-1`
-même s'il touche `core/rendu/`. Le datage des chantiers prime sur les statistiques par
+même s'il touche `noyau/rendu/`. Le datage des chantiers prime sur les statistiques par
 aire.
 
 ## Architecture
 
 ```
-core/       le noyau, sans dépendance d'interface
+noyau/      le noyau portable, sans dépendance d'interface
 coques/     les interfaces
+outils/     ce qui s'invoque hors processus
 tests/
 docs/       notes de conception
 pilotage/   le journal
 ```
 
-**Rien dans `core/` n'importe quoi que ce soit de `coques/`, et tout dans `core/`
-s'exerce en ligne de commande.** C'est cette étanchéité qui rend réversible le choix de
-la première coque (greffon Zotero ou application autonome) — décision reportée, à
-trancher au plus tôt à REN-1.
+**Rien dans `noyau/` n'importe quoi que ce soit de `coques/`, et tout dans `noyau/`
+s'exerce en ligne de commande.**
+
+Cette étanchéité organise le code ; elle ne franchit pas une frontière de runtime, et
+elle ne suffit donc pas à rendre une coque interchangeable. C'est pour ça que **le noyau
+est en TypeScript** : un greffon Zotero est du JavaScript dans le processus de Zotero et
+ne chargera jamais autre chose, le mobile ne fait tourner aucun service local, et le
+local-first interdit le serveur distant. L'océrisation, seul traitement qui gagnait
+vraiment à un autre langage, sort du processus.
+
+Le stockage est SQLite, avec un seul écrivain, qui est le noyau. Voir
+`docs/2026-09-16-noyau-portable.md` pour les raisons, le prix et ce qui renverserait la
+décision.
 
 ## Invariants
 
-Cinq règles qui ne se négocient pas au fil de l'eau. Toute proposition qui les contredit
+Sept règles qui ne se négocient pas au fil de l'eau. Toute proposition qui les contredit
 doit être signalée comme telle, pas appliquée.
 
 1. **`text_raw` est intouchable.** Fidèle à la source, jamais modifié. Toute mise en
@@ -96,10 +108,22 @@ doit être signalée comme telle, pas appliquée.
    traductions, translittération) pendent du passage et pointent vers leur édition.
 3. **La page appartient à la version, jamais au passage.** Une traduction n'a pas la
    pagination de l'original.
-4. **Zotero possède les métadonnées bibliographiques ; nous possédons les citations.**
-   Propriété par champ, jamais de fusion. Rien n'est stocké dans une note Zotero.
+4. **Zotero fait foi pour les métadonnées bibliographiques.** Nous en tenons un cache
+   local, daté, en lecture seule, jamais réécrit vers Zotero et jamais promu en source de
+   vérité — sans lui, une citation orpheline n'aurait plus de source à afficher, et la
+   base serait muette chaque fois que Zotero est fermé hors ligne. Les personnes —
+   auteurs, traducteurs — et tout ce qui relève de la citation nous appartiennent en
+   propre. Rien n'est stocké dans une note Zotero.
 5. **Rien ne se supprime en cascade depuis une source externe.** Un item disparu côté
    Zotero laisse ses citations orphelines, jamais détruites.
+6. **Un locus porte une clé de tri.** Un lieu textuel doit s'ordonner selon l'ordre du
+   texte, quelle que soit la façon dont il s'écrit. Sans elle, « mes citations du livre
+   VII dans l'ordre » est infaisable — et ça ne se rattrape pas sans repasser sur toutes
+   les données.
+7. **Une recherche exhaustive et une découverte approchante ne se mélangent jamais.** Ce
+   qui est donné pour une liste de résultats l'est intégralement ; ce qui est approchant
+   se présente à part et s'annonce comme tel. C'est une propriété du produit, pas d'un
+   écran : aucune coque n'a le droit de les confondre.
 
 ## Langue
 
@@ -115,3 +139,14 @@ naturel — mieux vaut un commentaire juste en français qu'une traduction appro
 
 Les codes de chantier (`MOD`, `TYP`, `ZOT`…) restent tels quels : ce sont des étiquettes,
 pas du vocabulaire.
+
+**Deux pièges de nommage, à connaître avant d'écrire une ligne.** En anglais, *quotation*
+est le texte cité et *citation* est l'acte de citer ; en français, « citation » désigne le
+texte. Le schéma nomme donc `passage_use` l'acte de citer — moche et sans piège — et
+laisse « citation » au domaine, dans son sens français. Et le mot `version` seul est
+proscrit comme nom de colonne : le mot nu appartient au domaine (`text_version`), tout
+sens importé porte le préfixe de son système (`zotero_library_version`,
+`zotero_item_version`).
+
+`docs/glossaire.md` définit les mots du domaine et dit pourquoi « témoin » a été écarté.
+Il définit les mots, pas les colonnes : le schéma se lit dans le SQL des migrations.
