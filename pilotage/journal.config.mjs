@@ -18,14 +18,18 @@ export default {
   //
   // `INF` (racine, CI, packaging) n'est pas une aire et n'apparaît pas ici : il n'a pas
   // de préfixe de chemin. Il reste un code de chantier valide pour les commits.
+  //
+  // `OCR` en est une, bien qu'elle n'exporte pas de code : elle invoque un outil hors
+  // processus, et sa masse mérite d'être suivie comme les autres.
   aires: [
-    ["MOD", "core/modele/"],
-    ["TYP", "core/typo/"],
-    ["ZOT", "core/zotero/"],
-    ["IMP", "core/import/"],
-    ["RCH", "core/recherche/"],
-    ["REN", "core/rendu/"],
-    ["MEM", "core/memo/"],
+    ["MOD", "noyau/modele/"],
+    ["TYP", "noyau/typo/"],
+    ["ZOT", "noyau/zotero/"],
+    ["IMP", "noyau/import/"],
+    ["RCH", "noyau/recherche/"],
+    ["REN", "noyau/rendu/"],
+    ["MEM", "noyau/memo/"],
+    ["OCR", "outils/ocr/"],
     ["IHM", "coques/"],
   ],
 
@@ -41,5 +45,9 @@ export default {
   // `--since=undefined days ago`, échoue, et le bandeau disparaît sans rien dire.
   // `chantier` est ce qui rend le chiffre actionnable — sinon on voit qu'il monte,
   // pas où agir.
-  veille: { fichier: "core/typo/regles.py", seuil: 800, jours: 90, chantier: "TYP-1" },
+  //
+  // Seuil PROVISOIRE. Les 800 lignes venaient d'un noyau supposé en Python ; le
+  // TypeScript est plus verbeux, et le même volume de règles y occupe davantage de
+  // place. À réévaluer sur le fichier réel, une fois qu'il portera de vraies règles.
+  veille: { fichier: "noyau/typo/regles.ts", seuil: 800, jours: 90, chantier: "TYP-1" },
 };
