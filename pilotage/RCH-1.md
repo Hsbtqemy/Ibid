@@ -66,3 +66,11 @@ créer une table virtuelle FTS5 depuis un greffon d'essai. En cas d'absence, la 
 pliage étant une colonne à nous, la tokenisation nous appartient déjà et un index inversé
 maison reste possible : il faut savoir qu'on y perd les positions, la recherche de
 locution, la mise à jour incrémentale et le classement. Plan B assumé, pas équivalent.
+
+## Mesure du 16 septembre 2026
+
+FTS5 est présent dans le SQLite qu'embarque Node — vérifié en créant une table virtuelle,
+en l'alimentant et en retrouvant une locution grecque. Une cible sur trois.
+
+Restent le socle sur lequel tourne un greffon Zotero, et les runtimes mobiles. La case
+ci-dessus ne se coche pas avant les trois.

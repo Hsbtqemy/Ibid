@@ -18,6 +18,7 @@ statut: à venir
 - [ ] Sigma médian et sigma final se replient sur la même clé
 - [ ] Une requête sans accents remonte la forme polytonique correspondante
 - [ ] Une requête sur « oeuvre » remonte « œuvre », et l'inverse
+- [ ] Une requête en hébreu non ponctué remonte la forme ponctuée
 - [ ] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
 
 ### Fidélité
@@ -80,3 +81,32 @@ respecte l'orthographe — « å » après « z » en suédois, « ñ » après 
 passe par une collation localisée, que `Intl.Collator` fournit en standard. Si un seul
 artefact servait aux deux, la limite ci-dessus serait indéfendable ; séparés, elle est
 bornée.
+
+## Mesure du 16 septembre 2026
+
+Le tokenizer ne peut pas tenir ce chantier, et ce n'est plus un raisonnement : c'est
+mesuré. Sur SQLite 3.51.2, avec `unicode61 remove_diacritics 2`, une table FTS5 chargée
+puis interrogée donne —
+
+| ce qui est stocké | replié sur la requête nue |
+|---|---|
+| latin précomposé (`élève`) | oui |
+| latin décomposé (`e` + accent) | oui |
+| grec polytonique (`ἀλήθεια`), précomposé **ou** décomposé | **non** |
+| iota souscrit (`ᾳ`) | **non** |
+| sigma final (`κόσμος`) | **non** |
+| hébreu ponctué | **non** |
+
+L'argument du cadrage était trop prudent : il portait sur le sigma final, au motif qu'il
+est une lettre et non un diacritique. En réalité le grec passe entièrement à travers —
+accents, esprits et iota souscrit compris —, et l'hébreu ponctué aussi. Le repli latin
+fonctionne, ce qui rend le défaut d'autant plus traître : la recherche marche sur le
+français, donc rien ne signale qu'elle ne marche pas sur le grec.
+
+C'est exactement le mode d'échec que ce chantier existe pour éliminer, et il serait arrivé
+tout seul en faisant confiance au tokenizer.
+
+La clé calculée par nos soins — décomposition en compatibilité, retrait des marques
+combinantes, pliage de casse, sigma final — traite les six lignes. L'hébreu ponctué
+retrouvé par une requête non ponctuée en est un bénéfice, les niqqud étant des marques
+combinantes.

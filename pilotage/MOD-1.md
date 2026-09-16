@@ -14,7 +14,7 @@ statut: à venir
 - [x] Trancher si `locus_type` est une énumération fermée ou une table extensible par l'utilisateur
 - [x] Trancher si le traducteur est un rôle porté par `author` ou une entité distincte
 - [x] Trancher si `text_version.role` autorise plusieurs originaux pour un même passage
-- [ ] Arrêter la liste fermée des formes de locus, et dire lesquelles sont les six types du jeu de test
+- [x] Arrêter la liste fermée des formes de locus, et dire lesquelles sont les six types du jeu de test
 
 ### Schéma
 - [ ] Un passage enregistré avec son grec et deux traductions se retrouve par « Rép. 514a » sans qu'aucune édition soit connue
@@ -29,12 +29,16 @@ statut: à venir
 - [ ] Un usage cite deux versions du même passage en un seul acte, et le locator rendu vient des versions citées
 - [ ] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
+- [ ] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
+- [ ] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
 
 ### Migrations
 - [ ] La migration initiale s'applique sur une base vide et se rejoue sans erreur
 - [ ] Le schéma se dump et se recharge à l'identique
 - [ ] Un jeu de données de test couvrant les six types de locus se charge sans intervention
 - [ ] Les migrations s'appliquent et se rejouent avec le client `sqlite3` seul, sans fonction applicative enregistrée
+- [ ] Toute ligne porte un identifiant global, généré hors ligne et ordonné dans le temps
+- [ ] Deux appareils créant chacun une citation hors ligne ne produisent aucune collision d'identifiant
 
 ## Contexte
 
@@ -133,3 +137,47 @@ de cette fiche échouerait.
 
 **Nommage** : `passage`, `text_version`, `passage_use`, `locus` avec sa forme, son système
 et sa clé de tri. Le mot `version` seul est proscrit. Voir `docs/glossaire.md`.
+
+## Décisions du second tour
+
+**Le locus est une table, pas un groupe de colonnes sur le passage.** C'est la conséquence
+du cas bilingue, et il n'a rien d'exotique : un même passage porte deux adresses dans deux
+systèmes — le psaume qui est 51 dans l'hébreu et 50 dans les Septante et la Vulgate, le
+texte grec et sa traduction en regard qui ne numérotent pas pareil. Un seul jeu de colonnes
+sur le passage ne peut pas les tenir, et la moitié du corpus cible entrerait de travers.
+Donc zéro à N adresses par passage, chacune avec son système, sa forme, son intervalle et
+ses clés de tri. Bénéfice : le passage se retrouve par n'importe laquelle de ses adresses.
+
+**Le locus est un intervalle, pas un point.** Une citation réelle en est presque toujours
+un — *Rép.* 514a–517a, *Il.* I, 1–7, Gen 1, 1–3. Deux bornes, la seconde nullable pour le
+cas ponctuel, ne coûtent rien maintenant et obligeraient à toucher toutes les lignes plus
+tard. L'invariant 6 porte alors sur la borne de début.
+
+**Les formes de locus**, ensemble fermé : tuple hiérarchique (livre, chapitre, verset ;
+acte, scène, vers), canonique alphanumérique (Stephanus 514a, Bekker 1094a), identifiant de
+corpus (DK 22 B 12 : auteur, section, numéro), identifiant non ordonnable (la cote d'un
+papyrus, où il n'y a pas d'ordre textuel à retrouver), et l'absence de locus. Le système,
+lui, reste ouvert.
+
+**Les six cas du jeu de test** : Platon *Rép.* 514a ; Homère *Il.* I, 1–7, qui exerce le
+tuple et l'intervalle ; Héraclite DK 22 B 12, fragment sans édition ; Gen 1, 1–3, qui
+exerce à la fois le tuple et la coexistence de deux systèmes sur le même passage ; un
+surlignage d'EPUB, sans locus ni page ; une citation sans source identifiée, sans rien.
+
+**Identifiants globaux dès la première migration**, ordonnés dans le temps — ULID ou
+UUIDv7 plutôt que v4, dont le désordre fragmente l'index. La raison n'est pas un choix de
+confort : le mobile écrira, puisque l'état FSRS change à chaque carte révisée et qu'amputer
+la révision sur téléphone viderait MEM de son sens pour la moitié du public. Deux appareils
+qui créent chacun une ligne hors ligne ne doivent pas produire la même clé, et une clé
+auto-incrémentée le garantit impossible.
+
+**Le journal de synchronisation n'est PAS pris maintenant**, et c'est délibéré. Les
+identifiants globaux coûtent quelques octets par ligne et une décision de migration ; un
+journal répliqué est un sous-système complet — journalisation, résolution de conflits,
+relais chiffré, reprise après interruption — qui vaut plusieurs mois à lui seul. On paie
+l'assurance, on n'achète pas la maison.
+
+Et il ne faut pas le confondre avec le journal de fusion de MOD-3, comme on a failli le
+faire : celui-ci trace un geste humain, rare et réversible ; un journal de synchronisation
+capture toute écriture, en continu, avec un ordre total. Même mécanique de surface,
+exigences sans rapport.

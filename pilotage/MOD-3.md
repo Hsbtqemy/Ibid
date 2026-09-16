@@ -75,3 +75,11 @@ Ce que MOD-1 doit avoir prévu pour que tout ceci reste faisable : l'identité d
 est une clé de substitution, et toute référence à un passage doit rester repointable — aucune
 donnée de passage dénormalisée ailleurs, aucune clé naturelle, aucun identifiant gravé dans
 une chaîne.
+
+## Ajout du second tour
+
+Le locus étant un intervalle et non un point, le rapprochement n'est pas une question
+d'égalité mais de recouvrement. Un surlignage de 514a–514c et un autre de 514b–515a se
+chevauchent sans désigner le même passage. Ça ne change pas la règle — aucune fusion sans
+confirmation — mais ça change ce que l'écran doit montrer pour que l'utilisateur décide :
+les deux intervalles, leur part commune, et ce que chacun a en propre.
