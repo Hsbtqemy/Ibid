@@ -10,8 +10,8 @@ statut: à venir
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher le rattachement d'une annotation à un passage quand plusieurs annotations visent le même endroit
-- [ ] Trancher si les couleurs deviennent des tags libres ou des facettes
+- [x] Trancher le rattachement d'une annotation à un passage quand plusieurs annotations visent le même endroit
+- [x] Trancher si les couleurs deviennent des tags libres ou des facettes
 
 ### Import
 - [ ] Une bibliothèque de test contenant N annotations produit N versions de texte
@@ -19,6 +19,8 @@ statut: à venir
 - [ ] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
 - [ ] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
+- [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
+- [ ] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations
 
 ### Idempotence
 - [ ] Une réimportation complète ne crée aucun doublon
@@ -45,3 +47,27 @@ Principe non négociable : Zotero possède les métadonnées bibliographiques, n
 les citations. Rien n'est jamais stocké dans une note Zotero — c'est la solution de
 facilité, plusieurs plugins la prennent, et elle corrompt les données au premier conflit
 de synchronisation.
+
+## Décisions du cadrage
+
+**Un passage par annotation, et aucun rapprochement automatique.** C'est une conséquence
+directe de l'invariant 3. Un surlignage de PDF donne trois choses : le PDF, donc une
+édition ; un libellé de page, qui appartient à la version ; et un texte. Le passage, lui,
+n'a aucun lieu indépendant de l'édition — personne ne sait à quel Stephanus correspond ce
+surlignage. Donc le locus du passage est nul dans la grande majorité des données
+importées, l'identité du passage ne peut pas s'en déduire, et l'idempotence repose sur la
+clé de l'annotation Zotero. Deux surlignages sur le même paragraphe donnent deux passages :
+aucune heuristique ne peut décider qu'ils visent le même lieu, et se tromper abîmerait les
+données de l'utilisateur.
+
+**Le rapprochement n'est pas un confort ultérieur, c'est MOD-3.** Si chaque annotation crée
+son passage sans lien, la structure passage/version ne se matérialise jamais pour
+l'essentiel de la base — et cette fiche est le meilleur onboarding du produit, donc
+l'essentiel de la base vient d'ici. Le grec relié à sa traduction, la pagination correcte
+par version, tout ce qui justifie l'architecture n'existerait que pour les entrées saisies
+à la main. On vendrait une architecture philologique et on livrerait une liste plate.
+
+**Les couleurs deviennent des tags libres**, préfixés par leur origine. Leur sens est
+propre à chaque utilisateur, ce qui interdit la facette, laquelle suppose un vocabulaire
+partagé. Et MOD-2 offre déjà le geste qui manque : promouvoir un tag libre dans le
+thésaurus en conservant ses affectations. Le mécanisme existe, il suffit de s'en servir.

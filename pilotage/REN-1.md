@@ -12,7 +12,7 @@ statut: à venir
 ### Arbitrages
 - [ ] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
 - [ ] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
-- [ ] Trancher le point d'entrée CSL : citeproc-py ou le rendu délégué à Zotero
+- [x] Trancher le point d'entrée CSL
 
 ### Rendu
 - [ ] Un profil français produit les insécables aux emplacements attendus selon l'option retenue
@@ -28,6 +28,7 @@ statut: à venir
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [ ] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
+- [ ] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 
 ## Contexte
 
@@ -52,3 +53,25 @@ règle en dur.
 
 Sur le bidi : trois caractères invisibles règlent un défaut rageant et invisible qu'aucun
 outil concurrent ne traite.
+
+## Décisions du cadrage
+
+**Le point d'entrée CSL est `citeproc-js`**, et la bonne option n'était pas au menu que
+cette fiche proposait. L'implémentation de référence de CSL est en JavaScript : c'est elle
+qui passe la suite de tests du projet, et c'est elle que Zotero embarque. `citeproc-py` en
+est un portage partiel. Le choix d'un noyau portable ne coûte donc rien sur ce terrain, il
+gagne — et il évite de déléguer le rendu à Zotero, ce qui aurait été choisir le greffon
+sans le dire.
+
+**Les mesures docx de cette fiche sont périmées.** Elles portaient sur des bibliothèques
+d'un autre runtime. Le chiffre qui survit est celui de l'OOXML assemblé à la main — 1,6 ms
+sur 500 citations —, et c'est de toute façon le chemin portable : du XML dans un zip. Le
+banc est à refaire avant de choisir, pas après.
+
+**Le choix de la première coque ne se prend plus ici.** Cette fiche le portait sans le
+dire, puisque déléguer le rendu à Zotero revenait à choisir le greffon. Il est pris, avec
+ses raisons, dans `docs/2026-09-16-noyau-portable.md`.
+
+**Ce qui reste ouvert ici est intact** : les trois options d'espace avant les signes
+doubles et laquelle est le défaut, les profils en base ou en fichiers éditables. Le geste
+unitaire — le presse-papier — reste le cœur, et il est portable par construction.

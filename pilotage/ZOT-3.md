@@ -35,3 +35,16 @@ vaut pas son risque.
 
 Ce chantier est `différé`, pas `à venir` : il est mis en attente exprès, derrière
 l'éprouvé de ZOT-1 et ZOT-2. Mise en attente décidée au cadrage, avant le premier commit.
+
+## Note du cadrage
+
+L'invariant 4 a été reformulé depuis l'écriture de cette fiche : Zotero fait foi pour les
+métadonnées, nous en tenons un cache en lecture seule, jamais réécrit vers Zotero.
+
+Ça ne ferme pas ce chantier — créer dans Zotero un item qui n'y existe pas encore n'est pas
+réécrire un champ dont Zotero est propriétaire — mais ça rétrécit son premier arbitrage.
+Remonter des *corrections* de métadonnées, ce serait écrire dans un champ que l'invariant
+attribue à Zotero ; l'arbitrage reste ouvert, mais il n'est plus à égalité, et le trancher
+en faveur de la remontée demanderait de rouvrir l'invariant plutôt que de l'ignorer.
+
+La mise en attente reste décidée au cadrage, avant le premier commit.

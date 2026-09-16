@@ -10,7 +10,7 @@ statut: à venir
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher si la clé de recherche est une colonne stockée ou un index calculé
+- [x] Trancher si la clé de recherche est une colonne stockée ou un index calculé
 - [ ] Trancher si le repli des accents grecs est systématique ou optionnel à la requête
 
 ### Unicode
@@ -18,11 +18,16 @@ statut: à venir
 - [ ] Sigma médian et sigma final se replient sur la même clé
 - [ ] Une requête sans accents remonte la forme polytonique correspondante
 - [ ] Une requête sur « oeuvre » remonte « œuvre », et l'inverse
+- [ ] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
 
 ### Fidélité
 - [ ] `text_raw` est identique octet pour octet avant enregistrement et après relecture
 - [ ] Une chaîne contenant U+202F traverse l'enregistrement et la relecture sans substitution
 - [ ] Aucune règle typographique ne s'applique à l'entrée
+
+### Tri
+- [ ] Un tri alphabétique place « å » après « z » en suédois, là où la clé de pliage les rapproche
+- [ ] Aucun code ne se sert de la clé de pliage pour ordonner, ni de la clé de collation pour rapprocher
 
 ### Césure
 - [ ] Un mot coupé en fin de ligne est recollé et l'opération est enregistrée comme réversible
@@ -38,3 +43,40 @@ Le risque silencieux est la recherche en grec polytonique : sans normalisation N
 systématique, le même mot encodé de deux façons produit deux clés et la recherche
 échoue sans rien signaler. L'utilisateur croit alors que le mot n'est pas dans sa base.
 C'est le pire type de défaut, et c'est pour ça que ce chantier passe avant tout import.
+
+## Décisions du cadrage
+
+**Colonne ordinaire, écrite par l'application.** Trois raisons convergentes. Le pliage du
+grec ne peut pas être délégué au tokenizer : `remove_diacritics=2` retire bien esprits,
+accents et iota souscrits, mais le sigma final n'est pas un diacritique — c'est une lettre,
+et cette fiche exige que ς et σ se replient ensemble. Une colonne *générée* appelant une
+fonction maison rendrait le schéma illisible par tout outil qui ne l'a pas enregistrée, et
+ferait échouer le rechargement demandé par MOD-1. Et la règle, une fois à nous, devient un
+objet du domaine : versionnée, testée, identique partout.
+
+**La règle porte un numéro de version.** Sans lui, améliorer le pliage oblige à réindexer
+en aveugle, faute de savoir quelles lignes sont périmées.
+
+**La règle ne s'hérite d'aucune bibliothèque standard.** JavaScript n'a pas d'équivalent de
+`casefold` : `"ς".toLowerCase()` reste `"ς"`. Ce qui semblait une perte au moment de
+choisir le runtime est la confirmation que la règle devait s'écrire — dans n'importe quel
+langage.
+
+**Le pliage peut sur-rapprocher, jamais sous-rapprocher.** Une correspondance en trop se
+voit et s'écarte ; une correspondance manquante se cache, et l'utilisateur croit que le mot
+n'est pas dans sa base. C'est le pire défaut possible, et c'est le critère qui arbitre
+chaque cas douteux.
+
+**Limite assumée.** Décomposition en compatibilité, retrait des marques combinantes et
+pliage de casse donnent d'un coup le grec polytonique, « œuvre » ↔ « oeuvre », les ligatures
+d'OCR et — bénéfice inattendu — l'hébreu ponctué cherché par une requête non ponctuée,
+puisque les niqqud sont des marques combinantes. Mais c'est agressif : le turc y perd la
+distinction du i pointé, et les langues où le rond en chef est une lettre à part entière y
+voient « å » et « a » se rejoindre. Sans conséquence pour le grec, le latin, le français et
+l'hébreu, et toujours du côté du bruit plutôt que du silence.
+
+**Deux clés, jamais confondues.** Le pliage rapproche, la collation ordonne. Le tri
+respecte l'orthographe — « å » après « z » en suédois, « ñ » après « n » en espagnol — et
+passe par une collation localisée, que `Intl.Collator` fournit en standard. Si un seul
+artefact servait aux deux, la limite ci-dessus serait indéfendable ; séparés, elle est
+bornée.
