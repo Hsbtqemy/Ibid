@@ -1,0 +1,76 @@
+# La première bibliothèque réelle
+
+*18 septembre 2026. Une bibliothèque Zotero, 5954 items, lue par l'API locale.*
+
+## Ce qui a été mesuré
+
+| | |
+|---|---|
+| Items | 5954, conforme au compte que l'API déclare |
+| Pièces jointes | 3130, dont **2981 captures HTML** et **141 PDF** |
+| Références | 1495 livres, 532 articles, 193 chapitres, 43 thèses, et 20 types en tout |
+| **Annotations** | **0** — déclaré par l'API, pas déduit |
+| Notes | 450, toutes rattachées à un item, aucune autonome |
+| …dont contenant une citation en bloc | **2** |
+| …dont mentionnant une page | 9 |
+| …dont portant des tags | 0 |
+| …de moins de 400 signes | 429 sur 450 |
+
+## Ce que ça établit
+
+**Cette bibliothèque ne contient aucune citation, sous aucune forme.** Pas dans des
+surlignages : il n'y en a pas. Pas dans les notes : elles sont courtes, rattachées à une
+source, et ne citent pas — ce sont des remarques sur des références.
+
+C'est une bibliothèque de **sources**, faite de notices et de captures web. Ce qui est
+exactement ce que `CLAUDE.md` dit de Zotero : « Zotero, qui gère les sources ».
+
+## Ce que ça confirme, et ce que ça infirme
+
+**La division du travail est confirmée.** L'invariant 4 dit que Zotero possède les
+métadonnées bibliographiques et que les citations nous appartiennent en propre. La mesure
+le vérifie mieux qu'un raisonnement : là où Zotero est utilisé sérieusement pendant des
+années, il ne contient pas une seule citation. La place que le produit revendique est
+libre, et elle l'est vraiment.
+
+**Le gisement, lui, n'est pas là.** ZOT-2 s'ouvre sur : « C'est le gisement. Tout
+utilisateur de Zotero a déjà une base de citations qui s'ignore, dispersée dans ses PDF
+sous forme de passages surlignés. » Sur cette bibliothèque, c'est faux — et la composition
+explique pourquoi : on n'annote pas une capture HTML, et les PDF sont 141 sur 3130 pièces
+jointes.
+
+Une bibliothèque est un point, et c'est celle du constructeur — le moins représentatif de
+tous. Ça ne réfute pas la phrase pour les autres. Ça établit deux choses plus étroites et
+plus dures :
+
+1. **La phrase était une hypothèse, pas une observation.** Elle était écrite comme un
+   constat. Elle ne l'était pas.
+2. **ZOT-2 ne peut pas être éprouvé par celui qui l'écrit.** Un chantier présenté comme le
+   meilleur onboarding du produit serait construit à l'aveugle et validé par personne.
+
+## Ce que ça déplace
+
+**MOD-3 passe en attente.** Il était entré dans le premier arc sur cet argument :
+« l'essentiel de la base vient de l'import d'annotations, donc les passages sans locus
+seront la règle ». Sans annotations importées, il n'y a rien à rapprocher. Le chantier
+reste juste, ses deux leviers restent bons ; il n'a simplement plus d'objet tant qu'aucune
+donnée n'arrive par l'import.
+
+**Le premier usage utile change de chemin.** Le cadrage supposait que les citations
+arriveraient par import. Si elles n'arrivent pas, ce qui manque d'abord n'est pas un import
+mais une **saisie** : entrer une citation, l'accrocher à une source que ZOT-1 sait déjà
+lire, et la ressortir formatée dans le document en cours d'écriture. C'est MOD-1, déjà
+posé, plus le presse-papier de REN-1 — dont le `## Contexte` dit déjà : « C'est le premier
+moment où le produit sert à quelque chose. »
+
+La mesure ne fait que confirmer cette phrase, en retirant l'alternative.
+
+## Ce qui reste ouvert, et qui ne se décide pas ici
+
+Si les citations de cet utilisateur ne sont pas dans Zotero, **où sont-elles aujourd'hui** ?
+Dans des fichiers de traitement de texte, un carnet, un autre outil ? La réponse désigne
+l'import qui compte — et ce n'est peut-être aucun de ceux qui sont cadrés.
+
+Et une chose qui n'a pas avancé malgré cette lecture : le mapping des champs d'annotation
+reste non confirmé. « De forme inattendue : 0 » est un zéro sur zéro. Il faudra annoter
+quelques passages à la main pour que ce chiffre veuille dire quelque chose.
