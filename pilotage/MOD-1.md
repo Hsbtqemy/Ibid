@@ -1,11 +1,11 @@
 ---
 chantier: MOD-1
-statut: à venir
+statut: interrompu
 ---
 
 # MOD-1 — le schéma noyau
 
-**Point de départ** — dépôt vide. Aucune décision de schéma n'est prise.
+**Arrêté sur** — migration initiale, applicateur et identifiants posés et testés, commit `37ddea2`. Reste l'encodage des clés de tri, le jeu des six cas, et la distinction publiée / personnelle à exercer.
 
 ## Reste
 
@@ -17,28 +17,28 @@ statut: à venir
 - [x] Arrêter la liste fermée des formes de locus, et dire lesquelles sont les six types du jeu de test
 
 ### Schéma
-- [ ] Un passage enregistré avec son grec et deux traductions se retrouve par « Rép. 514a » sans qu'aucune édition soit connue
-- [ ] Deux traductions du même passage portent des numéros de page différents et une requête les distingue
-- [ ] Supprimer une édition laisse ses passages en place et marque ses versions orphelines
-- [ ] Une œuvre sans édition connue s'enregistre sans qu'aucun champ obligatoire reste vide
-- [ ] Une citation dont la source n'est pas identifiée s'enregistre et reste retrouvable
-- [ ] Une translittération pend de la version qu'elle translittère, et non du passage
-- [ ] Deux versions en langue originale coexistent sur un même passage sans qu'aucune contrainte s'y oppose
-- [ ] Un passage a au plus un texte de base, et c'est la base qui le garantit
+- [x] Un passage enregistré avec son grec et deux traductions se retrouve par « Rép. 514a » sans qu'aucune édition soit connue
+- [x] Deux traductions du même passage portent des numéros de page différents et une requête les distingue
+- [x] Supprimer une édition laisse ses passages en place et marque ses versions orphelines
+- [x] Une œuvre sans édition connue s'enregistre sans qu'aucun champ obligatoire reste vide
+- [x] Une citation dont la source n'est pas identifiée s'enregistre et reste retrouvable
+- [x] Une translittération pend de la version qu'elle translittère, et non du passage
+- [x] Deux versions en langue originale coexistent sur un même passage sans qu'aucune contrainte s'y oppose
+- [x] Un passage a au plus un texte de base, et c'est la base qui le garantit
 - [ ] Un locus se trie dans l'ordre du texte quelle que soit sa forme
-- [ ] Un usage cite deux versions du même passage en un seul acte, et le locator rendu vient des versions citées
+- [x] Un usage cite deux versions du même passage en un seul acte, et le locator rendu vient des versions citées
 - [ ] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
-- [ ] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
+- [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
 - [ ] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
 
 ### Migrations
-- [ ] La migration initiale s'applique sur une base vide et se rejoue sans erreur
-- [ ] Le schéma se dump et se recharge à l'identique
+- [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur
+- [x] Le schéma se dump et se recharge à l'identique
 - [ ] Un jeu de données de test couvrant les six types de locus se charge sans intervention
-- [ ] Les migrations s'appliquent et se rejouent avec le client `sqlite3` seul, sans fonction applicative enregistrée
-- [ ] Toute ligne porte un identifiant global, généré hors ligne et ordonné dans le temps
-- [ ] Deux appareils créant chacun une citation hors ligne ne produisent aucune collision d'identifiant
+- [x] Les migrations s'appliquent et se rejouent avec le client `sqlite3` seul, sans fonction applicative enregistrée
+- [x] Toute ligne porte un identifiant global, généré hors ligne et ordonné dans le temps
+- [x] Deux appareils créant chacun une citation hors ligne ne produisent aucune collision d'identifiant
 
 ## Contexte
 
@@ -181,3 +181,24 @@ Et il ne faut pas le confondre avec le journal de fusion de MOD-3, comme on a fa
 faire : celui-ci trace un geste humain, rare et réversible ; un journal de synchronisation
 capture toute écriture, en continu, avec un ordre total. Même mécanique de surface,
 exigences sans rapport.
+
+## Ce qui reste, après le premier commit
+
+Le schéma est posé et ce qu'il garantit est tenu par la base plutôt que par le code.
+Restent trois choses, toutes des remplissages plutôt que des décisions.
+
+**L'encodage des clés de tri** n'est pas écrit. La colonne existe, son contrat est
+documenté — composantes numériques cadrées à gauche, ordre lexicographique égal à l'ordre
+du texte — mais rien ne le produit encore, donc la case sur le tri reste ouverte, et celle
+de l'intervalle avec elle.
+
+**Le jeu des six cas** n'est pas chargé. C'est lui qui dira si le schéma tient : Platon,
+Homère, Héraclite, la Genèse avec ses deux systèmes, un surlignage d'EPUB, une citation
+sans source.
+
+**La distinction publiée / personnelle** existe en colonne mais n'est exercée par aucun
+test.
+
+Le mode de journalisation reste à trancher, et il n'est pas neutre : le WAL sépare le
+fichier en trois, alors que la sauvegarde de ce produit est une copie. À traiter avec la
+question de la synchronisation, pas avant.
