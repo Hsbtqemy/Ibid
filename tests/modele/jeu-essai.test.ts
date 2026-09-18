@@ -31,7 +31,9 @@ describe("le jeu d'essai", () => {
     assert.throws(() => charger(db), /UNIQUE/i);
     // Et surtout, rien n'est resté : un jeu à moitié chargé est pire qu'un jeu absent.
     assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, avant);
-    db.exec("PRAGMA foreign_key_check");
+    // `exec` ne lève pas sur ce pragma : il faut LIRE ce qu'il rend, sinon la ligne
+    // rassure sans rien vérifier.
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   });
 
   test("les quatre formes de locus sont exercées, et l'absence avec", () => {
@@ -60,13 +62,19 @@ describe("l'ordre du texte, tenu par la base", () => {
   });
 
   test("un intervalle se retrouve par un point qui tombe dedans", () => {
-    const dans = (composantes: number[]) =>
+    const dans = (composantes: (number | string)[]) =>
       db.prepare(`SELECT label FROM locus
                    WHERE system_id = 'book-line' AND ? BETWEEN sort_start AND sort_end
-                     AND sort_start <> sort_end`).all(cleDeTri(composantes)).map((r) => r.label);
+                   ORDER BY sort_start`).all(cleDeTri(composantes)).map((r) => r.label);
     assert.deepEqual(dans([1, 3]), ["Il. I, 1–7"]);
     assert.deepEqual(dans([1, 7]), ["Il. I, 1–7"]);
     assert.deepEqual(dans([1, 8]), []);
+    // Un point qui tombe à la fois dans l'intervalle et sur une adresse ponctuelle
+    // remonte les deux : c'est ce qu'on attend, et ça prouve que le filtre discrimine.
+    assert.deepEqual(dans([1, 2]), ["Il. I, 1–7", "Il. I, 2"]);
+    // Et la subdivision d'une borne tombe dedans, sans que la voisine y tombe.
+    assert.deepEqual(dans([1, 7, 2]), ["Il. I, 1–7"]);
+    assert.deepEqual(dans([1, 10, 1]), ["Il. I, 10"]);
   });
 
   test("une adresse opaque n'a pas de clé et ne fait pas échouer une requête ordonnée", () => {

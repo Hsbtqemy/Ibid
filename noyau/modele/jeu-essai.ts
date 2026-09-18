@@ -43,7 +43,11 @@ type Adresse = {
 type Cas = {
   cle: string;
   oeuvre: string | null;
+  // Forme sous laquelle on classe, et non forme repliée : trier n'est pas
+  // rapprocher. La collation véritable est l'affaire de TYP.
+  tri?: string;
   auteur?: string;
+  auteurTri?: string;
   editions?: Record<string, string>;
   adresses: Adresse[];
   versions: Version[];
@@ -53,6 +57,7 @@ export const CAS: Cas[] = [
   {
     cle: "caverne",
     oeuvre: "La République",
+    tri: "République, La",
     auteur: "Platon",
     editions: { chambry: "Les Belles Lettres, 1932" },
     adresses: [{ system: "stephanus", form: "canonical", label: "Rép. 514a", debut: [514, "a"], preferee: true }],
@@ -145,14 +150,14 @@ function poser(db: DatabaseSync): Charge {
     if (cas.oeuvre) {
       workId = ulid();
       db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
-        .run(workId, cas.oeuvre, cas.oeuvre.toLowerCase());
+        .run(workId, cas.oeuvre, cas.tri ?? cas.oeuvre);
       if (cas.auteur) {
         let p = personnes.get(cas.auteur);
         if (!p) {
           p = ulid();
           personnes.set(cas.auteur, p);
           db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
-            .run(p, cas.auteur, cas.auteur.toLowerCase());
+            .run(p, cas.auteur, cas.auteurTri ?? cas.auteur);
         }
         db.prepare("INSERT INTO work_creator (work_id, person_id, role, rank) VALUES (?,?,'author',0)").run(workId, p);
       }

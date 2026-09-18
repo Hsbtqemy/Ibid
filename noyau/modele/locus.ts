@@ -23,6 +23,18 @@
 // Et une convention à connaître : le chiffre vient avant la lettre à une position
 // donnée, puisque « 0 » précède « a ». Ça n'a de conséquence que si un système mélange
 // les deux à la même position, ce qu'aucun des systèmes connus ne fait.
+//
+// La borne haute porte un terminateur, et c'est ce qui rend l'intervalle FERMÉ sur les
+// subdivisions. Sans lui, « chant I » ne contenait pas I, 3 et « Rép. 514a » ne
+// contenait pas sa ligne 3 : la clé du point est un préfixe strict de celle de sa
+// subdivision, donc elle lui est inférieure, donc la subdivision tombait hors de son
+// propre intervalle. Une citation grossière ne remontait pas les citations fines
+// qu'elle englobe — une sous-correspondance, et donc le pire défaut possible : rien ne
+// la signale, l'utilisateur conclut que sa base est vide sur ce passage.
+//
+// Le terminateur est choisi au-dessus de tout ce qu'une clé peut contenir — chiffres,
+// lettres minuscules, et le point séparateur qui leur est inférieur. D'où la
+// restriction des composantes textuelles : ce qui pourrait le dépasser est refusé.
 
 /** Une composante de locus : un rang numérique, ou une section désignée par une
  *  lettre — le « a » de Stephanus, le « B » de Diels-Kranz. */
@@ -30,6 +42,9 @@ export type Composante = number | string;
 
 const LARGEUR = 8;
 const MAX = 10 ** LARGEUR - 1;
+/** Trie au-dessus de « z » et de « 9 », donc au-dessus de toute clé. */
+const TERMINATEUR = "~";
+const COMPOSANTE_TEXTE = /^[a-z0-9-]+$/;
 
 function encoderComposante(c: Composante): string {
   if (typeof c === "number") {
@@ -38,9 +53,10 @@ function encoderComposante(c: Composante): string {
     return String(c).padStart(LARGEUR, "0");
   }
   const s = c.trim().toLowerCase();
-  // Le point est le séparateur : le laisser passer dans une composante décalerait
-  // silencieusement toutes les suivantes.
-  if (!s || s.includes(".")) throw new RangeError(`composante textuelle invalide : ${JSON.stringify(c)}`);
+  // Le point sépare, le terminateur ferme : laisser passer l'un ou l'autre décalerait
+  // silencieusement l'ordre. Tout ce qui n'est pas chiffre, lettre ou trait d'union
+  // est donc refusé plutôt qu'encodé approximativement.
+  if (!COMPOSANTE_TEXTE.test(s)) throw new RangeError(`composante textuelle invalide : ${JSON.stringify(c)}`);
   return s;
 }
 
@@ -59,7 +75,9 @@ export function encoderIntervalle(
   fin: readonly Composante[] = debut,
 ): Intervalle {
   const sort_start = cleDeTri(debut);
-  const sort_end = cleDeTri(fin);
+  // Fermée sur les subdivisions de la borne haute : « I, 1–7 » couvre I, 7 et tout ce
+  // qui s'y subdivise, « chant I » couvre tout le chant.
+  const sort_end = cleDeTri(fin) + TERMINATEUR;
   // La base tient déjà la règle par un CHECK ; la refuser ici donne l'erreur à
   // l'endroit où on peut encore dire laquelle des deux bornes est en cause.
   if (sort_end < sort_start)
@@ -67,8 +85,8 @@ export function encoderIntervalle(
   return { sort_start, sort_end };
 }
 
-/** Vrai si le point tombe dans l'intervalle, bornes comprises. La même comparaison
- *  s'écrit en SQL — `? BETWEEN sort_start AND sort_end` — et c'est voulu : la
- *  recherche et le noyau doivent ordonner pareil. */
+/** Vrai si le point tombe dans l'intervalle — bornes et subdivisions comprises. La
+ *  même comparaison s'écrit en SQL — `? BETWEEN sort_start AND sort_end` — et c'est
+ *  voulu : la recherche et le noyau doivent ordonner pareil. */
 export const contient = (i: Intervalle, point: string): boolean =>
   point >= i.sort_start && point <= i.sort_end;

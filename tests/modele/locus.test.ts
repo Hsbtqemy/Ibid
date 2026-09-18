@@ -37,6 +37,23 @@ describe("clés de tri du locus", () => {
     assert.ok(!contient(chant, cleDeTri([2, 1])));
   });
 
+  test("un locus grossier contient ses subdivisions", () => {
+    // Le défaut que la fermeture de la borne haute corrige : sans elle, la clé d'un
+    // point est un préfixe strict de celle de sa subdivision, donc lui est
+    // inférieure, donc la subdivision tombait hors de son propre intervalle.
+    const chantI = encoderIntervalle([1]);
+    assert.ok(contient(chantI, cleDeTri([1, 3])), "« chant I » doit contenir I, 3");
+    assert.ok(!contient(chantI, cleDeTri([2, 1])), "et s'arrêter au chant II");
+
+    const section = encoderIntervalle([514, "a"]);
+    assert.ok(contient(section, cleDeTri([514, "a", 3])), "« 514a » doit contenir sa ligne 3");
+    assert.ok(!contient(section, cleDeTri([514, "b"])), "et ne pas déborder sur 514b");
+
+    const chant = encoderIntervalle([1, 1], [1, 7]);
+    assert.ok(contient(chant, cleDeTri([1, 7, 2])), "la borne haute est fermée sur ses subdivisions");
+    assert.ok(!contient(chant, cleDeTri([1, 8])));
+  });
+
   test("un intervalle à l'envers est refusé là où on peut encore nommer la borne fautive", () => {
     assert.throws(() => encoderIntervalle([1, 7], [1, 1]), /à l'envers/);
   });
@@ -47,6 +64,11 @@ describe("clés de tri du locus", () => {
     assert.throws(() => cleDeTri([10 ** 8]), RangeError);
     // Un point dans une composante décalerait toutes les suivantes.
     assert.throws(() => cleDeTri(["a.b"]), RangeError);
+    // Le terminateur de borne haute ne doit jamais apparaître dans une composante,
+    // sinon elle passerait au-dessus de tout.
+    assert.throws(() => cleDeTri(["a~"]), RangeError);
+    assert.throws(() => cleDeTri(["à"]), RangeError);
+    assert.throws(() => cleDeTri(["a b"]), RangeError);
     assert.throws(() => cleDeTri([]), RangeError);
   });
 });
