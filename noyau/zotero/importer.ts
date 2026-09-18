@@ -297,13 +297,17 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const anciennes = autresBibliotheques(db, bibliotheque);
   if (anciennes.length) {
+    // Nommer la commande ET le numéro : un avertissement qui laisse chercher la
+    // manœuvre finit par se faire ignorer. Et surtout pas « repartir d'une base
+    // neuve », qui était le conseil d'avant que `oublier` existe : il emporte les
+    // citations saisies à la main, que rien ne réimportera.
     console.error([
       `Cette base porte déjà des notices sous ${anciennes.join(", ")}, et tu importes ` +
       `sous ${bibliotheque}.`,
       "Les citations suivront les nouvelles notices ; les anciennes resteront en place",
-      "sans emploi. Si c'est le même Zotero sous un autre nom — 0 est le nom local de",
-      "la bibliothèque personnelle —, mieux vaut repartir d'une base neuve que de",
-      "laisser deux identités pour une seule bibliothèque.",
+      "sans emploi. Si c'est la même bibliothèque sous un numéro fautif, la retirer une",
+      "fois cet import fini :",
+      ...anciennes.map((b) => `    npm run oublier -- --bibliotheque ${b}`),
       "",
     ].join("\n"));
   }
