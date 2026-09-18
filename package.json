@@ -14,6 +14,7 @@
     "arreter": "pilote arreter",
     "citer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/saisie.ts",
     "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts",
+    "corriger": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/corriger.ts",
     "rendre": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts",
     "importer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/importer.ts"
   },
