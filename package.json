@@ -14,6 +14,7 @@
     "arreter": "pilote arreter",
     "citer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/saisie.ts",
     "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts",
+    "indexer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/indexer.ts",
     "corriger": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/corriger.ts",
     "supprimer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/supprimer.ts",
     "sauvegarder": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/sauvegarde.ts",

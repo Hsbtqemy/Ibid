@@ -60,6 +60,47 @@ describe("pliage — Unicode", () => {
   });
 });
 
+describe("pliage — la césure", () => {
+  test("un mot coupé en fin de ligne se recolle, et se retrouve", () => {
+    // Le cas réel : une citation tirée d'un PDF. Sans ce traitement, elle est
+    // INTROUVABLE par un mot qu'elle contient — le défaut que ce chantier interdit.
+    assert.equal(plier("quelque chose de plus posi-\ntif"), "quelque chose de plus positif");
+    assert.ok(plier("quelque chose de plus posi-\ntif").includes("positif"));
+    // Avec un retour chariot, et avec de l'espace autour : la mise en page varie.
+    assert.equal(plier("posi-\r\ntif"), "positif");
+    assert.equal(plier("posi- \n  tif"), "positif");
+    // Le tiret conditionnel et le tiret d'union Unicode font la même coupure.
+    assert.equal(plier("posi\u00ADtif"), "positif");
+    assert.equal(plier("posi\u2010\ntif"), "positif");
+  });
+
+  test("un tiret sans saut de ligne n'est pas une coupure, et se retire quand même", () => {
+    // Deux chemins différents pour un même effet, et c'est voulu : « porte-parole » et
+    // « porteparole » se rejoignent dans les DEUX sens, donc celui qui tape l'un
+    // trouve l'autre. Sur-rapprocher est le sens autorisé.
+    assert.equal(plier("porte-parole"), "porteparole");
+    assert.equal(plier("porteparole"), "porteparole");
+    assert.equal(plier("porte-\nparole"), "porteparole");
+    assert.equal(seReplient("porte-parole", "porteparole"), true);
+  });
+
+  test("ce que la règle ne prétend pas faire", () => {
+    // Un mot coupé sans tiret ne se recolle pas : « posi tif » est indiscernable de
+    // deux mots, et rien ne permet de trancher.
+    assert.equal(plier("posi\ntif"), "posi tif");
+    // Et « porte parole » avec une espace ne rejoint pas « porte-parole » : le choix
+    // inverse aurait rapproché toutes les paires de mots voisins.
+    assert.notEqual(plier("porte parole"), plier("porte-parole"));
+  });
+
+  test("un tiret entre chiffres disparaît aussi, et c'est sans dommage", () => {
+    // « 1914-1918 » et « 19141918 » se rejoignent. Du bruit, jamais du silence : une
+    // requête sur « 1914-1918 » trouve toujours le texte qui le porte.
+    assert.equal(seReplient("1914-1918", "19141918"), true);
+    assert.ok(plier("la guerre de 1914-1918").includes("19141918"));
+  });
+});
+
 describe("pliage — ce qu'il ne fait pas", () => {
   test("il ne lemmatise pas", () => {
     // Un génitif ne rejoint pas son nominatif : c'est un autre métier, et il n'a pas

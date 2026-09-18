@@ -6,7 +6,8 @@ statut: interrompu
 # TYP-1 — normalisation à l'entrée
 
 **Arrêté sur** — règle de pliage, collation, calcul des clés, et une relecture qui a fermé
-trois sous-correspondances silencieuses, commit `4f9ec20`. Reste la césure, et l'arbitrage sur
+trois sous-correspondances silencieuses, commit `4f9ec20` ; puis la césure, qui rendait
+introuvable par ses propres mots toute citation tirée d'un PDF. Ne reste que l'arbitrage sur
 le repli optionnel des accents grecs.
 
 ## Reste
@@ -34,8 +35,9 @@ le repli optionnel des accents grecs.
 - [x] Aucun code ne se sert de la clé de pliage pour ordonner, ni de la clé de collation pour rapprocher
 
 ### Césure
-- [ ] Un mot coupé en fin de ligne est recollé et l'opération est enregistrée comme réversible
-- [ ] « porte-parole » coupé après son trait d'union conserve son trait d'union
+- [x] Un mot coupé en fin de ligne est recollé et l'opération est enregistrée comme réversible
+- [x] « porte-parole » coupé après son trait d'union conserve son trait d'union
+- [x] Une liste de résultats amputée par des clés périmées s'annonce comme incomplète
 
 ## Contexte
 

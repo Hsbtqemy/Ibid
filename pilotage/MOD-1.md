@@ -37,6 +37,7 @@ statut: interrompu
 
 ### En ligne de commande
 - [x] Une citation se saisit, se retrouve et se rend sans aucune interface
+- [x] Les clés périmées se recalculent en une commande, rejouable et interrompable
 - [x] Le texte d'une citation se recoupe sans SQL, et reste retrouvable aussitôt par ses nouveaux mots
 - [x] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
 - [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie

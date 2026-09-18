@@ -52,6 +52,24 @@ export function indexer(db: DatabaseSync, lot = 500): number {
   }
 }
 
+/** L'avertissement à donner avant tout résultat, ou rien.
+ *
+ *  L'invariant 7 est en jeu, et directement : « ce qui est donné pour une liste de
+ *  résultats l'est intégralement ». Une clé périmée est exclue des recherches — c'est
+ *  voulu, une clé produite par une règle ancienne ne doit pas répondre pour la
+ *  nouvelle —, mais alors la liste rendue est INCOMPLÈTE, et le taire la donnerait
+ *  pour entière.
+ *
+ *  Le cas arrive à chaque amélioration de la règle de pliage. La version 2, qui recolle
+ *  les mots coupés en fin de ligne, a périmé d'un coup toutes les clés de toutes les
+ *  bases existantes. */
+export function avertirIndex(db: DatabaseSync): string | null {
+  const n = perimees(db);
+  return n === 0 ? null
+    : `${n} citation(s) ont une clé périmée et n'apparaissent dans AUCUN résultat.\n` +
+      "Cette liste est donc incomplète. La compléter : npm run indexer";
+}
+
 // `%` et `_` sont les jokers de LIKE. Les laisser passer rendait « % » égal à toute la
 // base et faisait de « a_b » un motif qui attrape « axb ».
 const ECHAPPE_LIKE = /[\\%_]/g;
@@ -78,10 +96,39 @@ export function chercher(db: DatabaseSync, requete: string): string[] {
     .all(REGLE_VERSION, cle.replace(ECHAPPE_LIKE, "\\$&")).map((l) => String(l.version_id));
 }
 
+// ─── ligne de commande ────────────────────────────────────────────────────────
+//
+// Elle agit sans `--ecrire`, contrairement à l'import, à `oublier` et à `supprimer`.
+// Ce n'est pas une inconséquence : ces commandes-là touchent ce qui est à
+// l'utilisateur, celle-ci ne recalcule qu'une donnée DÉRIVÉE, déjà périmée, qu'aucun
+// texte ne perd. Exiger un drapeau pour réparer ce qui est cassé serait une friction
+// sans contrepartie — et l'utilisateur arrive ici parce qu'une autre commande vient de
+// lui dire que son index est en retard.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir } = await import("./migrer.ts");
-  const db = ouvrir(process.argv[2] ?? "sitacion.db");
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+
+  if (args.includes("--help")) {
+    console.error(
+      "usage : indexer [--base FICHIER]\n\n" +
+      "  Recalcule les clés de rapprochement qui manquent ou qui datent d'une règle\n" +
+      "  antérieure. Rejouable, et interrompable : ce qui est fait reste fait.\n\n" +
+      "  Aucun texte n'est touché — la clé est dérivée et vit à part.");
+    process.exit(2);
+  }
+
+  // Le chemin peut rester positionnel : c'est ainsi qu'il était, et le casser
+  // gratuitement n'apporte rien.
+  const db = ouvrir(arg("base") ?? args.find((a) => !a.startsWith("--")) ?? "sitacion.db");
+  migrer(db);
   const avant = perimees(db);
-  console.log(`${avant} version(s) à indexer — ${indexer(db)} écrite(s), reste ${perimees(db)}`);
+  if (avant === 0) console.log("Toutes les clés sont à jour.");
+  else {
+    const faites = indexer(db);
+    const reste = perimees(db);
+    console.log(`${avant} clé(s) à recalculer — ${faites} écrite(s)` +
+                (reste ? `, ${reste} encore en retard` : ", aucune en retard"));
+  }
   db.close();
 }

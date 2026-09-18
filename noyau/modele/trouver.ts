@@ -5,6 +5,7 @@
 
 import { ouvrir, migrer } from "./migrer.ts";
 import { retrouver } from "./saisie.ts";
+import { avertirIndex } from "./indexer.ts";
 
 const args = process.argv.slice(2);
 let base = "sitacion.db";
@@ -28,6 +29,11 @@ const db = ouvrir(base);
 // base vide puis rendait une erreur SQL brute — un message qui n'apprend rien à qui
 // vient d'ouvrir l'outil.
 migrer(db);
+
+// Avant tout résultat : une liste incomplète donnée pour entière est ce que
+// l'invariant 7 interdit.
+const alerte = avertirIndex(db);
+if (alerte) console.error(`${alerte}\n`);
 
 const total = db.prepare("SELECT count(*) AS n FROM text_version").get().n as number;
 const trouvees = retrouver(db, requete);

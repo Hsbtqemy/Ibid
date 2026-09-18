@@ -4,7 +4,7 @@ import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
-import { indexer, perimees, chercher } from "../../noyau/modele/indexer.ts";
+import { indexer, perimees, chercher, avertirIndex } from "../../noyau/modele/indexer.ts";
 import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
@@ -134,5 +134,35 @@ describe("ce que la relecture a fermé", () => {
     assert.ok(fait >= 7);
     assert.equal(perimees(db), 0);
     for (const id of attendus) assert.ok(chercher(db, "αληθεια").includes(id));
+  });
+});
+
+describe("une liste incomplète ne se donne jamais pour entière", () => {
+  test("une clé périmée fait avertir, et l'indexation fait taire l'avertissement", (ctx) => {
+    // L'invariant 7 est en jeu directement : une clé périmée est exclue des
+    // recherches — c'est voulu, une clé d'une règle ancienne ne doit pas répondre pour
+    // la nouvelle — mais alors la liste rendue est INCOMPLÈTE, et le taire la donnerait
+    // pour entière. Le cas arrive à chaque amélioration de la règle : la version 2 a
+    // périmé d'un coup toutes les clés de toutes les bases existantes.
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    const p = ulid(), v = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw,
+                  authority, origin, is_base)
+                VALUES (?,?,'original','fr','un texte','own','manual',1)`).run(v, p);
+
+    assert.match(avertirIndex(db)!, /clé périmée/);
+    assert.match(avertirIndex(db)!, /npm run indexer/);
+    // Le nombre est celui des citations concernées, pas un simple « oui ».
+    assert.match(avertirIndex(db)!, /^1 citation/);
+
+    indexer(db);
+    assert.equal(avertirIndex(db), null);
+
+    // Et une clé posée par une règle ancienne rouvre l'avertissement.
+    db.prepare("UPDATE text_version_fold SET rule_version = ?").run(REGLE_VERSION - 1);
+    assert.match(avertirIndex(db)!, /clé périmée/);
   });
 });

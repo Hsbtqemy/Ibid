@@ -26,7 +26,7 @@
 /** Numéro de la règle. Il est écrit à côté de chaque clé produite : c'est ce qui rend
  *  les lignes périmées repérables le jour où la règle s'améliore. Une modification de
  *  ce fichier qui change une clé DOIT l'incrémenter. */
-export const REGLE_VERSION = 1;
+export const REGLE_VERSION = 2;
 
 /** Ce que ni la normalisation ni la mise en minuscules ne font. */
 const REPLIS: ReadonlyArray<readonly [string, string]> = [
@@ -62,10 +62,38 @@ const REPLIS: ReadonlyArray<readonly [string, string]> = [
 const MARQUES = /\p{M}+/gu;
 const ESPACES = /\s+/gu;
 
+// ── La césure, arrivée en version 2 ──────────────────────────────────────────
+//
+// Un texte tiré d'un PDF porte les coupures de la mise en page : « quelque chose de
+// plus posi-\ntif ». Sans rien faire, la clé contient « posi- tif » et la citation est
+// INTROUVABLE par le mot « positif » — qu'elle contient pourtant. C'est le défaut que
+// ce chantier existe pour interdire, et il était là depuis le début.
+//
+// Deux traitements, et ils ne font pas la même chose.
+//
+// Le premier RECOLLE : un tiret suivi d'un saut de ligne, puis d'une lettre, est une
+// coupure de mise en page — le tiret et le blanc disparaissent tous les deux. C'est le
+// seul endroit où l'on peut l'affirmer sans dictionnaire, parce que le saut de ligne
+// est la preuve.
+//
+// Le second RETIRE les tirets restants. « porte-parole » et « porteparole » se
+// rejoignent alors, dans les deux sens — celui qui tape l'un trouve l'autre. C'est du
+// sur-rapprochement, donc le sens autorisé. Le prix : « porte parole », avec une
+// espace, ne rejoint plus rien ; entre les deux, c'est la forme avec tiret qu'on tape.
+//
+// Ce qu'on ne fait PAS : décider si « porte-\nparole » gardait son tiret. Ça demande un
+// dictionnaire, et le rendu — lui — devra poser la question plutôt que d'y répondre.
+// Ici la question ne se pose pas : les deux formes donnent la même clé.
+const CESURE = /(\p{L})[-\u00AD\u2010\u2011]\s*[\r\n]\s*(\p{L})/gu;
+const TIRETS = /[-\u00AD\u2010\u2011\u2012\u2013\u2014]/gu;
+
 /** La clé de rapprochement. À appliquer au texte enregistré comme à la requête : les
  *  deux côtés doivent passer par la même règle, sinon la comparaison est un hasard. */
 export function plier(texte: string): string {
   let s = texte
+    // Recoller AVANT toute normalisation : le saut de ligne est la preuve de la
+    // coupure, et l'écrasement des espaces le ferait disparaître.
+    .replace(CESURE, "$1$2")
     // Décompose ce qui est décomposable : le grec polytonique précomposé rejoint sa
     // forme combinante, les ligatures de présentation se défont.
     .normalize("NFKD")
@@ -75,13 +103,20 @@ export function plier(texte: string): string {
     .replace(MARQUES, "")
     .toLowerCase();
   for (const [de, vers] of REPLIS) s = s.replaceAll(de, vers);
-  return s.replace(ESPACES, " ").trim();
+  return s.replace(TIRETS, "").replace(ESPACES, " ").trim();
 }
 
 /** Vrai si les deux textes se rapprochent sous la règle courante. */
 export const seReplient = (a: string, b: string): boolean => plier(a) === plier(b);
 
-// Ce que la version 1 ne couvre pas, écrit ici plutôt que découvert :
+// Ce que la version 2 ne couvre pas, écrit ici plutôt que découvert :
+//
+//   · Un mot coupé sans tiret — certains PDF les perdent à l'extraction — ne se
+//     recolle pas. Il n'y a rien à quoi se raccrocher : « posi tif » est
+//     indiscernable de deux mots.
+//   · « porte parole » écrit avec une espace ne rejoint pas « porte-parole ». Le
+//     choix inverse aurait rapproché toutes les paires de mots voisins.
+//
 //
 //   · Le turc perd la distinction du i pointé. Assumé : du bruit, jamais du silence.
 //   · Les langues où le rond en chef ou le tréma est une lettre à part entière —

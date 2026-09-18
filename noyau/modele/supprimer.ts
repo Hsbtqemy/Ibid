@@ -147,6 +147,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else {
   let cible = version;
   if (!cible) {
+    // Une liste incomplète donnée pour entière est ce que l'invariant 7 interdit.
+    const alerte = (await import("./indexer.ts")).avertirIndex(db);
+    if (alerte) console.error(`${alerte}\n`);
     const candidates = retrouver(db, trouve!);
     if (candidates.length === 0) { console.error(`Rien pour « ${trouve} ».`); db.close(); process.exit(1); }
     if (candidates.length > 1) {
