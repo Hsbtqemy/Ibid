@@ -1,6 +1,10 @@
 # La première bibliothèque réelle
 
-*18 septembre 2026. Une bibliothèque Zotero, 5954 items, lue par l'API locale.*
+*18 septembre 2026. Une bibliothèque Zotero de 5954 items, lue par l'API locale.*
+
+**L'instrument, puisqu'une mesure sans lui n'en est qu'une moitié :** Zotero 10.0.3
+64 bits sous Windows, API locale sur `127.0.0.1:23119`, Node 24.13. La bibliothèque est
+celle du constructeur, synchronisée avec zotero.org, constituée sur plusieurs années.
 
 ## Ce qui a été mesuré
 
@@ -74,3 +78,16 @@ l'import qui compte — et ce n'est peut-être aucun de ceux qui sont cadrés.
 Et une chose qui n'a pas avancé malgré cette lecture : le mapping des champs d'annotation
 reste non confirmé. « De forme inattendue : 0 » est un zéro sur zéro. Il faudra annoter
 quelques passages à la main pour que ce chiffre veuille dire quelque chose.
+
+## Post-scriptum du même jour : six annotations, et un compteur qui recule
+
+Six annotations posées à la main dans quatre formes — deux surlignages, deux
+soulignements, une note, un texte — ont confirmé le mapping des champs et corrigé une case
+de ZOT-2 : quatre seulement portent un texte de la source, la note et le texte étant de la
+main du lecteur.
+
+Et la version de bibliothèque est passée de 8030 à 24 entre les deux lectures, la mise à
+jour de Zotero 8 vers 10.0.3 ayant migré la base locale et redémarré son compteur. Le fait
+a d'abord été traité comme une anomalie, puis comme ce qu'il est — un événement de la vie
+de tout utilisateur — une fois la cause connue. Le symptôme seul menait à la mauvaise
+réponse.

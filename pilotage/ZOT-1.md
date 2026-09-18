@@ -139,7 +139,11 @@ cadreraient dans le vide.
 ## Éprouvé sur le terrain, le 18 septembre 2026
 
 Une bibliothèque réelle de 5961 items, lue par l'API locale, six annotations posées à la
-main dans quatre formes différentes. Ce qui en sort :
+main dans quatre formes différentes.
+
+Contre **Zotero 10.0.3 64 bits sous Windows**, Node 24.13 — ce que cette fiche supposait
+sur l'API locale et sur l'indépendance des compteurs depuis Zotero 10 est donc vérifié, et
+non plus repris de confiance. Ce qui en sort :
 
 **Les noms de champs sont ceux que le cadrage supposait.** `annotationType`,
 `annotationText`, `annotationComment`, `annotationColor`, `annotationPageLabel`,
