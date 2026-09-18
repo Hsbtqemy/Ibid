@@ -241,6 +241,22 @@ export class ClientZotero {
     }
   }
 
+  /** Un item précis, par sa clé. */
+  async item(cle: string): Promise<unknown> {
+    const source = await this.source();
+    const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
+    const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
+    if (source === "web") {
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
+      entetes["Zotero-API-Key"] = this.#cfg.cle;
+    }
+    const url = `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items/${encodeURIComponent(cle)}`;
+    const r = await this.#requete(url, entetes);
+    if (r.status === 404) throw new Error(`aucun item ${cle} dans cette bibliothèque`);
+    if (!r.ok) throw new Error(`Zotero ${r.status} sur ${url}`);
+    return r.json();
+  }
+
   /** Le nombre d'items que l'API DÉCLARE, pour un filtre donné.
    *
    *  Une réponse de l'API vaut mieux qu'une déduction de notre parcours : elle

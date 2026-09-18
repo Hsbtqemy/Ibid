@@ -1,0 +1,186 @@
+// MOD-1 — la saisie d'une citation.
+//
+// Le chemin d'écriture manquait : le schéma existait, la lecture existait, mais rien
+// n'entrait jamais dans la base hors du jeu d'essai. C'est pourtant le geste que la
+// première bibliothèque réelle a désigné — les citations n'arrivent pas par import,
+// elles se saisissent.
+//
+// Un passage, sa version, son adresse s'il y en a une, et la clé de rapprochement
+// calculée dans la foulée pour que la citation soit retrouvable immédiatement.
+
+import type { DatabaseSync } from "node:sqlite";
+import { ulid } from "./id.ts";
+import { encoderIntervalle, type Composante } from "./locus.ts";
+import { plier, REGLE_VERSION } from "../typo/regles.ts";
+
+export type Adresse = {
+  systeme: string;
+  libelle: string;
+  debut: Composante[];
+  fin?: Composante[];
+};
+
+export type Citation = {
+  /** L'édition d'où vient le texte, rapatriée de Zotero — ou rien. */
+  edition?: string;
+  /** L'œuvre, quand elle est connue sans édition. */
+  oeuvre?: string;
+  texte: string;
+  langue: string;
+  role?: "original" | "translation" | "transliteration" | "modernized";
+  autorite?: "published" | "own" | "unpublished_other";
+  /** La page, la position EPUB — elle appartient à la version, jamais au passage. */
+  locator?: string;
+  typeLocator?: "page" | "epub_cfi" | "kindle_location" | "other";
+  adresse?: Adresse;
+};
+
+export type Saisie = { passage: string; version: string; locus: string | null };
+
+export function saisir(db: DatabaseSync, c: Citation): Saisie {
+  if (!c.texte.trim()) throw new Error("une citation sans texte n'est pas une citation");
+  if (c.locator && !c.typeLocator) throw new Error("un locator sans son type n'est pas lisible");
+
+  const oeuvre = c.oeuvre ?? (c.edition
+    ? (db.prepare("SELECT work_id FROM edition WHERE id = ?").get(c.edition) as { work_id?: string })?.work_id
+    : undefined);
+
+  const passage = ulid(), version = ulid();
+  let locus: string | null = null;
+
+  db.exec("BEGIN");
+  try {
+    db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(passage, oeuvre ?? null);
+
+    if (c.adresse) {
+      const forme = db.prepare("SELECT form FROM locus_system WHERE id = ?").get(c.adresse.systeme) as
+        { form?: string } | undefined;
+      if (!forme?.form) throw new Error(`système de référence inconnu : ${c.adresse.systeme}`);
+      const bornes = encoderIntervalle(c.adresse.debut, c.adresse.fin ?? c.adresse.debut);
+      locus = ulid();
+      db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred)
+                  VALUES (?,?,?,?,?,?,?,1)`)
+        .run(locus, passage, c.adresse.systeme, forme.form, c.adresse.libelle,
+             bornes.sort_start, bornes.sort_end);
+    }
+
+    db.prepare(`INSERT INTO text_version
+                (id, passage_id, role, language, text_raw, authority, origin,
+                 edition_id, locator, locator_kind, is_base)
+                VALUES (?,?,?,?,?,?,'manual',?,?,?,1)`)
+      .run(version, passage, c.role ?? "original", c.langue, c.texte,
+           c.autorite ?? (c.edition ? "published" : "unpublished_other"),
+           c.edition ?? null, c.locator ?? null, c.typeLocator ?? null);
+
+    // La clé se calcule ici plutôt qu'à un passage d'indexeur plus tard : une citation
+    // qu'on vient de saisir et qu'on ne retrouve pas donne l'impression que rien n'a
+    // été enregistré.
+    db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
+      .run(version, plier(c.texte), REGLE_VERSION);
+
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return { passage, version, locus };
+}
+
+export type Trouvee = {
+  version: string;
+  texte: string;
+  langue: string;
+  locator: string | null;
+  adresse: string | null;
+  source: string | null;
+};
+
+/** Retrouver ce qu'on a saisi, avec de quoi le citer. */
+export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
+  const cle = plier(requete);
+  if (!cle) return [];
+  return db.prepare(`
+    SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
+           (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
+             ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
+           e.label AS source
+      FROM text_version_fold f
+      JOIN text_version v ON v.id = f.version_id
+ LEFT JOIN edition e ON e.id = v.edition_id
+     WHERE f.rule_version = ? AND f.fold_key LIKE '%' || ? || '%' ESCAPE '\\'
+  ORDER BY v.created_at`)
+    .all(REGLE_VERSION, cle.replace(/[\\%_]/g, "\\$&"))
+    .map((l) => ({
+      version: String(l.version), texte: String(l.texte), langue: String(l.langue),
+      locator: l.locator as string | null, adresse: l.adresse as string | null,
+      source: l.source as string | null,
+    }));
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+// Provisoire et assumée comme telle : c'est une béquille jusqu'à ce qu'il y ait une
+// coque. Elle existe pour qu'une citation réelle puisse entrer dès ce soir, parce
+// qu'aucune n'est jamais entrée.
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { readFileSync } = await import("node:fs");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const lireEntree = (): string => {
+    const t = arg("texte");
+    if (t) return t;
+    const f = arg("fichier");
+    if (f) return readFileSync(f, "utf8");
+    try { return readFileSync(0, "utf8"); } catch { return ""; }
+  };
+
+  const base = arg("base") ?? "sitacion.db";
+  const bibliotheque = arg("bibliotheque");
+  const cleItem = arg("source");
+  const texte = lireEntree().trim();
+
+  if (!texte || (!cleItem && !arg("sans-source"))) {
+    console.error(
+      "usage : citer --bibliotheque <id> --source <clé de l'item Zotero> [options]\n" +
+      "        citer --sans-source [options]\n\n" +
+      "  Le texte vient de --texte, de --fichier <chemin>, ou de l'entrée standard.\n\n" +
+      "  --langue <étiquette>     grc, fr, hbo, la…  (défaut : fr)\n" +
+      "  --page <libellé>         « 273 » — appartient à la version, jamais au passage\n" +
+      "  --systeme <id>           stephanus, book-line, diels-kranz, masoretic…\n" +
+      "  --composantes \"514 a\"    les rangs de l'adresse, dans l'ordre\n" +
+      "  --libelle \"Rép. 514a\"    comment elle s'écrit\n" +
+      "  --base <fichier>         défaut : sitacion.db\n\n" +
+      "  La clé d'un item se lit dans Zotero : clic droit → Exporter, ou l'URL de l'API.");
+    process.exit(2);
+  }
+
+  const db = ouvrir(base);
+  migrer(db);
+
+  let edition: string | undefined;
+  if (cleItem) {
+    if (!bibliotheque) { console.error("--source demande --bibliotheque"); process.exit(2); }
+    const { ClientZotero } = await import("../zotero/client.ts");
+    const { rapatrierParCle } = await import("../zotero/cache.ts");
+    const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
+    const source = await rapatrierParCle(db, client, bibliotheque, cleItem);
+    edition = source.edition;
+    console.log(`source  ${source.label}`);
+  }
+
+  const composantes = (arg("composantes") ?? "").split(/[\s,]+/).filter(Boolean)
+    .map((c) => (/^\d+$/.test(c) ? Number(c) : c));
+  const systeme = arg("systeme");
+
+  const { passage, version } = saisir(db, {
+    edition, texte, langue: arg("langue") ?? "fr",
+    locator: arg("page"), typeLocator: arg("page") ? "page" : undefined,
+    adresse: systeme && composantes.length
+      ? { systeme, libelle: arg("libelle") ?? composantes.join(" "), debut: composantes }
+      : undefined,
+  });
+
+  console.log(`passage ${passage}\nversion ${version}\n\nRetrouvable par : ${plier(texte).slice(0, 60)}…`);
+  db.close();
+}
