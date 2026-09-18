@@ -1,0 +1,64 @@
+// REN-1 — les règles typographiques, appliquées au RENDU et jamais à l'entrée.
+//
+// C'est l'invariant 1 qui décide de leur place : `text_raw` est fidèle à la source et ne
+// bouge pas. Une citation mal espacée dans le PDF d'origine le reste en base, et sort
+// bien espacée — de sorte qu'on peut changer d'avis, changer de profil, ou n'en mettre
+// aucun, sans avoir rien perdu.
+
+import type { Profil } from "./profils.ts";
+
+/** L'espace fine insécable de l'Imprimerie nationale, et l'insécable ordinaire. */
+const FINE = "\u202F";
+const INSECABLE = "\u00A0";
+
+// Ce qui compte n'est pas la liste des signes, c'est la garde : on ne pose une espace
+// que si le signe est SUIVI d'un blanc, d'une fermeture ou de la fin.
+//
+// Sans elle, « http://exemple.org » devenait « http :// », « 14:30 » devenait
+// « 14 :30 », et toute adresse citée était abîmée par la règle censée l'embellir. Le
+// deux-points d'une URL est suivi d'une barre, celui d'une heure d'un chiffre : la
+// distinction est là, et elle ne demande aucun dictionnaire.
+const DOUBLES = /([\p{L}\p{N}»"')\]])([ \u00A0\u202F\t]*)([;!?:])(?=[\s»"')\]]|$)/gu;
+
+/** Le texte, espacé selon le profil. Rien d'autre n'est touché. */
+export function espacer(texte: string, profil: Profil): string {
+  if (profil.espaces === "aucune") return texte;
+  // Le deux-points prend l'insécable ORDINAIRE dans les deux réglages : c'est ce que
+  // prescrit l'Imprimerie nationale, et c'est donc le seul signe sur lequel ses
+  // partisans et ceux du tout-insécable sont d'accord. Les trois options ne se
+  // distinguent que sur `; ! ?`.
+  const avantLesAutres = profil.espaces === "insecable" ? INSECABLE : FINE;
+  return texte.replace(DOUBLES, (_, avant: string, __: string, signe: string) =>
+    avant + (signe === ":" ? INSECABLE : avantLesAutres) + signe);
+}
+
+// Les écritures droite-à-gauche que le domaine rencontre vraiment : hébreu, araméen,
+// arabe, persan, syriaque, yiddish, judéo-espagnol. Par étiquette de langue et non par
+// détection de caractères — une citation hébraïque peut commencer par un chiffre.
+const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
+
+export const estDroiteAGauche = (langue: string): boolean =>
+  DROITE_A_GAUCHE.has(langue.toLowerCase().split("-")[0] ?? "");
+
+/** Encadre une version droite-à-gauche par des isolants directionnels.
+ *
+ *  Trois caractères invisibles qui règlent un défaut rageant : collée dans un paragraphe
+ *  français, une citation hébraïque voit sa ponctuation finale sauter de l'autre côté —
+ *  le point d'une phrase hébraïque atterrit à gauche, où il ne veut rien dire. C'est
+ *  l'algorithme bidirectionnel d'Unicode qui le fait, correctement, faute de savoir où
+ *  s'arrête la citation. L'isolat le lui dit.
+ *
+ *  `FSI`/`PDI` plutôt que `RLE`/`PDF` : l'isolat coupe l'influence dans les DEUX sens,
+ *  l'incorporation ne coupe que l'une d'elles. */
+export function isoler(texte: string, langue: string, profil: Profil): string {
+  if (!profil.isolantsBidi || !estDroiteAGauche(langue)) return texte;
+  return `\u2068${texte}\u2069`;
+}
+
+/** Vrai si la citation se rend en bloc plutôt qu'entre guillemets.
+ *
+ *  En bloc, les guillemets DISPARAISSENT — c'est la règle de l'usage français, pas une
+ *  variante décorative — et la référence se détache. Ce n'est donc pas le même rendu
+ *  avec une marge, c'est un autre rendu. */
+export const enBloc = (texte: string, profil: Profil): boolean =>
+  profil.seuilBloc > 0 && texte.length > profil.seuilBloc;

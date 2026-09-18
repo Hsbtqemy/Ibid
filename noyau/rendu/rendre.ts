@@ -64,6 +64,21 @@ export function enHtml(t: Trouvee, ref = reference(t), refEstDuHtml = false): st
          "</p>";
 }
 
+/** La citation en BLOC : au-delà du seuil du profil, l'usage français retire les
+ *  guillemets et détache le passage. Ce n'est pas le même rendu avec une marge — les
+ *  guillemets disparaissent, et c'est la règle, pas une variante décorative.
+ *
+ *  La référence suit, quelle que soit sa forme : une note d'un style CSL, ou la forme
+ *  minimale. Le bloc ne décide pas de la référence, il décide de la citation. */
+export function enBlocTexte(texte: string, ref: string): string {
+  return ref ? `${texte}\n\n${ref}` : texte;
+}
+
+export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuHtml = false): string {
+  return `<blockquote lang="${echapper(langue)}"><p>${echapper(texte)}</p></blockquote>` +
+         (ref ? `\n<p class="reference">${refEstDuHtml ? ref : echapper(ref)}</p>` : "");
+}
+
 /** La même chose pour un style à notes : la référence descend dans son propre bloc.
  *
  *  Le HTML de `citeproc` traverse tel quel — il porte les italiques des titres, qui
@@ -82,11 +97,17 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Le dossier de données de Zotero se déplace dans ses préférences : `styles` le
   // prévoit déjà, et l'oublier ici obligerait à choisir entre les deux commandes.
   let dossierZotero: string | null = null;
+  // Le défaut est le français, et il s'assume : le style de citation de la première
+  // installation réelle se déclare `fr-FR`, et un outil pour les humanités françaises
+  // qui sortirait « il dit: » par défaut demanderait un réglage pour être correct.
+  // `--profil aucun` rend le comportement d'avant, et l'aide le dit.
+  let nomProfil = "francais";
   const mots: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") { base = args[++i] ?? base; continue; }
     if (args[i] === "--style") { nomStyle = args[++i] ?? null; continue; }
     if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
+    if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
     if (args[i].startsWith("--")) continue;
     mots.push(args[i]);
   }
@@ -104,7 +125,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
       "  --html          la forme que Word et LibreOffice consomment en gardant la\n" +
       "                  mise en forme\n" +
-      "  --brut          le texte seul, sans guillemets ni référence\n\n" +
+      "  --brut          le texte seul, sans guillemets ni référence, et sans profil\n" +
+      "  --profil NOM    règles typographiques appliquées au RENDU : espaces avant les\n" +
+      "                  signes doubles, seuil de bloc, isolants bidi. Défaut :\n" +
+      "                  « francais ». « aucun » ne touche à rien. Un profil reçu\n" +
+      "                  d'ailleurs se désigne par le chemin de son fichier.\n\n" +
       "  Aucune règle typographique n'est appliquée au TEXTE : le profil est un\n" +
       "  arbitrage ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
       `  ${ATTRIBUTION}`);
@@ -124,6 +149,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
   const enBrut = args.includes("--brut");
   const enXml = args.includes("--html");
+
+  const { profil, ProfilIllisible } = await import("./profils.ts");
+  const { espacer, isoler, enBloc } = await import("./typographie.ts");
+  let regles;
+  try {
+    regles = profil(nomProfil);
+  } catch (e) {
+    if (!(e instanceof ProfilIllisible)) throw e;
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
+  }
 
   // Le style ne se charge qu'une fois, et seulement s'il est demandé : sans lui, rien
   // de tout l'étage CSL n'est touché — ni le moteur, ni les localisations.
@@ -187,10 +224,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const dehors = ref && t.locator && t.typeLocator !== "page"
       ? ` (${annoncerLocator(t.locator, t.typeLocator)})` : "";
 
+    // Le seuil se mesure sur le texte SOURCE : une règle d'espacement ne doit pas
+    // pouvoir faire basculer une citation en bloc en ajoutant trois caractères
+    // invisibles.
+    const bloc = enBloc(t.texte, regles);
+    const texte = isoler(espacer(t.texte, regles), t.langue, regles);
+    const vu = { ...t, texte };
+
+    if (bloc) {
+      const r = ref ? (enXml ? ref.noteHtml : ref.note) + dehors
+                    : (enXml ? "" : reference(t));
+      sorties.push(enXml ? enBlocHtml(texte, t.langue, r, Boolean(ref))
+                         : enBlocTexte(texte, r));
+      continue;
+    }
     sorties.push(
       ref
-        ? (enXml ? enNoteHtml(t, ref.noteHtml + dehors) : enNote(t, ref.note + dehors))
-        : (enXml ? enHtml(t) : enTexte(t)));
+        ? (enXml ? enNoteHtml(vu, ref.noteHtml + dehors) : enNote(vu, ref.note + dehors))
+        : (enXml ? enHtml(vu) : enTexte(vu)));
   }
   console.log(sorties.join("\n\n"));
   db.close();

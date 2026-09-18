@@ -1,0 +1,108 @@
+// REN-1 — les profils de rendu.
+//
+// Des FICHIERS, et non des enregistrements en base. Un profil est de la configuration :
+// il dépend de la machine et de la destination — ce qu'on écrit, pour quelle revue, avec
+// quelle police — et non du corpus. Le mettre en base le ferait voyager avec les
+// citations, alors qu'il ne les concerne pas.
+//
+// Et il se partage : un laboratoire, un directeur de thèse, une revue peuvent en faire
+// circuler un. C'est précisément pour ça qu'il est en JSON et non en module : un profil
+// venu d'ailleurs ne doit pas s'exécuter. Le prix est qu'on perd les commentaires — d'où
+// le champ `note`, qui existe pour dire POURQUOI un profil est réglé ainsi.
+//
+// Ce qu'un profil ne fait jamais : toucher `text_raw`. Invariant 1. Tout ce qui est ici
+// s'applique au moment de sortir, et la base ne s'en aperçoit pas.
+
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "profils");
+
+/** Ce que l'espace avant les signes doubles vaut.
+ *
+ *  Trois options et non une règle en dur, parce que les trois ont des partisans réels :
+ *  la règle de l'Imprimerie nationale distingue la fine insécable U+202F devant
+ *  `; ! ?` et l'insécable U+00A0 devant `:` ; des éditeurs imposent U+00A0 partout ; et
+ *  certaines polices n'ont pas de glyphe pour U+202F, où la fine sort en carré blanc. */
+export type Espaces = "imprimerie-nationale" | "insecable" | "aucune";
+
+export type Profil = {
+  nom: string;
+  note?: string;
+  espaces: Espaces;
+  /** Au-delà de ce nombre de caractères, la citation se rend en bloc — sans guillemets,
+   *  la référence détachée. Zéro désactive le bloc.
+   *
+   *  En caractères et non en lignes : « lignes » dépend de la largeur de la page, qui
+   *  n'existe pas ici. 320 font environ quatre lignes d'une page ordinaire, ce qui est
+   *  le seuil usuel de l'usage français. */
+  seuilBloc: number;
+  /** Encadrer une version en écriture droite-à-gauche par des isolants directionnels. */
+  isolantsBidi: boolean;
+};
+
+export class ProfilIllisible extends Error {}
+
+const ESPACES_CONNUES: readonly Espaces[] = ["imprimerie-nationale", "insecable", "aucune"];
+
+/** Vérifie et complète. Un profil venu d'ailleurs est une entrée, pas du code : ce qu'il
+ *  déclare de faux doit se dire, et non produire un rendu silencieusement différent de
+ *  ce qu'il annonce. */
+export function valider(brut: unknown, provenance: string): Profil {
+  if (!brut || typeof brut !== "object")
+    throw new ProfilIllisible(`${provenance} : ce n'est pas un objet JSON`);
+  const o = brut as Record<string, unknown>;
+
+  const espaces = o.espaces ?? "aucune";
+  if (!ESPACES_CONNUES.includes(espaces as Espaces))
+    throw new ProfilIllisible(
+      `${provenance} : « espaces » vaut « ${String(espaces)} », attendu ` +
+      ESPACES_CONNUES.join(", "));
+
+  const seuil = o.seuilBloc ?? 0;
+  if (typeof seuil !== "number" || !Number.isInteger(seuil) || seuil < 0)
+    throw new ProfilIllisible(`${provenance} : « seuilBloc » doit être un entier positif ou nul`);
+
+  return {
+    nom: typeof o.nom === "string" && o.nom ? o.nom : provenance,
+    note: typeof o.note === "string" ? o.note : undefined,
+    espaces: espaces as Espaces,
+    seuilBloc: seuil,
+    isolantsBidi: o.isolantsBidi === true,
+  };
+}
+
+/** Les profils livrés avec l'outil. */
+export function livres(dossier = DOSSIER): string[] {
+  return readdirSync(dossier)
+    .map((f) => /^(.+)\.json$/.exec(f)?.[1])
+    .filter((x): x is string => Boolean(x))
+    .sort();
+}
+
+/** Un profil par son nom — parmi ceux livrés — ou par le chemin d'un fichier.
+ *
+ *  Les deux, et sans dossier de configuration inventé : un profil qu'on vous envoie
+ *  arrive comme un fichier, et se désigne par son chemin. Un jour où plusieurs
+ *  s'accumuleront, un dossier aura un sens ; aujourd'hui il n'en aurait pas. */
+export function profil(designation: string, dossier = DOSSIER): Profil {
+  const nom = designation.replace(/\.json$/, "");
+  const chemin = livres(dossier).includes(nom)
+    ? join(dossier, `${nom}.json`)
+    : designation;
+  let texte: string;
+  try {
+    texte = readFileSync(chemin, "utf8");
+  } catch {
+    throw new ProfilIllisible(
+      `profil introuvable : « ${designation} ». Livrés : ${livres(dossier).join(", ")}.\n` +
+      "Un profil reçu d'ailleurs se désigne par le chemin de son fichier.");
+  }
+  try {
+    return valider(JSON.parse(texte), chemin);
+  } catch (e) {
+    if (e instanceof ProfilIllisible) throw e;
+    throw new ProfilIllisible(`${chemin} : JSON illisible — ${(e as Error).message}`);
+  }
+}

@@ -14,7 +14,7 @@ et les sorties de fichier, docx et LaTeX.
 
 ### Arbitrages
 - [x] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
-- [ ] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
+- [x] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
 - [x] Trancher le point d'entrée CSL
 - [x] Trancher si la licence de `citeproc-js` est acceptable pour un noyau destiné à être publié
 
@@ -26,10 +26,10 @@ et les sorties de fichier, docx et LaTeX.
 
 ### Rendu
 - [x] Un locator s'annonce pour ce qu'il est — page, emplacement, CFI — ou ne s'annonce pas
-- [ ] Un profil français produit les insécables aux emplacements attendus selon l'option retenue
-- [ ] Une version en hébreu est encadrée par des isolants directionnels
+- [x] Un profil français produit les insécables aux emplacements attendus selon l'option retenue
+- [x] Une version en hébreu est encadrée par des isolants directionnels
 - [ ] Une citation hébraïque collée dans Word conserve sa ponctuation du bon côté
-- [ ] Le seuil de bloc bascule la citation en retrait au-delà du nombre de lignes configuré
+- [x] Le seuil de bloc bascule la citation en retrait au-delà du seuil configuré, et les guillemets disparaissent
 - [ ] Une version dont la typographie est déclarée figée traverse le rendu sans modification
 - [x] `text_raw` est inchangé après un rendu
 
@@ -111,6 +111,36 @@ les empaquette. Ils seront donc versés au dépôt, `locales-fr-FR.xml` et
 `locales-en-US.xml`, que `citeproc` exige comme repli. Deux fichiers publics qui changent
 une fois tous les cinq ans, contre un chemin d'installation qui change à chaque version
 de Zotero.
+
+**Les profils sont des FICHIERS JSON, tranché le 18 septembre 2026.** Un profil est de
+la configuration : il dépend de la machine et de la destination — ce qu'on écrit, pour
+quelle revue, avec quelle police — et non du corpus. Le mettre en base le ferait voyager
+avec les citations, qu'il ne concerne pas.
+
+Et il se partage : un laboratoire, un directeur de thèse, une revue peuvent en faire
+circuler un. C'est pour ça qu'il est en JSON et non en module exécutable — un profil venu
+d'ailleurs ne doit pas s'exécuter. Le prix est la perte des commentaires, d'où un champ
+`note` qui dit pourquoi un profil est réglé ainsi.
+
+Ce qui a été écarté : la base. L'argument pour elle était réel — une base copiée sur une
+autre machine rendrait exactement pareil — mais il vaut pour un corpus qu'on déplace, pas
+pour un réglage qui dépend de la police installée et de la revue visée.
+
+**Trois profils sont livrés, et le défaut est `francais`.** La règle de l'Imprimerie
+nationale : fine insécable devant `; ! ?`, insécable ordinaire devant `:`.
+`francais-insecables` met l'insécable partout, pour les chaînes de publication qui
+l'imposent et pour les polices sans glyphe pour U+202F — où la fine sort en carré blanc.
+`aucun` ne touche à rien, ce qui sert à vérifier qu'une règle est bien la cause de ce
+qu'on voit.
+
+Le défaut s'assume : un outil pour les humanités françaises qui sortirait « il dit: » par
+défaut demanderait un réglage pour être correct.
+
+**La garde est plus importante que la règle.** On ne pose une espace que si le signe est
+suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
+« http :// » et « 14:30 » devenait « 14 :30 » : la règle censée embellir abîmait toute
+adresse citée. Le deux-points d'une URL est suivi d'une barre, celui d'une heure d'un
+chiffre — la distinction ne demande aucun dictionnaire.
 
 **Les mesures docx de cette fiche sont périmées.** Elles portaient sur des bibliothèques
 d'un autre runtime. Le chiffre qui survit est celui de l'OOXML assemblé à la main — 1,6 ms

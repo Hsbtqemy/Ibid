@@ -1,0 +1,7 @@
+{
+  "nom": "francais",
+  "note": "Usage français courant, règle de l'Imprimerie nationale. Le défaut, parce que le style de citation de la première installation réelle se déclare fr-FR.",
+  "espaces": "imprimerie-nationale",
+  "seuilBloc": 320,
+  "isolantsBidi": true
+}

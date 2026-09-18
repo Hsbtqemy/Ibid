@@ -1,0 +1,7 @@
+{
+  "nom": "francais-insecables",
+  "note": "Comme `francais`, mais l'insécable ordinaire partout au lieu de la fine. Pour les chaînes de publication qui l'imposent, et pour les polices sans glyphe pour U+202F — où la fine sort en carré blanc.",
+  "espaces": "insecable",
+  "seuilBloc": 320,
+  "isolantsBidi": true
+}
