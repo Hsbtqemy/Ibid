@@ -43,3 +43,30 @@ dire — décision prise ailleurs, voir `docs/2026-09-16-noyau-portable.md`.
 
 **Ce qui renverserait la décision.** Un moteur CSL sous licence permissive qui passe la
 suite de tests du projet CSL. Il n'en existe pas au 18 septembre 2026.
+
+---
+
+## Les localisations CSL
+
+**Fichiers** `noyau/rendu/locales/locales-fr-FR.xml`, `locales-en-US.xml` ·
+**Licence** CC-BY-SA 3.0 · **Origine** `citation-style-language/locales` ·
+**Traduction française** Grégoire Colly
+
+Un style CSL ne porte pas ses mots. Il dit « mettre ici le terme *editor* », et c'est une
+localisation qui décide si ça s'écrit « éd. », « ed. » ou « Hrsg. ». Sans elle, une
+référence française sort en anglais — « in » pour « dans », « trans. by » pour
+« trad. par » — ce qui est pire qu'une référence absente : elle a l'air juste.
+
+**Pourquoi versées ici plutôt que lues chez Zotero.** Mesuré sur une installation réelle
+le 18 septembre 2026 : le dossier de données n'en contient aucune, et rien ne répond dans
+le dossier d'installation — Zotero les empaquette dans une archive interne. Un chemin
+deviné changerait à la prochaine version de Zotero ; ces fichiers changent une fois tous
+les cinq ans.
+
+**Ce que ça nous impose.** Attribution — elle est ci-dessus et dans chaque fichier, qui
+porte son propre `<rights>`. Partage à l'identique : une localisation que nous
+modifierions resterait sous CC-BY-SA. Nous ne les modifions pas ; elles sont prises
+telles quelles.
+
+**`en-US` est là bien que personne ne la demande** : `citeproc` s'en sert de repli et
+s'arrête sans elle.

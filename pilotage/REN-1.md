@@ -20,7 +20,7 @@ coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
 - [x] Les styles installés dans Zotero sont recensés, avec leur format de citation
 - [x] Une notice est rapatriée dans la forme que le moteur CSL sait lire
 - [ ] Une citation sort avec sa référence dans le style choisi par l'utilisateur
-- [ ] Les localisations nécessaires sont dans le dépôt, avec leur licence
+- [x] Les localisations nécessaires sont dans le dépôt, avec leur licence
 
 ### Rendu
 - [x] Un locator s'annonce pour ce qu'il est — page, emplacement, CFI — ou ne s'annonce pas
