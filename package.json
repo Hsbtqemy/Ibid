@@ -25,5 +25,8 @@
   },
   "devDependencies": {
     "pilote": "git+https://github.com/Hsbtqemy/pilote.git"
+  },
+  "dependencies": {
+    "citeproc": "^2.4.63"
   }
 }

@@ -12,6 +12,8 @@
 
 import { ouvrir, migrer } from "../modele/migrer.ts";
 import { retrouver, type Trouvee } from "../modele/saisie.ts";
+// Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
+import { ATTRIBUTION } from "./moteur.ts";
 
 /** Comment s'annonce un locator, selon ce qu'il EST.
  *
@@ -74,7 +76,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --html   la forme que Word et LibreOffice consomment en gardant la mise en forme\n" +
       "  --brut   le texte seul, sans guillemets ni référence\n\n" +
       "  Aucune règle typographique n'est appliquée : le profil est un arbitrage\n" +
-      "  ouvert de REN-1, et le texte source ne se modifie jamais.");
+      "  ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
+      `  ${ATTRIBUTION}`);
     process.exit(2);
   }
 
