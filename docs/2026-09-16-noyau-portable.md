@@ -82,6 +82,13 @@ est dans l'écosystème, pas dans le langage — rester au style de `pilote`, No
 dépendances, réduit l'inconnu au système de types ; et l'ordre des chantiers aide, MOD-1
 étant surtout du SQL nu et TYP-1 étant petit, pur et massivement testable.
 
+**Le retrait de types de Node n'accepte pas tout TypeScript.** Il enlève les
+annotations sans jamais compiler, ce qui interdit ce qui produirait du code — `enum`,
+espaces de noms, propriétés déclarées dans les paramètres du constructeur — et, mesuré
+sur ce dépôt, une requête de type sur un champ privé (`typeof this.#cfg`). La parade est
+toujours la même : nommer le type au lieu de le dériver. C'est le prix de l'absence de
+chaîne d'outillage, et il se paie à l'écriture plutôt qu'au démarrage.
+
 **Le pliage ne s'hérite plus du langage.** JavaScript n'a pas d'équivalent de
 `str.casefold()` : `"ς".toLowerCase()` reste `"ς"`. La règle doit s'écrire. C'est en
 réalité la confirmation qu'elle ne devait être déléguée à la bibliothèque standard
