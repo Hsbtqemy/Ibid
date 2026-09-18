@@ -5,8 +5,9 @@ statut: interrompu
 
 # TYP-1 — normalisation à l'entrée
 
-**Arrêté sur** — règle de pliage, collation et calcul des clés posés et testés, commit
-`47d84fb`. Reste la césure, et l'arbitrage sur le repli optionnel des accents grecs.
+**Arrêté sur** — règle de pliage, collation, calcul des clés, et une relecture qui a fermé
+trois sous-correspondances silencieuses, commit `4f9ec20`. Reste la césure, et l'arbitrage sur
+le repli optionnel des accents grecs.
 
 ## Reste
 
@@ -150,3 +151,26 @@ version, chaque recalcul aurait touché `updated_at`, et une simple amélioratio
 aurait marqué toute la base comme modifiée, forçant la resynchronisation de textes qui
 n'ont pas bougé d'un octet. Une donnée dérivée se recalcule, ne se synchronise pas, et sa
 perte ne perd rien.
+
+## Relecture du 18 septembre 2026
+
+Trois façons de rendre moins que ce qui existe sans le dire — dans le chantier dont c'est
+précisément la raison d'être. Aucune ne levait d'erreur.
+
+**Corriger un texte laissait sa clé sur l'ancienne version.** Le compte des périmées
+restait à zéro, et le mot nouveau devenait introuvable. C'était le pire des trois, parce
+qu'il se déclenche sur le geste le plus banal qui soit : rectifier une coquille dans une
+citation qu'on vient de coller. Un déclencheur efface la clé dès que le texte change.
+
+**Les jokers de LIKE vivaient dans la requête.** « % » rendait la base entière, « a_b »
+attrapait « axb ». Échappés — et une requête vide rend maintenant le vide, puisqu'elle ne
+veut rien dire plutôt que de vouloir dire « tout ».
+
+**Chercher contre un index en retard servait un résultat partiel.** C'est refusé, avec le
+remède nommé dans le message d'erreur.
+
+Une leçon d'outillage, payée sur une sonde mal appelée : une migration déjà jouée n'est pas
+rejouée, donc retoucher son fichier ne change rien à une base existante. C'est sans
+conséquence tant qu'aucune base n'existe — ce qui justifie les retouches à `001` pendant le
+cadrage — et ça cesse de l'être au premier utilisateur. Noté dans l'applicateur, où on le
+lira.
