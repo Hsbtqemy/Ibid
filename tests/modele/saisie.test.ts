@@ -44,6 +44,17 @@ describe("rapatrier une source", () => {
   test("un item sans titre reste affichable", () => {
     assert.equal(libelle({}), "(sans titre)");
     assert.equal(libelle({ title: "Fragments" }), "Fragments");
+    // Une référence porte une année, jamais un jour : « (2021-11-22) » sous un titre
+    // d'article se lit comme une coquille, et c'est ce qu'affichait la première
+    // citation importée d'une bibliothèque réelle.
+    assert.equal(libelle({ title: "Héroïsme contrarié", date: "2021-11-22" }),
+                 "Héroïsme contrarié (2021)");
+    assert.equal(libelle({ title: "La République", publisher: "Les Belles Lettres", date: "1932" }),
+                 "La République (Les Belles Lettres, 1932)");
+    // Ce que Zotero laisse saisir n'est pas toujours une date : raboter à quatre
+    // chiffres perdrait ce que l'auteur de la notice a voulu dire.
+    for (const brute of ["vers 1932", "s.d.", "1932-1935", "IIe siècle"])
+      assert.equal(libelle({ title: "T", date: brute }), `T (${brute})`);
   });
 });
 

@@ -14,10 +14,27 @@ import type { ClientZotero } from "./client.ts";
 
 export type Source = { edition: string; work: string; label: string };
 
-/** Le libellé qu'on affiche quand Zotero ne répond pas et que rien d'autre n'est là. */
+/** L'année d'une date de notice, quand la date en est une.
+ *
+ *  Une référence porte une année, jamais un jour : « (2021-11-22) » sous un titre
+ *  d'article se lit comme une coquille. Mais Zotero laisse saisir ce qu'on veut dans
+ *  ce champ — « vers 1932 », « s.d. », « 1932-1935 » —, et raboter tout ça à quatre
+ *  chiffres perdrait ce que l'auteur de la notice a voulu dire. On ne normalise donc
+ *  que ce qui est sans ambiguïté une date de machine. */
+export function annee(date: string): string {
+  const iso = /^(\d{4})-\d{2}(-\d{2})?$/.exec(date.trim());
+  return iso ? iso[1] : date.trim();
+}
+
+/** Le libellé qu'on affiche quand Zotero ne répond pas et que rien d'autre n'est là.
+ *
+ *  Ce n'est pas une référence bibliographique — celle-là viendra de REN-1 et de CSL.
+ *  C'est de quoi reconnaître l'ouvrage d'un coup d'œil, et ça doit donc se lire. */
 export function libelle(d: Record<string, unknown>): string {
   const titre = typeof d.title === "string" && d.title ? d.title : "(sans titre)";
-  const lieu = [d.publisher, d.date].filter((x) => typeof x === "string" && x).join(", ");
+  const date = typeof d.date === "string" && d.date ? annee(d.date) : "";
+  const lieu = [typeof d.publisher === "string" ? d.publisher : "", date]
+    .filter(Boolean).join(", ");
   return lieu ? `${titre} (${lieu})` : titre;
 }
 
