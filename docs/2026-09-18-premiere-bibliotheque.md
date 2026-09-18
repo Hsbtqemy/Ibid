@@ -91,3 +91,32 @@ jour de Zotero 8 vers 10.0.3 ayant migré la base locale et redémarré son comp
 a d'abord été traité comme une anomalie, puis comme ce qu'il est — un événement de la vie
 de tout utilisateur — une fois la cause connue. Le symptôme seul menait à la mauvaise
 réponse.
+
+## Second post-scriptum : `users/0`
+
+L'API locale et l'API web n'appellent pas la bibliothèque personnelle par le même nom.
+Sur `zotero.org`, c'est le numéro du compte. En local, c'est `0` — quel que soit le
+compte. Un identifiant de compte posé sur l'API locale produit un `400`.
+
+Ça n'est nulle part dans ce qu'on lit en passant, et ça coûte une demi-heure, parce que
+le symptôme oriente exactement à côté de la cause : le client tenait toute réponse non
+réussie pour une absence d'API locale, basculait sur le web, et réclamait une clé. Or la
+clé n'aurait rien changé — c'est la même requête qui serait partie, et `zotero.org`
+aurait refusé de la même façon. Le message envoyait donc créer une clé pour réparer un
+identifiant.
+
+Deux conséquences dans le code, et la seconde est la vraie leçon :
+
+Un identifiant qui n'est pas un nombre se refuse maintenant avant toute requête — un
+exemple de documentation copié tel quel ne doit pas partir sur le réseau pour revenir en
+conseil erroné.
+
+Et surtout : **un refus n'est pas une absence.** `403` (API désactivée) et `404`
+(bibliothèque inconnue localement mais peut-être présente en ligne) justifient la
+bascule ; `400` dit que l'API locale fonctionne et que c'est notre requête qu'elle
+rejette. Basculer là-dessus, c'est répéter la même erreur ailleurs et rendre le
+diagnostic plus confus qu'avant d'essayer. Le client distingue désormais les deux, et le
+message nomme `--bibliotheque 0` quand la cible est une bibliothèque personnelle.
+
+Un groupe garde son numéro dans les deux API : le conseil ne s'applique qu'au personnel,
+et le code le vérifie.

@@ -7,8 +7,9 @@ statut: interrompu
 
 **Arrêté sur** — transport, détection, temporisation et lots posés et éprouvés contre un
 Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
-commande de reconnaissance, commit `2f9ccce`. Reste l'épreuve contre un Zotero réel — et
-elle ne se fait pas d'ici.
+commande de reconnaissance, commit `2f9ccce`. L'épreuve contre un Zotero réel a eu lieu
+depuis, et elle a rapporté ce qu'aucun essai n'aurait donné : les deux API n'appellent
+pas la bibliothèque personnelle par le même nom.
 
 ## Reste
 
@@ -35,6 +36,8 @@ elle ne se fait pas d'ici.
 - [x] Un lot demandé au-delà du plafond de l'API n'ampute pas la bibliothèque
 - [x] Une bibliothèque qui change pendant la lecture fait recommencer, et la reprise est visible
 - [x] Un service muet sur le port local ne suspend pas la synchronisation
+- [x] Un identifiant de bibliothèque irrecevable est refusé avant toute requête
+- [x] Un refus de l'API locale n'est pas confondu avec son absence, et nomme sa cause
 
 ## Contexte
 
