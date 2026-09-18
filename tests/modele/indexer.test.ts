@@ -1,0 +1,78 @@
+import { test, describe, before } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
+import { charger } from "../../noyau/modele/jeu-essai.ts";
+import { indexer, perimees, chercher } from "../../noyau/modele/indexer.ts";
+import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
+
+const dossier = mkdtempSync(join(tmpdir(), "sitacion-idx-"));
+process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+
+let db: ReturnType<typeof ouvrir>;
+before(() => {
+  db = ouvrir(join(dossier, "idx.db"));
+  migrer(db);
+  charger(db);
+});
+
+describe("clés de rapprochement", () => {
+  test("tout ce qui est chargé est à indexer, et rien ne l'est deux fois", () => {
+    const total = db.prepare("SELECT count(*) n FROM text_version").get().n;
+    assert.equal(perimees(db), total);
+    assert.equal(indexer(db), total);
+    assert.equal(perimees(db), 0);
+    assert.equal(indexer(db), 0, "rejouable sans rien refaire");
+  });
+
+  test("la recherche passe par la même règle des deux côtés", () => {
+    // Le grec de la caverne s'écrit avec accents et esprits ; la requête, non.
+    assert.equal(chercher(db, "μετα ταυτα").length, 1);
+    // Le sigma final du texte rejoint le sigma médian de la requête.
+    assert.ok(chercher(db, "ποταμοισι").length >= 1);
+    // L'hébreu ponctué du Miserere se retrouve sans ses points-voyelles.
+    assert.ok(chercher(db, "אלהים").length >= 1);
+    assert.equal(chercher(db, "introuvable").length, 0);
+  });
+
+  test("un changement de règle rend les lignes périmées repérables", () => {
+    assert.equal(perimees(db), 0);
+    // On simule une règle plus ancienne sur une ligne : c'est exactement ce qu'on
+    // verra le jour où le pliage s'améliore.
+    const v = db.prepare("SELECT version_id FROM text_version_fold LIMIT 1").get().version_id;
+    db.prepare("UPDATE text_version_fold SET rule_version = ? WHERE version_id = ?")
+      .run(REGLE_VERSION - 1, v);
+    assert.equal(perimees(db), 1);
+    assert.equal(indexer(db), 1);
+    assert.equal(perimees(db), 0);
+  });
+
+  test("recalculer une clé ne fait pas passer un texte pour modifié", () => {
+    // C'est la raison d'être de la table séparée : sans elle, une amélioration de la
+    // règle marquerait toute la base comme modifiée et forcerait une
+    // resynchronisation de textes qui n'ont pas bougé d'un octet.
+    const avant = db.prepare("SELECT id, updated_at FROM text_version ORDER BY id").all()
+      .map((r) => [r.id, r.updated_at]);
+    db.exec("UPDATE text_version_fold SET rule_version = 0");
+    indexer(db);
+    const apres = db.prepare("SELECT id, updated_at FROM text_version ORDER BY id").all()
+      .map((r) => [r.id, r.updated_at]);
+    assert.deepEqual(apres, avant);
+  });
+
+  test("une version nouvelle est vue comme à indexer, et sa clé suit son texte", () => {
+    const p = db.prepare("SELECT id FROM passage LIMIT 1").get().id;
+    const id = "01J0000000000000000000000X";
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                VALUES (?,?,'translation','fr',?,'own','manual')`)
+      .run(id, p, "L'ŒUVRE au noir");
+    assert.equal(perimees(db), 1);
+    indexer(db);
+    assert.equal(db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id).fold_key,
+                 "l'oeuvre au noir");
+    assert.ok(chercher(db, "oeuvre").includes(id));
+    assert.ok(chercher(db, "ŒUVRE").includes(id));
+  });
+});

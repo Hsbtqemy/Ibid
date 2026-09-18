@@ -197,11 +197,6 @@ CREATE TABLE text_version (
   -- Invariant 1 : fidèle à la source, jamais modifié. Toute mise en forme s'applique
   -- au rendu, selon un profil.
   text_raw             TEXT NOT NULL,
-  -- Rempli par TYP-1. La clé de pliage RAPPROCHE et a le droit de sur-rapprocher ;
-  -- elle n'ordonne jamais — c'est la collation qui ordonne. Le numéro de règle est ce
-  -- qui rend repérables les lignes périmées après une amélioration du pliage.
-  fold_key             TEXT,
-  fold_rule_version    INTEGER,
 
   -- Invariant 3 : la page appartient à la version, jamais au passage. Une traduction
   -- n'a pas la pagination de l'original, et un EPUB n'a pas de page du tout.
@@ -247,7 +242,6 @@ CREATE TABLE text_version (
 CREATE INDEX text_version_passage  ON text_version(passage_id);
 CREATE INDEX text_version_langue   ON text_version(language);
 CREATE INDEX text_version_edition  ON text_version(edition_id);
-CREATE INDEX text_version_fold     ON text_version(fold_key);
 CREATE UNIQUE INDEX text_version_origine ON text_version(origin, origin_key) WHERE origin_key IS NOT NULL;
 -- Au plus un texte de base par passage. Un index unique partiel plutôt qu'un
 -- pointeur sur le passage : celui-ci créerait un cycle entre les deux tables et
@@ -255,6 +249,25 @@ CREATE UNIQUE INDEX text_version_origine ON text_version(origin, origin_key) WHE
 -- implicite. Ici, plus de cycle, la contrainte est tenue par la base, et l'absence de
 -- texte de base reste lisible — aucune ligne marquée.
 CREATE UNIQUE INDEX text_version_une_base ON text_version(passage_id) WHERE is_base = 1;
+
+-- La clé de rapprochement, dérivée du texte et rangée à part de lui.
+--
+-- À part, parce que c'est une donnée DÉRIVÉE : elle se recalcule, elle ne se
+-- synchronise pas, et sa perte ne perd rien. Sur la version elle-même, la recalculer
+-- aurait touché `updated_at` sur chaque ligne — et une simple amélioration de la
+-- règle aurait marqué toute la base comme modifiée, forçant une resynchronisation de
+-- textes qui n'ont pas bougé d'un octet.
+--
+-- `rule_version` est ce qui rend les lignes périmées repérables : une ligne absente
+-- ou portant un numéro ancien est à recalculer, et rien d'autre ne l'est.
+CREATE TABLE text_version_fold (
+  version_id    TEXT PRIMARY KEY REFERENCES text_version(id) ON DELETE CASCADE,
+  fold_key      TEXT NOT NULL,
+  rule_version  INTEGER NOT NULL,
+  computed_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+) STRICT;
+CREATE INDEX text_version_fold_cle     ON text_version_fold(fold_key);
+CREATE INDEX text_version_fold_perime  ON text_version_fold(rule_version);
 
 CREATE TABLE text_version_creator (
   version_id  TEXT NOT NULL REFERENCES text_version(id) ON DELETE CASCADE,
