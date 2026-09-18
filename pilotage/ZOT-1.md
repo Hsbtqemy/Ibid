@@ -29,7 +29,7 @@ elle ne se fait pas d'ici.
 - [x] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
 - [x] Le client ne dépasse jamais quatre requêtes concurrentes
 - [x] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
-- [x] Un compteur de version qui recule est signalé plutôt que de rendre le vide
+- [x] Un compteur de version qui recule fait relire la bibliothèque, au lieu de rendre le vide
 - [x] Une commande de reconnaissance lit la bibliothèque et rend compte, sans écrire nulle part
 - [x] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés
 - [x] Un lot demandé au-delà du plafond de l'API n'ampute pas la bibliothèque
@@ -152,5 +152,12 @@ puisque le dénominateur n'est plus nul.
 que dépendrait la lecture de la référence en marge — et `annotationSortIndex`, qui est la
 clé de tri des annotations dans le document, donnée par Zotero.
 
-**Et un compteur de version qui recule** : 8030 à la première lecture, 24 après
-manipulation. Traité, commit `aa6585a`.
+**Et un compteur de version qui recule** : 8030 à la première lecture, 24 après une mise à
+jour majeure de Zotero, qui migre la base locale et redémarre son compteur.
+
+La cause a changé la réponse. Tant qu'on n'avait que le symptôme, lever une erreur
+paraissait juste — un compteur qui recule est anormal. Sachant que c'est une mise à jour,
+ce n'est plus une anomalie mais un événement de la vie de tout utilisateur, et l'erreur
+obligeait chacun à une manœuvre après chaque mise à jour. Le client abandonne donc le
+curseur et relit : l'import étant idempotent, la seule dépense est du temps, là où
+s'arrêter coûterait des citations. Commit `aa6585a`.
