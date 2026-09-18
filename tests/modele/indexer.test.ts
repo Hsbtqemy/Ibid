@@ -1,16 +1,14 @@
-import { test, describe, before } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
 import { indexer, perimees, chercher } from "../../noyau/modele/indexer.ts";
 import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = mkdtempSync(join(tmpdir(), "sitacion-idx-"));
-process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+const dossier = dossierTemporaire("sitacion-idx-");
 
 let db: ReturnType<typeof ouvrir>;
 before(() => {
@@ -18,6 +16,9 @@ before(() => {
   migrer(db);
   charger(db);
 });
+// Windows ne supprime pas un fichier ouvert : sans cette fermeture, le ménage de
+// fin de processus échouait et la suite entière passait pour en échec.
+after(() => db.close());
 
 describe("clés de rapprochement", () => {
   test("tout ce qui est chargé est à indexer, et rien ne l'est deux fois", () => {

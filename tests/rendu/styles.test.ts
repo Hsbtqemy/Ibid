@@ -1,12 +1,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { dossierTemporaire } from "../temporaire.ts";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { recenser, entete, candidats } from "../../noyau/rendu/styles.ts";
 
-const racine = mkdtempSync(join(tmpdir(), "sitacion-styles-"));
-process.on("exit", () => rmSync(racine, { recursive: true, force: true }));
+const racine = dossierTemporaire("sitacion-styles-");
 
 const CSL = (id: string, titre: string, format = "note", locale?: string) =>
   `<?xml version="1.0" encoding="utf-8"?>

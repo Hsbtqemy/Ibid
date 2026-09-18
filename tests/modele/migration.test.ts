@@ -1,14 +1,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { dossierTemporaire } from "../temporaire.ts";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { migrer, ouvrir, lireMigrations } from "../../noyau/modele/migrer.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = mkdtempSync(join(tmpdir(), "sitacion-"));
-process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+const dossier = dossierTemporaire("sitacion-");
 
 const neuve = (nom: string) => {
   const db = ouvrir(join(dossier, nom));

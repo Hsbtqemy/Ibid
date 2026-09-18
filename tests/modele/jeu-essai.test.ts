@@ -1,15 +1,13 @@
-import { test, describe, before } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger, CAS, type Charge } from "../../noyau/modele/jeu-essai.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
 
-const dossier = mkdtempSync(join(tmpdir(), "sitacion-jeu-"));
-process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+const dossier = dossierTemporaire("sitacion-jeu-");
 
 let db: ReturnType<typeof ouvrir>;
 let jeu: Charge;
@@ -18,6 +16,9 @@ before(() => {
   migrer(db);
   jeu = charger(db);
 });
+// Windows ne supprime pas un fichier ouvert : sans cette fermeture, le ménage de
+// fin de processus échouait et la suite entière passait pour en échec.
+after(() => db.close());
 
 describe("le jeu d'essai", () => {
   test("se charge sans intervention sur une base fraîchement migrée", () => {

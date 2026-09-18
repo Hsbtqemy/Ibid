@@ -1,14 +1,12 @@
-import { test, describe, before } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = mkdtempSync(join(tmpdir(), "sitacion-fid-"));
-process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+const dossier = dossierTemporaire("sitacion-fid-");
 
 let db: ReturnType<typeof ouvrir>;
 let passage: string;
@@ -18,6 +16,9 @@ before(() => {
   passage = ulid();
   db.prepare("INSERT INTO passage (id) VALUES (?)").run(passage);
 });
+// Windows ne supprime pas un fichier ouvert : sans cette fermeture, le ménage de
+// fin de processus échouait et la suite entière passait pour en échec.
+after(() => db.close());
 
 const allerRetour = (texte: string): string => {
   const id = ulid();

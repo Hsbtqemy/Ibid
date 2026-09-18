@@ -1,12 +1,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { dossierTemporaire } from "../temporaire.ts";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { texteEntrant, EntreeIllisible } from "../../noyau/modele/entree.ts";
 
-const dossier = mkdtempSync(join(tmpdir(), "sitacion-entree-"));
-process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+const dossier = dossierTemporaire("sitacion-entree-");
 
 /** Un lecteur d'arguments minimal, à la façon des commandes. */
 const donne = (valeurs: Record<string, string>) => (n: string) => valeurs[n];
