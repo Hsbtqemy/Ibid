@@ -16,10 +16,12 @@
 // Elle compte donc aussi ce qu'elle ne reconnaît PAS, ce qui est le plus utile des
 // deux : un champ absent se verrait, un champ renommé passerait inaperçu.
 
-import { ClientZotero, type Config } from "./client.ts";
+import { ClientZotero, expliquer, type Config } from "./client.ts";
 
 export type Compte = {
   source: string;
+  /** Ce qui a été constaté sur l'API locale quand on ne l'a pas retenue. */
+  constat: string | null;
   version: number;
   reprises: number;
   items: number;
@@ -45,8 +47,11 @@ const compter = (r: Record<string, number>, c: unknown) => {
 
 export async function reconnaitre(cfg: Config): Promise<Compte> {
   const client = new ClientZotero(cfg);
+  const source = await client.source();
   const compte: Compte = {
-    source: await client.source(), version: 0, reprises: 0, items: 0, parType: {},
+    source,
+    constat: source === "local" ? null : expliquer(client.raison, client.baseLocale),
+    version: 0, reprises: 0, items: 0, parType: {},
     annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
                    avecTexte: 0, couleurs: {}, inattendues: 0 },
     pieces: { total: 0, parFormat: {} },
@@ -98,6 +103,7 @@ function rendre(c: Compte): string {
   const part = (n: number) => a.total ? ` (${Math.round((n / a.total) * 100)} %)` : "";
   return [
     `Source      ${c.source}${c.reprises ? `  — ${c.reprises} reprise(s), la bibliothèque bougeait` : ""}`,
+    ...(c.constat ? [`            API locale écartée : ${c.constat}`] : []),
     `Version     ${c.version}`,
     `Items       ${c.items}`,
     "",

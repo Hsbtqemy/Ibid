@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
-import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante } from "../../noyau/zotero/client.ts";
+import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer } from "../../noyau/zotero/client.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -46,7 +46,9 @@ const bibliotheque = (total: number, version = 42) => (req: IncomingMessage, res
 describe("transport", () => {
   test("l'API locale visée est celle de Zotero, sur le port 23119", () => {
     // Le port n'est pas un réglage : c'est celui que le client de bureau expose.
-    assert.equal(DEFAUTS.baseLocale, "http://localhost:23119/api");
+    // 127.0.0.1 et non « localhost » : sur Windows celui-ci se résout d'abord en ::1,
+    // et l'API locale de Zotero se perdait sans que rien ne dise pourquoi.
+    assert.equal(DEFAUTS.baseLocale, "http://127.0.0.1:23119/api");
     assert.equal(DEFAUTS.baseWeb, "https://api.zotero.org");
     assert.equal(DEFAUTS.concurrence, 4);
   });
@@ -80,15 +82,32 @@ describe("transport", () => {
     await locale.arreter(); await web.arreter();
   });
 
-  test("une clé absente produit un message qui nomme la manœuvre", async () => {
-    const c = new ClientZotero({ bibliotheque: "1", baseLocale: "http://127.0.0.1:1/api", baseWeb: "http://127.0.0.1:2/api" });
+  test("une clé absente dit ce qui a été CONSTATÉ, pas une cause supposée", async () => {
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: "http://127.0.0.1:59998/api", baseWeb: "http://127.0.0.1:59999/api" });
     await assert.rejects(async () => { for await (const _ of c.items()) break; }, (e: Error) => {
       assert.ok(e instanceof CleAbsente);
-      assert.match(e.message, /zotero\.org\/settings\/keys/, "le message dit où aller");
-      assert.match(e.message, /trousseau/, "…et où ranger la clé");
+      assert.match(e.message, /rien n'écoute/, "le constat, pas une supposition");
+      assert.match(e.message, /Zotero n'est pas lancé/);
+      assert.match(e.message, /zotero\.org\/settings\/keys/, "puis la manœuvre");
+      assert.match(e.message, /SITACION_ZOTERO_KEY/);
       assert.doesNotMatch(e.message, /undefined|\bat \b/, "pas de trace d'exception");
       return true;
     });
+  });
+
+  test("chaque façon de perdre l'API locale se dit différemment", async () => {
+    const cas: Array<[string, (req: IncomingMessage, res: ServerResponse) => void, RegExp]> = [
+      ["désactivée", (_q, res) => { res.writeHead(403); res.end(); }, /désactivée.*Paramètres/s],
+      ["identifiant faux", (_q, res) => { res.writeHead(404); res.end(); }, /identifiant de bibliothèque/],
+      ["port occupé", () => { /* accepte et se tait */ }, /ne répond pas.*autre programme/s],
+    ];
+    for (const [nom, gerer, attendu] of cas) {
+      const z = await zoteroDEssai(gerer);
+      const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, delai: 300 });
+      assert.equal(await c.source(), "web", nom);
+      assert.match(expliquer(c.raison, c.baseLocale), attendu, nom);
+      await z.arreter();
+    }
   });
 
   test("la base ne porte aucune colonne pour la clé", async () => {

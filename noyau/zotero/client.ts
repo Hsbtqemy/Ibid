@@ -31,7 +31,10 @@ export type Config = {
 
 export const DEFAUTS = {
   type: "users" as const,
-  baseLocale: "http://localhost:23119/api",
+  // 127.0.0.1 et non « localhost » : sur Windows, « localhost » se résout d'abord en
+  // ::1, Node ne réordonne plus vers IPv4 depuis la v17, et le serveur local de Zotero
+  // n'écoute pas forcément en IPv6. On perdait alors l'API locale sans savoir pourquoi.
+  baseLocale: "http://127.0.0.1:23119/api",
   baseWeb: "https://api.zotero.org",
   concurrence: 4,
   lot: 100,
@@ -56,15 +59,53 @@ export class BibliothequeMouvante extends Error {
   }
 }
 
-/** Absence de clé : ce n'est pas une panne, c'est une manœuvre à faire. Le message le
- *  dit, plutôt que de laisser remonter une trace d'exception. */
+/** Pourquoi l'API locale n'a pas été retenue. Un message qui AFFIRME une cause qu'il
+ *  n'a pas constatée envoie chercher au mauvais endroit : « Zotero est fermé » quand
+ *  l'API est simplement désactivée, ou quand c'est l'identifiant qui est faux. */
+export type RaisonBascule =
+  | { type: "refus" }
+  | { type: "delai" }
+  | { type: "statut"; code: number }
+  | { type: "reseau"; detail: string };
+
+/** Descend la chaîne des causes jusqu'au premier code système. */
+function codeDErreur(e: unknown): string | undefined {
+  for (let n = 0, c: unknown = e; c && n < 5; n++, c = (c as { cause?: unknown }).cause) {
+    const code = (c as { code?: unknown }).code;
+    if (typeof code === "string") return code;
+  }
+  return undefined;
+}
+
+export function expliquer(r: RaisonBascule | null, base: string): string {
+  switch (r?.type) {
+    case "refus":
+      return `rien n'écoute sur ${base} : Zotero n'est pas lancé`;
+    case "delai":
+      return `${base} accepte la connexion mais ne répond pas : un autre programme occupe ce port`;
+    case "statut":
+      return r.code === 403
+        ? `${base} répond 403 : l'API locale est désactivée — Paramètres → Avancé, ` +
+          "« Autoriser les autres applications de cet ordinateur à communiquer avec Zotero »"
+        : r.code === 404
+        ? `${base} répond 404 : l'identifiant de bibliothèque est probablement erroné`
+        : `${base} répond ${r.code}`;
+    case "reseau":
+      return `${base} injoignable — ${r.detail}`;
+    default:
+      return `${base} n'a pas été sondée`;
+  }
+}
+
+/** Absence de clé : ce n'est pas une panne, c'est une manœuvre à faire. Le message dit
+ *  ce qui a été CONSTATÉ, puis la manœuvre — plutôt qu'une trace d'exception. */
 export class CleAbsente extends Error {
-  constructor() {
+  constructor(constat: string) {
     super(
-      "Aucune clé d'API Zotero. Zotero étant fermé, la lecture passe par zotero.org, " +
-      "qui demande une clé : en créer une sur zotero.org/settings/keys, puis la ranger " +
-      "dans le trousseau du système — jamais dans la base, qui doit rester copiable " +
-      "sans danger.",
+      `${constat}.\n\n` +
+      "La lecture passe donc par zotero.org, qui demande une clé : en créer une en " +
+      "lecture seule sur zotero.org/settings/keys, puis la poser dans " +
+      "SITACION_ZOTERO_KEY — jamais dans la base, qui doit rester copiable sans danger.",
     );
     this.name = "CleAbsente";
   }
@@ -125,6 +166,7 @@ export class ClientZotero {
   #limiteur: Limiteur;
   #source: Source | null = null;
   #detection: Promise<Source> | null = null;
+  #raison: RaisonBascule | null = null;
 
   constructor(cfg: Config) {
     this.#cfg = {
@@ -139,6 +181,9 @@ export class ClientZotero {
   }
 
   get limiteur(): Limiteur { return this.#limiteur; }
+  /** Ce qui a été constaté sur l'API locale. Non nul dès qu'on a basculé sur le web. */
+  get raison(): RaisonBascule | null { return this.#raison; }
+  get baseLocale(): string { return this.#cfg.baseLocale; }
 
   /** L'API locale quand elle répond, l'API web sinon — sans rien demander à personne.
    *
@@ -166,10 +211,18 @@ export class ClientZotero {
           signal: AbortSignal.timeout(this.#cfg.delai) }));
       // Toute réponse qui n'est pas un succès vaut absence : 403 quand l'API est
       // désactivée dans les préférences, mais aussi le reste. On bascule sur le web,
-      // qui est toujours une voie valable — s'arrêter ne le serait pas.
+      // qui est toujours une voie valable — s'arrêter ne le serait pas. Mais on note
+      // ce qu'on a vu, sinon l'utilisateur cherche au mauvais endroit.
       if (r.ok) return (this.#source = "local");
-    } catch {
-      // Zotero fermé : la connexion est refusée. Rien à signaler, on passe au web.
+      this.#raison = { type: "statut", code: r.status };
+    } catch (e) {
+      const err = e as Error;
+      // `fetch` enveloppe la vraie cause, parfois sur deux niveaux : sans descendre la
+      // chaîne, le constat se réduit à « fetch failed », qui n'oriente vers rien.
+      const code = codeDErreur(err);
+      this.#raison = err.name === "TimeoutError" ? { type: "delai" }
+        : code === "ECONNREFUSED" ? { type: "refus" }
+        : { type: "reseau", detail: code ?? err.message };
     }
     return (this.#source = "web");
   }
@@ -200,7 +253,7 @@ export class ClientZotero {
     const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
     const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
     if (source === "web") {
-      if (!this.#cfg.cle) throw new CleAbsente();
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
     if (depuis !== undefined) entetes["If-Modified-Since-Version"] = String(depuis);
