@@ -50,6 +50,27 @@ const ATTENTE_MAX = 60_000;
 /** Au-delà, la bibliothèque change plus vite qu'on ne la lit. */
 const REPRISES_MAX = 3;
 
+/** Le compteur de version a reculé. Observé sur une bibliothèque réelle : 8030 puis
+ *  24, après que Zotero eut été manipulé. La cause importe moins que la conséquence —
+ *  une requête `since=8030` contre une bibliothèque en version 24 ne rend plus jamais
+ *  rien, et la synchronisation s'arrête sans que rien ne le dise. C'est le pire des
+ *  cas de ce chantier : des items silencieusement sautés, indéfiniment. */
+export class CompteurRecule extends Error {
+  // Déclarés à part : le retrait de types refuse une propriété déclarée dans les
+  // paramètres du constructeur. C'est écrit dans la note de conception, et je viens
+  // de l'enfreindre — la parade reste la même, nommer au lieu de raccourcir.
+  stocke: number;
+  annonce: number;
+  constructor(stocke: number, annonce: number) {
+    super(`la bibliothèque annonce la version ${annonce} alors que la dernière lue était ` +
+          `${stocke} : le compteur a été réinitialisé, et toute lecture incrémentale ` +
+          `depuis ${stocke} ne rendrait rien. Repartir d'une synchronisation complète.`);
+    this.stocke = stocke;
+    this.annonce = annonce;
+    this.name = "CompteurRecule";
+  }
+}
+
 /** La bibliothèque a changé pendant qu'on la parcourait, plusieurs fois de suite. */
 export class BibliothequeMouvante extends Error {
   constructor(reprises: number) {
@@ -319,6 +340,9 @@ export class ClientZotero {
         // sauterait des entrées sans rien dire. L'API le dit par son en-tête ; il
         // suffit de la croire et de recommencer.
         const v = Number(r.headers.get("Last-Modified-Version"));
+        // Un compteur qui RECULE n'est pas un compteur qui n'a pas bougé : la lecture
+        // incrémentale devient muette au lieu d'être vide, et les deux se ressemblent.
+        if (premiere && depuis !== undefined && v && v < depuis) throw new CompteurRecule(depuis, v);
         if (premiere) { version = v || 0; premiere = false; }
         else if (v && v !== version) { aBouge = true; break; }
 

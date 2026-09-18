@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
-import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer } from "../../noyau/zotero/client.ts";
+import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, CompteurRecule, expliquer } from "../../noyau/zotero/client.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -310,6 +310,32 @@ describe("ce que la relecture a fermé", () => {
       for await (const _ of c.items()) { /* vide */ }
     }));
     assert.ok(pic <= 4, `pic observé côté serveur : ${pic}`);
+    await z.arreter();
+  });
+});
+
+describe("ce qu'une bibliothèque réelle a montré", () => {
+  test("un compteur de version qui recule est signalé, au lieu de rendre le vide", async () => {
+    // Mesuré : 8030, puis 24 après manipulation de Zotero. Une lecture incrémentale
+    // depuis 8030 ne rendrait alors plus jamais rien, et se tairait là-dessus.
+    const z = await zoteroDEssai(bibliotheque(3, 24));
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
+    await assert.rejects(async () => { for await (const _ of c.items(8030)) { /* vide */ } },
+      (e: Error) => {
+        assert.ok(e instanceof CompteurRecule);
+        assert.match(e.message, /réinitialisé/);
+        assert.match(e.message, /synchronisation complète/, "le message nomme la manœuvre");
+        return true;
+      });
+    await z.arreter();
+  });
+
+  test("un compteur qui avance, ou qui n'a pas bougé, reste normal", async () => {
+    const z = await zoteroDEssai(bibliotheque(3, 8031));
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
+    let vus = 0;
+    for await (const p of c.items(8030)) vus += p.items.length;
+    assert.equal(vus, 3);
     await z.arreter();
   });
 });
