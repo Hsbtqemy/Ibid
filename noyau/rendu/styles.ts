@@ -1,0 +1,112 @@
+// REN-1 — recenser les styles CSL installés dans Zotero.
+//
+// Lecture seule, hors processus Zotero, sans réseau : les styles sont des fichiers sur
+// le disque, dans le dossier de données de Zotero. Les lire là plutôt que de les
+// retélécharger depuis le dépôt de styles, c'est se servir de ceux que l'utilisateur a
+// choisis — y compris ceux de son école, de sa revue ou de son directeur, qui ne sont
+// pas forcément publics.
+//
+// Rien n'est écrit, nulle part. Ce module ne sert qu'à répondre à une question que
+// seule la machine de l'utilisateur peut trancher : où sont-ils, et lesquels ?
+
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+
+export type Style = { fichier: string; id: string | null; titre: string | null };
+export type Installation = {
+  dossier: string;
+  styles: Style[];
+  /** Les fichiers de localisation dont `citeproc` a besoin pour rendre en français. */
+  locales: string[];
+};
+
+/** Les emplacements où Zotero range ses données, par ordre de vraisemblance. Un dossier
+ *  personnalisé dans les préférences n'est pas devinable : d'où `--dossier`. */
+export function candidats(home = homedir()): string[] {
+  return [
+    join(home, "Zotero"),
+    join(home, "Library", "Application Support", "Zotero"),
+    join(home, ".zotero", "zotero"),
+  ];
+}
+
+const existe = (p: string): boolean => {
+  try { return statSync(p).isDirectory(); } catch { return false; }
+};
+
+/** Le titre et l'identifiant d'un style, lus sans analyseur XML.
+ *
+ *  Une expression régulière suffit ici et nulle part ailleurs : on ne cherche qu'à
+ *  DÉSIGNER le fichier dans une liste, pas à l'interpréter. Le jour où on rendra
+ *  vraiment avec, c'est `citeproc` qui le lira, et lui sait lire du XML. */
+export function entete(xml: string): { id: string | null; titre: string | null } {
+  const info = /<info\b[\s\S]*?<\/info>/i.exec(xml)?.[0] ?? xml.slice(0, 4000);
+  const titre = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(info)?.[1]?.trim() ?? null;
+  const id = /<id\b[^>]*>([\s\S]*?)<\/id>/i.exec(info)?.[1]?.trim() ?? null;
+  return { id, titre };
+}
+
+/** Ce qu'on trouve dans un dossier de données Zotero. Un dossier absent rend `null`
+ *  plutôt qu'une erreur : chercher à trois endroits et n'en trouver aucun est un
+ *  résultat, pas une panne. */
+export function recenser(dossier: string): Installation | null {
+  if (!existe(dossier)) return null;
+
+  const dStyles = join(dossier, "styles");
+  const styles: Style[] = [];
+  if (existe(dStyles)) {
+    for (const f of readdirSync(dStyles).filter((f) => f.endsWith(".csl")).sort()) {
+      // Un style illisible ne fait pas échouer le recensement : il se signale par un
+      // titre absent, ce qui est plus utile qu'une pile d'appels.
+      try {
+        const { id, titre } = entete(readFileSync(join(dStyles, f), "utf8"));
+        styles.push({ fichier: f, id, titre });
+      } catch { styles.push({ fichier: f, id: null, titre: null }); }
+    }
+  }
+
+  // Les localisations ne sont pas toujours dans le dossier de données : Zotero en
+  // embarque dans son application. On dit ce qu'on voit, on ne conclut pas.
+  const locales: string[] = [];
+  for (const sous of ["locale", join("locales", "csl"), "csl"]) {
+    const d = join(dossier, sous);
+    if (!existe(d)) continue;
+    for (const f of readdirSync(d)) if (/^locales-.+\.xml$/i.test(f)) locales.push(join(sous, f));
+  }
+
+  return { dossier, styles, locales };
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+
+  const choisi = arg("dossier");
+  const aVoir = choisi ? [choisi] : candidats();
+  const trouvees = aVoir.map(recenser).filter((x): x is Installation => x !== null);
+
+  if (!trouvees.length) {
+    console.error([
+      "Aucun dossier de données Zotero trouvé. Cherché :",
+      ...aVoir.map((d) => `  ${d}`),
+      "",
+      "Le dossier peut avoir été déplacé : Zotero → Paramètres → Avancé → Fichiers et",
+      "dossiers → Emplacement du répertoire de données. Puis :",
+      "  npm run styles -- --dossier CHEMIN",
+    ].join("\n"));
+    process.exit(1);
+  }
+
+  for (const i of trouvees) {
+    console.log(`\n${i.dossier}`);
+    console.log(`  styles    ${i.styles.length}`);
+    console.log(`  locales   ${i.locales.length}${i.locales.length ? "" : "   — probablement embarquées dans l'application"}`);
+    if (args.includes("--liste")) {
+      console.log("");
+      for (const s of i.styles) console.log(`    ${s.titre ?? "(illisible)"}\n      ${s.fichier}`);
+    }
+  }
+  if (!args.includes("--liste")) console.log("\nLes lister : npm run styles -- --liste");
+}

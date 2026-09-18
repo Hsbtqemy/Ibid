@@ -1,0 +1,87 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { recenser, entete, candidats } from "../../noyau/rendu/styles.ts";
+
+const racine = mkdtempSync(join(tmpdir(), "sitacion-styles-"));
+process.on("exit", () => rmSync(racine, { recursive: true, force: true }));
+
+const CSL = (id: string, titre: string) => `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+  <info>
+    <title>${titre}</title>
+    <id>${id}</id>
+    <category citation-format="note"/>
+  </info>
+  <citation><layout/></citation>
+</style>`;
+
+describe("recenser les styles installés dans Zotero", () => {
+  test("il lit les styles et leurs titres", () => {
+    const d = join(racine, "Zotero");
+    mkdirSync(join(d, "styles"), { recursive: true });
+    writeFileSync(join(d, "styles", "chicago-note-bibliography.csl"),
+                  CSL("http://www.zotero.org/styles/chicago-note-bibliography", "Chicago Manual of Style 17th edition (note)"));
+    writeFileSync(join(d, "styles", "universite-de-montreal.csl"),
+                  CSL("http://www.zotero.org/styles/universite-de-montreal", "Université de Montréal - Bibliothèques"));
+    // Un fichier qui n'est pas un style ne compte pas.
+    writeFileSync(join(d, "styles", "notes.txt"), "rien");
+
+    const i = recenser(d)!;
+    assert.equal(i.styles.length, 2);
+    assert.deepEqual(i.styles.map((s) => s.titre),
+      ["Chicago Manual of Style 17th edition (note)", "Université de Montréal - Bibliothèques"]);
+    assert.equal(i.styles[0].id, "http://www.zotero.org/styles/chicago-note-bibliography");
+    assert.equal(i.locales.length, 0);
+  });
+
+  test("un style illisible se signale au lieu de tout faire échouer", () => {
+    const d = join(racine, "Cassé");
+    mkdirSync(join(d, "styles"), { recursive: true });
+    writeFileSync(join(d, "styles", "bon.csl"), CSL("x", "Un style"));
+    writeFileSync(join(d, "styles", "vide.csl"), "");
+
+    const i = recenser(d)!;
+    assert.equal(i.styles.length, 2);
+    assert.equal(i.styles.find((s) => s.fichier === "vide.csl")!.titre, null);
+    assert.equal(i.styles.find((s) => s.fichier === "bon.csl")!.titre, "Un style");
+  });
+
+  test("les localisations se trouvent où qu'elles soient rangées", () => {
+    const d = join(racine, "AvecLocales");
+    mkdirSync(join(d, "styles"), { recursive: true });
+    mkdirSync(join(d, "locale"), { recursive: true });
+    writeFileSync(join(d, "locale", "locales-fr-FR.xml"), "<locale/>");
+    writeFileSync(join(d, "locale", "autre.xml"), "<x/>");
+
+    const i = recenser(d)!;
+    assert.deepEqual(i.locales.map((l) => l.split(/[\\/]/).pop()), ["locales-fr-FR.xml"]);
+  });
+
+  test("un dossier absent est un résultat, pas une panne", () => {
+    assert.equal(recenser(join(racine, "nulle-part")), null);
+    // Et un dossier de données sans sous-dossier `styles` se recense quand même : il
+    // faut pouvoir dire « trouvé, mais vide », qui n'est pas « pas trouvé ».
+    const d = join(racine, "Nu");
+    mkdirSync(d, { recursive: true });
+    assert.deepEqual(recenser(d), { dossier: d, styles: [], locales: [] });
+  });
+
+  test("les emplacements cherchés couvrent les trois systèmes", () => {
+    const c = candidats("/chez/moi");
+    assert.equal(c.length, 3);
+    assert.ok(c.some((p) => p.includes("Application Support")), "macOS");
+    assert.ok(c.some((p) => p.endsWith("Zerotero") === false && p.includes(".zotero")), "Linux ancien");
+  });
+
+  test("l'en-tête se lit même quand le XML porte des espaces de noms", () => {
+    const { id, titre } = entete(CSL("urn:x", "Un titre"));
+    assert.equal(titre, "Un titre");
+    assert.equal(id, "urn:x");
+    // Et un `title` hors de l'`info` ne doit pas être pris pour celui du style.
+    const piege = `<style><info><title>Le bon</title><id>a</id></info><macro name="t"><text value="Le mauvais"/></macro></style>`;
+    assert.equal(entete(piege).titre, "Le bon");
+  });
+});
