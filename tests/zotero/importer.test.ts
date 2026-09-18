@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { ClientZotero } from "../../noyau/zotero/client.ts";
-import { importer, lienZotero, langueDe } from "../../noyau/zotero/importer.ts";
+import { importer, lienZotero, langueDe, autresBibliotheques } from "../../noyau/zotero/importer.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 
@@ -345,5 +345,21 @@ describe("une correction locale ne s'écrase pas", () => {
     const r = await importer(db, client, "1", { ecrire: true });
     assert.equal(r.citations.majes, 1);
     assert.equal(texteDe(db), "le texte de Zotero");
+  });
+});
+
+describe("deux noms pour une seule bibliothèque", () => {
+  test("l'import voit les notices rapatriées sous un autre nom", (ctx) => {
+    // Une base remplie avant que le client traduise `0` en numéro de compte porte
+    // l'ancien nom. Rien ne le dirait : les citations suivraient la nouvelle notice,
+    // l'ancienne resterait sans emploi, et le compte des sources deviendrait faux
+    // sans qu'aucune erreur ne se produise.
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key,
+                  zotero_item_version, fields_json, fetched_at) VALUES ('0','ABCD',1,'{}','now')`).run();
+    assert.deepEqual(autresBibliotheques(db, "29797"), ["0"]);
+    assert.deepEqual(autresBibliotheques(db, "0"), [], "la sienne ne se signale pas");
   });
 });

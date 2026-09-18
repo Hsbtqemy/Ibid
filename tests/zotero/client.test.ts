@@ -358,6 +358,14 @@ describe("l'identifiant de bibliothèque", () => {
       assert.ok(plainte, `« ${mauvais} » aurait dû être refusé`);
       assert.match(plainte, /nombre/);
     }
+    // `0` est un nombre, et c'est pourtant le piège : l'API locale n'accepte que lui
+    // pour la bibliothèque personnelle, et zotero.org l'ignore. Accepté ici, il
+    // marcherait Zotero ouvert et casserait la bascule web sans prévenir.
+    const zero = verifierBibliotheque("0");
+    assert.ok(zero);
+    assert.match(zero, /numéro de compte/);
+    // Un groupe garde son numéro des deux côtés : rien à traduire, rien à interdire.
+    assert.equal(verifierBibliotheque("12345", "groups"), null);
   });
 
   test("le client refuse d'être construit dessus", () => {
@@ -371,31 +379,47 @@ describe("l'identifiant de bibliothèque", () => {
     // proposer une clé enverrait chercher au mauvais endroit.
     const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api");
     assert.match(m, /fonctionne/);
-    assert.match(m, /identifiant de bibliothèque/);
+    assert.match(m, /refuse la requête/);
   });
 });
 
-describe("le 400 de l'API locale", () => {
-  test("il nomme la vraie cause : les deux API n'appellent pas la bibliothèque pareil", () => {
-    // Vécu : l'identifiant de zotero.org posé sur l'API locale. Le message précédent
-    // disait « répond 400 » puis proposait de créer une clé web — qui n'aurait rien
-    // changé, puisque c'est la même requête qui part.
-    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
-                        { type: "users", bibliotheque: "29797" });
-    assert.match(m, /--bibliotheque 0/);
-    assert.match(m, /29797/);
+describe("le nom de la bibliothèque dans l'URL", () => {
+  test("le personnel s'adresse par 0 en local, et par son numéro sur le web", async () => {
+    // Le cas vécu, et la raison d'être de la traduction : l'identifiant de compte sur
+    // l'API locale donne un 400, et 0 sur zotero.org n'existe pas. Sans traduction,
+    // l'un des deux chemins est toujours faux.
+    const vus: string[] = [];
+    const z = await zoteroDEssai((req, res) => {
+      vus.push(new URL(req.url!, "http://x").pathname);
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+      res.end("[]");
+    });
+    const c = new ClientZotero({ bibliotheque: "29797", baseLocale: z.base, baseWeb: z.base });
+    for await (const _ of c.items()) { /* une seule page, vide */ }
+    assert.ok(vus.every((p) => p.startsWith("/api/users/0/")), `chemins vus : ${vus}`);
+    assert.ok(!vus.some((p) => p.includes("29797")), "le numéro de compte n'a pas sa place en local");
+    await z.arreter();
   });
 
-  test("sur 0, il ne propose pas 0", () => {
-    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
-                        { type: "users", bibliotheque: "0" });
-    assert.doesNotMatch(m, /--bibliotheque 0/);
+  test("un groupe garde son numéro", async () => {
+    const vus: string[] = [];
+    const z = await zoteroDEssai((req, res) => {
+      vus.push(new URL(req.url!, "http://x").pathname);
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+      res.end("[]");
+    });
+    const c = new ClientZotero({ bibliotheque: "12345", type: "groups", baseLocale: z.base });
+    for await (const _ of c.items()) { /* idem */ }
+    assert.ok(vus.every((p) => p.startsWith("/api/groups/12345/")), `chemins vus : ${vus}`);
+    await z.arreter();
   });
 
-  test("sur un groupe, le conseil ne s'applique pas", () => {
-    // 0 est le nom local de la bibliothèque PERSONNELLE ; un groupe garde son numéro.
-    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
-                        { type: "groups", bibliotheque: "12345" });
-    assert.doesNotMatch(m, /--bibliotheque 0/);
+  test("un 400 sur un groupe désigne le numéro ; sur le personnel, non", () => {
+    // Depuis la traduction, un 400 sur le personnel ne peut plus venir de là :
+    // continuer à le suggérer enverrait chercher une cause qui n'existe plus.
+    const groupe = expliquer({ type: "statut", code: 400 }, "http://x", { type: "groups", bibliotheque: "12345" });
+    assert.match(groupe, /12345/);
+    const perso = expliquer({ type: "statut", code: 400 }, "http://x", { type: "users", bibliotheque: "29797" });
+    assert.doesNotMatch(perso, /--bibliotheque 0/);
   });
 });

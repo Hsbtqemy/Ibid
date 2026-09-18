@@ -166,7 +166,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (cleItem) {
     if (!bibliotheque) { console.error("--source demande --bibliotheque"); process.exit(2); }
     const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("../zotero/client.ts");
-    const plainte = verifierBibliotheque(bibliotheque);
+    const plainte = verifierBibliotheque(bibliotheque, "users");
     if (plainte) { console.error(plainte); process.exit(2); }
     const { rapatrierParCle } = await import("../zotero/cache.ts");
     const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });

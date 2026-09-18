@@ -92,14 +92,26 @@ function codeDErreur(e: unknown): string | undefined {
  *  dans le chemin, `users/12345`. Le vérifier ici plutôt que de laisser partir la
  *  requête change le diagnostic du tout au tout — l'API locale répond 400, ce qui
  *  ressemble à une API indisponible, et l'utilisateur part créer une clé web dont il
- *  n'a pas besoin. La même valeur serait refusée là-bas.
+ *  n'a pas besoin.
+ *
+ *  `0` est refusé pour une bibliothèque personnelle, bien que l'API locale n'accepte
+ *  que lui : c'est un nom LOCAL, que `zotero.org` ignore. Le poser ici marcherait tant
+ *  que Zotero est ouvert et casserait la bascule web sans prévenir. L'identité qu'on
+ *  garde en base doit valoir des deux côtés ; la traduction pour l'API locale est
+ *  faite par le client.
  *
  *  Rend la plainte, ou `null` si l'identifiant est recevable. */
-export function verifierBibliotheque(id: string): string | null {
-  if (/^[0-9]+$/.test(id)) return null;
-  return `identifiant de bibliothèque invalide : « ${id} ».\n` +
-    "C'est un nombre. Il se lit dans Zotero, Paramètres → Synchronisation, " +
-    "ou sur zotero.org/settings/keys.";
+export function verifierBibliotheque(id: string, type: "users" | "groups" = "users"): string | null {
+  if (!/^[0-9]+$/.test(id))
+    return `identifiant de bibliothèque invalide : « ${id} ».\n` +
+      "C'est un nombre. Il se lit sur zotero.org/settings/keys.";
+  if (type === "users" && id === "0")
+    return "0 est le nom que l'API LOCALE donne à la bibliothèque personnelle, " +
+      "et zotero.org ne le connaît pas.\n" +
+      "Poser ici le numéro de compte, lisible sur zotero.org/settings/keys : l'outil " +
+      "le traduit tout seul pour l'API locale, et la lecture continue de fonctionner " +
+      "Zotero fermé.";
+  return null;
 }
 
 export class BibliothequeInvalide extends Error {}
@@ -130,11 +142,10 @@ export function expliquer(r: RaisonBascule | null, base: string, cible?: Cible):
         // basculer sur le web n'y changerait rien, puisque c'est la même requête.
         : r.code === 400
         ? `${base} répond 400 : l'API locale fonctionne, mais refuse la requête.` +
-          (cible?.type === "users" && cible.bibliotheque !== "0"
-            ? `\nEn local, la bibliothèque personnelle s'adresse par 0 et non par ` +
-              `${cible.bibliotheque} : réessayer avec --bibliotheque 0. Le numéro de ` +
-              "compte ne sert que pour zotero.org."
-            : "\nC'est l'identifiant de bibliothèque qu'il faut vérifier, pas la connexion.")
+          (cible?.type === "groups"
+            ? `\nVérifier le numéro du groupe (${cible.bibliotheque}) : c'est lui que ` +
+              "l'API locale rejette, et zotero.org le rejetterait de même."
+            : "\nC'est la requête qu'il faut regarder, pas la connexion.")
         : `${base} répond ${r.code}`;
     case "reseau":
       return `${base} injoignable — ${r.detail}`;
@@ -219,7 +230,7 @@ export class ClientZotero {
   #recul: Recul | null = null;
 
   constructor(cfg: Config) {
-    const plainte = verifierBibliotheque(cfg.bibliotheque);
+    const plainte = verifierBibliotheque(cfg.bibliotheque, cfg.type ?? "users");
     if (plainte) throw new BibliothequeInvalide(plainte);
     this.#cfg = {
       ...DEFAUTS, ...cfg,
@@ -235,6 +246,19 @@ export class ClientZotero {
   get limiteur(): Limiteur { return this.#limiteur; }
   /** Ce qu'on vise, pour que l'explication d'un refus puisse le nommer. */
   get cible(): Cible { return { type: this.#cfg.type, bibliotheque: this.#cfg.bibliotheque }; }
+
+  /** Le nom de la bibliothèque DANS L'URL — qui n'est pas le même des deux côtés.
+   *
+   *  L'API locale ne connaît qu'une bibliothèque personnelle, et l'appelle `0` quel
+   *  que soit le compte ; `zotero.org` l'appelle par son numéro de compte. Un groupe,
+   *  lui, garde son numéro partout.
+   *
+   *  Traduire ici plutôt que de le demander à l'utilisateur : sinon l'identifiant qui
+   *  marche Zotero ouvert cesse de marcher Zotero fermé, et la bascule web — qui
+   *  existe précisément pour n'avoir rien à faire — devient une panne. */
+  #nom(source: Source): string {
+    return source === "local" && this.#cfg.type === "users" ? "0" : this.#cfg.bibliotheque;
+  }
   /** Ce qui a été constaté sur l'API locale. Non nul dès qu'on a basculé sur le web. */
   get raison(): RaisonBascule | null { return this.#raison; }
   get baseLocale(): string { return this.#cfg.baseLocale; }
@@ -259,7 +283,7 @@ export class ClientZotero {
       // À travers le limiteur comme tout le reste : une requête qui le contourne n'est
       // pas comptée, et c'est toujours celle-là qui fait dépasser le plafond.
       const r = await this.#limiteur.prendre(() => fetch(
-        `${this.#cfg.baseLocale}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items?limit=1`,
+        `${this.#cfg.baseLocale}/${this.#cfg.type}/${this.#nom("local")}/items?limit=1`,
         { headers: { "Zotero-API-Version": "3" },
           // Un autre programme peut écouter sur ce port, accepter la connexion et ne
           // jamais répondre. Sans garde, la sonde suspend la synchronisation avant
@@ -306,7 +330,7 @@ export class ClientZotero {
       if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
-    const url = `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items/${encodeURIComponent(cle)}`;
+    const url = `${base}/${this.#cfg.type}/${this.#nom(source)}/items/${encodeURIComponent(cle)}`;
     const r = await this.#requete(url, entetes);
     if (r.status === 404) throw new Error(`aucun item ${cle} dans cette bibliothèque`);
     if (!r.ok) throw new Error(`Zotero ${r.status} sur ${url}`);
@@ -329,7 +353,7 @@ export class ClientZotero {
     }
     const q = new URLSearchParams({ limit: "1", ...filtre });
     const r = await this.#requete(
-      `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items?${q}`, entetes);
+      `${base}/${this.#cfg.type}/${this.#nom(source)}/items?${q}`, entetes);
     if (!r.ok) return null;
     await r.text();
     const total = r.headers.get("Total-Results");
@@ -363,7 +387,7 @@ export class ClientZotero {
       let aBouge = false;
 
       for (;;) {
-        const url = `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items` +
+        const url = `${base}/${this.#cfg.type}/${this.#nom(source)}/items` +
                     `?limit=${this.#cfg.lot}&start=${debut}` +
                     (curseur !== undefined ? `&since=${curseur}` : "");
         const r = await this.#requete(url, entetes);

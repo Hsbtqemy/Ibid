@@ -227,11 +227,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture : ni dans Zotero, ni dans une base.");
     process.exit(2);
   }
-  const plainte = verifierBibliotheque(bibliotheque);
+  const type = process.argv.includes("--groupe") ? "groups" : "users";
+  const plainte = verifierBibliotheque(bibliotheque, type);
   if (plainte) { console.error(plainte); process.exit(2); }
   const compte = await reconnaitre({
     bibliotheque,
-    type: process.argv.includes("--groupe") ? "groups" : "users",
+    type,
     cle: process.env.SITACION_ZOTERO_KEY,
   }).catch((e: unknown) => {
     if (!(e instanceof CleAbsente)) throw e;

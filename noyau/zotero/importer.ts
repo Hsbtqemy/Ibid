@@ -224,6 +224,19 @@ export function ecrireCitation(
   return issue;
 }
 
+/** Les bibliothèques déjà présentes en base et qui ne sont pas celle qu'on importe.
+ *
+ *  Un même Zotero s'adresse par deux noms — `0` en local, le numéro de compte sur le
+ *  web — et l'outil traduit désormais. Mais une base remplie avant cette traduction
+ *  porte l'ancien nom, et rien ne le dirait : les citations suivraient la nouvelle
+ *  notice, l'ancienne resterait en place sans emploi, et le compte des sources
+ *  deviendrait faux sans qu'aucune erreur ne se produise. */
+export function autresBibliotheques(db: DatabaseSync, bibliotheque: string): string[] {
+  return db.prepare(
+    "SELECT DISTINCT zotero_library_id AS b FROM zotero_item_cache WHERE zotero_library_id <> ?")
+    .all(bibliotheque).map((l) => String((l as { b: unknown }).b));
+}
+
 /** La langue déclarée par la notice, quand elle en déclare une. Zotero l'écrit telle
  *  que l'utilisateur l'a saisie — « fr », « French », « grc » — donc on ne garde que ce
  *  qui ressemble à une étiquette de langue, plutôt que de deviner. */
@@ -264,11 +277,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture n'est jamais faite dans Zotero.");
     process.exit(2);
   }
-  const plainte = verifierBibliotheque(bibliotheque);
+  const plainte = verifierBibliotheque(bibliotheque, "users");
   if (plainte) { console.error(plainte); process.exit(2); }
 
   const db = ouvrir(arg("base") ?? "sitacion.db");
   migrer(db);
+
+  const anciennes = autresBibliotheques(db, bibliotheque);
+  if (anciennes.length) {
+    console.error([
+      `Cette base porte déjà des notices sous ${anciennes.join(", ")}, et tu importes ` +
+      `sous ${bibliotheque}.`,
+      "Les citations suivront les nouvelles notices ; les anciennes resteront en place",
+      "sans emploi. Si c'est le même Zotero sous un autre nom — 0 est le nom local de",
+      "la bibliothèque personnelle —, mieux vaut repartir d'une base neuve que de",
+      "laisser deux identités pour une seule bibliothèque.",
+      "",
+    ].join("\n"));
+  }
   const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
   // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
