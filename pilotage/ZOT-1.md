@@ -1,11 +1,12 @@
 ---
 chantier: ZOT-1
-statut: à venir
+statut: interrompu
 ---
 
 # ZOT-1 — client de lecture Zotero
 
-**Point de départ** — dépend de MOD-1 pour la destination des items importés.
+**Arrêté sur** — transport, détection, temporisation et lots posés et éprouvés contre un
+Zotero d'essai, commit `8314507`. Reste l'épreuve contre un Zotero réel.
 
 ## Reste
 
@@ -14,18 +15,19 @@ statut: à venir
 - [x] Trancher la stratégie d'authentification web : OAuth ou clé saisie par l'utilisateur
 
 ### Transport
-- [ ] Le client détecte l'API locale sur le port 23119 et l'utilise quand elle répond
-- [ ] Zotero fermé, le client bascule sur l'API web sans intervention de l'utilisateur
-- [ ] Une clé d'API absente produit un message qui nomme la manœuvre à faire, pas une trace d'exception
-- [ ] L'API locale désactivée dans les préférences renvoie un 403 qui est traité comme une absence, pas comme une panne
-- [ ] La clé d'API ne se trouve dans aucun fichier de la base
+- [x] Le client détecte l'API locale sur le port 23119 et l'utilise quand elle répond
+- [x] Zotero fermé, le client bascule sur l'API web sans intervention de l'utilisateur
+- [x] Une clé d'API absente produit un message qui nomme la manœuvre à faire, pas une trace d'exception
+- [x] L'API locale désactivée dans les préférences renvoie un 403 qui est traité comme une absence, pas comme une panne
+- [x] La clé d'API ne se trouve dans aucun fichier de la base
 
 ### Synchronisation
-- [ ] Une seconde exécution consécutive n'importe aucun item et reçoit un 304
-- [ ] Les versions issues de l'API locale et de l'API web sont stockées dans des partitions distinctes
-- [ ] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
-- [ ] Le client ne dépasse jamais quatre requêtes concurrentes
-- [ ] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
+- [x] Une seconde exécution consécutive n'importe aucun item et reçoit un 304
+- [x] Les versions issues de l'API locale et de l'API web sont stockées dans des partitions distinctes
+- [x] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
+- [x] Le client ne dépasse jamais quatre requêtes concurrentes
+- [x] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
+- [ ] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés contre `api.zotero.org/schema`
 
 ## Contexte
 
@@ -65,3 +67,20 @@ Pour un usage en ligne de commande, une variable d'environnement ou un fichier �
 `zotero_library_version`, `zotero_item_version` — et le mot `version` seul est proscrit
 comme nom de colonne. C'est le piège du mélange de compteurs, signalé plus haut, traité au
 niveau où il se produit : celui des noms.
+
+## Ce qui est éprouvé, et contre quoi
+
+Tout le Reste ci-dessus est vérifié contre un **Zotero d'essai** : un serveur qui sert les
+mêmes formes que l'API réelle — en-tête de version de bibliothèque, pagination, 304, 429
+avec `Retry-After` — et qui note ce qu'on lui a demandé. C'est ce qui permet de vérifier
+qu'un 403 fait basculer au lieu d'échouer, qu'une seconde exécution ne coûte qu'un
+aller-retour, et que la reprise après temporisation repart de l'offset atteint plutôt que
+du début.
+
+Ce n'est pas la même chose qu'un Zotero véritable, et la fiche ne prétend pas le
+contraire. Deux choses restent à confirmer sur le terrain : que le socle répond bien comme
+le stub le suppose, et que les noms de champs sont ceux du schéma publié — ZOT-2 le
+signalait déjà, ils n'avaient pas été confirmés au cadrage.
+
+C'est le point précis où une bibliothèque réelle vaut mieux que n'importe quel
+raisonnement de plus.
