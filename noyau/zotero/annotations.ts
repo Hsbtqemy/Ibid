@@ -18,46 +18,96 @@
 
 /** Les formes observées. Zotero peut en ajouter : ce qu'on ne connaît pas se range
  *  dans `inconnue` plutôt que d'être traité comme un surlignage par défaut. */
-export type Forme = "highlight" | "underline" | "note" | "text" | "image" | "inconnue";
+export type Forme = "highlight" | "underline" | "image" | "note" | "text" | "ink" | "inconnue";
+
+/** De qui sont les mots. C'est LA question, et c'est la forme du geste qui y répond —
+ *  pas la présence d'un champ.
+ *
+ *  Surligner et souligner prennent les mots de l'auteur. Poser une note ou écrire sur
+ *  la page pose ceux du lecteur. Se fier au fait qu'un champ `annotationText` soit
+ *  rempli marchait par corrélation : aujourd'hui le champ suit le geste. Une
+ *  corrélation n'est pas une règle, et celle-ci porte sur la seule chose qu'il ne faut
+ *  jamais confondre. */
+export type Provenance = "auteur" | "lecteur" | "inconnue";
+
+const PROVENANCES: Record<string, Provenance> = {
+  highlight: "auteur",
+  underline: "auteur",
+  // Une région de page. Ce qu'elle porte vient du document, océrisé ou non.
+  image: "auteur",
+  note: "lecteur",
+  text: "lecteur",
+  ink: "lecteur",
+};
 
 export type Interpretation =
-  /** Un passage du texte source : il devient une citation. */
-  | { sorte: "citation"; texte: string; page: string | null; commentaire: string | null;
-      couleur: string | null; position: string | null; ordre: string | null; forme: Forme }
+  /** Des mots de l'auteur : ils deviennent une citation. */
+  | { sorte: "citation"; provenance: "auteur"; texte: string; page: string | null;
+      commentaire: string | null; couleur: string | null; position: string | null;
+      ordre: string | null; forme: Forme }
   /** Des mots du lecteur posés sur la page : ils ne sont pas du texte cité. */
-  | { sorte: "commentaire"; commentaire: string; page: string | null; couleur: string | null; forme: Forme }
-  /** Rien d'exploitable — une annotation vide, ou une image sans légende. */
-  | { sorte: "sans objet"; forme: Forme; raison: string };
+  | { sorte: "commentaire"; provenance: "lecteur"; commentaire: string; page: string | null;
+      couleur: string | null; forme: Forme }
+  /** Une forme que nous ne connaissons pas, porteuse d'un texte. Ni importée en
+   *  silence, ni jetée en silence : montrée, pour qu'on tranche une fois. */
+  | { sorte: "à confirmer"; provenance: "inconnue"; texte: string; page: string | null;
+      commentaire: string | null; couleur: string | null; position: string | null;
+      ordre: string | null; forme: Forme }
+  /** Rien d'exploitable — une annotation vide, un trait de crayon. */
+  | { sorte: "sans objet"; provenance: Provenance; forme: Forme; raison: string };
 
 const chaine = (v: unknown): string | null =>
   typeof v === "string" && v.trim() !== "" ? v : null;
 
-const FORMES = new Set<Forme>(["highlight", "underline", "note", "text", "image"]);
 const forme = (v: unknown): Forme =>
-  typeof v === "string" && FORMES.has(v as Forme) ? (v as Forme) : "inconnue";
+  typeof v === "string" && v in PROVENANCES ? (v as Forme) : "inconnue";
 
 /** Ce qu'une annotation Zotero devient chez nous. */
 export function interpreter(donnees: Record<string, unknown>): Interpretation {
   const f = forme(donnees.annotationType);
+  const provenance = PROVENANCES[f] ?? "inconnue";
   const texte = chaine(donnees.annotationText);
   const commentaire = chaine(donnees.annotationComment);
   const page = chaine(donnees.annotationPageLabel);
   const couleur = chaine(donnees.annotationColor);
+  const commun = { page, couleur, forme: f,
+                   position: chaine(donnees.annotationPosition),
+                   ordre: chaine(donnees.annotationSortIndex) };
 
-  // Le texte de la source décide, et non la forme. Un surlignage sans texte n'a rien
-  // à citer ; un type inconnu qui en porte un reste exploitable. Se fier à la forme
-  // fermerait la porte à ce que Zotero ajoutera.
-  if (texte) {
-    return { sorte: "citation", texte, page, commentaire, couleur, forme: f,
-             position: chaine(donnees.annotationPosition),
-             ordre: chaine(donnees.annotationSortIndex) };
+  // Les mots du lecteur ne deviennent jamais du texte cité, quel que soit le champ qui
+  // les porte. Aucune interprétation de ce côté ne comporte de champ « texte » : une
+  // règle qu'on peut enfreindre par inattention n'en est pas une.
+  if (provenance === "lecteur") {
+    const mots = commentaire ?? texte;
+    return mots
+      ? { sorte: "commentaire", provenance, commentaire: mots, page, couleur, forme: f }
+      : { sorte: "sans objet", provenance, forme: f, raison: `${f} sans contenu` };
   }
-  if (commentaire) return { sorte: "commentaire", commentaire, page, couleur, forme: f };
-  return { sorte: "sans objet", forme: f,
-           raison: f === "image" ? "une image sans légende" : "ni texte ni commentaire" };
+
+  if (provenance === "auteur") {
+    return texte
+      ? { sorte: "citation", provenance, texte, commentaire, ...commun }
+      : { sorte: "sans objet", provenance, forme: f,
+          raison: f === "image" ? "une région de page sans texte" : "un geste sans texte" };
+  }
+
+  // Forme inconnue. Se taire des deux côtés serait une faute : l'importer d'office
+  // risquerait d'attribuer à l'auteur des mots du lecteur, la jeter perdrait des
+  // citations sans que rien ne le dise. On la montre, et on tranche une fois pour
+  // toutes les suivantes.
+  return texte
+    ? { sorte: "à confirmer", provenance, texte, commentaire, ...commun }
+    : { sorte: "sans objet", provenance, forme: f, raison: `forme inconnue « ${String(donnees.annotationType ?? "")} » sans texte` };
 }
 
-/** Combien de citations attendre d'un lot d'annotations — ce que le cadrage croyait
- *  égal au nombre d'annotations. */
-export const compterCitations = (lot: ReadonlyArray<Record<string, unknown>>): number =>
-  lot.filter((a) => interpreter(a).sorte === "citation").length;
+/** Le compte par sorte — ce qu'un import doit rendre avant d'écrire quoi que ce soit. */
+export function repartir(lot: ReadonlyArray<Record<string, unknown>>) {
+  const compte = { citation: 0, commentaire: 0, "à confirmer": 0, "sans objet": 0 };
+  const formesAConfirmer = new Set<string>();
+  for (const a of lot) {
+    const i = interpreter(a);
+    compte[i.sorte]++;
+    if (i.sorte === "à confirmer") formesAConfirmer.add(String(a.annotationType ?? ""));
+  }
+  return { ...compte, formesAConfirmer: [...formesAConfirmer] };
+}

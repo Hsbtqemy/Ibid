@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { interpreter, compterCitations } from "../../noyau/zotero/annotations.ts";
+import { interpreter, repartir } from "../../noyau/zotero/annotations.ts";
 
 // Les six annotations réelles du 18 septembre 2026, dans leurs quatre formes.
 const SIX = [
@@ -14,59 +14,76 @@ const SIX = [
   { annotationType: "text", annotationComment: "un mot posé sur la page", annotationColor: "#e56eee", annotationPageLabel: "17" },
 ];
 
-describe("ce qu'une annotation devient", () => {
-  test("six annotations donnent quatre citations, et non six", () => {
-    // La case du cadrage disait « N annotations produisent N versions de texte ».
-    // Mesuré sur les six réelles : quatre.
-    assert.equal(compterCitations(SIX), 4);
-    assert.equal(SIX.filter((a) => interpreter(a).sorte === "commentaire").length, 2);
+describe("de qui sont les mots", () => {
+  test("c'est le geste qui répond, et non la présence d'un champ", () => {
+    assert.equal(interpreter({ annotationType: "highlight", annotationText: "x" }).provenance, "auteur");
+    assert.equal(interpreter({ annotationType: "underline", annotationText: "x" }).provenance, "auteur");
+    assert.equal(interpreter({ annotationType: "note", annotationComment: "x" }).provenance, "lecteur");
+    assert.equal(interpreter({ annotationType: "text", annotationComment: "x" }).provenance, "lecteur");
   });
 
-  test("les mots du lecteur ne deviennent jamais du texte cité", () => {
-    for (const a of SIX.filter((x) => !x.annotationText)) {
-      const i = interpreter(a);
-      assert.equal(i.sorte, "commentaire");
-      // Rien dans cette interprétation ne peut arriver dans un `text_raw` : elle ne
-      // porte pas de champ « texte » du tout.
-      assert.ok(!("texte" in i), `la forme ${i.forme} ne doit pas porter de texte source`);
-    }
+  test("les mots du lecteur ne deviennent pas du texte cité, même rangés ailleurs", () => {
+    // Le cas qui a fait changer la règle : si Zotero mettait un jour le contenu d'une
+    // note dans `annotationText`, une règle fondée sur ce champ en ferait une citation
+    // et attribuerait à l'auteur les mots de son lecteur.
+    const i = interpreter({ annotationType: "note", annotationText: "un mot de moi" });
+    assert.equal(i.sorte, "commentaire");
+    assert.ok(!("texte" in i), "aucun champ « texte » de ce côté, pas même vide");
+    if (i.sorte === "commentaire") assert.equal(i.commentaire, "un mot de moi");
   });
 
-  test("un surlignage porte sa page, sa couleur, sa position et son ordre", () => {
+  test("une forme inconnue porteuse d'un texte se montre au lieu de se décider seule", () => {
+    // L'importer d'office risquerait d'attribuer à l'auteur des mots du lecteur ; la
+    // jeter perdrait des citations sans rien dire. On tranche une fois, à la main.
+    const i = interpreter({ annotationType: "surlignage-magique", annotationText: "un passage" });
+    assert.equal(i.sorte, "à confirmer");
+    assert.equal(i.provenance, "inconnue");
+    assert.equal(i.forme, "inconnue");
+  });
+
+  test("un trait de crayon ne produit rien, et le dit", () => {
+    const i = interpreter({ annotationType: "ink" });
+    assert.equal(i.sorte, "sans objet");
+    assert.equal(i.provenance, "lecteur");
+  });
+});
+
+describe("ce que les six annotations réelles donnent", () => {
+  test("quatre citations et deux commentaires, et non six citations", () => {
+    const r = repartir(SIX);
+    assert.equal(r.citation, 4);
+    assert.equal(r.commentaire, 2);
+    assert.equal(r["à confirmer"], 0);
+    assert.deepEqual(r.formesAConfirmer, []);
+  });
+
+  test("un surlignage garde tout ce que Zotero en dit", () => {
     const i = interpreter(SIX[0]);
     assert.equal(i.sorte, "citation");
     if (i.sorte !== "citation") return;
     assert.equal(i.texte, "Μετὰ ταῦτα δή");
     assert.equal(i.page, "12");
+    // Conservés pour plus tard : la couleur deviendra un tag quand MOD-2 existera, la
+    // position est la matière première de la lecture de la marge, et l'ordre de
+    // lecture est déjà calculé — le recalculer serait refaire ce qui est donné.
     assert.equal(i.couleur, "#ffd400");
     assert.equal(i.position, '{"pageIndex":11}');
     assert.equal(i.ordre, "00011|000000");
-    assert.equal(i.commentaire, null);
+    assert.equal(i.forme, "highlight");
   });
 
-  test("un surlignage commenté garde les deux, séparés", () => {
-    const i = interpreter(SIX[1]);
-    assert.equal(i.sorte, "citation");
-    if (i.sorte !== "citation") return;
-    assert.equal(i.texte, "un autre passage");
-    assert.equal(i.commentaire, "à rapprocher de Rép. 514a");
+  test("le soulignement se distingue du surlignage, sans changer de statut", () => {
+    const s = interpreter(SIX[2]);
+    assert.equal(s.sorte, "citation");
+    assert.equal(s.forme, "underline");
+    // Deux gestes différents, la même provenance : la nuance se garde, elle ne décide
+    // de rien ici, et deviendra un tag ou une facette quand il y en aura.
+    assert.equal(s.provenance, interpreter(SIX[0]).provenance);
   });
 
-  test("c'est le texte qui décide, pas la forme", () => {
-    // Une forme que Zotero ajouterait demain, mais qui porte un texte de la source,
-    // reste exploitable. Se fier à la liste des formes fermerait cette porte.
-    const inedite = interpreter({ annotationType: "surlignage-magique", annotationText: "un passage" });
-    assert.equal(inedite.sorte, "citation");
-    assert.equal(inedite.forme, "inconnue");
-    // …et une forme connue sans texte ni commentaire ne produit rien.
-    const vide = interpreter({ annotationType: "highlight", annotationText: "   " });
-    assert.equal(vide.sorte, "sans objet");
-  });
-
-  test("une image sans légende le dit", () => {
-    const i = interpreter({ annotationType: "image" });
-    assert.equal(i.sorte, "sans objet");
-    if (i.sorte !== "sans objet") return;
-    assert.match(i.raison, /image/);
+  test("un import doit pouvoir annoncer sa répartition avant d'écrire", () => {
+    const r = repartir([...SIX, { annotationType: "forme-inedite", annotationText: "x" }]);
+    assert.equal(r["à confirmer"], 1);
+    assert.deepEqual(r.formesAConfirmer, ["forme-inedite"]);
   });
 });
