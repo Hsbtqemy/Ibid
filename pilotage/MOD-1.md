@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, applicateur, identifiants, clés de tri et jeu des six cas posés et testés, commit `e153012`. Ne reste que le mode de journalisation de SQLite, qui se tranche avec la synchronisation.
+**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Ne reste que le mode de journalisation de SQLite.
 
 ## Reste
 
@@ -262,3 +262,23 @@ même genre : un filtre censé isoler les intervalles ne discriminait plus rien 
 changement d'encodage, et un `PRAGMA foreign_key_check` passé à `exec` ne lève jamais —
 la ligne rassurait sans rien vérifier. Un test qui ne peut plus échouer est pire qu'un
 test absent : il tient la place.
+
+## Le chemin d'écriture manquait
+
+Constaté le 18 septembre 2026, après la lecture d'une bibliothèque réelle : **rien dans le
+code n'écrivait jamais dans la base**, hors du jeu d'essai. Le schéma était posé, la
+lecture de Zotero marchait, et le geste central du produit — enregistrer une citation —
+n'existait pas.
+
+Personne ne l'avait vu, et la raison est instructive : tout le cadrage supposait que les
+citations arriveraient par import. Le chemin de saisie n'était le sujet d'aucun chantier.
+Il a fallu une bibliothèque sans une seule citation pour que le trou devienne visible.
+
+Ce qui a été posé : le rapatriement d'un item Zotero en édition plus cache — idempotent,
+un item revenu cessant d'être marqué disparu —, la saisie d'un passage avec sa version,
+son adresse et sa clé de rapprochement dans la même transaction, et deux commandes
+provisoires pour s'en servir sans coque.
+
+La clé se calcule à la saisie plutôt qu'à un passage d'indexeur ultérieur, et ce n'est pas
+une optimisation : une citation qu'on vient d'écrire et qu'on ne retrouve pas donne
+l'impression que rien n'a été enregistré.
