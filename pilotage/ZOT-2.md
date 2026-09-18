@@ -6,8 +6,8 @@ statut: interrompu
 # ZOT-2 — les annotations deviennent des citations
 
 **Arrêté sur** — l'interprétation d'une annotation, décidée à part du transport et de la
-base, commit `f578fb8`. Reste l'écriture : remonter d'une annotation à sa source, et
-l'idempotence de la réimportation.
+base, puis l'import lui-même, commit `8ab205f`. Reste le sort
+des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zotero.
 
 ## Reste
 
@@ -18,8 +18,8 @@ l'idempotence de la réimportation.
 ### Import
 - [x] Seules les annotations porteuses d'un texte de la source produisent une version ; les autres n'en produisent pas
 - [x] Une annotation « note » ou « texte », dont le contenu est de la main du lecteur, ne devient jamais un `text_raw`
-- [ ] La position d'une annotation est conservée, page et coordonnées comprises
-- [ ] Chaque version importée porte le libellé de page fourni par Zotero
+- [x] La position d'une annotation est conservée, page et coordonnées comprises
+- [x] Chaque version importée porte le libellé de page fourni par Zotero
 - [x] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
 - [ ] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
@@ -27,13 +27,13 @@ l'idempotence de la réimportation.
 - [ ] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations
 
 ### Idempotence
-- [ ] Une réimportation complète ne crée aucun doublon
+- [x] Une réimportation complète ne crée aucun doublon
 - [ ] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
-- [ ] Aucune écriture n'est faite dans Zotero par ce chantier
+- [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
 ### Retour à la source
-- [ ] Une citation importée expose un lien qui ouvre son item dans Zotero
+- [x] Une citation importée expose un lien qui ouvre son item dans Zotero
 - [ ] Une citation issue d'un PDF expose un lien qui ouvre le PDF à la bonne page
 
 ## Contexte
@@ -172,3 +172,28 @@ demain, mais qui porte un passage de la source, reste exploitable ; un surlignag
 produit rien. Se fier à la liste des formes connues fermerait une porte que rien n'oblige à
 fermer — et les six annotations réelles en montraient déjà quatre types là où le cadrage
 n'en nommait qu'un.
+
+## L'import, et ce qu'il refuse de faire
+
+**Il n'écrit pas par défaut.** Il annonce sa répartition et s'arrête ; `--ecrire` est un
+geste séparé. Un import qui écrit avant d'avoir dit ce qu'il fait ne se relit pas — et
+celui-ci porte sur des mots dont il faut savoir de qui ils sont.
+
+**Deux sauts jusqu'à la source**, dont aucun n'est garanti : l'annotation pend de la pièce
+jointe, la pièce jointe pend de la notice. Un PDF déposé seul donne une citation sans
+source. C'est un état que le modèle prévoit depuis MOD-1, pas une erreur : elle
+s'enregistre et reste retrouvable.
+
+**L'idempotence tient à la clé de l'annotation**, jamais à une reconnaissance de texte.
+Réimporter met à jour sans dupliquer ni le passage ni la notice.
+
+**Sur la mémoire** : un index de filiation pour tous les items, deux chaînes par ligne,
+mais aucun contenu de notice conservé. Celles dont on a besoin se redemandent une à une, et
+elles sont aussi peu nombreuses que les ouvrages annotés — le coût suit ce qu'on annote,
+pas ce qu'on possède.
+
+**Ce qui reste.** Les couleurs deviendront des tags libres quand MOD-2 existera ; le
+mécanisme est décidé, la table manque, et en inventer une à côté serait l'anticipation
+qu'on s'est interdite. La couleur est conservée en attendant, donc rien n'obligera à
+réimporter. Et l'orphelinat d'un item supprimé côté Zotero demande de savoir ce qui a
+disparu, donc une comparaison que ce chantier ne fait pas encore.
