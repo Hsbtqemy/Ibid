@@ -1,0 +1,145 @@
+import { test, describe, before } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
+import { charger, CAS, type Charge } from "../../noyau/modele/jeu-essai.ts";
+import { ulid } from "../../noyau/modele/id.ts";
+import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
+
+const dossier = mkdtempSync(join(tmpdir(), "sitacion-jeu-"));
+process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+
+let db: ReturnType<typeof ouvrir>;
+let jeu: Charge;
+before(() => {
+  db = ouvrir(join(dossier, "jeu.db"));
+  migrer(db);
+  jeu = charger(db);
+});
+
+describe("le jeu d'essai", () => {
+  test("se charge sans intervention sur une base fraîchement migrée", () => {
+    assert.deepEqual(Object.keys(jeu), CAS.map((c) => c.cle));
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, CAS.length);
+  });
+
+  test("un second chargement est refusé net, et ne laisse rien derrière lui", () => {
+    const avant = db.prepare("SELECT count(*) n FROM passage").get().n;
+    // La clé d'origine du surlignage est unique : le second passage bute dessus.
+    assert.throws(() => charger(db), /UNIQUE/i);
+    // Et surtout, rien n'est resté : un jeu à moitié chargé est pire qu'un jeu absent.
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, avant);
+    db.exec("PRAGMA foreign_key_check");
+  });
+
+  test("les quatre formes de locus sont exercées, et l'absence avec", () => {
+    const formes = db.prepare("SELECT DISTINCT form FROM locus ORDER BY form").all().map((r) => r.form);
+    assert.deepEqual(formes, ["canonical", "corpus_id", "hierarchical", "opaque"]);
+    assert.equal(
+      db.prepare("SELECT count(*) n FROM passage WHERE id NOT IN (SELECT passage_id FROM locus)").get().n,
+      1, "le surlignage importé n'a aucune adresse, et c'est le cas majoritaire à l'import",
+    );
+  });
+});
+
+describe("l'ordre du texte, tenu par la base", () => {
+  test("un chant se lit dans l'ordre des vers, dix après deux", () => {
+    // Trois passages de plus dans le même chant : c'est le tri en base qu'on
+    // vérifie ici, pas l'encodeur.
+    for (const [debut, fin, label] of [[[1, 2], [1, 2], "Il. I, 2"], [[1, 10], [1, 10], "Il. I, 10"], [[2, 1], [2, 1], "Il. II, 1"]] as const) {
+      const p = ulid();
+      db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
+      const { sort_start, sort_end } = encoderIntervalle(debut, fin);
+      db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,'book-line','hierarchical',?,?,?)")
+        .run(ulid(), p, label, sort_start, sort_end);
+    }
+    const ordre = db.prepare("SELECT label FROM locus WHERE system_id='book-line' ORDER BY sort_start").all().map((r) => r.label);
+    assert.deepEqual(ordre, ["Il. I, 1–7", "Il. I, 2", "Il. I, 10", "Il. II, 1"]);
+  });
+
+  test("un intervalle se retrouve par un point qui tombe dedans", () => {
+    const dans = (composantes: number[]) =>
+      db.prepare(`SELECT label FROM locus
+                   WHERE system_id = 'book-line' AND ? BETWEEN sort_start AND sort_end
+                     AND sort_start <> sort_end`).all(cleDeTri(composantes)).map((r) => r.label);
+    assert.deepEqual(dans([1, 3]), ["Il. I, 1–7"]);
+    assert.deepEqual(dans([1, 7]), ["Il. I, 1–7"]);
+    assert.deepEqual(dans([1, 8]), []);
+  });
+
+  test("une adresse opaque n'a pas de clé et ne fait pas échouer une requête ordonnée", () => {
+    const rangs = db.prepare("SELECT label, sort_start FROM locus ORDER BY sort_start").all();
+    // SQLite range les NULL en tête : l'adresse sans ordre sort avant celles qui en
+    // ont un. À savoir plutôt qu'à découvrir le jour où on pagine.
+    assert.equal(rangs[0].sort_start, null);
+    assert.equal(rangs[0].label, "P.Oxy. 1234");
+    assert.ok(rangs.slice(1).every((r) => r.sort_start !== null));
+    // Et elle vit dans un système à elle : une cote d'inventaire n'est pas une
+    // référence Diels-Kranz, et la base refuse désormais de les confondre.
+    assert.equal(
+      db.prepare("SELECT form FROM locus_system WHERE id = 'papyrus-inventory'").get().form, "opaque");
+  });
+});
+
+describe("deux systèmes sur un même passage", () => {
+  test("le Miserere se retrouve par son numéro hébreu comme par celui de la Vulgate", () => {
+    const par = (systeme: string, composantes: number[]) =>
+      db.prepare("SELECT passage_id FROM locus WHERE system_id = ? AND ? BETWEEN sort_start AND sort_end")
+        .get(systeme, cleDeTri(composantes))?.passage_id;
+    const attendu = jeu.miserere.passage;
+    assert.equal(par("masoretic", [51, 1]), attendu);
+    assert.equal(par("vulgate", [50, 1]), attendu);
+    // Et le décalage est réel : le 50 de l'hébreu n'est pas ce passage.
+    assert.notEqual(par("masoretic", [50, 1]), attendu);
+  });
+
+  test("l'hébreu et le latin sont deux versions du même passage, pas deux citations", () => {
+    const langues = db.prepare("SELECT language FROM text_version WHERE passage_id = ? ORDER BY language")
+      .all(jeu.miserere.passage).map((r) => r.language);
+    assert.deepEqual(langues, ["hbo", "la"]);
+  });
+});
+
+describe("ce que le jeu prouve du modèle", () => {
+  test("une version personnelle se distingue d'une publiée sans qu'on lise `edition_id`", () => {
+    const perso = db.prepare("SELECT language, edition_id FROM text_version WHERE authority = 'own'").all();
+    assert.equal(perso.length, 1);
+    assert.equal(perso[0].language, "fr");
+    // Son `edition_id` est nul — mais c'est aussi le cas de l'original grec du même
+    // fragment, qui n'est pas une traduction personnelle. Le nul ne distingue rien.
+    const nuls = db.prepare("SELECT count(*) n FROM text_version WHERE edition_id IS NULL").get().n;
+    assert.ok(nuls > 1, "un `edition_id` nul recouvre plusieurs situations distinctes");
+  });
+
+  test("un fragment se cite sans qu'aucune édition soit connue", () => {
+    const fragment = jeu.fleuve.passage;
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ? AND edition_id IS NOT NULL").get(fragment).n, 0);
+    assert.equal(db.prepare("SELECT label FROM locus WHERE passage_id = ?").get(fragment).label, "DK 22 B 12");
+  });
+
+  test("deux traductions du même passage portent des pages différentes", () => {
+    const pages = db.prepare(`SELECT language, locator FROM text_version
+                               WHERE passage_id = ? AND role = 'translation' ORDER BY language`)
+      .all(jeu.caverne.passage)
+      // `node:sqlite` rend des objets à prototype nul : on compare des valeurs.
+      .map((r) => [r.language, r.locator]);
+    assert.deepEqual(pages, [["en", "p. 193"], ["fr", "p. 273"]]);
+  });
+
+  test("une annotation importée porte sa clé d'origine, qui est ce qui rendra la réimportation idempotente", () => {
+    const v = db.prepare("SELECT origin, origin_key, locator_kind FROM text_version WHERE passage_id = ?")
+      .get(jeu.surlignage.passage);
+    assert.equal(v.origin, "zotero_annotation");
+    assert.ok(v.origin_key);
+    assert.equal(v.locator_kind, "epub_cfi");
+    // La même clé ne peut pas entrer deux fois : c'est l'index unique partiel.
+    assert.throws(
+      () => db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, origin_key)
+                        VALUES (?,?,?,?,?,?,?,?)`)
+        .run(ulid(), jeu.surlignage.passage, "translation", "fr", "…", "published", "zotero_annotation", v.origin_key),
+      /UNIQUE/i,
+    );
+  });
+});

@@ -103,18 +103,31 @@ CREATE INDEX passage_work ON passage(work_id);
 CREATE TABLE locus_system (
   id          TEXT PRIMARY KEY,
   label       TEXT NOT NULL,
-  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  -- La FORME appartient au système, pas à l'adresse : Stephanus s'écrit toujours en
+  -- canonique, un livre et vers toujours en hiérarchique. La laisser sur l'adresse
+  -- permettait à deux adresses du même système de se contredire.
+  --   hierarchical  livre/chapitre/verset, acte/scène/vers
+  --   canonical     Stephanus 514a, Bekker 1094a
+  --   corpus_id     DK 22 B 12 : auteur, section, numéro
+  --   opaque        cote d'inventaire : aucun ordre textuel à retrouver
+  form        TEXT NOT NULL CHECK (form IN ('hierarchical', 'canonical', 'corpus_id', 'opaque')),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  -- Clé parente : l'adresse reprend la forme pour que son propre CHECK sur les clés
+  -- de tri puisse la lire, et la clé composée garantit qu'elle ne peut pas en
+  -- inventer une autre.
+  UNIQUE (id, form)
 ) STRICT;
 
-INSERT INTO locus_system (id, label) VALUES
-  ('stephanus',     'Stephanus'),
-  ('bekker',        'Bekker'),
-  ('diels-kranz',   'Diels-Kranz'),
-  ('book-verse',    'Livre, chapitre, verset'),
-  ('book-line',     'Livre et vers'),
-  ('septuagint',    'Septante'),
-  ('vulgate',       'Vulgate'),
-  ('masoretic',     'Texte massorétique');
+INSERT INTO locus_system (id, label, form) VALUES
+  ('stephanus',         'Stephanus',               'canonical'),
+  ('bekker',            'Bekker',                  'canonical'),
+  ('diels-kranz',       'Diels-Kranz',             'corpus_id'),
+  ('book-verse',        'Livre, chapitre, verset', 'hierarchical'),
+  ('book-line',         'Livre et vers',           'hierarchical'),
+  ('septuagint',        'Septante',                'hierarchical'),
+  ('vulgate',           'Vulgate',                 'hierarchical'),
+  ('masoretic',         'Texte massorétique',      'hierarchical'),
+  ('papyrus-inventory', 'Cote de papyrus',         'opaque');
 
 -- L'adresse du passage. Une TABLE et non des colonnes sur le passage : un même
 -- passage porte plusieurs adresses dans des systèmes différents dès qu'on ouvre une
@@ -131,15 +144,11 @@ INSERT INTO locus_system (id, label) VALUES
 CREATE TABLE locus (
   id            TEXT PRIMARY KEY,
   passage_id    TEXT NOT NULL REFERENCES passage(id) ON DELETE CASCADE,
-  system_id     TEXT NOT NULL REFERENCES locus_system(id) ON DELETE RESTRICT,
-  -- La FORME commande comment la valeur se parse et s'ordonne. Fermée, contrairement
-  -- au système : un utilisateur ajoute une numérotation, il n'invente pas une façon
-  -- de numéroter.
-  --   hierarchical  livre/chapitre/verset, acte/scène/vers
-  --   canonical     Stephanus 514a, Bekker 1094a
-  --   corpus_id     DK 22 B 12 : auteur, section, numéro
-  --   opaque        cote de papyrus : aucun ordre textuel à retrouver
-  form          TEXT NOT NULL CHECK (form IN ('hierarchical', 'canonical', 'corpus_id', 'opaque')),
+  system_id     TEXT NOT NULL,
+  -- Reprise du système, et tenue en accord avec lui par la clé composée plus bas.
+  -- Elle est ici plutôt que là-bas seulement pour que le CHECK sur les clés de tri
+  -- puisse la lire : un CHECK ne regarde jamais une autre table.
+  form          TEXT NOT NULL,
   -- Ce qui s'affiche, tel que le domaine l'écrit : « Rép. 514a–517a ».
   label         TEXT NOT NULL,
   -- Invariant 6 : un locus porte une clé de tri. Encodage à la charge du noyau —
@@ -155,7 +164,8 @@ CREATE TABLE locus (
     (form =  'opaque' AND sort_start IS NULL AND sort_end IS NULL) OR
     (form <> 'opaque' AND sort_start IS NOT NULL AND sort_end IS NOT NULL
                       AND sort_end >= sort_start)
-  )
+  ),
+  FOREIGN KEY (system_id, form) REFERENCES locus_system(id, form) ON DELETE RESTRICT
 ) STRICT;
 CREATE INDEX locus_passage ON locus(passage_id);
 CREATE INDEX locus_ordre   ON locus(system_id, sort_start, sort_end);

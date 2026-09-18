@@ -112,8 +112,25 @@ describe("ce que la base garantit elle-même", () => {
 
     assert.throws(() => pose({ sort_start: "00000517.a", sort_end: "00000514.a" }), /CHECK/i);
     assert.throws(() => pose({ sort_start: null, sort_end: null }), /CHECK/i);
-    assert.throws(() => pose({ form: "opaque", sort_start: "0001", sort_end: "0001" }), /CHECK/i);
-    pose({ form: "opaque", label: "P.Oxy. 1234", system_id: "diels-kranz" });
+    assert.throws(
+      () => pose({ system_id: "papyrus-inventory", form: "opaque", sort_start: "0001", sort_end: "0001" }),
+      /CHECK/i,
+    );
+    pose({ system_id: "papyrus-inventory", form: "opaque", label: "P.Oxy. 1234" });
+    db.close();
+  });
+
+  test("une adresse ne peut pas contredire la forme de son système", () => {
+    const db = neuve("forme.db"); const { p } = poser(db);
+    // Stephanus s'écrit en canonique. Déclarer la même adresse en hiérarchique n'est
+    // pas une variante, c'est une donnée fausse — et c'est la base qui le dit.
+    assert.throws(
+      () => db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,'stephanus','hierarchical',?,?,?)")
+              .run(ulid(), p, "Rép. 514a", "00000514.00000001", "00000514.00000001"),
+      /FOREIGN KEY/i,
+    );
+    db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,'stephanus','canonical',?,?,?)")
+      .run(ulid(), p, "Rép. 514a", "00000514.a", "00000514.a");
     db.close();
   });
 
