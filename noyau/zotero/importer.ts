@@ -104,7 +104,11 @@ export async function importer(
       }
       edition = deja;
     }
-    const issue = ecrireCitation(db, String(a.key ?? ""), i, edition);
+    // Zotero ne dit pas la langue d'un surlignage, mais il dit souvent celle de
+    // l'ouvrage. Un surlignage dans un texte grec est du grec ; s'en tenir à
+    // « indéterminé » rendrait inutile, sur tout l'import, le filtre par langue que
+    // RCH-1 exige.
+    const issue = ecrireCitation(db, String(a.key ?? ""), i, edition, langueDe(db, edition));
     rapport.citations[issue === "creee" ? "creees" : "majes"]++;
   }
 
@@ -119,6 +123,7 @@ export async function importer(
  *  l'annotation : c'est elle qui porte l'identité, et non une reconnaissance de texte. */
 export function ecrireCitation(
   db: DatabaseSync, cleAnnotation: string, i: Interpretation, edition?: string,
+  langue = "und",
 ): "creee" | "maj" {
   if (i.sorte !== "citation" && i.sorte !== "à confirmer")
     throw new Error("seule une citation s'écrit comme telle");
@@ -134,10 +139,12 @@ export function ecrireCitation(
       version = existante.id;
       // Réimporter met à jour, sans toucher au passage ni à ce qui aura été ajouté
       // localement autour.
+      // La langue se rafraîchit aussi : une règle d'attribution améliorée doit pouvoir
+      // se propager par une simple réimportation, sans reprise à la main.
       db.prepare(`UPDATE text_version SET text_raw = ?, locator = ?, locator_kind = ?,
-                                          edition_id = COALESCE(?, edition_id)
+                                          language = ?, edition_id = COALESCE(?, edition_id)
                    WHERE id = ?`)
-        .run(i.texte, i.page ?? null, i.page ? "page" : null, edition ?? null, version);
+        .run(i.texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null, version);
     } else {
       const passage = ulid();
       version = ulid();
@@ -146,8 +153,8 @@ export function ecrireCitation(
       db.prepare(`INSERT INTO text_version
                   (id, passage_id, role, language, text_raw, authority, origin, origin_key,
                    edition_id, locator, locator_kind, is_base)
-                  VALUES (?,?,'original','und',?,?, 'zotero_annotation', ?, ?, ?, ?, 1)`)
-        .run(version, passage, i.texte, edition ? "published" : "unpublished_other",
+                  VALUES (?,?,'original',?,?,?, 'zotero_annotation', ?, ?, ?, ?, 1)`)
+        .run(version, passage, langue, i.texte, edition ? "published" : "unpublished_other",
              cleAnnotation, edition ?? null, i.page ?? null, i.page ? "page" : null);
     }
 
@@ -171,6 +178,25 @@ export function ecrireCitation(
     throw e;
   }
   return existante?.id ? "maj" : "creee";
+}
+
+/** La langue déclarée par la notice, quand elle en déclare une. Zotero l'écrit telle
+ *  que l'utilisateur l'a saisie — « fr », « French », « grc » — donc on ne garde que ce
+ *  qui ressemble à une étiquette de langue, plutôt que de deviner. */
+export function langueDe(db: DatabaseSync, edition?: string): string {
+  if (!edition) return "und";
+  const l = db.prepare(`
+    SELECT c.fields_json AS champs FROM edition e
+      JOIN zotero_item_cache c ON c.zotero_library_id = e.zotero_library_id
+                              AND c.zotero_item_key = e.zotero_item_key
+     WHERE e.id = ?`).get(edition) as { champs?: string } | undefined;
+  if (!l?.champs) return "und";
+  try {
+    const brut = (JSON.parse(l.champs) as { language?: unknown }).language;
+    if (typeof brut !== "string") return "und";
+    const etiquette = brut.trim();
+    return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(etiquette) ? etiquette.toLowerCase() : "und";
+  } catch { return "und"; }
 }
 
 /** Le lien qui rouvre l'annotation dans Zotero. Dérivé de la clé, donc rien à stocker. */

@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { ClientZotero } from "../../noyau/zotero/client.ts";
-import { importer, lienZotero } from "../../noyau/zotero/importer.ts";
+import { importer, lienZotero, langueDe } from "../../noyau/zotero/importer.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 
 const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
 
 /** Une bibliothèque : une notice, son PDF, et des annotations dessus. */
 const BIBLIOTHEQUE = [
-  item({ key: "LIVRE", itemType: "book", title: "La République", publisher: "Les Belles Lettres", date: "1932" }),
+  item({ key: "LIVRE", itemType: "book", title: "La République", publisher: "Les Belles Lettres", date: "1932", language: "grc" }),
   item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
   item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
          annotationText: "Μετὰ ταῦτα δή, εἶπον", annotationColor: "#ffd400",
@@ -154,5 +154,35 @@ describe("importer des annotations", () => {
     await importer(db, new ClientZotero({ bibliotheque: "1", baseLocale: base }), "1", { ecrire: true });
     assert.ok(appels.every((a) => a.startsWith("GET ")), `méthodes employées : ${[...new Set(appels.map((a) => a.split(" ")[0]))]}`);
     s.closeAllConnections(); s.close(); db.close();
+  });
+});
+
+describe("la langue d'une citation importée", () => {
+  test("elle suit la notice quand celle-ci en déclare une", async () => {
+    const { z, db, client } = await monter();
+    await importer(db, client, "1", { ecrire: true });
+    const langues = db.prepare(`SELECT origin_key k, language l FROM text_version ORDER BY origin_key`)
+      .all().map((r) => [r.k, r.l]);
+    // Les trois citations d'un ouvrage déclaré en grec sont du grec ; celle qui vient
+    // d'un PDF sans notice reste indéterminée, faute de quoi la déclarer.
+    assert.deepEqual(langues, [["A1", "grc"], ["A2", "grc"], ["A4", "und"]]);
+    await z.arreter(); db.close();
+  });
+
+  test("une étiquette qui n'en est pas une ne devient pas une langue", () => {
+    const db = ouvrir(":memory:"); migrer(db);
+    // Zotero laisse saisir ce qu'on veut dans ce champ. Deviner « French » vaut « fr »
+    // serait le début d'une table de correspondances sans fin ; on préfère avouer.
+    const poser = (champs: unknown) => {
+      db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key,
+                    zotero_item_version, fields_json, fetched_at) VALUES ('1','K',1,?,'now')`)
+        .run(JSON.stringify(champs));
+      db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                  VALUES ('E','x','1','K')`).run();
+    };
+    poser({ language: "Ancient Greek" });
+    assert.equal(langueDe(db, "E"), "und");
+    assert.equal(langueDe(db, undefined), "und");
+    db.close();
   });
 });
