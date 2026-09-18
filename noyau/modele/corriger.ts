@@ -22,6 +22,13 @@ export type Correction = { avant: string; apres: string; importe: string | null 
 export class Introuvable extends Error {}
 export class RienAFaire extends Error {}
 
+/** Ce que Zotero avait donné pour cette version, ou rien si elle n'en vient pas. */
+export function texteImporte(db: DatabaseSync, version: string): string | null {
+  const l = db.prepare("SELECT texte_importe t FROM zotero_annotation WHERE version_id = ?")
+    .get(version) as { t?: string | null } | undefined;
+  return l?.t ?? null;
+}
+
 /** Réécrit le texte d'une version et recalcule sa clé de repli. Le reste de la
  *  citation — passage, adresse, page, source — n'est pas concerné : on recoupe une
  *  phrase, on ne la déplace pas. */
@@ -67,7 +74,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const base = arg("base") ?? "sitacion.db";
   const version = arg("version");
   const trouve = arg("trouve");
-  const texte = (() => {
+  const revenir = args.includes("--depuis-zotero");
+  // Ne pas lire l'entrée standard quand le texte est déjà désigné : sous `cmd`, une
+  // commande sans redirection resterait suspendue sur une console ouverte.
+  const texte = revenir ? "" : (() => {
     const t = arg("texte");
     if (t) return t;
     const f = arg("fichier");
@@ -75,7 +85,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     try { return readFileSync(0, "utf8"); } catch { return ""; }
   })().trim();
 
-  if ((!version && !trouve) || !texte || args.includes("--help")) {
+  if ((!version && !trouve) || (!texte && !revenir) || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.
@@ -88,6 +98,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --version ID      la désigne sans ambiguïté\n" +
       "  --texte \"...\"     le nouveau texte ; sinon --fichier CHEMIN, sinon l'entrée\n" +
       "                    standard — préférable pour une longue phrase accentuée\n" +
+      "  --depuis-zotero   remet le texte que Zotero avait donné, et lève le\n" +
+      "                    signalement s'il y en avait un ; annule donc la correction\n" +
       "  --base FICHIER    défaut : sitacion.db\n\n" +
       "  Rien n'est écrit dans Zotero, et ce que Zotero avait donné reste gardé : la\n" +
       "  réimportation reconnaîtra la correction au lieu de l'écraser.");
@@ -116,16 +128,28 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     cible = candidates[0].version;
   }
 
+  let voulu = texte;
+  if (revenir) {
+    const donne = texteImporte(db, cible);
+    if (donne === null) {
+      console.error("cette citation ne vient pas d'une annotation Zotero : rien à remettre.");
+      process.exit(1);
+    }
+    voulu = donne;
+  }
+
   try {
-    const { avant, apres, importe } = corriger(db, cible, texte);
+    const { avant, apres, importe } = corriger(db, cible, voulu);
     console.log([
       `avant   ${avant}`,
       `après   ${apres}`,
-      ...(importe !== null && importe !== apres
-        ? ["", `Zotero avait donné : ${importe}`,
+      ...(importe === null ? []
+        : importe === apres
+        ? ["", "C'est de nouveau le texte de Zotero : la réimportation reprend la main."]
+        : ["", `Zotero avait donné : ${importe}`,
            "Gardé tel quel. La réimportation laissera ta version, et signalera si",
-           "l'annotation change de son côté."]
-        : []),
+           "l'annotation change de son côté.",
+           "Revenir à celui de Zotero : rejouer avec --depuis-zotero."]),
     ].join("\n"));
   } catch (e) {
     console.error((e as Error).message);

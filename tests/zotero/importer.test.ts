@@ -5,7 +5,7 @@ import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { ClientZotero } from "../../noyau/zotero/client.ts";
 import { importer, lienZotero, langueDe } from "../../noyau/zotero/importer.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
-import { corriger } from "../../noyau/modele/corriger.ts";
+import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 
 const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
 
@@ -311,6 +311,25 @@ describe("une correction locale ne s'écrase pas", () => {
     // permettra de reconnaître la correction au tour suivant.
     assert.equal(db.prepare("SELECT texte_importe t FROM zotero_annotation").get().t,
                  "ns, il nous semble qu'elle révèl");
+  });
+
+  test("remettre le texte de Zotero rend la main à l'import", async (ctx) => {
+    // Ce que fait `corriger --depuis-zotero` : le seul chemin de sortie d'une
+    // correction qu'on regrette, et il faut qu'il réaligne vraiment la ligne.
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    const [t] = retrouver(db, "il nous semble");
+    corriger(db, t.version, "un texte qu'on ne voulait pas");
+
+    const donne = texteImporte(db, t.version);
+    assert.equal(donne, "ns, il nous semble qu'elle révèl");
+    corriger(db, t.version, donne!);
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.majes, 1, "la ligne est redevenue celle de Zotero");
+    assert.equal(r.citations.preservees, 0);
+    assert.deepEqual(r.divergentes, []);
   });
 
   test("une ligne sans base connue se comporte comme avant le marqueur", async (ctx) => {
