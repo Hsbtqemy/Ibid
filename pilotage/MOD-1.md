@@ -27,6 +27,9 @@ statut: interrompu
 - [x] Un passage a au plus un texte de base, et c'est la base qui le garantit
 - [ ] Un locus se trie dans l'ordre du texte quelle que soit sa forme
 - [x] Un usage cite deux versions du même passage en un seul acte, et le locator rendu vient des versions citées
+- [x] Un usage ne rend que des versions du passage qu'il cite
+- [x] Une version ne dérive que d'une version du même passage
+- [x] `updated_at` suit les modifications sans écraser une date posée par l'appelant
 - [ ] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
 - [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
@@ -202,3 +205,24 @@ test.
 Le mode de journalisation reste à trancher, et il n'est pas neutre : le WAL sépare le
 fichier en trois, alors que la sauvegarde de ce produit est une copie. À traiter avec la
 question de la synchronisation, pas avant.
+
+## Relecture du 18 septembre 2026
+
+Trois choses que la première écriture laissait passer, trouvées en relisant le schéma
+plutôt qu'en le faisant tourner — aucune n'aurait produit d'erreur, les trois auraient
+produit des données fausses.
+
+Deux sont référentielles et de la même famille : deux clés étrangères indépendantes vers
+des tables qui pendent toutes deux du passage, sans rien pour dire qu'elles doivent parler
+du même. Un usage pouvait rendre la version d'un autre passage ; une version pouvait
+dériver de la version d'un autre passage. Des clés composées, incluant la colonne de
+passage et différées, ferment les deux — et le report n'est pas un contournement : c'est
+ce qui laissera MOD-3 repointer un usage et ses versions dans la même transaction sans
+que l'ordre des UPDATE compte.
+
+La troisième est une colonne qui mentait : `updated_at` ne bougeait jamais. Sans
+déclencheur, elle n'aurait été démasquée qu'au moment de synchroniser, c'est-à-dire trop
+tard.
+
+Leçon de méthode, valable pour la suite : les tests écrits en même temps que le schéma
+vérifiaient ce que le schéma prétendait faire. Aucun ne demandait ce qu'il laissait faire.
