@@ -25,20 +25,21 @@ statut: interrompu
 - [x] Une translittération pend de la version qu'elle translittère, et non du passage
 - [x] Deux versions en langue originale coexistent sur un même passage sans qu'aucune contrainte s'y oppose
 - [x] Un passage a au plus un texte de base, et c'est la base qui le garantit
-- [ ] Un locus se trie dans l'ordre du texte quelle que soit sa forme
+- [x] Un locus se trie dans l'ordre du texte quelle que soit sa forme
 - [x] Un usage cite deux versions du même passage en un seul acte, et le locator rendu vient des versions citées
 - [x] Un usage ne rend que des versions du passage qu'il cite
 - [x] Une version ne dérive que d'une version du même passage
 - [x] `updated_at` suit les modifications sans écraser une date posée par l'appelant
-- [ ] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
+- [x] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
 - [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
-- [ ] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
+- [x] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
 
 ### Migrations
 - [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur
 - [x] Le schéma se dump et se recharge à l'identique
-- [ ] Un jeu de données de test couvrant les six types de locus se charge sans intervention
+- [x] Un jeu d'essai couvrant les six cas de locus se charge sans intervention
+- [x] Une adresse ne peut pas contredire la forme de son système
 - [x] Les migrations s'appliquent et se rejouent avec le client `sqlite3` seul, sans fonction applicative enregistrée
 - [x] Toute ligne porte un identifiant global, généré hors ligne et ordonné dans le temps
 - [x] Deux appareils créant chacun une citation hors ligne ne produisent aucune collision d'identifiant
@@ -226,3 +227,23 @@ tard.
 
 Leçon de méthode, valable pour la suite : les tests écrits en même temps que le schéma
 vérifiaient ce que le schéma prétendait faire. Aucun ne demandait ce qu'il laissait faire.
+
+## Deux corrections portées par le jeu d'essai
+
+**Le cas des deux systèmes n'était pas le bon.** La Genèse avait été citée ; elle est
+numérotée de la même façon dans l'hébreu et dans la Vulgate, et n'exerçait donc rien. Le
+psautier, lui, diverge réellement : la Vulgate fusionne deux psaumes et décale tout le
+reste d'un rang, de sorte que le Miserere est le 51 de l'hébreu et le 50 de la Vulgate.
+C'est lui qui est au jeu.
+
+**La forme appartient au système, pas à l'adresse.** Stephanus s'écrit toujours en
+canonique, un livre et vers toujours en hiérarchique. La forme portée par l'adresse
+laissait deux adresses d'un même système se contredire. Elle est désormais déclarée sur le
+système, et une clé composée tient l'accord — l'adresse la reprend seulement pour que son
+propre CHECK sur les clés de tri puisse la lire, un CHECK ne regardant jamais une autre
+table. La contrainte a immédiatement attrapé une erreur de ce même commit : la cote de
+papyrus était rangée dans le système Diels-Kranz.
+
+Le reste ouvert du chantier tient en peu : le mode de journalisation de SQLite, qui se
+tranchera avec la synchronisation, et rien d'autre. La suite est TYP-1, dont la colonne de
+pliage et son numéro de règle attendent déjà dans le schéma.
