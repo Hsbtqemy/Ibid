@@ -1,11 +1,12 @@
 ---
 chantier: TYP-1
-statut: à venir
+statut: interrompu
 ---
 
 # TYP-1 — normalisation à l'entrée
 
-**Point de départ** — dépend de MOD-1 pour le stockage des versions.
+**Arrêté sur** — règle de pliage, collation et calcul des clés posés et testés, commit
+`47d84fb`. Reste la césure, et l'arbitrage sur le repli optionnel des accents grecs.
 
 ## Reste
 
@@ -14,21 +15,22 @@ statut: à venir
 - [ ] Trancher si le repli des accents grecs est systématique ou optionnel à la requête
 
 ### Unicode
-- [ ] Un mot grec saisi en caractères combinants et le même en précomposés produisent la même clé de recherche
-- [ ] Sigma médian et sigma final se replient sur la même clé
-- [ ] Une requête sans accents remonte la forme polytonique correspondante
-- [ ] Une requête sur « oeuvre » remonte « œuvre », et l'inverse
-- [ ] Une requête en hébreu non ponctué remonte la forme ponctuée
-- [ ] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
+- [x] Un mot grec saisi en caractères combinants et le même en précomposés produisent la même clé de recherche
+- [x] Sigma médian et sigma final se replient sur la même clé
+- [x] Une requête sans accents remonte la forme polytonique correspondante
+- [x] Une requête sur « oeuvre » remonte « œuvre », et l'inverse
+- [x] Une requête en hébreu non ponctué remonte la forme ponctuée
+- [x] Les cinq finales hébraïques se replient sur leur forme médiane
+- [x] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
 
 ### Fidélité
-- [ ] `text_raw` est identique octet pour octet avant enregistrement et après relecture
-- [ ] Une chaîne contenant U+202F traverse l'enregistrement et la relecture sans substitution
-- [ ] Aucune règle typographique ne s'applique à l'entrée
+- [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
+- [x] Une chaîne contenant U+202F traverse l'enregistrement et la relecture sans substitution
+- [x] Aucune règle typographique ne s'applique à l'entrée
 
 ### Tri
-- [ ] Un tri alphabétique place « å » après « z » en suédois, là où la clé de pliage les rapproche
-- [ ] Aucun code ne se sert de la clé de pliage pour ordonner, ni de la clé de collation pour rapprocher
+- [x] Un tri alphabétique place « å » après « z » en suédois, là où la clé de pliage les rapproche
+- [x] Aucun code ne se sert de la clé de pliage pour ordonner, ni de la clé de collation pour rapprocher
 
 ### Césure
 - [ ] Un mot coupé en fin de ligne est recollé et l'opération est enregistrée comme réversible
@@ -69,9 +71,10 @@ n'est pas dans sa base. C'est le pire défaut possible, et c'est le critère qui
 chaque cas douteux.
 
 **Limite assumée.** Décomposition en compatibilité, retrait des marques combinantes et
-pliage de casse donnent d'un coup le grec polytonique, « œuvre » ↔ « oeuvre », les ligatures
-d'OCR et — bénéfice inattendu — l'hébreu ponctué cherché par une requête non ponctuée,
-puisque les niqqud sont des marques combinantes. Mais c'est agressif : le turc y perd la
+pliage de casse donnent d'un coup le grec polytonique, les ligatures d'OCR et — bénéfice
+inattendu — l'hébreu ponctué cherché par une requête non ponctuée, puisque les niqqud sont
+des marques combinantes. *(« œuvre » ↔ « oeuvre » figurait ici : c'était faux, voir la
+mesure ci-dessous.)* Mais c'est agressif : le turc y perd la
 distinction du i pointé, et les langues où le rond en chef est une lettre à part entière y
 voient « å » et « a » se rejoindre. Sans conséquence pour le grec, le latin, le français et
 l'hébreu, et toujours du côté du bruit plutôt que du silence.
@@ -110,3 +113,40 @@ La clé calculée par nos soins — décomposition en compatibilité, retrait de
 combinantes, pliage de casse, sigma final — traite les six lignes. L'hébreu ponctué
 retrouvé par une requête non ponctuée en est un bénéfice, les niqqud étant des marques
 combinantes.
+
+## Ce que la mesure a corrigé, et ce qu'elle a ajouté
+
+**« œ » ne se décompose pas.** Ni « æ ». Unicode les tient pour des lettres et non pour des
+ligatures de compatibilité — seules les ligatures de présentation, « ﬁ » et ses sœurs, se
+défont toutes seules. La case « oeuvre remonte œuvre » ne tombait donc pas avec la
+normalisation, contrairement à ce que cette fiche affirmait : il lui fallait une entrée
+explicite dans la règle. L'affirmation avait été écrite de mémoire, puis relue, puis
+confirmée — sans jamais être exécutée.
+
+**Cinq entrées que personne n'avait listées : les finales hébraïques.** כ ם ן ף ץ sont au
+mot hébreu ce que le sigma final est au mot grec — une lettre qui change de forme en fin de
+mot, qu'aucune normalisation ne touche. Sans elles, une requête en hébreu rate un mot sur
+deux. Elles se déduisaient pourtant du raisonnement déjà tenu sur le sigma.
+
+**Le turc et le suédois passent du silence au bruit.** Replier le i sans point et le rond
+en chef leur fait perdre une distinction de lettres ; ne pas les replier ferait manquer des
+résultats. Entre sur-rapprocher et sous-rapprocher, la règle du chantier tranche, et ces
+deux cas sont donc du bruit assumé plutôt que des trous.
+
+## La collation ne descend pas dans la base
+
+SQLite ne sait pas appeler ICU, et le runtime n'expose pas l'enregistrement d'une collation
+personnalisée. L'ordre alphabétique se fait donc dans le noyau, après lecture, ou
+approximativement par les colonnes `sort_*`. L'ordre d'un locus, lui, n'en dépend pas :
+c'est exactement pourquoi sa clé de tri est une chaîne dont l'ordre binaire est le bon.
+
+Ça ne retire rien à l'argument qui avait fait pencher le choix de runtime — ICU vivrait
+dans l'application quel que soit le langage — mais il fallait savoir où il vit.
+
+## La clé dérivée a quitté la version
+
+Elle est maintenant dans une table à elle. La raison n'est pas l'esthétique : sur la
+version, chaque recalcul aurait touché `updated_at`, et une simple amélioration de la règle
+aurait marqué toute la base comme modifiée, forçant la resynchronisation de textes qui
+n'ont pas bougé d'un octet. Une donnée dérivée se recalcule, ne se synchronise pas, et sa
+perte ne perd rien.
