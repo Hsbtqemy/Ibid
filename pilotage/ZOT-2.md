@@ -1,11 +1,13 @@
 ---
 chantier: ZOT-2
-statut: à venir
+statut: interrompu
 ---
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Point de départ** — dépend de ZOT-1 pour le transport et de TYP-1 pour la normalisation.
+**Arrêté sur** — l'interprétation d'une annotation, décidée à part du transport et de la
+base, commit `489543c`. Reste l'écriture : remonter d'une annotation à sa source, et
+l'idempotence de la réimportation.
 
 ## Reste
 
@@ -14,11 +16,11 @@ statut: à venir
 - [x] Trancher si les couleurs deviennent des tags libres ou des facettes
 
 ### Import
-- [ ] Seules les annotations porteuses d'un texte de la source produisent une version ; les autres n'en produisent pas
-- [ ] Une annotation « note » ou « texte », dont le contenu est de la main du lecteur, ne devient jamais un `text_raw`
+- [x] Seules les annotations porteuses d'un texte de la source produisent une version ; les autres n'en produisent pas
+- [x] Une annotation « note » ou « texte », dont le contenu est de la main du lecteur, ne devient jamais un `text_raw`
 - [ ] La position d'une annotation est conservée, page et coordonnées comprises
 - [ ] Chaque version importée porte le libellé de page fourni par Zotero
-- [ ] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
+- [x] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
 - [ ] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
 - [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
@@ -116,3 +118,22 @@ Zotero.
 
 **Et le libellé de page est présent sur 100 % des annotations** — ce que cette fiche
 rattache existe donc toujours, au moins sur un PDF.
+
+## L'interprétation, séparée du reste
+
+Décidée dans un module sans base ni réseau. Ce n'est pas une préférence
+d'architecture : une règle qui ne s'éprouve qu'en branchant Zotero et une base n'est pas
+discutable, et c'est précisément celle-ci qu'il fallait pouvoir discuter — elle décide de
+ce qui devient, ou non, le texte d'un auteur.
+
+Deux choix qui valent d'être notés.
+
+**L'interprétation d'un commentaire ne porte aucun champ « texte », pas même vide.** Une
+règle qu'on peut enfreindre par inattention n'en est pas une ; ici la forme du résultat
+l'interdit.
+
+**C'est le texte qui décide, et non la forme.** Un type d'annotation que Zotero ajouterait
+demain, mais qui porte un passage de la source, reste exploitable ; un surlignage vide ne
+produit rien. Se fier à la liste des formes connues fermerait une porte que rien n'oblige à
+fermer — et les six annotations réelles en montraient déjà quatre types là où le cadrage
+n'en nommait qu'un.
