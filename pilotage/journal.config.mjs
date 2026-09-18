@@ -11,7 +11,12 @@ export default {
   // `origin/main` et non `main` : c'est l'intégration réelle qu'on mesure. Avec la
   // branche locale, un chantier déclaré `livré` serait confirmé par un commit jamais
   // poussé — le démenti de `livré` ne servirait plus à rien.
-  refs: ["origin/main"],
+  //
+  // `main` d'abord : l'outil retient la PREMIÈRE ref qui contient le dernier commit
+  // d'un chantier. Dans cet ordre, ce qui est dans les deux s'annonce intégré, et ce
+  // qui n'est que sur `dev` s'annonce comme tel. Inversé, tout dirait « dev » et le
+  // journal cesserait de distinguer les deux.
+  refs: ["origin/main", "origin/dev"],
 
   // Une aire = un préfixe de chemin, le PREMIER qui matche l'emporte. Un tableau de
   // paires, jamais un objet : l'outil itère `for (const [nom, prefixe] of aires)`.
