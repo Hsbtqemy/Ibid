@@ -120,3 +120,18 @@ message nomme `--bibliotheque 0` quand la cible est une bibliothèque personnell
 
 Un groupe garde son numéro dans les deux API : le conseil ne s'applique qu'au personnel,
 et le code le vérifie.
+
+**Correction du même jour, une heure plus tard.** Le conseil était mauvais. Dire
+« passe `--bibliotheque 0` » règle le cas Zotero ouvert et casse l'autre : `0` n'existe
+pas sur `zotero.org`, donc la bascule web — qui existe précisément pour qu'il n'y ait
+rien à faire quand Zotero est fermé — serait devenue une panne, et une panne dont la
+cause aurait été le conseil lui-même.
+
+L'identifiant n'a pas à dépendre de l'API qui répond. Le client traduit : on lui donne
+le numéro de compte, il écrit `users/0` quand il parle en local. `0` est désormais
+refusé à la saisie, en toutes lettres — c'est un nom local, et l'identité qu'on garde en
+base doit valoir des deux côtés.
+
+Reste une trace de l'erreur dans les bases déjà remplies : une notice rapatriée sous `0`
+y porte encore ce nom. L'import le signale plutôt que de créer une seconde identité en
+silence.
