@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test \"tests/**/*.test.ts\"",
     "migrer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/migrer.ts",
+    "reconnaitre": "node --disable-warning=ExperimentalWarning noyau/zotero/reconnaissance.ts",
     "journal": "pilote",
     "verifier": "pilote verifier",
     "arreter": "pilote arreter"
