@@ -247,3 +247,18 @@ papyrus était rangée dans le système Diels-Kranz.
 Le reste ouvert du chantier tient en peu : le mode de journalisation de SQLite, qui se
 tranchera avec la synchronisation, et rien d'autre. La suite est TYP-1, dont la colonne de
 pliage et son numéro de règle attendent déjà dans le schéma.
+
+## Relecture du jeu d'essai
+
+Un locus grossier ne contenait pas ses subdivisions : « chant I » ne trouvait pas I, 3,
+« Rép. 514a » ne trouvait pas sa ligne 3. La cause est arithmétique — la clé d'un point
+est un préfixe strict de celle de sa subdivision, donc lui est inférieure — et l'effet est
+une sous-correspondance silencieuse, le défaut même que TYP-1 doit éliminer, arrivé par la
+porte du modèle. La borne haute porte maintenant un terminateur qui la ferme sur ce
+qu'elle englobe.
+
+Deux défauts de tests dans la même passe, qui valent d'être notés parce qu'ils sont du
+même genre : un filtre censé isoler les intervalles ne discriminait plus rien après un
+changement d'encodage, et un `PRAGMA foreign_key_check` passé à `exec` ne lève jamais —
+la ligne rassurait sans rien vérifier. Un test qui ne peut plus échouer est pire qu'un
+test absent : il tient la place.
