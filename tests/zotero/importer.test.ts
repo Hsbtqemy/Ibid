@@ -186,3 +186,133 @@ describe("la langue d'une citation importée", () => {
     db.close();
   });
 });
+
+describe("une correction locale ne s'écrase pas", () => {
+  /** Une bibliothèque qu'on peut faire changer entre deux imports : c'est tout l'objet
+   *  du marqueur, et une constante partagée ne permet pas de l'éprouver. */
+  const mouvante = () => [
+    item({ key: "LIVRE", itemType: "book", title: "Héroïsme contrarié", date: "2021", language: "fr" }),
+    item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+    // Le cas réel : un surlignage qui commence et finit au milieu d'un mot.
+    item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+           annotationText: "ns, il nous semble qu'elle révèl", annotationPageLabel: "76" }),
+  ];
+
+  const monterSur = async (bib: unknown[]) => {
+    const z = await zoteroDEssai(bib);
+    const db = ouvrir(":memory:");
+    migrer(db);
+    return { z, db, client: new ClientZotero({ bibliotheque: "1", baseLocale: z.base }) };
+  };
+
+  const corriger = (db: ReturnType<typeof ouvrir>, texte: string) =>
+    db.prepare("UPDATE text_version SET text_raw = ? WHERE origin_key = 'A1'").run(texte);
+  const texteDe = (db: ReturnType<typeof ouvrir>) =>
+    db.prepare("SELECT text_raw t FROM text_version WHERE origin_key = 'A1'").get().t;
+  const annotationDe = (bib: unknown[]) => (bib[2] as { data: Record<string, unknown> }).data;
+
+  test("la réimportation laisse le texte corrigé, et le dit", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    corriger(db, "Il nous semble qu'elle révèle");
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.preservees, 1);
+    assert.equal(r.citations.majes, 0, "la ligne corrigée ne compte pas comme mise à jour");
+    assert.deepEqual(r.divergentes, [], "Zotero n'a pas bougé : rien à trancher");
+    assert.equal(texteDe(db), "Il nous semble qu'elle révèle");
+    // Et la clé de repli suit le texte retenu : la corriger sans réindexer la rendrait
+    // introuvable par ses propres mots.
+    assert.equal(retrouver(db, "il nous semble qu'elle révèle").length, 1);
+    assert.equal(retrouver(db, "ns, il nous").length, 0, "l'ancien texte ne répond plus");
+    await z.arreter(); db.close();
+  });
+
+  test("le reste se rafraîchit quand même sur une ligne corrigée", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    corriger(db, "Il nous semble qu'elle révèle");
+    annotationDe(bib).annotationPageLabel = "77";
+    annotationDe(bib).annotationColor = "#5fb236";
+
+    await importer(db, client, "1", { ecrire: true });
+    const l = db.prepare(`SELECT v.locator p, za.couleur c FROM text_version v
+                            JOIN zotero_annotation za ON za.version_id = v.id
+                           WHERE v.origin_key = 'A1'`).get();
+    assert.equal(l.p, "77", "la page vient de Zotero, ce n'est pas elle qu'on a recoupée");
+    assert.equal(l.c, "#5fb236");
+    assert.equal(texteDe(db), "Il nous semble qu'elle révèle");
+    await z.arreter(); db.close();
+  });
+
+  test("changée des deux côtés, elle est signalée et non tranchée", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    corriger(db, "Il nous semble qu'elle révèle");
+    annotationDe(bib).annotationText = "il nous semble qu'elle révèle aussi";
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(r.divergentes, ["A1"]);
+    assert.equal(r.citations.preservees, 1);
+    assert.equal(texteDe(db), "Il nous semble qu'elle révèle", "aucun des deux n'a été choisi");
+
+    // Le signalement ne s'épuise pas : une divergence oubliée au deuxième import serait
+    // une divergence tranchée en silence.
+    const encore = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(encore.divergentes, ["A1"]);
+    await z.arreter(); db.close();
+  });
+
+  test("accepter le texte de Zotero lève le signalement", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    corriger(db, "Il nous semble qu'elle révèle");
+    annotationDe(bib).annotationText = "il nous semble qu'elle révèle aussi";
+    await importer(db, client, "1", { ecrire: true });
+
+    corriger(db, "il nous semble qu'elle révèle aussi");
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(r.divergentes, []);
+    assert.equal(r.citations.majes, 1, "la ligne est redevenue celle de Zotero");
+
+    // Et elle le reste : la base a bien été réalignée, pas seulement le texte.
+    const apres = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(apres.divergentes, []);
+    assert.equal(apres.citations.preservees, 0);
+    await z.arreter(); db.close();
+  });
+
+  test("une citation qu'on n'a pas touchée suit Zotero", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    annotationDe(bib).annotationText = "une phrase entièrement refaite";
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.majes, 1);
+    assert.equal(r.citations.preservees, 0);
+    assert.equal(texteDe(db), "une phrase entièrement refaite");
+    assert.equal(retrouver(db, "entièrement refaite").length, 1);
+    await z.arreter(); db.close();
+  });
+
+  test("une ligne sans base connue se comporte comme avant le marqueur", async () => {
+    const bib = mouvante();
+    const { z, db, client } = await monterSur(bib);
+    await importer(db, client, "1", { ecrire: true });
+    // C'est l'état d'une ligne écrite hors de l'import : on ne sait pas ce que Zotero
+    // avait donné, donc on ne peut rien préserver de raisonné.
+    db.prepare("UPDATE zotero_annotation SET texte_importe = NULL").run();
+    corriger(db, "une correction dont personne ne sait qu'elle en est une");
+    annotationDe(bib).annotationText = "le texte de Zotero";
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.majes, 1);
+    assert.equal(texteDe(db), "le texte de Zotero");
+    await z.arreter(); db.close();
+  });
+});

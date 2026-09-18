@@ -351,3 +351,31 @@ describe("ce que la relecture a fermé", () => {
     db.close();
   });
 });
+
+describe("le rattrapage d'une base déjà peuplée", () => {
+  test("une citation importée avant le marqueur adopte son texte pour base", () => {
+    // Le cas réel : quatre citations étaient déjà entrées quand la colonne est apparue.
+    // Les laisser sans base les aurait rendues signalables à vie — ou, pire, réécrites.
+    const toutes = lireMigrations();
+    const avant = toutes.filter((m) => m.id < "004");
+    assert.ok(avant.length < toutes.length, "il y a bien des migrations après 003");
+
+    const db = ouvrir(join(dossier, "rattrapage.db"));
+    migrer(db, avant);
+    const version = ulid(), passage = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(passage);
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw,
+                  authority, origin, origin_key, is_base)
+                VALUES (?,?,'original','fr',?, 'unpublished_other', 'zotero_annotation', 'A1', 1)`)
+      .run(version, passage, "ns, il nous semble qu'elle révèl");
+    db.prepare(`INSERT INTO zotero_annotation (version_id, forme, provenance)
+                VALUES (?, 'highlight', 'auteur')`).run(version);
+
+    migrer(db);
+    assert.equal(
+      db.prepare("SELECT texte_importe t FROM zotero_annotation").get().t,
+      "ns, il nous semble qu'elle révèl",
+    );
+    db.close();
+  });
+});

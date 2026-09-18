@@ -20,7 +20,11 @@ import { plier, REGLE_VERSION } from "../typo/regles.ts";
 
 export type Rapport = {
   annotations: number;
-  citations: { total: number; creees: number; majes: number };
+  citations: { total: number; creees: number; majes: number; preservees: number };
+  /** Les annotations corrigées ici ET modifiées depuis côté Zotero. Signalées, jamais
+   *  tranchées : choisir à la place de l'utilisateur, c'est perdre l'une des deux
+   *  versions sans qu'il l'ait su. */
+  divergentes: string[];
   commentaires: number;
   aConfirmer: number;
   formesAConfirmer: string[];
@@ -64,7 +68,8 @@ export async function importer(
 
   const rapport: Rapport = {
     annotations: annotations.length,
-    citations: { total: 0, creees: 0, majes: 0 }, commentaires: 0, aConfirmer: 0,
+    citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
+    commentaires: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, ecrit: ecrire,
   };
   const formes = new Set<string>();
@@ -104,12 +109,18 @@ export async function importer(
       }
       edition = deja;
     }
+    const cle = String(a.key ?? "");
     // Zotero ne dit pas la langue d'un surlignage, mais il dit souvent celle de
     // l'ouvrage. Un surlignage dans un texte grec est du grec ; s'en tenir à
     // « indéterminé » rendrait inutile, sur tout l'import, le filtre par langue que
     // RCH-1 exige.
-    const issue = ecrireCitation(db, String(a.key ?? ""), i, edition, langueDe(db, edition));
-    rapport.citations[issue === "creee" ? "creees" : "majes"]++;
+    const issue = ecrireCitation(db, cle, i, edition, langueDe(db, edition));
+    if (issue === "creee") rapport.citations.creees++;
+    else if (issue === "maj") rapport.citations.majes++;
+    else {
+      rapport.citations.preservees++;
+      if (issue === "divergente") rapport.divergentes.push(cle);
+    }
   }
 
   rapport.formesAConfirmer = [...formes];
@@ -119,18 +130,47 @@ export async function importer(
   return rapport;
 }
 
+/** Ce qu'une annotation est devenue en base. `preservee` et `divergente` disent toutes
+ *  deux qu'on n'a pas réécrit le texte local ; `divergente` ajoute que Zotero, lui,
+ *  a changé le sien depuis — c'est le seul cas qui demande une décision humaine. */
+export type Issue = "creee" | "maj" | "preservee" | "divergente";
+
 /** Écrit, ou met à jour, la citation d'une annotation. L'idempotence tient à la clé de
- *  l'annotation : c'est elle qui porte l'identité, et non une reconnaissance de texte. */
+ *  l'annotation : c'est elle qui porte l'identité, et non une reconnaissance de texte.
+ *
+ *  Le texte local ne se réécrit que s'il est resté celui de l'import. Le reste — page,
+ *  langue, édition, et ce que Zotero dit du geste — se rafraîchit toujours : c'est le
+ *  texte qu'on recoupe à la main, pas la pagination, et rien ne permet encore de savoir
+ *  qu'un autre champ aurait été retouché. */
 export function ecrireCitation(
   db: DatabaseSync, cleAnnotation: string, i: Interpretation, edition?: string,
   langue = "und",
-): "creee" | "maj" {
+): Issue {
   if (i.sorte !== "citation" && i.sorte !== "à confirmer")
     throw new Error("seule une citation s'écrit comme telle");
 
-  const existante = db.prepare(
-    "SELECT id, passage_id FROM text_version WHERE origin = 'zotero_annotation' AND origin_key = ?")
-    .get(cleAnnotation) as { id?: string; passage_id?: string } | undefined;
+  const existante = db.prepare(`
+    SELECT v.id, v.text_raw AS local, za.texte_importe AS base
+      FROM text_version v
+      LEFT JOIN zotero_annotation za ON za.version_id = v.id
+     WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?`)
+    .get(cleAnnotation) as { id?: string; local?: string; base?: string | null } | undefined;
+
+  // L'ordre des trois questions compte, et c'est la première qui rend la divergence
+  // résoluble : accepter le texte de Zotero, c'est le recopier dans le sien, et la
+  // ligne se réaligne d'elle-même au tour suivant. Sans elle, une ligne signalée une
+  // fois le resterait pour toujours.
+  let issue: Issue = "creee";
+  if (existante?.id) {
+    const base = existante.base ?? null;   // NULL : ligne sans base connue, donc intouchée
+    if (existante.local === i.texte || base === null || existante.local === base) issue = "maj";
+    else issue = i.texte === base ? "preservee" : "divergente";
+  }
+  const preserve = issue === "preservee" || issue === "divergente";
+  // La clé de repli suit le texte RETENU. La calculer sur celui de Zotero rendrait une
+  // citation introuvable par ses propres mots — le défaut même que la clé existe pour
+  // empêcher.
+  const texte = preserve ? existante!.local! : i.texte;
 
   db.exec("BEGIN");
   try {
@@ -144,7 +184,7 @@ export function ecrireCitation(
       db.prepare(`UPDATE text_version SET text_raw = ?, locator = ?, locator_kind = ?,
                                           language = ?, edition_id = COALESCE(?, edition_id)
                    WHERE id = ?`)
-        .run(i.texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null, version);
+        .run(texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null, version);
     } else {
       const passage = ulid();
       version = ulid();
@@ -154,7 +194,7 @@ export function ecrireCitation(
                   (id, passage_id, role, language, text_raw, authority, origin, origin_key,
                    edition_id, locator, locator_kind, is_base)
                   VALUES (?,?,'original',?,?,?, 'zotero_annotation', ?, ?, ?, ?, 1)`)
-        .run(version, passage, langue, i.texte, edition ? "published" : "unpublished_other",
+        .run(version, passage, langue, texte, edition ? "published" : "unpublished_other",
              cleAnnotation, edition ?? null, i.page ?? null, i.page ? "page" : null);
     }
 
@@ -162,22 +202,26 @@ export function ecrireCitation(
                 ON CONFLICT (version_id) DO UPDATE SET fold_key = excluded.fold_key,
                   rule_version = excluded.rule_version,
                   computed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
-      .run(version, plier(i.texte), REGLE_VERSION);
+      .run(version, plier(texte), REGLE_VERSION);
 
+    // La base ne bouge pas tant que la divergence n'est pas tranchée : l'adopter
+    // reviendrait à signaler le conflit une seule fois, puis à l'oublier.
     db.prepare(`INSERT INTO zotero_annotation
-                (version_id, forme, provenance, couleur, position_json, ordre)
-                VALUES (?,?,?,?,?,?)
+                (version_id, forme, provenance, couleur, position_json, ordre, texte_importe)
+                VALUES (?,?,?,?,?,?,?)
                 ON CONFLICT (version_id) DO UPDATE SET forme = excluded.forme,
                   provenance = excluded.provenance, couleur = excluded.couleur,
-                  position_json = excluded.position_json, ordre = excluded.ordre`)
-      .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre);
+                  position_json = excluded.position_json, ordre = excluded.ordre,
+                  texte_importe = excluded.texte_importe`)
+      .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre,
+           preserve ? existante!.base! : i.texte);
 
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
-  return existante?.id ? "maj" : "creee";
+  return issue;
 }
 
 /** La langue déclarée par la notice, quand elle en déclare une. Zotero l'écrit telle
@@ -231,7 +275,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `Annotations   ${r.annotations}`,
     "",
     `  citations     ${r.citations.total}` +
-      (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour)` : ""),
+      (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour` +
+                 (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
+               : ""),
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
     `  sans objet    ${r.sansObjet}`,
     `  à confirmer   ${r.aConfirmer}` +
@@ -242,5 +288,20 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     r.ecrit ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.",
   ].join("\n"));
+
+  // Le seul cas qu'on ne tranche pas : les deux textes ont bougé. On nomme les lignes,
+  // avec de quoi rouvrir l'annotation — un décompte sans moyen d'aller voir ne
+  // s'actionne pas.
+  if (r.divergentes.length) {
+    const montres = r.divergentes.slice(0, 10);
+    console.log([
+      "",
+      `${r.divergentes.length} citation(s) ont changé côté Zotero mais ont été corrigées ici.`,
+      "Le texte local est conservé ; à toi de trancher. Recopier le texte de Zotero dans",
+      "le tien suffit à lever le signalement.",
+      ...montres.map((c) => `  ${lienZotero(c)}`),
+      ...(r.divergentes.length > montres.length ? [`  … et ${r.divergentes.length - montres.length} autre(s).`] : []),
+    ].join("\n"));
+  }
   db.close();
 }
