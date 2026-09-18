@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Ne reste que le mode de journalisation de SQLite.
+**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`. Ne reste que le mode de journalisation de SQLite.
 
 ## Reste
 
@@ -34,6 +34,11 @@ statut: interrompu
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
 - [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
 - [x] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
+
+### En ligne de commande
+- [x] Une citation se saisit, se retrouve et se rend sans aucune interface
+- [x] Le texte d'une citation se recoupe sans SQL, et reste retrouvable aussitôt par ses nouveaux mots
+- [ ] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
 
 ### Migrations
 - [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur
