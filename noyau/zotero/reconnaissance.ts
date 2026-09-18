@@ -35,6 +35,9 @@ export type Compte = {
     avecCommentaire: number;
     avecTexte: number;
     couleurs: Record<string, number>;
+    /** Les NOMS de champs portés par les annotations, et combien en portent chacun.
+     *  C'est ce qui confirme ou infirme le mapping, et aucune valeur n'en sort. */
+    champs: Record<string, number>;
     /** Annotations dont la forme ne correspond pas à ce que le cadrage supposait.
      *  C'est le chiffre qui compte : zéro confirme le mapping, le reste l'infirme. */
     inattendues: number;
@@ -79,7 +82,7 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
     constat: source === "local" ? null : expliquer(client.raison, client.baseLocale),
     version: 0, reprises: 0, items: 0, parType: {},
     annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
-                   avecTexte: 0, couleurs: {}, inattendues: 0 },
+                   avecTexte: 0, couleurs: {}, champs: {}, inattendues: 0 },
     pieces: { total: 0, parFormat: {} },
     notes: { total: 0, rattachees: 0, autonomes: 0, avecCitation: 0, avecPage: 0,
              avecTags: 0, parLongueur: {} },
@@ -92,7 +95,7 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
       compte.reprises = page.reprise;
       Object.assign(compte, { items: 0, parType: {},
         annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
-                       avecTexte: 0, couleurs: {}, inattendues: 0 },
+                       avecTexte: 0, couleurs: {}, champs: {}, inattendues: 0 },
         pieces: { total: 0, parFormat: {} },
         notes: { total: 0, rattachees: 0, autonomes: 0, avecCitation: 0, avecPage: 0,
                  avecTags: 0, parLongueur: {} } });
@@ -108,6 +111,12 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
       if (type === "annotation") {
         const a = compte.annotations;
         a.total++;
+        // Le recensement des NOMS : c'est la seule façon de voir un champ renommé ou
+        // un champ qu'on ignorait. Les valeurs ne sortent jamais d'ici.
+        for (const [nom, valeur] of Object.entries(d))
+          if (valeur !== null && valeur !== undefined && valeur !== "" &&
+              !(Array.isArray(valeur) && valeur.length === 0))
+            a.champs[nom] = (a.champs[nom] ?? 0) + 1;
         compter(a.parType, d.annotationType);
         compter(a.couleurs, d.annotationColor);
         if (typeof d.annotationPageLabel === "string" && d.annotationPageLabel !== "") a.avecLibellePage++;
@@ -133,6 +142,20 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
   }
   return compte;
 }
+
+/** Ce que ZOT-2 suppose trouver. Le reste n'est pas une erreur : c'est ce que le
+ *  cadrage ne connaissait pas, et c'est souvent le plus instructif. */
+const ATTENDUS = new Set([
+  "itemType", "key", "version", "parentItem", "tags", "relations", "dateAdded", "dateModified",
+  "annotationType", "annotationText", "annotationComment", "annotationColor", "annotationPageLabel",
+]);
+
+const champsAnnotation = (champs: Record<string, number>): string => {
+  const lignes = Object.entries(champs).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (lignes.length === 0) return "    (aucune annotation)";
+  return lignes.map(([nom, n]) =>
+    `    ${String(n).padStart(6)}  ${nom.padEnd(24)}${ATTENDUS.has(nom) ? "attendu" : "← non cadré"}`).join("\n");
+};
 
 function rendre(c: Compte): string {
   const liste = (r: Record<string, number>, n = 8) => {
@@ -173,6 +196,8 @@ function rendre(c: Compte): string {
     liste(a.parType),
     "  par couleur",
     liste(a.couleurs),
+    "  champs observés — noms seulement, aucune valeur",
+    champsAnnotation(a.champs),
     "",
     `Notes        ${n.total}`,
     `  rattachées à un item ${n.rattachees}   ·   autonomes ${n.autonomes}`,

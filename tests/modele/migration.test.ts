@@ -320,10 +320,17 @@ describe("ce que la relecture a fermé", () => {
     const db = neuve("touche.db");
     const p = ulid();
     db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
-    const lu = () => db.prepare("SELECT updated_at FROM passage WHERE id = ?").get(p).updated_at;
+    const lu = () => String(db.prepare("SELECT updated_at FROM passage WHERE id = ?").get(p).updated_at);
+    // Poser d'abord une date ancienne. Sans ça, l'insertion et la mise à jour tombent
+    // dans la même milliseconde et le test échoue sur l'horloge plutôt que sur le
+    // déclencheur — il passait par chance, ce qui est pire que ne pas exister.
+    db.prepare("UPDATE passage SET updated_at = ? WHERE id = ?").run("2001-01-01T00:00:00.000Z", p);
     const avant = lu();
+    assert.equal(avant, "2001-01-01T00:00:00.000Z", "une date posée explicitement n'est pas écrasée");
+
     db.prepare("UPDATE passage SET note = ? WHERE id = ?").run("modifié", p);
     assert.notEqual(lu(), avant);
+    assert.ok(lu() > avant, "et elle avance, elle ne recule pas");
     // Une date explicite est respectée : la synchronisation devra pouvoir en poser une.
     db.prepare("UPDATE passage SET note = ?, updated_at = ? WHERE id = ?").run("re", "2001-01-01T00:00:00.000Z", p);
     assert.equal(lu(), "2001-01-01T00:00:00.000Z");

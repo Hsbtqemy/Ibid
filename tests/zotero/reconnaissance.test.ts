@@ -147,3 +147,41 @@ describe("les notes", () => {
     await z.arreter();
   });
 });
+
+describe("le recensement des champs d'annotation", () => {
+  test("il montre ce qui est là, y compris ce que le cadrage ignorait", async () => {
+    const z = await zoteroDEssai(bibliotheque([
+      item({ itemType: "annotation", annotationType: "highlight", annotationText: "un passage",
+             annotationColor: "#ffd400", annotationPageLabel: "12",
+             annotationPosition: '{"pageIndex":11}', annotationSortIndex: "00011|000000|00000",
+             annotationAuthorName: "moi", parentItem: "PDF1" }),
+      item({ itemType: "annotation", annotationType: "note", annotationComment: "remarque",
+             annotationColor: "#a28ae5", parentItem: "PDF1", annotationText: "" }),
+    ]));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    // Ce que ZOT-2 suppose.
+    assert.equal(c.annotations.champs.annotationType, 2);
+    assert.equal(c.annotations.champs.annotationColor, 2);
+    assert.equal(c.annotations.champs.annotationPageLabel, 1);
+    // Un champ vide ne compte pas comme présent : sinon le recensement dirait que le
+    // texte est là partout alors qu'il manque là où ça compte.
+    assert.equal(c.annotations.champs.annotationText, 1);
+    // Et ce que le cadrage ne connaissait pas — c'est souvent le plus instructif :
+    // `annotationPosition` est là où vivent les coordonnées dans la page.
+    assert.equal(c.annotations.champs.annotationPosition, 1);
+    assert.equal(c.annotations.champs.annotationSortIndex, 1);
+    await z.arreter();
+  });
+
+  test("aucune valeur de champ ne sort du recensement", async () => {
+    const secret = "un passage que personne d'autre n'a à lire";
+    const z = await zoteroDEssai(bibliotheque([
+      item({ itemType: "annotation", annotationType: "highlight", annotationText: secret,
+             annotationComment: secret }),
+    ]));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    assert.ok(!JSON.stringify(c).includes(secret));
+    assert.ok(Object.keys(c.annotations.champs).includes("annotationText"));
+    await z.arreter();
+  });
+});
