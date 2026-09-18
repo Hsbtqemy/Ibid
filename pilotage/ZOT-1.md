@@ -6,7 +6,8 @@ statut: interrompu
 # ZOT-1 — client de lecture Zotero
 
 **Arrêté sur** — transport, détection, temporisation et lots posés et éprouvés contre un
-Zotero d'essai, commit `8314507`. Reste l'épreuve contre un Zotero réel.
+Zotero d'essai, puis une relecture qui a fermé cinq fuites, commit `76f967f`. Reste
+l'épreuve contre un Zotero réel.
 
 ## Reste
 
@@ -28,6 +29,9 @@ Zotero d'essai, commit `8314507`. Reste l'épreuve contre un Zotero réel.
 - [x] Le client ne dépasse jamais quatre requêtes concurrentes
 - [x] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
 - [ ] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés contre `api.zotero.org/schema`
+- [x] Un lot demandé au-delà du plafond de l'API n'ampute pas la bibliothèque
+- [x] Une bibliothèque qui change pendant la lecture fait recommencer, et la reprise est visible
+- [x] Un service muet sur le port local ne suspend pas la synchronisation
 
 ## Contexte
 
@@ -84,3 +88,32 @@ signalait déjà, ils n'avaient pas été confirmés au cadrage.
 
 C'est le point précis où une bibliothèque réelle vaut mieux que n'importe quel
 raisonnement de plus.
+
+## Relecture du 18 septembre 2026
+
+Cinq façons d'importer moins que la bibliothèque, aucune ne levant d'erreur.
+
+**La plus grosse tenait en une ligne de trop.** S'arrêter à la première page « plus courte
+que demandée » est faux, puisque l'API sert au plus cent items quoi qu'on demande :
+demander des lots de cinq cents rendait cent items et faisait conclure que la bibliothèque
+finissait là. Mesuré : 450 items côté Zotero, 100 importés.
+
+**L'accident que le `## Contexte` nommait déjà.** Si la bibliothèque bouge pendant la
+pagination, les offsets ne désignent plus les mêmes items et la suite saute des entrées.
+L'API le dit par son en-tête de version — il suffisait de la croire.
+
+**Et deux défauts que le test unitaire du limiteur ne pouvait pas voir**, parce qu'il
+testait le limiteur et non son usage : la sonde de détection ne passait pas par lui, et
+rien ne mutualisait une détection en cours. Dix parcours simultanés faisaient dix sondes.
+Un essai de bout en bout, où le serveur compte lui-même les requêtes en vol, l'a montré en
+une assertion.
+
+Leçon reprise de MOD-1 sous une autre forme : le test qui vérifie un mécanisme ne vérifie
+pas qu'on s'en sert. Il faut mesurer à l'endroit où la propriété compte — ici côté serveur,
+pas côté client.
+
+## Une remarque sur les serveurs d'essai
+
+Arrêter un serveur de test attend la fin des connexions ouvertes, et celle d'un serveur
+volontairement muet ne finit jamais. Sans coupure franche, c'est la suite de tests qui pend
+— ce qui s'est produit, et qui coûte plus de temps à diagnostiquer qu'un échec franc.
