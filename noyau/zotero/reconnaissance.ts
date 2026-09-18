@@ -221,9 +221,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (!bibliotheque) {
     console.error(
       "usage : reconnaissance --bibliotheque ID [--groupe] [--json]\n" +
-      "        reconnaissance --bibliotheque ID --csl CLE_ITEM\n\n" +
-      "  --csl montre ce que Zotero rend en CSL-JSON pour une notice : c'est cette\n" +
-      "  forme, et non la sienne, qu'un moteur CSL sait lire.\n\n" +
+      "        reconnaissance --bibliotheque ID --csl [CLE_ITEM]\n\n" +
+      "  --csl montre ce que Zotero rend en CSL-JSON : c'est cette forme, et non la\n" +
+      "  sienne, qu'un moteur CSL sait lire. Sans clé, la première notice venue.\n\n" +
       "  L'identifiant est celui qui apparaît sur zotero.org/settings/keys.\n" +
       "  Zotero ouvert, la lecture passe par l'API locale et ne demande aucune clé.\n" +
       "  Zotero fermé, poser la clé dans SITACION_ZOTERO_KEY.\n\n" +
@@ -236,12 +236,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Une sonde à part, qui ne compte rien : elle montre ce que l'API rend en CSL-JSON
   // pour UNE notice, parce que la forme exacte de cette réponse décide de tout ce que
   // REN-1 fera du moteur CSL — et qu'elle ne se devine pas.
+  // `--csl` sans valeur prend la première notice venue : la question porte sur la forme
+  // de la réponse, pas sur son contenu.
+  const veutCsl = process.argv.includes("--csl");
   const cleCsl = arg("csl");
-  if (cleCsl) {
+  if (veutCsl) {
     const { csljson } = await import("./csljson.ts");
     const client = new ClientZotero({ bibliotheque, type, cle: process.env.SITACION_ZOTERO_KEY });
     try {
-      console.log(JSON.stringify(await csljson(client, cleCsl), null, 2));
+      const brut = cleCsl && !cleCsl.startsWith("--") ? cleCsl : undefined;
+      console.log(JSON.stringify(await csljson(client, brut), null, 2));
     } catch (e) {
       if (!(e instanceof CleAbsente)) throw e;
       console.error(e.message);

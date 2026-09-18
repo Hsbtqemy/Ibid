@@ -17,7 +17,13 @@
 import type { ClientZotero } from "./client.ts";
 
 /** La réponse brute, telle quelle. Aucune interprétation ici : c'est précisément ce
- *  qu'on cherche à établir. */
-export async function csljson(client: ClientZotero, cleItem: string): Promise<unknown> {
-  return client.brut(`items/${encodeURIComponent(cleItem)}`, { format: "csljson" });
+ *  qu'on cherche à établir.
+ *
+ *  Sans clé, la première notice venue suffit — et c'est le bon défaut : la question
+ *  porte sur la FORME de la réponse, pas sur son contenu. Demander une clé obligeait à
+ *  aller la chercher dans Zotero pour répondre à une question qui ne la concerne pas. */
+export async function csljson(client: ClientZotero, cleItem?: string): Promise<unknown> {
+  return cleItem
+    ? client.brut(`items/${encodeURIComponent(cleItem)}`, { format: "csljson" })
+    : client.brut("items", { format: "csljson", limit: "1" });
 }

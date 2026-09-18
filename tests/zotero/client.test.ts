@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
 import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer, verifierBibliotheque, BibliothequeInvalide } from "../../noyau/zotero/client.ts";
+import { csljson } from "../../noyau/zotero/csljson.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -392,7 +393,7 @@ describe("une requête brute, pour les formats qu'on ne modélise pas", () => {
       res.end(JSON.stringify([{ id: "ABCD", type: "book", title: "La République" }]));
     });
     const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
-    const r = await c.brut("items/ABCD", { format: "csljson" });
+    const r = await csljson(c, "ABCD");
     assert.deepEqual(r, [{ id: "ABCD", type: "book", title: "La République" }]);
     assert.ok(vus.some((u) => u.includes("format=csljson")), `urls vues : ${vus}`);
     assert.ok(vus.some((u) => u.includes("/users/2979700/items/ABCD")), `urls vues : ${vus}`);
@@ -416,7 +417,25 @@ describe("une requête brute, pour les formats qu'on ne modélise pas", () => {
       res.end("Invalid format");
     });
     const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
-    await assert.rejects(() => c.brut("items/ABCD", { format: "csljson" }), /Zotero 400/);
+    await assert.rejects(() => csljson(c, "ABCD"), /Zotero 400/);
+    await z.arreter();
+  });
+
+  test("sans clé, elle prend la première notice venue", async () => {
+    const vus: string[] = [];
+    const z = await zoteroDEssai((req, res) => {
+      vus.push(req.url ?? "");
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+      res.end("[]");
+    });
+    const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
+    await csljson(c);
+    // La question porte sur la FORME de la réponse : aller chercher une clé dans
+    // Zotero pour l'obtenir était une friction sans objet.
+    const q = vus.find((u) => u.includes("format=csljson"));
+    assert.ok(q, `urls vues : ${vus}`);
+    assert.ok(q.includes("limit=1"), q);
+    assert.ok(!/items\/[A-Z0-9]+\?/.test(q), `une clé s'est glissée dans ${q}`);
     await z.arreter();
   });
 });
