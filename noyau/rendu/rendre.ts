@@ -97,13 +97,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "usage : rendre MOTS [--style NOM] [--html] [--brut] [--base FICHIER]\n\n" +
       "  Sort la citation prête à coller. Sous Windows, la mettre au presse-papier :\n" +
       "    npm run rendre -- mimesis | clip\n\n" +
-      "  --style NOM   un style CSL installé dans Zotero, par son fichier ou son titre.\n" +
-      "  --dossier CHE le dossier de données de Zotero, s'il a été déplacé\n" +
-      "                Sans lui, la référence sort dans une forme minimale, qui n'est\n" +
-      "                celle d'aucune discipline. Les lister : npm run styles -- --liste\n" +
-      "  --html        la forme que Word et LibreOffice consomment en gardant la mise\n" +
-      "                en forme\n" +
-      "  --brut        le texte seul, sans guillemets ni référence\n\n" +
+      "  --style NOM     un style CSL installé dans Zotero, par son fichier ou son\n" +
+      "                  titre. Sans lui, la référence sort dans une forme minimale,\n" +
+      "                  qui n'est celle d'aucune discipline.\n" +
+      "                  Les lister : npm run styles -- --liste\n" +
+      "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
+      "  --html          la forme que Word et LibreOffice consomment en gardant la\n" +
+      "                  mise en forme\n" +
+      "  --brut          le texte seul, sans guillemets ni référence\n\n" +
       "  Aucune règle typographique n'est appliquée au TEXTE : le profil est un\n" +
       "  arbitrage ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
       `  ${ATTRIBUTION}`);

@@ -34,11 +34,31 @@ des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zoter
 - [ ] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
 - [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
+- [ ] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
 ### Retour à la source
 - [x] Une citation importée expose un lien qui ouvre son item dans Zotero
 - [ ] Une citation issue d'un PDF expose un lien qui ouvre le PDF à la bonne page
+
+## Trouvé à la relecture du 18 septembre, non corrigé
+
+**L'identité d'une annotation ne porte pas sa bibliothèque.** L'index unique est sur
+`(origin, origin_key)`, et `origin_key` est la clé Zotero de l'annotation — laquelle
+n'est unique QUE dans sa bibliothèque. Importer deux bibliothèques dont deux annotations
+partagent une clé ferait donc que la seconde met à jour la citation de la première : son
+texte, sa page et son édition sont réécrits, et la citation d'origine disparaît sans
+qu'aucune erreur ne se produise.
+
+C'est atteignable — `oublier` existe précisément parce que deux bibliothèques peuvent
+cohabiter dans une base — mais improbable : une clé Zotero fait huit caractères en
+base 32, soit une chance sur trente mille environ entre deux bibliothèques de six mille
+items. Silencieux et rare : le pire profil pour être découvert au bon moment, le
+meilleur pour attendre une décision réfléchie.
+
+La correction demande une migration qui touche l'identité de `text_version`, et elle
+n'a pas à être improvisée dans une passe de relecture. Elle est donc écrite ici, en
+toutes lettres, plutôt que corrigée à la hâte ou oubliée.
 
 ## Contexte
 

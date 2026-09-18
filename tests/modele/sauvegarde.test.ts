@@ -16,9 +16,21 @@ const neuve = (ctx: TestContext) => {
 };
 
 describe("sauvegarder et restaurer", () => {
-  test("le jeu d'essai entier fait l'aller-retour à l'identique", (ctx) => {
+  test("le jeu d'essai entier fait l'aller-retour à l'identique", async (ctx) => {
     const source = neuve(ctx);
     charger(source);
+    // Ce que le jeu d'essai ne porte pas, et qui est le plus récent : une notice
+    // Zotero avec sa forme CSL, et une annotation écartée. Une sauvegarde qui perdrait
+    // l'une ou l'autre serait pire qu'absente — le CSL se redemande à Zotero, mais la
+    // décision d'écarter n'existe nulle part ailleurs.
+    const { rapatrier } = await import("../../noyau/zotero/cache.ts");
+    const { ecarter } = await import("../../noyau/zotero/ecarter.ts");
+    rapatrier(source, "2979700", "local", {
+      key: "ZHZ33PLC", version: 30,
+      data: { key: "ZHZ33PLC", itemType: "journalArticle", title: "Le sexe, le désir, le texte" },
+      csljson: JSON.stringify([{ id: "urn:x", type: "article-journal", title: "Le sexe, le désir, le texte" }]),
+    });
+    ecarter(source, "A1", "surlignage d'un titre courant");
     saisir(source, {
       texte: "une citation saisie à la main", langue: "fr", locator: "76",
       typeLocator: "page", adresse: { systeme: "book-line", libelle: "VII, 514", debut: [7, 514] },
@@ -38,6 +50,13 @@ describe("sauvegarder et restaurer", () => {
     // Et ce qui compte vraiment : la citation se retrouve par ses mots, donc sa clé de
     // repli a voyagé avec elle.
     assert.equal(retrouver(cible, "saisie à la main").length, 1);
+    // La forme CSL est là, prête pour le moteur, sans avoir à redemander Zotero.
+    const { csl } = await import("../../noyau/zotero/cache.ts");
+    assert.equal(csl(cible, "2979700", "ZHZ33PLC")!.type, "article-journal");
+    // Et la décision d'écarter, qui n'existe nulle part ailleurs.
+    const { listerEcartees } = await import("../../noyau/zotero/ecarter.ts");
+    assert.deepEqual(listerEcartees(cible).map((e) => [e.origin_key, e.raison]),
+                     [["A1", "surlignage d'un titre courant"]]);
   });
 
   test("elle refuse une base qui contient déjà quelque chose", (ctx) => {
