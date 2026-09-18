@@ -38,5 +38,9 @@ export async function csljson(client: ClientZotero, cleItem?: string): Promise<u
 export async function csljsonJoint(client: ClientZotero, cleItem?: string): Promise<unknown> {
   return cleItem
     ? client.brut(`items/${encodeURIComponent(cleItem)}`, { include: "data,csljson" })
-    : client.brut("items", { include: "data,csljson", limit: "1" });
+    // `items/top` et non `items` : sans clé, la première notice venue doit être une
+    // NOTICE. Le premier essai est tombé sur une annotation, qui n'a pas de forme
+    // bibliographique et rend donc un CSL-JSON vide — un « ça ne marche pas » qui
+    // n'aurait rien voulu dire.
+    : client.brut("items/top", { include: "data,csljson", limit: "1" });
 }

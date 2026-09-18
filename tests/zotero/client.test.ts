@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
 import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer, verifierBibliotheque, BibliothequeInvalide } from "../../noyau/zotero/client.ts";
-import { csljson } from "../../noyau/zotero/csljson.ts";
+import { csljson, csljsonJoint } from "../../noyau/zotero/csljson.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -418,6 +418,25 @@ describe("une requête brute, pour les formats qu'on ne modélise pas", () => {
     });
     const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
     await assert.rejects(() => csljson(c, "ABCD"), /Zotero 400/);
+    await z.arreter();
+  });
+
+  test("la voie jointe demande une NOTICE, pas le premier item venu", async () => {
+    // Le premier essai réel est tombé sur une annotation : pas de forme
+    // bibliographique, donc un CSL-JSON vide, donc un faux « ça ne marche pas ».
+    const vus: string[] = [];
+    const z = await zoteroDEssai((req, res) => {
+      vus.push(new URL(req.url!, "http://x").pathname);
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+      res.end("[]");
+    });
+    const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
+    await csljsonJoint(c);
+    assert.ok(vus.some((u) => u.endsWith("/items/top")), `chemins vus : ${vus}`);
+    // Avec une clé, on demande exactement celle-là et rien d'autre.
+    vus.length = 0;
+    await csljsonJoint(c, "524CNHQ9");
+    assert.ok(vus.some((u) => u.endsWith("/items/524CNHQ9")), `chemins vus : ${vus}`);
     await z.arreter();
   });
 
