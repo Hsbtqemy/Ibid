@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
-import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, CompteurRecule, expliquer } from "../../noyau/zotero/client.ts";
+import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer } from "../../noyau/zotero/client.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -315,18 +315,23 @@ describe("ce que la relecture a fermé", () => {
 });
 
 describe("ce qu'une bibliothèque réelle a montré", () => {
-  test("un compteur de version qui recule est signalé, au lieu de rendre le vide", async () => {
-    // Mesuré : 8030, puis 24 après manipulation de Zotero. Une lecture incrémentale
-    // depuis 8030 ne rendrait alors plus jamais rien, et se tairait là-dessus.
+  test("un compteur qui recule fait tout relire, au lieu de rendre le vide", async () => {
+    // Mesuré : 8030, puis 24 après une mise à jour majeure de Zotero, qui migre la
+    // base locale et redémarre son compteur. Ce n'est pas une anomalie : c'est ce qui
+    // arrive à tout le monde à chaque mise à jour, et s'arrêter là coûterait des
+    // citations là où relire ne coûte que du temps.
     const z = await zoteroDEssai(bibliotheque(3, 24));
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
-    await assert.rejects(async () => { for await (const _ of c.items(8030)) { /* vide */ } },
-      (e: Error) => {
-        assert.ok(e instanceof CompteurRecule);
-        assert.match(e.message, /réinitialisé/);
-        assert.match(e.message, /synchronisation complète/, "le message nomme la manœuvre");
-        return true;
-      });
+    const pages = [];
+    for await (const p of c.items(8030)) pages.push(p);
+
+    assert.equal(pages.reduce((n, p) => n + p.items.length, 0), 3, "tout est relu");
+    assert.ok(pages.every((p) => p.integral), "et la lecture se dit intégrale");
+    assert.deepEqual(c.recul, { stocke: 8030, annonce: 24 });
+    // Le curseur n'a servi qu'à une requête — celle qui a révélé le recul. Tout ce
+    // qui suit relit sans lui. (Le premier appel est la sonde de détection.)
+    assert.equal(z.appels.filter((u) => u.includes("since=")).length, 1);
+    assert.ok(!z.appels.at(-1)!.includes("since="));
     await z.arreter();
   });
 
@@ -334,8 +339,9 @@ describe("ce qu'une bibliothèque réelle a montré", () => {
     const z = await zoteroDEssai(bibliotheque(3, 8031));
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
     let vus = 0;
-    for await (const p of c.items(8030)) vus += p.items.length;
+    for await (const p of c.items(8030)) { vus += p.items.length; assert.ok(!p.integral); }
     assert.equal(vus, 3);
+    assert.equal(c.recul, null);
     await z.arreter();
   });
 });

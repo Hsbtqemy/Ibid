@@ -50,26 +50,16 @@ const ATTENTE_MAX = 60_000;
 /** Au-delà, la bibliothèque change plus vite qu'on ne la lit. */
 const REPRISES_MAX = 3;
 
-/** Le compteur de version a reculé. Observé sur une bibliothèque réelle : 8030 puis
- *  24, après que Zotero eut été manipulé. La cause importe moins que la conséquence —
- *  une requête `since=8030` contre une bibliothèque en version 24 ne rend plus jamais
- *  rien, et la synchronisation s'arrête sans que rien ne le dise. C'est le pire des
- *  cas de ce chantier : des items silencieusement sautés, indéfiniment. */
-export class CompteurRecule extends Error {
-  // Déclarés à part : le retrait de types refuse une propriété déclarée dans les
-  // paramètres du constructeur. C'est écrit dans la note de conception, et je viens
-  // de l'enfreindre — la parade reste la même, nommer au lieu de raccourcir.
-  stocke: number;
-  annonce: number;
-  constructor(stocke: number, annonce: number) {
-    super(`la bibliothèque annonce la version ${annonce} alors que la dernière lue était ` +
-          `${stocke} : le compteur a été réinitialisé, et toute lecture incrémentale ` +
-          `depuis ${stocke} ne rendrait rien. Repartir d'une synchronisation complète.`);
-    this.stocke = stocke;
-    this.annonce = annonce;
-    this.name = "CompteurRecule";
-  }
-}
+/** Le compteur de version local est reparti en arrière.
+ *
+ *  Observé sur une bibliothèque réelle : 8030, puis 24 après une mise à jour majeure
+ *  de Zotero — la base locale est migrée et le compteur redémarre. Ce n'est donc pas
+ *  une anomalie mais un événement de la vie normale, que tout utilisateur rencontrera.
+ *
+ *  La conséquence, elle, est grave : une requête `since=8030` contre une bibliothèque
+ *  en version 24 ne rend plus jamais rien, et se tait là-dessus. D'où la reprise
+ *  complète — muette pour la correction, mais annoncée à qui veut la voir. */
+export type Recul = { stocke: number; annonce: number };
 
 /** La bibliothèque a changé pendant qu'on la parcourait, plusieurs fois de suite. */
 export class BibliothequeMouvante extends Error {
@@ -165,6 +155,9 @@ export type Page = {
    *  qu'on a recommencé : l'appelant revoit alors des items déjà vus, ce qui est sans
    *  conséquence puisque l'import est idempotent — mais il doit pouvoir le savoir. */
   reprise: number;
+  /** Vrai quand la lecture ignore le curseur incrémental et reprend tout, parce que
+   *  le compteur de la bibliothèque avait reculé. */
+  integral: boolean;
 };
 
 /** La configuration une fois les défauts appliqués. Nommée plutôt que dérivée par
@@ -188,6 +181,7 @@ export class ClientZotero {
   #source: Source | null = null;
   #detection: Promise<Source> | null = null;
   #raison: RaisonBascule | null = null;
+  #recul: Recul | null = null;
 
   constructor(cfg: Config) {
     this.#cfg = {
@@ -205,6 +199,8 @@ export class ClientZotero {
   /** Ce qui a été constaté sur l'API locale. Non nul dès qu'on a basculé sur le web. */
   get raison(): RaisonBascule | null { return this.#raison; }
   get baseLocale(): string { return this.#cfg.baseLocale; }
+  /** Non nul quand le compteur a reculé et qu'on a donc tout relu. */
+  get recul(): Recul | null { return this.#recul; }
 
   /** L'API locale quand elle répond, l'API web sinon — sans rien demander à personne.
    *
@@ -318,6 +314,9 @@ export class ClientZotero {
     }
     if (depuis !== undefined) entetes["If-Modified-Since-Version"] = String(depuis);
 
+    // Le curseur incrémental, que la découverte d'un compteur reculé fait abandonner.
+    let curseur = depuis;
+
     for (let reprise = 0; ; reprise++) {
       let debut = 0;
       let version = 0;
@@ -327,7 +326,7 @@ export class ClientZotero {
       for (;;) {
         const url = `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items` +
                     `?limit=${this.#cfg.lot}&start=${debut}` +
-                    (depuis !== undefined ? `&since=${depuis}` : "");
+                    (curseur !== undefined ? `&since=${curseur}` : "");
         const r = await this.#requete(url, entetes);
 
         // Rien n'a bougé depuis la dernière fois : c'est le cas nominal d'une seconde
@@ -342,7 +341,14 @@ export class ClientZotero {
         const v = Number(r.headers.get("Last-Modified-Version"));
         // Un compteur qui RECULE n'est pas un compteur qui n'a pas bougé : la lecture
         // incrémentale devient muette au lieu d'être vide, et les deux se ressemblent.
-        if (premiere && depuis !== undefined && v && v < depuis) throw new CompteurRecule(depuis, v);
+        // On abandonne le curseur et on relit tout — l'import étant idempotent, la
+        // seule dépense est du temps, là où s'arrêter coûterait des citations.
+        if (premiere && curseur !== undefined && v && v < curseur) {
+          this.#recul = { stocke: curseur, annonce: v };
+          curseur = undefined;
+          delete entetes["If-Modified-Since-Version"];
+          continue;
+        }
         if (premiere) { version = v || 0; premiere = false; }
         else if (v && v !== version) { aBouge = true; break; }
 
@@ -351,7 +357,7 @@ export class ClientZotero {
         // l'API sert au plus 100 items quoi qu'on demande, et le raccourci faisait
         // conclure à tort que la bibliothèque était finie.
         if (items.length === 0) return;
-        yield { items, version, reprise };
+        yield { items, version, reprise, integral: curseur === undefined };
         debut += items.length;
       }
 
