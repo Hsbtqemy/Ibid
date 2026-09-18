@@ -25,11 +25,17 @@ describe("le moteur CSL", () => {
     // Le test porte sur ce qui atteint l'utilisateur. Une constante exportée que
     // personne n'imprime satisfait la lettre et manque l'objet.
     const { execFileSync } = await import("node:child_process");
+    // `fileURLToPath` et non `.pathname` : sous Windows, `.pathname` rend
+    // « /C:/Users/… », que Node prend ensuite pour un chemin relatif et résout en
+    // « C:\C:\Users\… ». La conversion d'une URL de fichier en chemin n'est pas une
+    // découpe de chaîne, et c'est exactement le genre de raccourci qui marche sur la
+    // machine où on l'écrit.
+    const { fileURLToPath } = await import("node:url");
     const aide = (() => {
       try {
         execFileSync(process.execPath,
           ["--experimental-sqlite", "--disable-warning=ExperimentalWarning",
-           new URL("../../noyau/rendu/rendre.ts", import.meta.url).pathname],
+           fileURLToPath(new URL("../../noyau/rendu/rendre.ts", import.meta.url))],
           { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
         return "";
       } catch (e) {
