@@ -6,8 +6,9 @@ statut: interrompu
 # ZOT-1 — client de lecture Zotero
 
 **Arrêté sur** — transport, détection, temporisation et lots posés et éprouvés contre un
-Zotero d'essai, puis une relecture qui a fermé cinq fuites, commit `76f967f`. Reste
-l'épreuve contre un Zotero réel.
+Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
+commande de reconnaissance, commit `2f9ccce`. Reste l'épreuve contre un Zotero réel — et
+elle ne se fait pas d'ici.
 
 ## Reste
 
@@ -28,6 +29,7 @@ l'épreuve contre un Zotero réel.
 - [x] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
 - [x] Le client ne dépasse jamais quatre requêtes concurrentes
 - [x] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
+- [x] Une commande de reconnaissance lit la bibliothèque et rend compte, sans écrire nulle part
 - [ ] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés contre `api.zotero.org/schema`
 - [x] Un lot demandé au-delà du plafond de l'API n'ampute pas la bibliothèque
 - [x] Une bibliothèque qui change pendant la lecture fait recommencer, et la reprise est visible
@@ -117,3 +119,18 @@ pas côté client.
 Arrêter un serveur de test attend la fin des connexions ouvertes, et celle d'un serveur
 volontairement muet ne finit jamais. Sans coupure franche, c'est la suite de tests qui pend
 — ce qui s'est produit, et qui coûte plus de temps à diagnostiquer qu'un échec franc.
+
+## La main passe
+
+`npm run reconnaitre -- --bibliotheque <id>` lit la bibliothèque et rend compte. Elle
+n'écrit ni dans Zotero ni dans une base, donc elle ne peut rien abîmer, et c'est le seul
+geste qui reste à faire ici pour que la suite devienne décidable.
+
+Ce qu'elle dira et qu'aucun raisonnement ne peut remplacer : la part d'annotations portant
+un libellé de page — c'est elle qui décide si le rattachement de ZOT-2 tient —, la part
+portant un commentaire, les couleurs réellement employées, la proportion de PDF face aux
+EPUB, et surtout le compte des annotations de forme inattendue, qui doit être à zéro et qui
+infirmera le mapping s'il ne l'est pas.
+
+Tant que ce chiffre n'a pas été lu sur une bibliothèque véritable, ZOT-2 et MOD-3 se
+cadreraient dans le vide.
