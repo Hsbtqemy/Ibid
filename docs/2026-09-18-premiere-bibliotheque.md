@@ -135,3 +135,34 @@ base doit valoir des deux côtés.
 Reste une trace de l'erreur dans les bases déjà remplies : une notice rapatriée sous `0`
 y porte encore ce nom. L'import le signale plutôt que de créer une seconde identité en
 silence.
+
+**Seconde correction, une heure plus tard encore, et c'est la leçon du jour.** La
+traduction était fausse elle aussi, et pour une raison qu'aucun raisonnement ne donnait
+— seulement la base réelle.
+
+L'API locale accepte `0`, mais elle accepte AUSSI le vrai numéro de compte, et refuse
+tout autre. Le `400` du début ne disait donc pas « il faut te nommer 0 » : il disait
+« ce numéro n'est pas celui de la bibliothèque ouverte ». C'était une **faute de frappe**
+— `29797` pour `2979700` —, et l'API locale l'avait vue.
+
+Traduire systématiquement en `users/0` retirait ce contrôle. La faute de frappe est alors
+passée sans bruit, et la base s'est remplie sous une identité qui n'existe nulle part :
+une seconde œuvre, une seconde édition, un second cache pour le même livre. Le signalement
+ajouté une heure plus tôt est ce qui l'a montré — il aurait autrement fallu attendre qu'un
+écran affiche deux fois le même ouvrage.
+
+Trois choses en sortent, et la première est la plus générale :
+
+**Un contrôle rendu gratuitement par celui qui sait est ce qu'on garde en dernier.**
+L'API locale est seule à savoir quelle bibliothèque est ouverte. Lui envoyer une valeur
+constante, c'était cesser de lui poser la question.
+
+**Un dégât de nommage se répare, il ne se documente pas.** D'où `oublier`, qui retire une
+bibliothèque entrée sous un mauvais nom — et qui refuse tant qu'une citation pend de ses
+éditions, parce que l'invariant 5 interdit qu'une source externe emporte une citation,
+fût-ce par une commande faite exprès pour nettoyer.
+
+**Un passage suit l'œuvre de son édition.** La réimportation déplaçait la version vers la
+bonne notice et laissait le passage sur l'œuvre de l'ancienne : deux œuvres pour un livre,
+et « mes citations de ce livre » en aurait manqué la moitié sans qu'aucune erreur ne se
+produise.
