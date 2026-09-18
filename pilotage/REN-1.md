@@ -11,9 +11,16 @@ coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
+- [x] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
 - [ ] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
 - [x] Trancher le point d'entrée CSL
+- [x] Trancher si la licence de `citeproc-js` est acceptable pour un noyau destiné à être publié
+
+### CSL
+- [x] Les styles installés dans Zotero sont recensés, avec leur format de citation
+- [ ] Une notice est rapatriée dans la forme que le moteur CSL sait lire
+- [ ] Une citation sort avec sa référence dans le style choisi par l'utilisateur
+- [ ] Les localisations nécessaires sont dans le dépôt, avec leur licence
 
 ### Rendu
 - [x] Un locator s'annonce pour ce qu'il est — page, emplacement, CFI — ou ne s'annonce pas
@@ -64,6 +71,44 @@ qui passe la suite de tests du projet, et c'est elle que Zotero embarque. `citep
 est un portage partiel. Le choix d'un noyau portable ne coûte donc rien sur ce terrain, il
 gagne — et il évite de déléguer le rendu à Zotero, ce qui aurait été choisir le greffon
 sans le dire.
+
+**La licence de `citeproc-js` est acceptée, le 18 septembre 2026.** Le paquet npm
+`citeproc` est en `CPAL-1.0 OR AGPL-1.0` — vérifié, et sans aucune dépendance propre :
+le « zéro dépendance » du dépôt devient « une dépendance », pas quarante. On retient
+CPAL, qui est du copyleft par fichier : le code du dépôt reste sous sa propre licence,
+et l'obligation porte sur les fichiers de `citeproc` et sur une mention d'attribution à
+afficher. C'est le seul endroit où la vocation à publier se paie, et le prix est jugé
+faible au regard de l'alternative — réécrire un moteur CSL, qui est plusieurs mois pour
+un résultat inférieur.
+
+**Le style de l'utilisateur décide, et il a été mesuré.** Sur la première installation
+réelle : seize styles, dont quinze installés par Zotero et un seul choisi —
+`Le Lyonnais-ÉcrituresFR`, en `[note, fr-FR]`. Trois conséquences.
+
+Le rendu attendu est une NOTE de bas de page, pas un appel auteur-date. Or on ne colle
+pas une note : Word ne lit pas « ceci est une note » dans un collage HTML. Le format RTF
+le sait, et Word comme LibreOffice le lisent depuis le presse-papier — mais y déposer du
+RTF demande une API système, que `clip.exe` n'a pas. **Ce geste-là appartient donc à une
+coque, pas à une commande** : la fiche le supposait sans le dire. En ligne de commande,
+les deux morceaux sortent séparément.
+
+Un style à notes a de la MÉMOIRE : référence complète la première fois, forme abrégée
+ensuite. Le rendu dépend donc de ce qui a déjà été cité dans le document — ce qu'une
+commande « copier une citation » ignore par construction. La forme complète est le défaut ;
+la forme abrégée attend que `passage_use` porte le document, ce qui est exactement son
+objet.
+
+Et le style se déclare `fr-FR`, ce qui règle l'arbitrage des espaces avant les signes
+doubles sans qu'on ait à le débattre : la règle de l'Imprimerie nationale devient le
+défaut cohérent, les deux autres options restant pour les chaînes de publication qui
+imposent autre chose.
+
+**Les fichiers de localisation ne sont pas sur le disque.** Mesuré aussi : le dossier de
+données n'en contient aucun, et rien ne répond dans le dossier d'installation — Zotero
+les empaquette. Ils seront donc versés au dépôt, `locales-fr-FR.xml` et
+`locales-en-US.xml`, que `citeproc` exige comme repli. Deux fichiers publics qui changent
+une fois tous les cinq ans, contre un chemin d'installation qui change à chaque version
+de Zotero.
 
 **Les mesures docx de cette fiche sont périmées.** Elles portaient sur des bibliothèques
 d'un autre runtime. Le chiffre qui survit est celui de l'OOXML assemblé à la main — 1,6 ms
