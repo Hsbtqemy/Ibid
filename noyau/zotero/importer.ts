@@ -20,7 +20,7 @@ import { plier, REGLE_VERSION } from "../typo/regles.ts";
 
 export type Rapport = {
   annotations: number;
-  citations: { creees: number; majes: number };
+  citations: { total: number; creees: number; majes: number };
   commentaires: number;
   aConfirmer: number;
   formesAConfirmer: string[];
@@ -64,10 +64,11 @@ export async function importer(
 
   const rapport: Rapport = {
     annotations: annotations.length,
-    citations: { creees: 0, majes: 0 }, commentaires: 0, aConfirmer: 0,
+    citations: { total: 0, creees: 0, majes: 0 }, commentaires: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, ecrit: ecrire,
   };
   const formes = new Set<string>();
+  const notices = new Set<string>();         // les notices qui SERAIENT sollicitées
   const sources = new Map<string, string>(); // clé de notice → identifiant d'édition
 
   for (const a of annotations) {
@@ -83,9 +84,14 @@ export async function importer(
     // Deux sauts jusqu'à la notice. Une pièce jointe sans notice — un PDF déposé seul
     // dans la bibliothèque — donne une citation orpheline de source, ce qui est un
     // état prévu par le modèle et non une erreur.
+    // Compté dans les deux modes. Ne l'incrémenter qu'à l'écriture faisait annoncer
+    // zéro citation au mode qui existe précisément pour les annoncer.
+    rapport.citations.total++;
+
     const piece = typeof a.parentItem === "string" ? filiation.get(a.parentItem) : undefined;
     const cleNotice = piece?.parent ?? null;
     if (!cleNotice) rapport.orphelines++;
+    else notices.add(cleNotice);
 
     if (!ecrire) continue;
 
@@ -103,7 +109,9 @@ export async function importer(
   }
 
   rapport.formesAConfirmer = [...formes];
-  rapport.sources = sources.size;
+  // Le nombre de sources vaut dans les deux modes : l'annonce doit dire combien
+  // d'ouvrages seraient sollicités, pas combien l'ont été.
+  rapport.sources = notices.size;
   return rapport;
 }
 
@@ -196,7 +204,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `Source        ${await client.source()}${client.recul ? "  (compteur reculé : relecture intégrale)" : ""}`,
     `Annotations   ${r.annotations}`,
     "",
-    `  citations     ${r.citations.creees + r.citations.majes}` +
+    `  citations     ${r.citations.total}` +
       (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour)` : ""),
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
     `  sans objet    ${r.sansObjet}`,

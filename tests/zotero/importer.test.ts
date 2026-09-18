@@ -57,9 +57,18 @@ describe("importer des annotations", () => {
     const { z, db, client } = await monter();
     const r = await importer(db, client, "1");
     assert.equal(r.annotations, 4);
+    // Le compte des citations vaut dans les DEUX modes. Ne pas l'avoir vérifié ici
+    // a laissé passer un mode d'annonce qui annonçait zéro citation sur quatre.
+    assert.equal(r.citations.total, 3, "trois annotations portent un texte de la source");
+    assert.equal(r.citations.creees, 0, "…mais rien n'a été écrit");
+    assert.equal(r.citations.majes, 0);
     assert.equal(r.commentaires, 1, "la note reste un commentaire");
     assert.equal(r.orphelines, 1, "le PDF sans notice donne une citation sans source");
+    assert.equal(r.sources, 1, "une notice serait sollicitée");
     assert.equal(r.ecrit, false);
+    // Et la somme des sortes retombe sur le nombre d'annotations : c'est ce que le
+    // premier essai sur une bibliothèque réelle a démenti.
+    assert.equal(r.citations.total + r.commentaires + r.aConfirmer + r.sansObjet, r.annotations);
     // Rien n'est entré : un import qui écrit avant d'avoir dit ce qu'il fait ne se
     // relit pas.
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 0);
@@ -69,6 +78,7 @@ describe("importer des annotations", () => {
   test("il écrit trois citations sur quatre annotations, et remonte à la source", async () => {
     const { z, db, client } = await monter();
     const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.total, 3);
     assert.equal(r.citations.creees, 3);
     assert.equal(r.citations.majes, 0);
     assert.equal(r.sources, 1, "une seule notice, redemandée une seule fois");
@@ -85,6 +95,7 @@ describe("importer des annotations", () => {
     const { z, db, client } = await monter();
     await importer(db, client, "1", { ecrire: true });
     const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.total, 3);
     assert.equal(r.citations.creees, 0);
     assert.equal(r.citations.majes, 3);
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 3);
