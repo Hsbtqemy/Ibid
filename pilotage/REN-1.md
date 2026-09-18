@@ -16,6 +16,7 @@ coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
 - [x] Trancher le point d'entrée CSL
 
 ### Rendu
+- [x] Un locator s'annonce pour ce qu'il est — page, emplacement, CFI — ou ne s'annonce pas
 - [ ] Un profil français produit les insécables aux emplacements attendus selon l'option retenue
 - [ ] Une version en hébreu est encadrée par des isolants directionnels
 - [ ] Une citation hébraïque collée dans Word conserve sa ponctuation du bon côté
