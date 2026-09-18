@@ -13,7 +13,18 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 
-export type Style = { fichier: string; id: string | null; titre: string | null };
+/** `format` est la seule chose qui décide vraiment : `note` veut des notes de bas de
+ *  page, `author-date` un appel dans le texte, `numeric` un renvoi numéroté. Ce n'est
+ *  pas une nuance de présentation — ça change ce que « copier une citation » doit
+ *  produire, et donc ce qu'un profil de rendu doit porter. */
+export type Style = {
+  fichier: string;
+  id: string | null;
+  titre: string | null;
+  format: string | null;
+  /** La localisation que le style impose, quand il en impose une. */
+  locale: string | null;
+};
 export type Installation = {
   dossier: string;
   styles: Style[];
@@ -40,11 +51,16 @@ const existe = (p: string): boolean => {
  *  Une expression régulière suffit ici et nulle part ailleurs : on ne cherche qu'à
  *  DÉSIGNER le fichier dans une liste, pas à l'interpréter. Le jour où on rendra
  *  vraiment avec, c'est `citeproc` qui le lira, et lui sait lire du XML. */
-export function entete(xml: string): { id: string | null; titre: string | null } {
+export function entete(xml: string): Omit<Style, "fichier"> {
   const info = /<info\b[\s\S]*?<\/info>/i.exec(xml)?.[0] ?? xml.slice(0, 4000);
   const titre = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(info)?.[1]?.trim() ?? null;
   const id = /<id\b[^>]*>([\s\S]*?)<\/id>/i.exec(info)?.[1]?.trim() ?? null;
-  return { id, titre };
+  // `citation-format` vit sur `<category>`, qui apparaît plusieurs fois dans un
+  // `<info>` — les autres portent un `field`. On ne prend que celle qui nous concerne.
+  const format = /<category\b[^>]*\bcitation-format\s*=\s*"([^"]*)"/i.exec(info)?.[1] ?? null;
+  // `default-locale` est sur `<style>`, hors de `<info>` : il faut le chercher ailleurs.
+  const locale = /<style\b[^>]*\bdefault-locale\s*=\s*"([^"]*)"/i.exec(xml)?.[1] ?? null;
+  return { id, titre, format, locale };
 }
 
 /** Ce qu'on trouve dans un dossier de données Zotero. Un dossier absent rend `null`
@@ -60,9 +76,10 @@ export function recenser(dossier: string): Installation | null {
       // Un style illisible ne fait pas échouer le recensement : il se signale par un
       // titre absent, ce qui est plus utile qu'une pile d'appels.
       try {
-        const { id, titre } = entete(readFileSync(join(dStyles, f), "utf8"));
-        styles.push({ fichier: f, id, titre });
-      } catch { styles.push({ fichier: f, id: null, titre: null }); }
+        styles.push({ fichier: f, ...entete(readFileSync(join(dStyles, f), "utf8")) });
+      } catch {
+        styles.push({ fichier: f, id: null, titre: null, format: null, locale: null });
+      }
     }
   }
 
@@ -105,7 +122,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`  locales   ${i.locales.length}${i.locales.length ? "" : "   — probablement embarquées dans l'application"}`);
     if (args.includes("--liste")) {
       console.log("");
-      for (const s of i.styles) console.log(`    ${s.titre ?? "(illisible)"}\n      ${s.fichier}`);
+      for (const s of i.styles)
+        console.log(`    ${s.titre ?? "(illisible)"}\n      ${s.fichier}` +
+                    `   [${s.format ?? "format inconnu"}${s.locale ? `, ${s.locale}` : ""}]`);
     }
   }
   if (!args.includes("--liste")) console.log("\nLes lister : npm run styles -- --liste");

@@ -8,12 +8,14 @@ import { recenser, entete, candidats } from "../../noyau/rendu/styles.ts";
 const racine = mkdtempSync(join(tmpdir(), "sitacion-styles-"));
 process.on("exit", () => rmSync(racine, { recursive: true, force: true }));
 
-const CSL = (id: string, titre: string) => `<?xml version="1.0" encoding="utf-8"?>
-<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0">
+const CSL = (id: string, titre: string, format = "note", locale?: string) =>
+  `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.0"${locale ? ` default-locale="${locale}"` : ""}>
   <info>
     <title>${titre}</title>
     <id>${id}</id>
-    <category citation-format="note"/>
+    <category field="humanities"/>
+    <category citation-format="${format}"/>
   </info>
   <citation><layout/></citation>
 </style>`;
@@ -74,6 +76,19 @@ describe("recenser les styles installés dans Zotero", () => {
     assert.equal(c.length, 3);
     assert.ok(c.some((p) => p.includes("Application Support")), "macOS");
     assert.ok(c.some((p) => p.endsWith("Zerotero") === false && p.includes(".zotero")), "Linux ancien");
+  });
+
+  test("le format de citation se lit, et c'est lui qui décide", () => {
+    // `note`, `author-date`, `numeric` : ce n'est pas une nuance de présentation, ça
+    // change ce que « copier une citation » doit produire.
+    assert.equal(entete(CSL("x", "T", "author-date")).format, "author-date");
+    assert.equal(entete(CSL("x", "T", "numeric")).format, "numeric");
+    // La catégorie qui porte un `field` ne doit pas être prise pour celle du format :
+    // elle vient en premier dans le fichier.
+    assert.equal(entete(CSL("x", "T", "note")).format, "note");
+    // Et la localisation imposée, quand il y en a une.
+    assert.equal(entete(CSL("x", "T", "note", "fr-FR")).locale, "fr-FR");
+    assert.equal(entete(CSL("x", "T")).locale, null);
   });
 
   test("l'en-tête se lit même quand le XML porte des espaces de noms", () => {
