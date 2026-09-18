@@ -6,7 +6,8 @@ statut: interrompu
 # ZOT-2 — les annotations deviennent des citations
 
 **Arrêté sur** — l'interprétation d'une annotation, décidée à part du transport et de la
-base, puis l'import lui-même, commit `8ab205f`. Reste le sort
+base, puis l'import lui-même, commit `8ab205f`, et le marqueur qui empêche une
+réimportation d'écraser une citation recoupée à la main, commit `6c71193`. Reste le sort
 des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zotero.
 
 ## Reste
@@ -28,6 +29,8 @@ des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zoter
 
 ### Idempotence
 - [x] Une réimportation complète ne crée aucun doublon
+- [x] Une citation recoupée à la main n'est pas réécrite par la réimportation ; le reste de ses champs se rafraîchit
+- [x] Une annotation modifiée des deux côtés est signalée à chaque import, et tranchée par personne d'autre que l'utilisateur
 - [ ] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
