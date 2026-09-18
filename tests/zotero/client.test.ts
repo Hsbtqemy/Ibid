@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
-import { ClientZotero, CleAbsente, Limiteur, DEFAUTS } from "../../noyau/zotero/client.ts";
+import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante } from "../../noyau/zotero/client.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -30,6 +30,18 @@ const servir = (res: ServerResponse, corps: unknown, version = 42, statut = 200)
   res.writeHead(statut, { "Content-Type": "application/json", "Last-Modified-Version": String(version) });
   res.end(JSON.stringify(corps));
 };
+const parametre = (req: IncomingMessage, nom: string) =>
+  Number(new URL(req.url!, "http://x").searchParams.get(nom));
+
+/** Une bibliothèque BORNÉE, paginée comme l'API réelle — qui sert au plus 100 items
+ *  quoi qu'on demande, et une page vide une fois au bout. Un stub qui servirait
+ *  toujours la même page ferait tourner le client sans fin, et c'est exactement ce que
+ *  la vraie API ne fait pas. */
+const bibliotheque = (total: number, version = 42) => (req: IncomingMessage, res: ServerResponse) => {
+  const debut = parametre(req, "start");
+  const demande = Math.min(parametre(req, "limit") || 100, 100);
+  servir(res, items(Math.max(0, Math.min(demande, total - debut))), version);
+};
 
 describe("transport", () => {
   test("l'API locale visée est celle de Zotero, sur le port 23119", () => {
@@ -40,14 +52,14 @@ describe("transport", () => {
   });
 
   test("l'API locale est utilisée quand elle répond", async () => {
-    const z = await zoteroDEssai((_q, res) => servir(res, items(1)));
+    const z = await zoteroDEssai(bibliotheque(1));
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, baseWeb: "http://127.0.0.1:1/api" });
     assert.equal(await c.source(), "local");
     await z.arreter();
   });
 
   test("Zotero fermé, le client bascule sur le web sans intervention", async () => {
-    const z = await zoteroDEssai((_q, res) => servir(res, items(1)));
+    const z = await zoteroDEssai(bibliotheque(1));
     // Rien n'écoute sur la base locale : c'est ce que voit un poste où Zotero est fermé.
     const c = new ClientZotero({ bibliotheque: "1", cle: "k", baseLocale: "http://127.0.0.1:1/api", baseWeb: z.base });
     assert.equal(await c.source(), "web");
@@ -59,7 +71,7 @@ describe("transport", () => {
 
   test("l'API locale désactivée renvoie 403, traité comme une absence et non comme une panne", async () => {
     const locale = await zoteroDEssai((_q, res) => { res.writeHead(403); res.end(); });
-    const web = await zoteroDEssai((_q, res) => servir(res, items(2)));
+    const web = await zoteroDEssai(bibliotheque(2));
     const c = new ClientZotero({ bibliotheque: "1", cle: "k", baseLocale: locale.base, baseWeb: web.base });
     assert.equal(await c.source(), "web", "un 403 local doit faire basculer, pas échouer");
     const pages = [];
@@ -93,10 +105,10 @@ describe("transport", () => {
 
 describe("synchronisation", () => {
   test("une seconde exécution reçoit un 304 et n'importe rien", async () => {
+    const servirBibliotheque = bibliotheque(3);
     const z = await zoteroDEssai((req, res) => {
-      const version = req.headers["if-modified-since-version"];
-      if (version === "42") { res.writeHead(304); res.end(); return; }
-      servir(res, items(3), 42);
+      if (req.headers["if-modified-since-version"] === "42") { res.writeHead(304); res.end(); return; }
+      servirBibliotheque(req, res);
     });
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
     const premiere = [];
@@ -112,10 +124,12 @@ describe("synchronisation", () => {
 
   test("un 429 déclenche une temporisation et la reprise repart où elle en était", async () => {
     let refuses = 0;
+    const servirBibliotheque = bibliotheque(105);
     const z = await zoteroDEssai((req, res) => {
-      const debut = new URL(req.url!, "http://x").searchParams.get("start");
-      if (debut === "100" && refuses < 1) { refuses++; res.writeHead(429, { "Retry-After": "1" }); res.end(); return; }
-      servir(res, items(debut === "0" ? 100 : 5));
+      if (parametre(req, "start") === 100 && refuses < 1) {
+        refuses++; res.writeHead(429, { "Retry-After": "1" }); res.end(); return;
+      }
+      servirBibliotheque(req, res);
     });
     const attentes: number[] = [];
     const c = new ClientZotero({
@@ -141,16 +155,12 @@ describe("synchronisation", () => {
     })));
     assert.equal(pic, 4);
     assert.equal(l.pic, 4);
-    // …et c'est bien le réglage par défaut du client.
-    assert.equal(new ClientZotero({ bibliotheque: "1" }).limiteur.pic, 0);
+    assert.equal(DEFAUTS.concurrence, 4);
   });
 
   test("une bibliothèque de 5 000 items se synchronise par lots", async () => {
     const TOTAL = 5_000, LOT = 100;
-    const z = await zoteroDEssai((req, res) => {
-      const debut = Number(new URL(req.url!, "http://x").searchParams.get("start"));
-      servir(res, items(Math.min(LOT, TOTAL - debut)));
-    });
+    const z = await zoteroDEssai(bibliotheque(TOTAL));
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, lot: LOT });
 
     let vus = 0, lots = 0, plusGrosLot = 0;
@@ -182,5 +192,105 @@ describe("synchronisation", () => {
     assert.throws(() => poser("local", 901), /UNIQUE/i);
     assert.throws(() => poser("mobile", 1), /CHECK/i);
     db.close();
+  });
+});
+
+// Trouvés en relisant le client : trois façons d'importer moins que la bibliothèque,
+// ou de ne rien importer du tout, sans que rien ne le dise.
+describe("ce que la relecture a fermé", () => {
+  test("demander des lots plus gros que le plafond de l'API n'ampute plus la bibliothèque", async () => {
+    const TOTAL = 450;
+    const z = await zoteroDEssai(bibliotheque(TOTAL));
+    // L'API sert au plus 100 items quoi qu'on demande. Le client s'arrêtait à la
+    // première page « plus courte que demandé » : 450 items dans Zotero, 100 importés.
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, lot: 500 });
+    let vus = 0;
+    for await (const p of c.items()) vus += p.items.length;
+    assert.equal(vus, TOTAL);
+    await z.arreter();
+  });
+
+  test("une bibliothèque qui bouge pendant la lecture fait recommencer, et ça se voit", async () => {
+    let version = 100;
+    const z = await zoteroDEssai((req, res) => {
+      // Quelqu'un ajoute un item entre deux pages : les offsets ne désignent plus les
+      // mêmes items, et la suite de la pagination sauterait des entrées.
+      if (parametre(req, "start") === 100 && version === 100) version = 101;
+      bibliotheque(250, version)(req, res);
+    });
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, lot: 100 });
+    const pages = [];
+    for await (const p of c.items()) pages.push(p);
+
+    const reprises = Math.max(...pages.map((p) => p.reprise));
+    assert.equal(reprises, 1, "la lecture a recommencé une fois");
+    const derniere = pages.filter((p) => p.reprise === reprises);
+    assert.equal(new Set(derniere.map((p) => p.version)).size, 1, "la passe retenue est cohérente");
+    assert.equal(derniere.reduce((n, p) => n + p.items.length, 0), 250, "et complète");
+    await z.arreter();
+  });
+
+  test("une bibliothèque qui bouge sans cesse est signalée plutôt que tronquée", async () => {
+    let version = 100;
+    const z = await zoteroDEssai((req, res) => {
+      if (parametre(req, "start") === 100) version++;
+      bibliotheque(250, version)(req, res);
+    });
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, lot: 100 });
+    await assert.rejects(async () => { for await (const _ of c.items()) { /* vide */ } },
+      (e: Error) => {
+        assert.ok(e instanceof BibliothequeMouvante);
+        assert.match(e.message, /réessayer/);
+        return true;
+      });
+    await z.arreter();
+  });
+
+  test("un service muet sur le port local ne suspend pas la synchronisation", async () => {
+    // Un autre programme peut écouter sur 23119, accepter la connexion et ne jamais
+    // répondre. Sans délai de garde, la sonde pendait avant même le premier item.
+    const muet = await zoteroDEssai(() => { /* accepte et se tait */ });
+    const web = await zoteroDEssai(bibliotheque(2));
+    const c = new ClientZotero({ bibliotheque: "1", cle: "k", baseLocale: muet.base, baseWeb: web.base, delai: 300 });
+    const depart = Date.now();
+    assert.equal(await c.source(), "web");
+    assert.ok(Date.now() - depart < 3_000, "la bascule doit venir du délai de garde, pas d'un abandon");
+    await muet.arreter(); await web.arreter();
+  });
+
+  test("un Retry-After démesuré est plafonné", async () => {
+    let refuse = false;
+    const servirBibliotheque = bibliotheque(2);
+    const z = await zoteroDEssai((req, res) => {
+      // Ne pas refuser la sonde de détection, qui demande un seul item : c'est la
+      // première page réelle qu'on veut voir limitée.
+      if (!refuse && parametre(req, "limit") > 1) {
+        refuse = true; res.writeHead(429, { "Retry-After": "86400" }); res.end(); return;
+      }
+      servirBibliotheque(req, res);
+    });
+    const attentes: number[] = [];
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base, dormir: async (ms) => { attentes.push(ms); } });
+    for await (const _ of c.items()) { /* vide */ }
+    assert.deepEqual(attentes, [60_000], "une journée d'attente annoncée ne suspend pas la session pour la journée");
+    await z.arreter();
+  });
+
+  test("le plafond de concurrence tient sur de vraies requêtes, pas seulement sur le limiteur", async () => {
+    let enVol = 0, pic = 0;
+    const z = await zoteroDEssai(async (req, res) => {
+      pic = Math.max(pic, ++enVol);
+      await new Promise((r) => setTimeout(r, 15));
+      enVol--;
+      bibliotheque(1)(req, res);
+    });
+    const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
+    // Dix parcours en parallèle à travers le même client : c'est le limiteur partagé
+    // qui doit tenir, pas la pagination qui est séquentielle par nature.
+    await Promise.all(Array.from({ length: 10 }, async () => {
+      for await (const _ of c.items()) { /* vide */ }
+    }));
+    assert.ok(pic <= 4, `pic observé côté serveur : ${pic}`);
+    await z.arreter();
   });
 });
