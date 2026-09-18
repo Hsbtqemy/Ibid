@@ -1,0 +1,147 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
+import { ClientZotero } from "../../noyau/zotero/client.ts";
+import { importer, lienZotero } from "../../noyau/zotero/importer.ts";
+import { retrouver } from "../../noyau/modele/saisie.ts";
+
+const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
+
+/** Une bibliothèque : une notice, son PDF, et des annotations dessus. */
+const BIBLIOTHEQUE = [
+  item({ key: "LIVRE", itemType: "book", title: "La République", publisher: "Les Belles Lettres", date: "1932" }),
+  item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+  item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+         annotationText: "Μετὰ ταῦτα δή, εἶπον", annotationColor: "#ffd400",
+         annotationPageLabel: "273", annotationPosition: '{"pageIndex":272}', annotationSortIndex: "00272|000000" }),
+  item({ key: "A2", itemType: "annotation", parentItem: "PDF", annotationType: "underline",
+         annotationText: "ἀπείκασον", annotationColor: "#f19837", annotationPageLabel: "274" }),
+  item({ key: "A3", itemType: "annotation", parentItem: "PDF", annotationType: "note",
+         annotationComment: "une remarque de moi", annotationColor: "#2ea8e5" }),
+  // Un PDF déposé seul, sans notice : l'annotation qui en vient n'a pas de source.
+  item({ key: "ORPHELIN", itemType: "attachment", contentType: "application/pdf" }),
+  item({ key: "A4", itemType: "annotation", parentItem: "ORPHELIN", annotationType: "highlight",
+         annotationText: "un passage sans notice", annotationPageLabel: "3" }),
+];
+
+function zoteroDEssai(tous: unknown[]) {
+  const s = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url!, "http://x");
+    const seul = url.pathname.match(/\/items\/([A-Z0-9]+)$/);
+    res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "7" });
+    if (seul) {
+      res.end(JSON.stringify(tous.find((i) => (i as { key: string }).key === seul[1])));
+      return;
+    }
+    const debut = Number(url.searchParams.get("start"));
+    const lot = Math.min(Number(url.searchParams.get("limit")) || 100, 100);
+    res.end(JSON.stringify(tous.slice(debut, debut + lot)));
+  });
+  return new Promise<{ base: string; arreter: () => Promise<void> }>((ok) =>
+    s.listen(0, "127.0.0.1", () => ok({
+      base: `http://127.0.0.1:${(s.address() as { port: number }).port}/api`,
+      arreter: () => new Promise((r) => { s.closeAllConnections(); s.close(() => r()); }),
+    })));
+}
+
+const monter = async () => {
+  const z = await zoteroDEssai(BIBLIOTHEQUE);
+  const db = ouvrir(":memory:");
+  migrer(db);
+  return { z, db, client: new ClientZotero({ bibliotheque: "1", baseLocale: z.base }) };
+};
+
+describe("importer des annotations", () => {
+  test("il annonce ce qu'il ferait sans rien écrire", async () => {
+    const { z, db, client } = await monter();
+    const r = await importer(db, client, "1");
+    assert.equal(r.annotations, 4);
+    assert.equal(r.commentaires, 1, "la note reste un commentaire");
+    assert.equal(r.orphelines, 1, "le PDF sans notice donne une citation sans source");
+    assert.equal(r.ecrit, false);
+    // Rien n'est entré : un import qui écrit avant d'avoir dit ce qu'il fait ne se
+    // relit pas.
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 0);
+    await z.arreter(); db.close();
+  });
+
+  test("il écrit trois citations sur quatre annotations, et remonte à la source", async () => {
+    const { z, db, client } = await monter();
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.creees, 3);
+    assert.equal(r.citations.majes, 0);
+    assert.equal(r.sources, 1, "une seule notice, redemandée une seule fois");
+
+    const [t] = retrouver(db, "μετα ταυτα");
+    assert.equal(t.source, "La République (Les Belles Lettres, 1932)");
+    assert.equal(t.locator, "273");
+    // La note n'a produit aucune version : les mots du lecteur ne sont pas cités.
+    assert.equal(retrouver(db, "une remarque de moi").length, 0);
+    await z.arreter(); db.close();
+  });
+
+  test("une réimportation ne crée aucun doublon", async () => {
+    const { z, db, client } = await monter();
+    await importer(db, client, "1", { ecrire: true });
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.citations.creees, 0);
+    assert.equal(r.citations.majes, 3);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 3);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, 3);
+    // Et la notice n'a pas été dupliquée non plus.
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 1);
+    await z.arreter(); db.close();
+  });
+
+  test("ce que Zotero dit de chaque annotation est conservé", async () => {
+    const { z, db, client } = await monter();
+    await importer(db, client, "1", { ecrire: true });
+    const a = db.prepare(`SELECT za.forme, za.provenance, za.couleur, za.position_json, za.ordre
+                            FROM zotero_annotation za
+                            JOIN text_version v ON v.id = za.version_id
+                           WHERE v.origin_key = 'A1'`).get();
+    assert.equal(a.forme, "highlight");
+    assert.equal(a.provenance, "auteur");
+    assert.equal(a.couleur, "#ffd400");
+    assert.equal(a.position_json, '{"pageIndex":272}');
+    assert.equal(a.ordre, "00272|000000");
+    // Le soulignement se distingue, sans changer de statut.
+    const u = db.prepare(`SELECT za.forme FROM zotero_annotation za JOIN text_version v ON v.id = za.version_id
+                           WHERE v.origin_key = 'A2'`).get();
+    assert.equal(u.forme, "underline");
+    await z.arreter(); db.close();
+  });
+
+  test("une citation sans notice s'enregistre quand même, et reste retrouvable", async () => {
+    const { z, db, client } = await monter();
+    await importer(db, client, "1", { ecrire: true });
+    const [t] = retrouver(db, "sans notice");
+    assert.equal(t.source, null);
+    assert.equal(t.locator, "3");
+    await z.arreter(); db.close();
+  });
+
+  test("le retour à la source se dérive de la clé, sans rien stocker", () => {
+    assert.equal(lienZotero("A1"), "zotero://select/library/items/A1");
+  });
+
+  test("aucune écriture n'est faite vers Zotero", async () => {
+    const appels: string[] = [];
+    const s = createServer((req, res) => {
+      appels.push(`${req.method} ${req.url}`);
+      const url = new URL(req.url!, "http://x");
+      const seul = url.pathname.match(/\/items\/([A-Z0-9]+)$/);
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "7" });
+      res.end(JSON.stringify(seul
+        ? BIBLIOTHEQUE.find((i) => (i as { key: string }).key === seul[1])
+        : BIBLIOTHEQUE.slice(Number(url.searchParams.get("start")))));
+    });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+    const base = `http://127.0.0.1:${(s.address() as { port: number }).port}/api`;
+    const db = ouvrir(":memory:"); migrer(db);
+    await importer(db, new ClientZotero({ bibliotheque: "1", baseLocale: base }), "1", { ecrire: true });
+    assert.ok(appels.every((a) => a.startsWith("GET ")), `méthodes employées : ${[...new Set(appels.map((a) => a.split(" ")[0]))]}`);
+    s.closeAllConnections(); s.close(); db.close();
+  });
+});
