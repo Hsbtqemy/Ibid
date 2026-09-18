@@ -383,6 +383,44 @@ describe("l'identifiant de bibliothèque", () => {
   });
 });
 
+describe("une requête brute, pour les formats qu'on ne modélise pas", () => {
+  test("elle passe par le limiteur et porte ses paramètres", async () => {
+    const vus: string[] = [];
+    const z = await zoteroDEssai((req, res) => {
+      vus.push(req.url ?? "");
+      res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+      res.end(JSON.stringify([{ id: "ABCD", type: "book", title: "La République" }]));
+    });
+    const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
+    const r = await c.brut("items/ABCD", { format: "csljson" });
+    assert.deepEqual(r, [{ id: "ABCD", type: "book", title: "La République" }]);
+    assert.ok(vus.some((u) => u.includes("format=csljson")), `urls vues : ${vus}`);
+    assert.ok(vus.some((u) => u.includes("/users/2979700/items/ABCD")), `urls vues : ${vus}`);
+    // Le contournement du limiteur est le défaut qu'on a déjà payé une fois : une
+    // requête qui ne passe pas par lui n'est pas comptée, et c'est toujours celle-là
+    // qui fait dépasser le plafond.
+    assert.ok(c.limiteur.pic <= 4, `pic : ${c.limiteur.pic}`);
+    await z.arreter();
+  });
+
+  test("un refus se dit avec son code et son adresse", async () => {
+    const z = await zoteroDEssai((req, res) => {
+      // La sonde réussit, la requête brute échoue : c'est le cas d'un format que
+      // l'API ne sait pas produire, et il ne doit pas passer pour une absence d'API.
+      if (!req.url?.includes("format=")) {
+        res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
+        res.end("[]");
+        return;
+      }
+      res.writeHead(400, { "Content-Type": "text/plain" });
+      res.end("Invalid format");
+    });
+    const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
+    await assert.rejects(() => c.brut("items/ABCD", { format: "csljson" }), /Zotero 400/);
+    await z.arreter();
+  });
+});
+
 describe("le nom de la bibliothèque dans l'URL", () => {
   test("c'est celui qu'on nous a donné, y compris en local", async () => {
     // Il a été traduit en `users/0` un moment, parce que l'API locale accepte ce nom.

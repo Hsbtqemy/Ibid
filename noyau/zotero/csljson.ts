@@ -1,0 +1,23 @@
+// ZOT-1 — demander à Zotero la forme CSL-JSON d'une notice.
+//
+// Notre cache garde le schéma NATIF de Zotero : `itemType`, `publicationTitle`,
+// `creators`. Un moteur CSL ne lit pas ça — il lit du CSL-JSON, où le même ouvrage
+// s'écrit `type`, `container-title`, `author`. Les deux schémas ne se recouvrent pas :
+// la conversion est une table de correspondances de plusieurs centaines de lignes, avec
+// des cas par type d'item, et elle se périme à chaque version de Zotero.
+//
+// Zotero sait la faire, et c'est lui qui fait foi sur ses propres métadonnées —
+// invariant 4. On la lui demande donc plutôt que de la refaire : c'est un paramètre de
+// requête.
+//
+// Cette commande ne fait que REGARDER. Elle existe pour répondre à ce qu'aucun
+// raisonnement ne tranche : que rend exactement cette API, sous quelle forme, et
+// qu'est-ce qui, dans sa réponse, permet de la rattacher à l'item dont elle vient.
+
+import type { ClientZotero } from "./client.ts";
+
+/** La réponse brute, telle quelle. Aucune interprétation ici : c'est précisément ce
+ *  qu'on cherche à établir. */
+export async function csljson(client: ClientZotero, cleItem: string): Promise<unknown> {
+  return client.brut(`items/${encodeURIComponent(cleItem)}`, { format: "csljson" });
+}

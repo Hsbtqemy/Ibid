@@ -324,6 +324,28 @@ export class ClientZotero {
     }
   }
 
+  /** Une requête quelconque sur la bibliothèque, rendue telle quelle.
+   *
+   *  Existe pour les formats que l'API sait produire et que nous ne modélisons pas
+   *  encore — `format=csljson` en premier. Passer par ici plutôt que par `fetch` garde
+   *  le limiteur, la temporisation, le délai de garde et le choix de la source : une
+   *  requête qui contourne tout ça est toujours celle qui fait dépasser le plafond. */
+  async brut(chemin: string, parametres: Record<string, string> = {}): Promise<unknown> {
+    const source = await this.source();
+    const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
+    const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
+    if (source === "web") {
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
+      entetes["Zotero-API-Key"] = this.#cfg.cle;
+    }
+    const q = new URLSearchParams(parametres);
+    const url = `${base}/${this.#cfg.type}/${this.#nom(source)}/${chemin}` +
+                (q.toString() ? `?${q}` : "");
+    const r = await this.#requete(url, entetes);
+    if (!r.ok) throw new Error(`Zotero ${r.status} sur ${url}`);
+    return r.json();
+  }
+
   /** Un item précis, par sa clé. */
   async item(cle: string): Promise<unknown> {
     const source = await this.source();
