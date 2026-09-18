@@ -100,6 +100,21 @@ describe("importer des annotations", () => {
     assert.equal(retrouver(db, "une remarque de moi").length, 0);
   });
 
+  test("il dit combien de notices ont leur forme CSL, et le manque se voit", async (ctx) => {
+    // Le manque ne se verrait autrement qu'au moment de rendre, c'est-à-dire trop
+    // tard : la citation serait là, sa référence non.
+    const { db, client } = await monter(ctx);
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.sources, 1);
+    // Le Zotero d'essai ne joint pas de CSL-JSON : c'est exactement le cas qu'il faut
+    // voir annoncé, plutôt que découvert plus tard.
+    assert.equal(r.csl, 0);
+
+    // Et l'annonce ne compte rien : aucune notice n'a été demandée.
+    const annonce = await importer(db, client, "1");
+    assert.equal(annonce.csl, 0);
+  });
+
   test("une réimportation ne crée aucun doublon", async (ctx) => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });

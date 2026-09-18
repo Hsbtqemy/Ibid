@@ -35,6 +35,10 @@ export type Rapport = {
   sansObjet: number;
   orphelines: number;
   sources: number;
+  /** Parmi les notices sollicitées, celles dont la forme CSL est en cache. Un écart
+   *  se voit ici et nulle part ailleurs : sans elle, une référence manquerait au
+   *  moment de rendre, c'est-à-dire trop tard. */
+  csl: number;
   ecrit: boolean;
 };
 
@@ -74,7 +78,7 @@ export async function importer(
     annotations: annotations.length,
     citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
-    formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, ecrit: ecrire,
+    formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, ecrit: ecrire,
   };
   const formes = new Set<string>();
   // Chargé une fois : une requête par annotation coûterait plus que la table entière.
@@ -136,6 +140,16 @@ export async function importer(
   // Le nombre de sources vaut dans les deux modes : l'annonce doit dire combien
   // d'ouvrages seraient sollicités, pas combien l'ont été.
   rapport.sources = notices.size;
+  // Seulement en écriture : en annonce, aucune notice n'a été demandée, et compter
+  // ce qui est déjà en cache ferait passer une base ancienne pour à jour.
+  if (ecrire && sources.size) {
+    const cles = [...sources.keys()];
+    rapport.csl = Number((db.prepare(
+      `SELECT count(*) AS n FROM zotero_item_cache
+        WHERE zotero_library_id = ? AND csljson IS NOT NULL
+          AND zotero_item_key IN (${cles.map(() => "?").join(", ")})`)
+      .get(bibliotheque, ...cles as never[]) as { n: number }).n);
+  }
   return rapport;
 }
 
@@ -349,6 +363,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     `  sans source   ${r.orphelines}   — pièce jointe sans notice`,
     `  sources       ${r.sources}`,
+    ...(r.ecrit ? [`  dont en CSL   ${r.csl}` +
+      (r.csl < r.sources ? "   — les autres ne pourront pas être citées dans un style" : "")] : []),
     "",
     r.ecrit ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.",
   ].join("\n"));
