@@ -13,12 +13,21 @@ function zoteroDEssai(gerer: (req: IncomingMessage, res: ServerResponse) => void
 }
 
 const item = (data: Record<string, unknown>) => ({ key: "K", version: 1, data });
-const bibliotheque = (tous: unknown[]) => (req: IncomingMessage, res: ServerResponse) => {
-  const p = new URL(req.url!, "http://x").searchParams;
-  const debut = Number(p.get("start")), lot = Math.min(Number(p.get("limit")) || 100, 100);
-  res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "7" });
-  res.end(JSON.stringify(tous.slice(debut, debut + lot)));
-};
+const bibliotheque = (tous: unknown[], declare?: (filtre: string | null) => number) =>
+  (req: IncomingMessage, res: ServerResponse) => {
+    const p = new URL(req.url!, "http://x").searchParams;
+    const debut = Number(p.get("start")), lot = Math.min(Number(p.get("limit")) || 100, 100);
+    const entetes: Record<string, string> = {
+      "Content-Type": "application/json", "Last-Modified-Version": "7",
+    };
+    if (declare) entetes["Total-Results"] = String(declare(p.get("itemType")));
+    const filtre = p.get("itemType");
+    const vus = filtre
+      ? tous.filter((i) => (i as { data: { itemType: string } }).data.itemType === filtre)
+      : tous;
+    res.writeHead(200, entetes);
+    res.end(JSON.stringify(vus.slice(debut, debut + lot)));
+  };
 
 describe("reconnaissance", () => {
   test("elle compte ce qui décidera de ZOT-2 et de MOD-3", async () => {
@@ -76,6 +85,32 @@ describe("reconnaissance", () => {
     // Sans remise à zéro, la passe abandonnée s'ajoutait à la bonne et le compte
     // rendu annonçait plus d'items que la bibliothèque n'en contient.
     assert.equal(c.items, 250);
+    await z.arreter();
+  });
+});
+
+describe("ce que l'API déclare", () => {
+  test("le compte déclaré distingue « la bibliothèque n'en a pas » de « on n'en voit pas »", async () => {
+    const tous = [
+      item({ itemType: "book" }),
+      item({ itemType: "annotation", annotationType: "highlight", annotationText: "x" }),
+    ];
+    const z = await zoteroDEssai(bibliotheque(tous, (f) => (f === "annotation" ? 1 : 2)));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    assert.equal(c.declare.items, 2);
+    assert.equal(c.declare.annotations, 1);
+    assert.equal(c.annotations.total, c.declare.annotations);
+    await z.arreter();
+  });
+
+  test("une lecture incomplète se voit, au lieu de passer pour un compte juste", async () => {
+    // L'API déclare plus d'items que la pagination n'en a rendus : c'est le seul
+    // moyen de distinguer une bibliothèque courte d'une lecture tronquée.
+    const z = await zoteroDEssai(bibliotheque([item({ itemType: "book" })], () => 99));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    assert.equal(c.items, 1);
+    assert.equal(c.declare.items, 99);
+    assert.notEqual(c.items, c.declare.items);
     await z.arreter();
   });
 });

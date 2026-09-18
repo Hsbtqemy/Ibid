@@ -20,6 +20,8 @@ import { ClientZotero, expliquer, type Config } from "./client.ts";
 
 export type Compte = {
   source: string;
+  /** Ce que l'API DÉCLARE contenir, à comparer à ce que notre parcours a vu. */
+  declare: { items: number | null; annotations: number | null };
   /** Ce qui a été constaté sur l'API locale quand on ne l'a pas retenue. */
   constat: string | null;
   version: number;
@@ -50,6 +52,10 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
   const source = await client.source();
   const compte: Compte = {
     source,
+    declare: {
+      items: await client.compter(),
+      annotations: await client.compter({ itemType: "annotation" }),
+    },
     constat: source === "local" ? null : expliquer(client.raison, client.baseLocale),
     version: 0, reprises: 0, items: 0, parType: {},
     annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
@@ -96,21 +102,35 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
 }
 
 function rendre(c: Compte): string {
-  const liste = (r: Record<string, number>, n = 8) =>
-    Object.entries(r).sort((a, b) => b[1] - a[1]).slice(0, n)
-      .map(([k, v]) => `    ${String(v).padStart(6)}  ${k}`).join("\n") || "    (aucun)";
+  const liste = (r: Record<string, number>, n = 8) => {
+    const tout = Object.entries(r).sort((a, b) => b[1] - a[1]);
+    const montres = tout.slice(0, n);
+    // Dire ce qu'on ne montre pas : un total qui ne retombe pas sur ses pieds fait
+    // douter du compte entier, et on ne saurait pas que la faute est à l'affichage.
+    const reste = tout.slice(n).reduce((s, [, v]) => s + v, 0);
+    return [
+      ...montres.map(([k, v]) => `    ${String(v).padStart(6)}  ${k}`),
+      ...(reste ? [`    ${String(reste).padStart(6)}  (${tout.length - n} autres types)`] : []),
+    ].join("\n") || "    (aucun)";
+  };
   const a = c.annotations;
   const part = (n: number) => a.total ? ` (${Math.round((n / a.total) * 100)} %)` : "";
   return [
     `Source      ${c.source}${c.reprises ? `  — ${c.reprises} reprise(s), la bibliothèque bougeait` : ""}`,
     ...(c.constat ? [`            API locale écartée : ${c.constat}`] : []),
     `Version     ${c.version}`,
-    `Items       ${c.items}`,
+    `Items       ${c.items}` +
+      (c.declare.items !== null && c.declare.items !== c.items
+        ? `   ⚠ l'API en déclare ${c.declare.items} : la lecture est incomplète`
+        : c.declare.items !== null ? "   (conforme à ce que l'API déclare)" : ""),
     "",
     "Par type",
     liste(c.parType),
     "",
-    `Annotations ${a.total}`,
+    `Annotations ${a.total}` +
+      (c.declare.annotations !== null
+        ? `   — l'API en déclare ${c.declare.annotations}`
+        : "   — l'API ne sait pas les compter par ce filtre"),
     `  avec texte          ${a.avecTexte}${part(a.avecTexte)}`,
     `  avec libellé de page ${a.avecLibellePage}${part(a.avecLibellePage)}   ← ce que ZOT-2 rattache`,
     `  avec commentaire    ${a.avecCommentaire}${part(a.avecCommentaire)}   ← va dans la note, jamais dans le texte`,

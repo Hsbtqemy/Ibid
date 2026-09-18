@@ -241,6 +241,29 @@ export class ClientZotero {
     }
   }
 
+  /** Le nombre d'items que l'API DÉCLARE, pour un filtre donné.
+   *
+   *  Une réponse de l'API vaut mieux qu'une déduction de notre parcours : elle
+   *  distingue « la bibliothèque n'en contient pas » de « notre lecture n'en voit
+   *  pas », et les deux se ressemblent trop pour qu'on les confonde. Elle vérifie du
+   *  même coup que la pagination n'a rien laissé derrière elle. */
+  async compter(filtre: Record<string, string> = {}): Promise<number | null> {
+    const source = await this.source();
+    const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
+    const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
+    if (source === "web") {
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
+      entetes["Zotero-API-Key"] = this.#cfg.cle;
+    }
+    const q = new URLSearchParams({ limit: "1", ...filtre });
+    const r = await this.#requete(
+      `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items?${q}`, entetes);
+    if (!r.ok) return null;
+    await r.text();
+    const total = r.headers.get("Total-Results");
+    return total === null ? null : Number(total);
+  }
+
   /** Les items de la bibliothèque, par lots, depuis une version donnée.
    *
    *  Générateur et non tableau : une bibliothèque de plusieurs milliers d'items ne
