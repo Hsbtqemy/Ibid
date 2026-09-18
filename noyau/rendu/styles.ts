@@ -95,6 +95,38 @@ export function recenser(dossier: string): Installation | null {
   return { dossier, styles, locales };
 }
 
+/** La première installation trouvée, ou rien. */
+export function installation(dossiers = candidats()): Installation | null {
+  for (const d of dossiers) {
+    const i = recenser(d);
+    if (i) return i;
+  }
+  return null;
+}
+
+export class StyleIntrouvable extends Error {}
+
+/** Le XML d'un style, désigné par son nom de fichier ou par son titre.
+ *
+ *  Les deux, parce que les deux servent : le nom de fichier est ce qu'on retape, le
+ *  titre est ce qu'on lit dans la liste. Une correspondance ambiguë est refusée plutôt
+ *  qu'arbitrée — choisir à la place de l'utilisateur produirait une bibliographie dans
+ *  un style qu'il n'a pas demandé, ce qui ne se voit qu'à la relecture du mémoire. */
+export function lireStyle(designation: string, i: Installation): string {
+  const cherche = designation.toLowerCase().replace(/\.csl$/, "");
+  const candidats = i.styles.filter((s) =>
+    s.fichier.toLowerCase().replace(/\.csl$/, "") === cherche ||
+    (s.titre ?? "").toLowerCase() === cherche);
+  if (candidats.length === 0)
+    throw new StyleIntrouvable(
+      `aucun style « ${designation} » dans ${i.dossier}. Les lister : npm run styles -- --liste`);
+  if (candidats.length > 1)
+    throw new StyleIntrouvable(
+      `« ${designation} » désigne ${candidats.length} styles : ` +
+      candidats.map((s) => s.fichier).join(", "));
+  return readFileSync(join(i.dossier, "styles", candidats[0].fichier), "utf8");
+}
+
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
