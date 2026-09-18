@@ -186,6 +186,33 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       : undefined,
   });
 
-  console.log(`passage ${passage}\nversion ${version}\n\nRetrouvable par : ${plier(texte).slice(0, 60)}…`);
+  // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé.
+  // Sous `cmd`, un guillemet mangé transforme « 514 a » en « 514 » : le libellé reste
+  // juste, la clé de tri devient fausse, et rien ne le dirait.
+  const ecrit = db.prepare(`
+    SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte,
+           e.label AS source,
+           l.label AS adresse, l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+      FROM text_version v
+ LEFT JOIN edition e ON e.id = v.edition_id
+ LEFT JOIN locus l ON l.passage_id = v.passage_id
+     WHERE v.id = ?`).get(version) as Record<string, string | null>;
+
+  const lignes = [
+    `texte    ${String(ecrit.texte).slice(0, 70)}${String(ecrit.texte).length > 70 ? "…" : ""}`,
+    `langue   ${ecrit.langue}`,
+    ...(ecrit.source ? [`source   ${ecrit.source}`] : []),
+    ...(ecrit.page ? [`page     ${ecrit.page}`] : []),
+    ...(ecrit.adresse
+      ? [`adresse  ${ecrit.adresse}   [${ecrit.systeme}]`,
+         `         clé de tri ${ecrit.debut}${ecrit.fin !== ecrit.debut ? ` → ${ecrit.fin}` : ""}`]
+      : ["adresse  aucune"]),
+    "",
+    `passage  ${passage}`,
+    `version  ${version}`,
+    "",
+    `retrouvable par : ${plier(texte).slice(0, 60)}${plier(texte).length > 60 ? "…" : ""}`,
+  ];
+  console.log(lignes.join("\n"));
   db.close();
 }

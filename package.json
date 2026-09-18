@@ -13,7 +13,8 @@
     "verifier": "pilote verifier",
     "arreter": "pilote arreter",
     "citer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/saisie.ts",
-    "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts"
+    "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts",
+    "rendre": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts"
   },
   "devDependencies": {
     "pilote": "git+https://github.com/Hsbtqemy/pilote.git"
