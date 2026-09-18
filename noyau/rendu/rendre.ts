@@ -11,7 +11,8 @@
 // viendra quand elle sera tranchée.
 
 import { ouvrir, migrer } from "../modele/migrer.ts";
-import { retrouver, type Trouvee } from "../modele/saisie.ts";
+import { retrouver } from "../modele/saisie.ts";
+import type { Trouvee } from "../modele/saisie.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
 
@@ -41,9 +42,15 @@ export function reference(t: Trouvee): string {
     .filter(Boolean).join(", ");
 }
 
-export function enTexte(t: Trouvee): string {
-  const ref = reference(t);
+export function enTexte(t: Trouvee, ref = reference(t)): string {
   return ref ? `« ${t.texte} » (${ref})` : `« ${t.texte} »`;
+}
+
+/** La forme d'un style à NOTES : le texte d'abord, la référence en dessous, comme elle
+ *  se lirait au bas de la page. Les guillemets restent — c'est la note qui se détache,
+ *  pas la citation. */
+export function enNote(t: Trouvee, note: string): string {
+  return `« ${t.texte} »\n\n${note}`;
 }
 
 const echapper = (s: string) =>
@@ -51,18 +58,35 @@ const echapper = (s: string) =>
 
 /** La même chose en HTML : c'est la représentation que Word, LibreOffice et Google
  *  Docs consomment tous en préservant la mise en forme. */
-export function enHtml(t: Trouvee): string {
-  const ref = reference(t);
+export function enHtml(t: Trouvee, ref = reference(t), refEstDuHtml = false): string {
   return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;` +
-         (ref ? ` <span class="reference">(${echapper(ref)})</span>` : "") + "</p>";
+         (ref ? ` <span class="reference">(${refEstDuHtml ? ref : echapper(ref)})</span>` : "") +
+         "</p>";
+}
+
+/** La même chose pour un style à notes : la référence descend dans son propre bloc.
+ *
+ *  Le HTML de `citeproc` traverse tel quel — il porte les italiques des titres, qui
+ *  sont exactement ce qu'un collage dans Word doit conserver. L'échapper le
+ *  détruirait ; c'est pour ça qu'il arrive par un chemin séparé du texte de la
+ *  citation, qui, lui, est toujours échappé. */
+export function enNoteHtml(t: Trouvee, noteHtml: string): string {
+  return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;</p>\n` +
+         `<p class="reference">${noteHtml}</p>`;
 }
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   let base = "sitacion.db";
+  let nomStyle: string | null = null;
+  // Le dossier de données de Zotero se déplace dans ses préférences : `styles` le
+  // prévoit déjà, et l'oublier ici obligerait à choisir entre les deux commandes.
+  let dossierZotero: string | null = null;
   const mots: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") { base = args[++i] ?? base; continue; }
+    if (args[i] === "--style") { nomStyle = args[++i] ?? null; continue; }
+    if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
     if (args[i].startsWith("--")) continue;
     mots.push(args[i]);
   }
@@ -70,13 +94,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (!requete) {
     console.error(
-      "usage : rendre MOTS [--html] [--brut] [--base FICHIER]\n\n" +
+      "usage : rendre MOTS [--style NOM] [--html] [--brut] [--base FICHIER]\n\n" +
       "  Sort la citation prête à coller. Sous Windows, la mettre au presse-papier :\n" +
       "    npm run rendre -- mimesis | clip\n\n" +
-      "  --html   la forme que Word et LibreOffice consomment en gardant la mise en forme\n" +
-      "  --brut   le texte seul, sans guillemets ni référence\n\n" +
-      "  Aucune règle typographique n'est appliquée : le profil est un arbitrage\n" +
-      "  ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
+      "  --style NOM   un style CSL installé dans Zotero, par son fichier ou son titre.\n" +
+      "  --dossier CHE le dossier de données de Zotero, s'il a été déplacé\n" +
+      "                Sans lui, la référence sort dans une forme minimale, qui n'est\n" +
+      "                celle d'aucune discipline. Les lister : npm run styles -- --liste\n" +
+      "  --html        la forme que Word et LibreOffice consomment en gardant la mise\n" +
+      "                en forme\n" +
+      "  --brut        le texte seul, sans guillemets ni référence\n\n" +
+      "  Aucune règle typographique n'est appliquée au TEXTE : le profil est un\n" +
+      "  arbitrage ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
       `  ${ATTRIBUTION}`);
     process.exit(2);
   }
@@ -89,9 +118,76 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(`Rien pour « ${requete} » dans ${base}.`);
     process.exit(1);
   }
+  const enBrut = args.includes("--brut");
+  const enXml = args.includes("--html");
+
+  // Le style ne se charge qu'une fois, et seulement s'il est demandé : sans lui, rien
+  // de tout l'étage CSL n'est touché — ni le moteur, ni les localisations.
+  let styleXml: string | null = null;
+  if (nomStyle && !enBrut) {
+    const { installation, lireStyle, StyleIntrouvable } = await import("./styles.ts");
+    const chez = dossierZotero
+      ? (await import("./styles.ts")).recenser(dossierZotero)
+      : installation();
+    if (!chez) {
+      console.error("aucun dossier de données Zotero trouvé. Le recenser : npm run styles");
+      db.close();
+      process.exit(1);
+    }
+    try {
+      styleXml = lireStyle(nomStyle, chez);
+    } catch (e) {
+      if (!(e instanceof StyleIntrouvable)) throw e;
+      console.error((e as Error).message);
+      db.close();
+      process.exit(1);
+    }
+  }
+
+  const { referenceCsl, StyleIllisible } = styleXml
+    ? await import("./reference.ts")
+    : { referenceCsl: null, StyleIllisible: null };
+
+  const sorties: string[] = [];
   // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
   // qui écrit. Affiner la requête est son geste, pas le nôtre.
-  const forme = args.includes("--html") ? enHtml : args.includes("--brut") ? ((t: Trouvee) => t.texte) : enTexte;
-  console.log(trouvees.map(forme).join("\n\n"));
+  for (const t of trouvees) {
+    if (enBrut) { sorties.push(t.texte); continue; }
+
+    let ref: { note: string; noteHtml: string } | null = null;
+    if (styleXml && referenceCsl && t.bibliotheque && t.cleItem) {
+      const { csl } = await import("../zotero/cache.ts");
+      const item = csl(db, t.bibliotheque, t.cleItem);
+      if (item) {
+        try {
+          const r = await referenceCsl(item, styleXml,
+                                       { locator: t.locator, typeLocator: t.typeLocator });
+          ref = { note: r.note, noteHtml: r.noteHtml };
+        } catch (e) {
+          if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
+          console.error((e as Error).message);
+          db.close();
+          process.exit(1);
+        }
+      } else {
+        // Dire ce qui manque plutôt que de rendre une référence appauvrie sans le
+        // signaler : une référence incomplète ne se distingue pas d'une complète.
+        console.error(
+          `${t.source ?? "cette source"} n'a pas sa forme CSL en cache — référence minimale.\n` +
+          "La rapatrier : npm run importer -- --bibliotheque ID --ecrire");
+      }
+    }
+
+    // Un locator que CSL ne sait pas nommer reste à notre charge : le moteur l'a
+    // laissé dehors, il faut donc le dire ici ou il disparaîtrait.
+    const dehors = ref && t.locator && t.typeLocator !== "page"
+      ? ` (${annoncerLocator(t.locator, t.typeLocator)})` : "";
+
+    sorties.push(
+      ref
+        ? (enXml ? enNoteHtml(t, ref.noteHtml + dehors) : enNote(t, ref.note + dehors))
+        : (enXml ? enHtml(t) : enTexte(t)));
+  }
+  console.log(sorties.join("\n\n"));
   db.close();
 }

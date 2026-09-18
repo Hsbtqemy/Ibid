@@ -5,8 +5,10 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — le geste unitaire dans sa forme la plus pauvre : une citation prête à
-coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
+**Arrêté sur** — le rendu CSL complet : une citation sort avec sa référence dans le style
+que l'utilisateur a installé dans Zotero, en texte et en HTML, commit `098a88f` et le
+suivant. Restent les profils typographiques — insécables, isolants bidi, seuil de bloc —
+et les sorties de fichier, docx et LaTeX.
 
 ## Reste
 
@@ -19,7 +21,7 @@ coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
 ### CSL
 - [x] Les styles installés dans Zotero sont recensés, avec leur format de citation
 - [x] Une notice est rapatriée dans la forme que le moteur CSL sait lire
-- [ ] Une citation sort avec sa référence dans le style choisi par l'utilisateur
+- [x] Une citation sort avec sa référence dans le style choisi par l'utilisateur
 - [x] Les localisations nécessaires sont dans le dépôt, avec leur licence
 
 ### Rendu

@@ -1,11 +1,12 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { enTexte, enHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
+import { enTexte, enHtml, enNote, enNoteHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
 import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({
   version: "V", texte: "Μετὰ ταῦτα δή", langue: "grc",
-  locator: null, typeLocator: null, adresse: null, source: null, ...o,
+  locator: null, typeLocator: null, adresse: null, source: null,
+  bibliotheque: null, cleItem: null, ...o,
 });
 
 describe("sortie d'une citation", () => {
@@ -50,6 +51,24 @@ describe("sortie d'une citation", () => {
     const h = enHtml(t({ texte: "a < b & c > d", source: "<script>" }));
     assert.ok(h.includes("a &lt; b &amp; c &gt; d"));
     assert.ok(!h.includes("<script>"));
+    assert.ok(h.includes('lang="grc"'), "la langue voyage avec le texte");
+  });
+
+  test("un style à notes met la référence en dessous, et garde les guillemets", () => {
+    // C'est la forme de la note : le texte dans le corps, la référence au bas de la
+    // page. Les guillemets restent — c'est la note qui se détache, pas la citation.
+    const n = enNote(t({ texte: "une phrase" }), "Riboulet, « Le sexe… », p. 76.");
+    assert.equal(n, "« une phrase »\n\nRiboulet, « Le sexe… », p. 76.");
+  });
+
+  test("le HTML de la référence traverse, celui de la citation est échappé", () => {
+    // Les deux arrivent par des chemins différents, et il le faut : le HTML de
+    // `citeproc` porte les italiques des titres, que Word doit conserver — l'échapper
+    // les détruirait. Le texte de la citation, lui, vient de la source et n'est jamais
+    // du balisage.
+    const h = enNoteHtml(t({ texte: "a < b & c" }), "Riboulet, <i>Revue</i>, p. 76.");
+    assert.ok(h.includes("a &lt; b &amp; c"), h);
+    assert.ok(h.includes("<i>Revue</i>"), h);
     assert.ok(h.includes('lang="grc"'), "la langue voyage avec le texte");
   });
 

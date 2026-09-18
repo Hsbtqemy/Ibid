@@ -96,6 +96,11 @@ export type Trouvee = {
   typeLocator: string | null;
   adresse: string | null;
   source: string | null;
+  /** De quelle notice Zotero vient la source, quand elle en vient d'une. C'est par là
+   *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
+   *  par citation rendue. */
+  bibliotheque: string | null;
+  cleItem: string | null;
 };
 
 /** Retrouver ce qu'on a saisi, avec de quoi le citer. */
@@ -107,7 +112,8 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
            v.locator_kind AS type_locator,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
-           e.label AS source
+           e.label AS source, e.zotero_library_id AS bibliotheque,
+           e.zotero_item_key AS cle_item
       FROM text_version_fold f
       JOIN text_version v ON v.id = f.version_id
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -120,6 +126,8 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
       typeLocator: l.type_locator as string | null,
       adresse: l.adresse as string | null,
       source: l.source as string | null,
+      bibliotheque: l.bibliotheque as string | null,
+      cleItem: l.cle_item as string | null,
     }));
 }
 
