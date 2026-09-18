@@ -269,6 +269,19 @@ CREATE TABLE text_version_fold (
 CREATE INDEX text_version_fold_cle     ON text_version_fold(fold_key);
 CREATE INDEX text_version_fold_perime  ON text_version_fold(rule_version);
 
+-- Un texte corrigé rend sa clé fausse. Sans ce déclencheur, elle restait celle de
+-- l'ancien texte et RIEN ne le disait : le compte des périmées restait à zéro, et le
+-- mot nouveau devenait introuvable. Une sous-correspondance silencieuse, c'est-à-dire
+-- le défaut même que la normalisation existe pour éliminer.
+--
+-- Effacer la ligne plutôt que la marquer : une clé absente est déjà « à recalculer »
+-- pour l'indexeur, et une clé fausse ne doit pas survivre une seconde à son texte.
+CREATE TRIGGER text_version_texte_change_efface_la_cle
+AFTER UPDATE OF text_raw ON text_version FOR EACH ROW WHEN NEW.text_raw IS NOT OLD.text_raw
+BEGIN
+  DELETE FROM text_version_fold WHERE version_id = NEW.id;
+END;
+
 CREATE TABLE text_version_creator (
   version_id  TEXT NOT NULL REFERENCES text_version(id) ON DELETE CASCADE,
   person_id   TEXT NOT NULL REFERENCES person(id) ON DELETE RESTRICT,

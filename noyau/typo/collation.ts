@@ -19,8 +19,14 @@
 
 /** Comparateur pour une langue donnée. `sensitivity: "variant"` est le réglage strict :
  *  les lettres distinctes le restent, ce qui est exactement le contraire du pliage. */
+const collateurs = new Map<string, Intl.Collator>();
+
 export function comparateur(langue: string): (a: string, b: string) => number {
-  return new Intl.Collator(langue, { sensitivity: "variant", numeric: true }).compare;
+  // Mémorisé par langue : construire un collateur coûte, et l'appeler dans une boucle
+  // de tri en construirait un par comparaison.
+  let c = collateurs.get(langue);
+  if (!c) collateurs.set(langue, (c = new Intl.Collator(langue, { sensitivity: "variant", numeric: true })));
+  return c.compare;
 }
 
 /** Trie une liste selon l'orthographe d'une langue. */

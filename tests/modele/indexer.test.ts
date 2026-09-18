@@ -7,6 +7,7 @@ import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
 import { indexer, perimees, chercher } from "../../noyau/modele/indexer.ts";
 import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
+import { ulid } from "../../noyau/modele/id.ts";
 
 const dossier = mkdtempSync(join(tmpdir(), "sitacion-idx-"));
 process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
@@ -74,5 +75,63 @@ describe("clés de rapprochement", () => {
                  "l'oeuvre au noir");
     assert.ok(chercher(db, "oeuvre").includes(id));
     assert.ok(chercher(db, "ŒUVRE").includes(id));
+  });
+});
+
+// Trouvés en relisant ce module : trois façons de rendre moins que ce qui existe,
+// sans rien dire. C'est le défaut que la normalisation existe pour éliminer.
+describe("ce que la relecture a fermé", () => {
+  const version = (texte: string) => {
+    const p = db.prepare("SELECT id FROM passage LIMIT 1").get().id;
+    const id = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                VALUES (?,?,'original','fr',?,'own','manual')`).run(id, p, texte);
+    return id;
+  };
+
+  test("corriger un texte rend sa clé périmée, au lieu de la laisser mentir", () => {
+    const id = version("le premier état du texte");
+    indexer(db);
+    assert.ok(chercher(db, "premier").includes(id));
+
+    db.prepare("UPDATE text_version SET text_raw = ? WHERE id = ?").run("le second état du texte", id);
+    // Sans le déclencheur, le compte restait à zéro, la clé restait celle de l'ancien
+    // texte, et le mot nouveau devenait introuvable sans que rien ne le signale.
+    assert.equal(perimees(db), 1);
+    indexer(db);
+    assert.ok(chercher(db, "second").includes(id));
+    assert.ok(!chercher(db, "premier").includes(id));
+  });
+
+  test("chercher contre un index en retard est refusé, pas servi à moitié", () => {
+    version("texte jamais indexé");
+    assert.throws(() => chercher(db, "jamais"), /non indexée/);
+    indexer(db);
+    assert.equal(chercher(db, "jamais").length, 1);
+  });
+
+  test("les jokers de LIKE ne s'échappent pas dans la requête", () => {
+    const souligne = version("a_b"), quelconque = version("axb");
+    indexer(db);
+    // `_` attrape n'importe quel caractère en LIKE : sans échappement, chercher
+    // « a_b » remontait aussi « axb ».
+    assert.deepEqual(chercher(db, "a_b"), [souligne]);
+    assert.ok(!chercher(db, "a_b").includes(quelconque));
+    // Et « % » ne veut pas dire « tout ».
+    assert.deepEqual(chercher(db, "%"), []);
+  });
+
+  test("une requête vide ne veut pas dire « tout »", () => {
+    assert.deepEqual(chercher(db, ""), []);
+    assert.deepEqual(chercher(db, "   "), []);
+  });
+
+  test("l'indexation se fait par lots et reste juste au-delà d'un lot", () => {
+    const attendus: string[] = [];
+    for (let i = 0; i < 7; i++) attendus.push(version(`lot numéro ${i} ἀλήθεια`));
+    const fait = indexer(db, 3); // trois lots pleins et un partiel
+    assert.ok(fait >= 7);
+    assert.equal(perimees(db), 0);
+    for (const id of attendus) assert.ok(chercher(db, "αληθεια").includes(id));
   });
 });

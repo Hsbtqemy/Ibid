@@ -67,6 +67,15 @@ describe("pliage — ce qu'il ne fait pas", () => {
     assert.ok(!seReplient("ἀληθείας", "ἀλήθεια"));
   });
 
+  test("replier une clé déjà pliée ne la change pas", () => {
+    // Garde-fou : les entrées du tableau s'appliquent en série, et une entrée future
+    // dont la sortie serait l'entrée d'une autre casserait la règle en silence.
+    for (const s of ["ΚΌΣΜΟΣ", "œuvre", "Straße", "Işık", "\u05D1\u05B0\u05E8\u05B5\u05D0\u05E9\u05C1\u05B4\u05D9\u05EA", "שלום"]) {
+      const une = plier(s);
+      assert.equal(plier(une), une, `non idempotent sur ${JSON.stringify(s)}`);
+    }
+  });
+
   test("il ne touche pas au texte qu'on lui donne", () => {
     const source = "Μῆνιν ἄειδε, θεά";
     const avant = [...source];

@@ -12,6 +12,10 @@ import { fileURLToPath } from "node:url";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
+// Une migration déjà jouée n'est PAS rejouée : corriger son fichier ne corrige donc
+// aucune base existante. C'est sans conséquence tant qu'aucune base n'existe — d'où
+// les retouches à `001` pendant le cadrage — et ça cesse de l'être au premier
+// utilisateur. À partir de là, une correction est une migration de plus.
 export type Migration = { id: string; sql: string };
 
 export function lireMigrations(dossier: string = DOSSIER): Migration[] {
