@@ -1,0 +1,77 @@
+// MOD-1 — l'applicateur de migrations.
+//
+// Il ne fait qu'une chose : jouer dans l'ordre les fichiers `migrations/*.sql` qui ne
+// l'ont pas encore été, chacun dans sa transaction, et le noter. Aucune fonction
+// applicative n'est enregistrée sur la connexion — c'est la garantie que le schéma
+// reste lisible par un client `sqlite3` quelconque.
+
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
+
+export type Migration = { id: string; sql: string };
+
+export function lireMigrations(dossier: string = DOSSIER): Migration[] {
+  return readdirSync(dossier)
+    .filter((f) => f.endsWith(".sql"))
+    .sort() // les noms sont numérotés : l'ordre lexicographique est l'ordre d'application
+    .map((f) => ({ id: f.replace(/\.sql$/, ""), sql: readFileSync(join(dossier, f), "utf8") }));
+}
+
+export function ouvrir(chemin: string): DatabaseSync {
+  const db = new DatabaseSync(chemin);
+  // SQLite les laisse inactives par défaut ; sans ça, la moitié des garanties du
+  // schéma ne s'appliquerait qu'en théorie.
+  db.exec("PRAGMA foreign_keys = ON");
+  return db;
+}
+
+export function appliquees(db: DatabaseSync): Set<string> {
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migration (
+    id          TEXT PRIMARY KEY,
+    applied_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ) STRICT`);
+  return new Set(
+    db.prepare("SELECT id FROM schema_migration").all().map((l) => String(l.id)),
+  );
+}
+
+/** Applique ce qui manque et rend la liste de ce qui a été joué. Rejouable : un
+ *  second appel sur une base à jour ne fait rien et ne se plaint pas. */
+export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigrations()): string[] {
+  const deja = appliquees(db);
+  const jouees: string[] = [];
+  for (const m of migrations) {
+    if (deja.has(m.id)) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(m.sql);
+      db.prepare("INSERT INTO schema_migration (id) VALUES (?)").run(m.id);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw new Error(`migration ${m.id} : ${(e as Error).message}`, { cause: e });
+    }
+    jouees.push(m.id);
+  }
+  return jouees;
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+// Tout dans le noyau s'exerce en ligne de commande, y compris ceci.
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const args = process.argv.slice(2);
+  const chemin = args.find((a) => !a.startsWith("--")) ?? "sitacion.db";
+  const db = ouvrir(chemin);
+  if (args.includes("--etat")) {
+    const deja = appliquees(db);
+    for (const m of lireMigrations()) console.log(`${deja.has(m.id) ? "✓" : "·"} ${m.id}`);
+  } else {
+    const jouees = migrer(db);
+    console.log(jouees.length ? `appliquées : ${jouees.join(", ")}` : "à jour, rien à faire");
+  }
+  db.close();
+}

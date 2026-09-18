@@ -1,0 +1,241 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { migrer, ouvrir, lireMigrations } from "../../noyau/modele/migrer.ts";
+import { ulid } from "../../noyau/modele/id.ts";
+
+const dossier = mkdtempSync(join(tmpdir(), "sitacion-"));
+process.on("exit", () => rmSync(dossier, { recursive: true, force: true }));
+
+const neuve = (nom: string) => {
+  const db = ouvrir(join(dossier, nom));
+  migrer(db);
+  return db;
+};
+
+// Le client `sqlite3` peut manquer sur une machine de passage : on le dit plutôt que
+// de faire croire que le test est passé.
+const aSqlite3 = (() => {
+  try { execFileSync("sqlite3", ["--version"], { stdio: "pipe" }); return true; }
+  catch { return false; }
+})();
+const sqlite3 = (base: string, ...args: string[]) =>
+  execFileSync("sqlite3", [base, ...args], { encoding: "utf8", maxBuffer: 64 << 20 });
+
+describe("migrations", () => {
+  test("s'applique sur une base vide", () => {
+    const db = ouvrir(join(dossier, "vide.db"));
+    const jouees = migrer(db);
+    assert.deepEqual(jouees, lireMigrations().map((m) => m.id));
+    assert.ok(db.prepare("SELECT count(*) n FROM locus_system").get().n > 0);
+    db.close();
+  });
+
+  test("se rejoue sans erreur et sans rien refaire", () => {
+    const db = neuve("rejeu.db");
+    assert.deepEqual(migrer(db), []);
+    assert.deepEqual(migrer(db), []);
+    db.close();
+  });
+
+  test("les clés étrangères sont actives sur une connexion ouverte par le noyau", () => {
+    const db = neuve("fk.db");
+    assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
+    assert.throws(
+      () => db.prepare("INSERT INTO passage (id, work_id) VALUES (?, ?)").run(ulid(), "inexistant"),
+      /FOREIGN KEY/i,
+    );
+    db.close();
+  });
+
+  test("le schéma se dumpe et se recharge à l'identique, avec sqlite3 seul", { skip: !aSqlite3 && "client sqlite3 absent" }, () => {
+    const a = join(dossier, "dump-a.db"), b = join(dossier, "dump-b.db"), f = join(dossier, "d.sql");
+    const db = neuve("dump-a.db"); db.close();
+
+    writeFileSync(f, sqlite3(a, ".dump"));
+    execFileSync("sqlite3", [b], { input: readFileSync(f, "utf8"), stdio: ["pipe", "pipe", "pipe"] });
+
+    // Le rechargement a lieu dans un client qui n'a AUCUNE fonction applicative
+    // enregistrée : c'est précisément ce que cette case vérifie.
+    const objets = (base: string) =>
+      sqlite3(base, "SELECT type||' '||name||' '||coalesce(sql,'') FROM sqlite_master ORDER BY 1");
+    // L'ordre de `sqlite_master` suit l'ordre de création, et un dump recrée les
+    // index après les tables : on compare des ENSEMBLES d'objets, pas une suite.
+    assert.equal(objets(b), objets(a));
+
+    // Et le dump est son propre point fixe : recharger puis redumper ne dérive pas.
+    const c = join(dossier, "dump-c.db");
+    execFileSync("sqlite3", [c], { input: sqlite3(b, ".dump"), stdio: ["pipe", "pipe", "pipe"] });
+    assert.equal(sqlite3(c, ".dump"), sqlite3(b, ".dump"));
+  });
+});
+
+describe("ce que la base garantit elle-même", () => {
+  const poser = (db: ReturnType<typeof ouvrir>) => {
+    const w = ulid(), p = ulid();
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?, ?, ?)").run(w, "La République", "republique");
+    db.prepare("INSERT INTO passage (id, work_id) VALUES (?, ?)").run(p, w);
+    return { w, p };
+  };
+  const version = (db: ReturnType<typeof ouvrir>, p: string, o: Record<string, unknown> = {}) => {
+    const id = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, is_base, edition_id, locator, locator_kind)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, p, String(o.role ?? "original"), String(o.language ?? "grc"), String(o.text_raw ?? "…"),
+           String(o.authority ?? "published"), String(o.origin ?? "manual"), Number(o.is_base ?? 0),
+           (o.edition_id ?? null) as string | null, (o.locator ?? null) as string | null,
+           (o.locator_kind ?? null) as string | null);
+    return id;
+  };
+
+  test("au plus un texte de base par passage", () => {
+    const db = neuve("base.db"); const { p } = poser(db);
+    version(db, p, { is_base: 1 });
+    assert.throws(() => version(db, p, { is_base: 1, role: "translation", language: "fr" }), /UNIQUE/i);
+    // …mais autant de versions non marquées qu'on veut, et plusieurs originaux :
+    // le grec perdu conservé en syriaque et en arménien n'est pas une anomalie.
+    version(db, p, { role: "original", language: "syr" });
+    version(db, p, { role: "original", language: "hye" });
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(p).n, 3);
+    db.close();
+  });
+
+  test("un locus refuse un intervalle à l'envers, et n'exige de tri que là où il y en a un", () => {
+    const db = neuve("locus.db"); const { p } = poser(db);
+    const pose = (o: Record<string, unknown>) =>
+      db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,?,?,?,?,?)")
+        .run(ulid(), p, String(o.system_id ?? "stephanus"), String(o.form ?? "canonical"),
+             String(o.label ?? "Rép. 514a"), (o.sort_start ?? null) as string | null, (o.sort_end ?? null) as string | null);
+
+    assert.throws(() => pose({ sort_start: "00000517.a", sort_end: "00000514.a" }), /CHECK/i);
+    assert.throws(() => pose({ sort_start: null, sort_end: null }), /CHECK/i);
+    assert.throws(() => pose({ form: "opaque", sort_start: "0001", sort_end: "0001" }), /CHECK/i);
+    pose({ form: "opaque", label: "P.Oxy. 1234", system_id: "diels-kranz" });
+    db.close();
+  });
+
+  test("un passage porte deux adresses dans deux systèmes et se retrouve par les deux", () => {
+    const db = neuve("bilingue.db"); const { p } = poser(db);
+    db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred) VALUES (?,?,?,?,?,?,?,1)")
+      .run(ulid(), p, "masoretic", "hierarchical", "Ps 51, 1", "00000051.00000001", "00000051.00000001");
+    db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,?,?,?,?,?)")
+      .run(ulid(), p, "vulgate", "hierarchical", "Ps 50, 1", "00000050.00000001", "00000050.00000001");
+
+    const par = (label: string) =>
+      db.prepare("SELECT passage_id FROM locus WHERE label = ?").get(label)?.passage_id;
+    assert.equal(par("Ps 51, 1"), p);
+    assert.equal(par("Ps 50, 1"), p);
+    // Une seule adresse préférée, tenue par la base.
+    assert.throws(
+      () => db.prepare("UPDATE locus SET is_preferred = 1 WHERE passage_id = ?").run(p),
+      /UNIQUE/i,
+    );
+    db.close();
+  });
+
+  test("supprimer une édition laisse les passages en place et marque les versions orphelines", () => {
+    const db = neuve("orphelin.db"); const { p } = poser(db);
+    const e = ulid();
+    db.prepare("INSERT INTO edition (id, label) VALUES (?, ?)").run(e, "Les Belles Lettres, 1932");
+    const v = version(db, p, { edition_id: e, locator: "p. 273", locator_kind: "page" });
+    const perso = version(db, p, { role: "translation", language: "fr", authority: "own" });
+
+    db.prepare("DELETE FROM edition WHERE id = ?").run(e);
+
+    const apres = db.prepare("SELECT edition_id, edition_orphaned_at FROM text_version WHERE id = ?").get(v);
+    assert.equal(apres.edition_id, null);
+    assert.ok(apres.edition_orphaned_at, "l'orphelinat doit se distinguer de l'absence d'édition");
+    // La traduction personnelle n'a jamais eu d'édition : elle ne devient pas orpheline.
+    assert.equal(db.prepare("SELECT edition_orphaned_at FROM text_version WHERE id = ?").get(perso).edition_orphaned_at, null);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(p).n, 1);
+    db.close();
+  });
+
+  test("une citation dont la source n'est pas identifiée s'enregistre et reste retrouvable", () => {
+    const db = neuve("sans-source.db");
+    const p = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
+    const v = version(db, p, { text_raw: "On ne se baigne jamais deux fois…", authority: "unpublished_other" });
+    assert.equal(db.prepare("SELECT passage_id FROM text_version WHERE id = ?").get(v).passage_id, p);
+    assert.equal(db.prepare("SELECT count(*) n FROM locus WHERE passage_id = ?").get(p).n, 0);
+    db.close();
+  });
+
+  test("le grec et deux traductions se retrouvent par « Rép. 514a », sans qu'aucune édition soit connue", () => {
+    const db = neuve("trois.db"); const { p } = poser(db);
+    db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,?,?,?,?,?)")
+      .run(ulid(), p, "stephanus", "canonical", "Rép. 514a", "00000514.a", "00000514.a");
+    version(db, p, { role: "original", language: "grc", is_base: 1 });
+    version(db, p, { role: "translation", language: "fr", locator: "p. 273", locator_kind: "page" });
+    version(db, p, { role: "translation", language: "en", locator: "p. 193", locator_kind: "page" });
+
+    const trouve = db.prepare(`
+      SELECT v.language, v.locator FROM locus l
+        JOIN text_version v ON v.passage_id = l.passage_id
+       WHERE l.label = ? ORDER BY v.language`).all("Rép. 514a");
+    assert.deepEqual(trouve.map((r) => r.language), ["en", "fr", "grc"]);
+    // Deux traductions du même passage portent des numéros de page différents, et la
+    // requête les distingue : la page appartient à la version, jamais au passage.
+    assert.deepEqual(trouve.map((r) => r.locator), ["p. 193", "p. 273", null]);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 0);
+    db.close();
+  });
+
+  test("une translittération pend de la version qu'elle translittère, et non du passage", () => {
+    const db = neuve("derive.db"); const { p } = poser(db);
+    const grec = version(db, p, { role: "original", language: "grc", is_base: 1 });
+    const autre = version(db, p, { role: "original", language: "syr" });
+    const translit = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, derived_from_id)
+                VALUES (?,?,?,?,?,?,?,?)`)
+      .run(translit, p, "transliteration", "grc-Latn", "alētheia", "own", "manual", grec);
+    assert.equal(db.prepare("SELECT derived_from_id FROM text_version WHERE id = ?").get(translit).derived_from_id, grec);
+    assert.notEqual(grec, autre); // deux originaux coexistent, la dérivation dit duquel on part
+    db.close();
+  });
+});
+
+describe("l'acte de citer", () => {
+  test("un usage cite deux versions du même passage en un seul acte", () => {
+    const db = neuve("usage.db");
+    const w = ulid(), p = ulid();
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)").run(w, "La République", "republique");
+    db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(p, w);
+    const mk = (role: string, lang: string, loc: string | null) => {
+      const id = ulid();
+      db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, locator, locator_kind)
+                  VALUES (?,?,?,?,?,?,?,?,?)`)
+        .run(id, p, role, lang, "…", "published", "manual", loc, loc ? "page" : null);
+      return id;
+    };
+    const grec = mk("original", "grc", null), fr = mk("translation", "fr", "p. 273");
+
+    const u = ulid();
+    db.prepare("INSERT INTO passage_use (id, passage_id, claim) VALUES (?,?,?)")
+      .run(u, p, "L'allégorie pose la question de l'éducation, pas celle de la connaissance.");
+    for (const [rang, v] of [grec, fr].entries())
+      db.prepare("INSERT INTO passage_use_version (use_id, version_id, rank) VALUES (?,?,?)").run(u, v, rang);
+
+    const rendu = db.prepare(`
+      SELECT v.language, v.locator FROM passage_use_version uv
+        JOIN text_version v ON v.id = uv.version_id
+       WHERE uv.use_id = ? ORDER BY uv.rank`).all(u);
+    assert.deepEqual(rendu.map((r) => r.language), ["grc", "fr"]);
+    // Le locator cité vient des versions rendues, jamais de l'usage : la table
+    // `passage_use` n'a aucune colonne de pagination, et c'est délibéré.
+    assert.deepEqual(rendu.map((r) => r.locator), [null, "p. 273"]);
+    db.close();
+  });
+
+  test("un passage cité ne se supprime pas à la légère : la référence doit d'abord être repointée", () => {
+    const db = neuve("repointer.db");
+    const p = ulid(), u = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
+    db.prepare("INSERT INTO passage_use (id, passage_id) VALUES (?,?)").run(u, p);
+    assert.throws(() => db.prepare("DELETE FROM passage WHERE id = ?").run(p), /FOREIGN KEY/i);
+    db.close();
+  });
+});

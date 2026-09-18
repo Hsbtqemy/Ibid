@@ -1,0 +1,7 @@
+node_modules/
+
+# Bases locales. Le fichier de base doit rester copiable sans danger — raison de
+# plus pour qu'aucune n'entre ici par accident.
+*.db
+*.db-wal
+*.db-shm
