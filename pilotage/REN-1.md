@@ -1,11 +1,12 @@
 ---
 chantier: REN-1
-statut: à venir
+statut: interrompu
 ---
 
 # REN-1 — profils de rendu et presse-papier
 
-**Point de départ** — dépend de MOD-1, TYP-1 et RCH-1.
+**Arrêté sur** — le geste unitaire dans sa forme la plus pauvre : une citation prête à
+coller, en texte et en HTML, sans profil typographique. Commit `d3fd678`.
 
 ## Reste
 
@@ -20,10 +21,10 @@ statut: à venir
 - [ ] Une citation hébraïque collée dans Word conserve sa ponctuation du bon côté
 - [ ] Le seuil de bloc bascule la citation en retrait au-delà du nombre de lignes configuré
 - [ ] Une version dont la typographie est déclarée figée traverse le rendu sans modification
-- [ ] `text_raw` est inchangé après un rendu
+- [x] `text_raw` est inchangé après un rendu
 
 ### Sortie
-- [ ] Le presse-papier porte simultanément une représentation HTML et une représentation texte
+- [x] Le presse-papier porte simultanément une représentation HTML et une représentation texte
 - [ ] Un collage dans Word conserve les italiques et les insécables
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [ ] Un export docx de 500 citations s'exécute en moins de 100 ms
@@ -75,3 +76,20 @@ ses raisons, dans `docs/2026-09-16-noyau-portable.md`.
 **Ce qui reste ouvert ici est intact** : les trois options d'espace avant les signes
 doubles et laquelle est le défaut, les profils en base ou en fichiers éditables. Le geste
 unitaire — le presse-papier — reste le cœur, et il est portable par construction.
+
+## Le premier rendu, du 18 septembre 2026
+
+La forme la plus pauvre du geste unitaire est posée : une citation sort prête à coller,
+avec sa référence dans l'ordre où on la lit — la source, le lieu dans le texte, la page.
+En HTML aussi, et sous Windows un tube vers `clip` la met au presse-papier.
+
+**Aucune règle typographique n'est appliquée, et c'est délibéré.** Les trois options
+d'espace avant les signes doubles, leur défaut, la forme des profils : ce sont les
+arbitrages encore ouverts de cette fiche. Les appliquer d'autorité les trancherait en
+douce. Le texte sort donc tel qu'il est entré — ce que l'invariant 1 exige de toute façon
+— et un test le vérifie sur une fine insécable et une ponctuation qu'un profil français
+réécrirait.
+
+Ce qui reste est donc l'essentiel de la fiche : les profils, les insécables, les isolants
+directionnels, le seuil de bloc, docx et LaTeX. Mais le circuit est fermé : une citation
+peut entrer et ressortir, ce qui n'était pas vrai il y a une heure.
