@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
-import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer } from "../../noyau/zotero/client.ts";
+import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer, verifierBibliotheque, BibliothequeInvalide } from "../../noyau/zotero/client.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -343,5 +343,59 @@ describe("ce qu'une bibliothèque réelle a montré", () => {
     assert.equal(vus, 3);
     assert.equal(c.recul, null);
     await z.arreter();
+  });
+});
+
+describe("l'identifiant de bibliothèque", () => {
+  test("un identifiant qui n'est pas un nombre se refuse avant toute requête", () => {
+    // Le cas vécu : un exemple copié tel quel. L'API locale répondait 400, ce qui
+    // ressemblait à une API indisponible, et le message envoyait créer une clé web —
+    // dont on n'a pas besoin, et qui n'aurait rien changé puisque zotero.org aurait
+    // refusé le même identifiant.
+    assert.equal(verifierBibliotheque("12345"), null);
+    for (const mauvais of ["TON_ID", "", "12 345", "users/12345", "-1", "12.5"]) {
+      const plainte = verifierBibliotheque(mauvais);
+      assert.ok(plainte, `« ${mauvais} » aurait dû être refusé`);
+      assert.match(plainte, /nombre/);
+    }
+  });
+
+  test("le client refuse d'être construit dessus", () => {
+    // Refuser à la construction et non à la première requête : sinon la panne
+    // survient au milieu d'un parcours, loin de sa cause.
+    assert.throws(() => new ClientZotero({ bibliotheque: "TON_ID" }), BibliothequeInvalide);
+  });
+
+  test("400 sur l'API locale n'est pas une absence d'API locale", () => {
+    // L'API a répondu : c'est la requête qu'elle refuse. Dire « injoignable » ou
+    // proposer une clé enverrait chercher au mauvais endroit.
+    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api");
+    assert.match(m, /fonctionne/);
+    assert.match(m, /identifiant de bibliothèque/);
+  });
+});
+
+describe("le 400 de l'API locale", () => {
+  test("il nomme la vraie cause : les deux API n'appellent pas la bibliothèque pareil", () => {
+    // Vécu : l'identifiant de zotero.org posé sur l'API locale. Le message précédent
+    // disait « répond 400 » puis proposait de créer une clé web — qui n'aurait rien
+    // changé, puisque c'est la même requête qui part.
+    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
+                        { type: "users", bibliotheque: "29797" });
+    assert.match(m, /--bibliotheque 0/);
+    assert.match(m, /29797/);
+  });
+
+  test("sur 0, il ne propose pas 0", () => {
+    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
+                        { type: "users", bibliotheque: "0" });
+    assert.doesNotMatch(m, /--bibliotheque 0/);
+  });
+
+  test("sur un groupe, le conseil ne s'applique pas", () => {
+    // 0 est le nom local de la bibliothèque PERSONNELLE ; un groupe garde son numéro.
+    const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api",
+                        { type: "groups", bibliotheque: "12345" });
+    assert.doesNotMatch(m, /--bibliotheque 0/);
   });
 });

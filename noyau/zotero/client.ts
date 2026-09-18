@@ -88,7 +88,27 @@ function codeDErreur(e: unknown): string | undefined {
   return undefined;
 }
 
-export function expliquer(r: RaisonBascule | null, base: string): string {
+/** L'identifiant d'une bibliothèque est un nombre, et rien d'autre : l'API le met
+ *  dans le chemin, `users/12345`. Le vérifier ici plutôt que de laisser partir la
+ *  requête change le diagnostic du tout au tout — l'API locale répond 400, ce qui
+ *  ressemble à une API indisponible, et l'utilisateur part créer une clé web dont il
+ *  n'a pas besoin. La même valeur serait refusée là-bas.
+ *
+ *  Rend la plainte, ou `null` si l'identifiant est recevable. */
+export function verifierBibliotheque(id: string): string | null {
+  if (/^[0-9]+$/.test(id)) return null;
+  return `identifiant de bibliothèque invalide : « ${id} ».\n` +
+    "C'est un nombre. Il se lit dans Zotero, Paramètres → Synchronisation, " +
+    "ou sur zotero.org/settings/keys.";
+}
+
+export class BibliothequeInvalide extends Error {}
+
+/** Ce qu'on demandait, quand on l'a sous la main : un 400 de l'API locale ne se
+ *  diagnostique pas sans savoir quelle bibliothèque était visée. */
+export type Cible = { type: "users" | "groups"; bibliotheque: string };
+
+export function expliquer(r: RaisonBascule | null, base: string, cible?: Cible): string {
   switch (r?.type) {
     case "refus":
       return `rien n'écoute sur ${base} : Zotero n'est pas lancé`;
@@ -100,6 +120,21 @@ export function expliquer(r: RaisonBascule | null, base: string): string {
           "« Autoriser les autres applications de cet ordinateur à communiquer avec Zotero »"
         : r.code === 404
         ? `${base} répond 404 : l'identifiant de bibliothèque est probablement erroné`
+        // 400 n'est pas une absence : l'API locale a répondu, et c'est notre requête
+        // qu'elle refuse.
+        //
+        // La cause est presque toujours la même, et elle n'a rien d'évident : les deux
+        // API n'appellent pas la bibliothèque personnelle par le même nom. Sur
+        // zotero.org c'est le numéro du compte ; en local c'est 0, quel que soit le
+        // compte. Poser le numéro de compte sur l'API locale donne ce 400 — et
+        // basculer sur le web n'y changerait rien, puisque c'est la même requête.
+        : r.code === 400
+        ? `${base} répond 400 : l'API locale fonctionne, mais refuse la requête.` +
+          (cible?.type === "users" && cible.bibliotheque !== "0"
+            ? `\nEn local, la bibliothèque personnelle s'adresse par 0 et non par ` +
+              `${cible.bibliotheque} : réessayer avec --bibliotheque 0. Le numéro de ` +
+              "compte ne sert que pour zotero.org."
+            : "\nC'est l'identifiant de bibliothèque qu'il faut vérifier, pas la connexion.")
         : `${base} répond ${r.code}`;
     case "reseau":
       return `${base} injoignable — ${r.detail}`;
@@ -184,6 +219,8 @@ export class ClientZotero {
   #recul: Recul | null = null;
 
   constructor(cfg: Config) {
+    const plainte = verifierBibliotheque(cfg.bibliotheque);
+    if (plainte) throw new BibliothequeInvalide(plainte);
     this.#cfg = {
       ...DEFAUTS, ...cfg,
       attentes: [...(cfg.attentes ?? DEFAUTS.attentes)],
@@ -196,6 +233,8 @@ export class ClientZotero {
   }
 
   get limiteur(): Limiteur { return this.#limiteur; }
+  /** Ce qu'on vise, pour que l'explication d'un refus puisse le nommer. */
+  get cible(): Cible { return { type: this.#cfg.type, bibliotheque: this.#cfg.bibliotheque }; }
   /** Ce qui a été constaté sur l'API locale. Non nul dès qu'on a basculé sur le web. */
   get raison(): RaisonBascule | null { return this.#raison; }
   get baseLocale(): string { return this.#cfg.baseLocale; }
@@ -264,7 +303,7 @@ export class ClientZotero {
     const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
     const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
     if (source === "web") {
-      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
     const url = `${base}/${this.#cfg.type}/${this.#cfg.bibliotheque}/items/${encodeURIComponent(cle)}`;
@@ -285,7 +324,7 @@ export class ClientZotero {
     const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
     const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
     if (source === "web") {
-      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
     const q = new URLSearchParams({ limit: "1", ...filtre });
@@ -309,7 +348,7 @@ export class ClientZotero {
     const base = source === "local" ? this.#cfg.baseLocale : this.#cfg.baseWeb;
     const entetes: Record<string, string> = { "Zotero-API-Version": "3" };
     if (source === "web") {
-      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale));
+      if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
     if (depuis !== undefined) entetes["If-Modified-Since-Version"] = String(depuis);

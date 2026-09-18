@@ -165,10 +165,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   let edition: string | undefined;
   if (cleItem) {
     if (!bibliotheque) { console.error("--source demande --bibliotheque"); process.exit(2); }
-    const { ClientZotero } = await import("../zotero/client.ts");
+    const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("../zotero/client.ts");
+    const plainte = verifierBibliotheque(bibliotheque);
+    if (plainte) { console.error(plainte); process.exit(2); }
     const { rapatrierParCle } = await import("../zotero/cache.ts");
     const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
-    const source = await rapatrierParCle(db, client, bibliotheque, cleItem);
+    const source = await rapatrierParCle(db, client, bibliotheque, cleItem)
+      .catch((e: unknown) => {
+        if (!(e instanceof CleAbsente)) throw e;
+        console.error(e.message);
+        db.close();
+        process.exit(1);
+      });
     edition = source.edition;
     console.log(`source  ${source.label}`);
   }

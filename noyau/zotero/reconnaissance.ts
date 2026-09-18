@@ -16,7 +16,7 @@
 // Elle compte donc aussi ce qu'elle ne reconnaît PAS, ce qui est le plus utile des
 // deux : un champ absent se verrait, un champ renommé passerait inaperçu.
 
-import { ClientZotero, expliquer, type Config } from "./client.ts";
+import { ClientZotero, expliquer, type Config, verifierBibliotheque, CleAbsente } from "./client.ts";
 
 export type Compte = {
   source: string;
@@ -79,7 +79,7 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
       items: await client.compter(),
       annotations: await client.compter({ itemType: "annotation" }),
     },
-    constat: source === "local" ? null : expliquer(client.raison, client.baseLocale),
+    constat: source === "local" ? null : expliquer(client.raison, client.baseLocale, client.cible),
     version: 0, reprises: 0, items: 0, parType: {},
     annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
                    avecTexte: 0, couleurs: {}, champs: {}, inattendues: 0 },
@@ -227,10 +227,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture : ni dans Zotero, ni dans une base.");
     process.exit(2);
   }
+  const plainte = verifierBibliotheque(bibliotheque);
+  if (plainte) { console.error(plainte); process.exit(2); }
   const compte = await reconnaitre({
     bibliotheque,
     type: process.argv.includes("--groupe") ? "groups" : "users",
     cle: process.env.SITACION_ZOTERO_KEY,
+  }).catch((e: unknown) => {
+    if (!(e instanceof CleAbsente)) throw e;
+    console.error(e.message);
+    process.exit(1);
   });
   console.log(process.argv.includes("--json") ? JSON.stringify(compte, null, 2) : rendre(compte));
 }

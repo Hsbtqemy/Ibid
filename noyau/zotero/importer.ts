@@ -250,7 +250,7 @@ export const lienZotero = (cleAnnotation: string): string =>
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("../modele/migrer.ts");
-  const { ClientZotero } = await import("./client.ts");
+  const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("./client.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -264,11 +264,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture n'est jamais faite dans Zotero.");
     process.exit(2);
   }
+  const plainte = verifierBibliotheque(bibliotheque);
+  if (plainte) { console.error(plainte); process.exit(2); }
 
   const db = ouvrir(arg("base") ?? "sitacion.db");
   migrer(db);
   const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
-  const r = await importer(db, client, bibliotheque, { ecrire: args.includes("--ecrire") });
+  // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
+  // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
+  // pile d'appels qui n'apprend rien.
+  const r = await importer(db, client, bibliotheque, { ecrire: args.includes("--ecrire") })
+    .catch((e: unknown) => {
+      if (!(e instanceof CleAbsente)) throw e;
+      console.error(e.message);
+      db.close();
+      process.exit(1);
+    });
 
   console.log([
     `Source        ${await client.source()}${client.recul ? "  (compteur reculé : relecture intégrale)" : ""}`,
