@@ -18,6 +18,7 @@
 // partagées, et l'invariant 4 dit que nous n'en sommes pas propriétaires.
 
 import type { DatabaseSync } from "node:sqlite";
+import { ecarter } from "../zotero/ecarter.ts";
 
 export class Introuvable extends Error {}
 
@@ -36,6 +37,8 @@ export type Consequence = {
   origine: string | null;
   /** Le passage garde des versions mais perd son texte de base. */
   sansBase: boolean;
+  /** L'annotation d'origine a été écartée, donc l'import ne la ramènera pas. */
+  ecarte: boolean;
   ecrit: boolean;
 };
 
@@ -44,7 +47,7 @@ const un = (db: DatabaseSync, sql: string, ...p: unknown[]): number =>
 
 /** Ce qu'on retirerait, ou ce qu'on a retiré. Sans `ecrire`, rien n'est touché. */
 export function supprimer(
-  db: DatabaseSync, version: string, options: { ecrire?: boolean } = {},
+  db: DatabaseSync, version: string, options: { ecrire?: boolean; raison?: string } = {},
 ): Consequence {
   const l = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw, v.locator, v.is_base, v.origin, v.origin_key,
@@ -75,6 +78,7 @@ export function supprimer(
     usages,
     origine: l.origin === "zotero_annotation" && l.origin_key ? String(l.origin_key) : null,
     sansBase: restantes > 0 && l.is_base === 1,
+    ecarte: false,
     ecrit: false,
   };
 
@@ -87,6 +91,13 @@ export function supprimer(
     // s'en charge pas.
     db.prepare("DELETE FROM text_version WHERE id = ?").run(version);
     if (videLePassage) db.prepare("DELETE FROM passage WHERE id = ?").run(passage);
+    // DANS la transaction, et dans l'opération plutôt que dans la commande.
+    //
+    // C'était le défaut : l'écartement vivait dans la ligne de commande, si bien que
+    // supprimer par le code effaçait une citation que l'import suivant recréait. La
+    // garantie appartient au geste, pas à l'une de ses façades — une coque, un script,
+    // un autre appelant en auraient hérité sans rien y pouvoir.
+    if (c.origine) { ecarter(db, c.origine, options.raison); c.ecarte = true; }
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
@@ -100,7 +111,7 @@ export function supprimer(
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("./migrer.ts");
   const { retrouver } = await import("./saisie.ts");
-  const { ecarter, reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
+  const { reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -165,7 +176,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   const ecrire = args.includes("--ecrire");
-  const c = supprimer(db, cible, { ecrire });
+  const c = supprimer(db, cible, { ecrire, raison: arg("raison") });
 
   // Chaque ligne n'apparaît que si elle est vraie de CETTE citation. Annoncer « ce que
   // Zotero disait de son annotation » sous une citation saisie à la main, ou « restent
@@ -198,8 +209,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (!ecrire) {
     console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
     db.close();
-  } else if (c.origine) {
-    ecarter(db, c.origine, arg("raison"));
+  } else if (c.ecarte) {
     console.log(`\nSupprimée. L'annotation ${c.origine} est écartée : l'import ne la ramènera pas.`);
     console.log(`La reprendre un jour : npm run supprimer -- --reprendre ${c.origine}`);
     db.close();

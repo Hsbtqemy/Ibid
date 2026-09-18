@@ -53,8 +53,13 @@ const existe = (p: string): boolean => {
  *  vraiment avec, c'est `citeproc` qui le lira, et lui sait lire du XML. */
 export function entete(xml: string): Omit<Style, "fichier"> {
   const info = /<info\b[\s\S]*?<\/info>/i.exec(xml)?.[0] ?? xml.slice(0, 4000);
-  const titre = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(info)?.[1]?.trim() ?? null;
-  const id = /<id\b[^>]*>([\s\S]*?)<\/id>/i.exec(info)?.[1]?.trim() ?? null;
+  // `<title\b` attrapait `<title-short>` : après « title », le tiret est une frontière
+  // de mot, et `[^>]*` avalait « -short ». Un style dont le titre court précède le
+  // titre rendait alors « Lyonnais</title-short><title>Le Lyonnais-ÉcrituresFR » —
+  // affiché tel quel dans la liste, et impossible à désigner. D'où l'exigence d'une
+  // espace ou du chevron immédiatement après le nom de la balise.
+  const titre = /<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i.exec(info)?.[1]?.trim() ?? null;
+  const id = /<id(?:\s[^>]*)?>([\s\S]*?)<\/id>/i.exec(info)?.[1]?.trim() ?? null;
   // `citation-format` vit sur `<category>`, qui apparaît plusieurs fois dans un
   // `<info>` — les autres portent un `field`. On ne prend que celle qui nous concerne.
   const format = /<category\b[^>]*\bcitation-format\s*=\s*"([^"]*)"/i.exec(info)?.[1] ?? null;

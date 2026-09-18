@@ -90,6 +90,20 @@ describe("recenser les styles installés dans Zotero", () => {
     assert.equal(entete(CSL("x", "T")).locale, null);
   });
 
+  test("un titre court ne se fait pas passer pour le titre", () => {
+    // `<title\b` attrapait `<title-short>` : après « title », le tiret est une
+    // frontière de mot. Un style dont le titre court précède le titre rendait
+    // « Lyonnais</title-short><title>Le Lyonnais… » — affiché tel quel dans la liste,
+    // et impossible à désigner par `--style`.
+    const piege = `<style><info><title-short>Lyonnais</title-short>` +
+                  `<title>Le Lyonnais-ÉcrituresFR</title><id>urn:x</id></info></style>`;
+    assert.equal(entete(piege).titre, "Le Lyonnais-ÉcrituresFR");
+    // Et dans l'ordre habituel, rien ne change.
+    const normal = `<style><info><title>Le Lyonnais-ÉcrituresFR</title>` +
+                   `<title-short>Lyonnais</title-short><id>urn:x</id></info></style>`;
+    assert.equal(entete(normal).titre, "Le Lyonnais-ÉcrituresFR");
+  });
+
   test("l'en-tête se lit même quand le XML porte des espaces de noms", () => {
     const { id, titre } = entete(CSL("urn:x", "Un titre"));
     assert.equal(titre, "Un titre");

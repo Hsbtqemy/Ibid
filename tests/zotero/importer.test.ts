@@ -374,9 +374,13 @@ describe("une annotation écartée ne revient pas", () => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });
     const [t] = retrouver(db, "μετα ταυτα");
-    const c = supprimer(db, t.version, { ecrire: true });
+    const c = supprimer(db, t.version, { ecrire: true, raison: "surlignage d'un titre courant" });
     assert.equal(c.origine, "A1", "la citation sait de quelle annotation elle vient");
-    ecarter(db, c.origine!, "surlignage d'un titre courant");
+    // Aucun `ecarter` à la main ici, et c'est tout l'objet de la case : la garantie
+    // appartient au geste, pas à la ligne de commande. Tant qu'elle vivait dans la
+    // façade, supprimer par le code effaçait une citation que l'import recréait — et
+    // l'essai ne le voyait pas, parce qu'il faisait lui-même ce que le code omettait.
+    assert.equal(c.ecarte, true);
 
     const r = await importer(db, client, "1", { ecrire: true });
     assert.equal(r.ecartees, 1);
@@ -395,8 +399,7 @@ describe("une annotation écartée ne revient pas", () => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });
     const [t] = retrouver(db, "μετα ταυτα");
-    supprimer(db, t.version, { ecrire: true });
-    ecarter(db, "A1");
+    assert.equal(supprimer(db, t.version, { ecrire: true }).ecarte, true);
     assert.equal((await importer(db, client, "1", { ecrire: true })).ecartees, 1);
 
     assert.equal(reprendre(db, "A1"), true);
@@ -405,6 +408,17 @@ describe("une annotation écartée ne revient pas", () => {
     assert.equal(r.ecartees, 0);
     assert.equal(r.citations.creees, 1, "elle est recréée, et comme une nouveauté");
     assert.equal(retrouver(db, "μετα ταυτα").length, 1);
+  });
+
+  test("une citation saisie à la main ne s'écarte pas : il n'y a rien à écarter", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    const { saisir } = await import("../../noyau/modele/saisie.ts");
+    const { version } = saisir(db, { texte: "une citation qui ne vient pas de Zotero", langue: "fr" });
+    const c = supprimer(db, version, { ecrire: true });
+    assert.equal(c.origine, null);
+    assert.equal(c.ecarte, false);
+    assert.deepEqual(listerEcartees(db), []);
   });
 
   test("écarter est idempotent et garde le premier motif", (ctx) => {
