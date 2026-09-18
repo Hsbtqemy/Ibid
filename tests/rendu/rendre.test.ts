@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { enTexte, enHtml, enNote, enNoteHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
+import { enTexte, enHtml, enNote, enNoteHtml, enBlocTexte, enBlocHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
 import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({
@@ -70,6 +70,23 @@ describe("sortie d'une citation", () => {
     assert.ok(h.includes("a &lt; b &amp; c"), h);
     assert.ok(h.includes("<i>Revue</i>"), h);
     assert.ok(h.includes('lang="grc"'), "la langue voyage avec le texte");
+  });
+
+  test("en bloc, les guillemets partent et la référence reste — dans les deux sorties", () => {
+    // En HTML, un bloc sans style perdait sa référence en silence : dans la sortie
+    // même qui part vers Word, et sans rien qui le signale.
+    assert.equal(enBlocTexte("une longue citation", "VII, 514, p. 42"),
+                 "une longue citation\n\nVII, 514, p. 42");
+    const h = enBlocHtml("une longue citation", "fr", "VII, 514, p. 42");
+    assert.ok(h.includes("<blockquote"), h);
+    assert.ok(!h.includes("&#171;"), "pas de guillemets en bloc");
+    assert.ok(h.includes("VII, 514, p. 42"), h);
+    // Une référence venue du moteur CSL traverse telle quelle ; la nôtre est échappée.
+    assert.ok(enBlocHtml("x", "fr", "<i>Revue</i>", true).includes("<i>Revue</i>"));
+    assert.ok(enBlocHtml("x", "fr", "a < b").includes("a &lt; b"));
+    // Et sans référence, rien ne pend.
+    assert.ok(!enBlocHtml("x", "fr", "").includes("reference"));
+    assert.equal(enBlocTexte("x", ""), "x");
   });
 
   test("les guillemets et leurs espaces sont des entités, qui traversent les collages", () => {

@@ -64,6 +64,15 @@ export function valider(brut: unknown, provenance: string): Profil {
   if (typeof seuil !== "number" || !Number.isInteger(seuil) || seuil < 0)
     throw new ProfilIllisible(`${provenance} : « seuilBloc » doit être un entier positif ou nul`);
 
+  // Absent vaut faux ; présent mais faux se dit. La nuance compte : `"isolantsBidi":
+  // "oui"` retombait en silence sur `false`, et une citation hébraïque sortait sans
+  // isolants alors que le fichier disait le contraire. Un profil est une entrée, et
+  // une entrée qu'on corrige sans le dire ment sur ce qu'elle produit.
+  if (o.isolantsBidi !== undefined && typeof o.isolantsBidi !== "boolean")
+    throw new ProfilIllisible(
+      `${provenance} : « isolantsBidi » doit valoir true ou false, pas ` +
+      `« ${String(o.isolantsBidi)} »`);
+
   return {
     nom: typeof o.nom === "string" && o.nom ? o.nom : provenance,
     note: typeof o.note === "string" ? o.note : undefined,

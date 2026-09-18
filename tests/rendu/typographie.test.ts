@@ -116,6 +116,12 @@ describe("les profils, qui sont des fichiers", () => {
     assert.throws(() => valider({ seuilBloc: -1 }, "x"), ProfilIllisible);
     assert.throws(() => valider({ seuilBloc: 3.5 }, "x"), ProfilIllisible);
     assert.throws(() => valider("une chaîne", "x"), ProfilIllisible);
+    // `"isolantsBidi": "oui"` retombait en silence sur faux : une citation hébraïque
+    // sortait sans isolants alors que le fichier disait le contraire.
+    assert.throws(() => valider({ isolantsBidi: "oui" }, "x"), ProfilIllisible);
+    assert.throws(() => valider({ isolantsBidi: 1 }, "x"), ProfilIllisible);
+    // Absent reste licite, et vaut faux.
+    assert.equal(valider({}, "x").isolantsBidi, false);
   });
 
   test("un nom inconnu renvoie à ce qui existe", () => {

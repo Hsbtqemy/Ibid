@@ -232,8 +232,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const vu = { ...t, texte };
 
     if (bloc) {
-      const r = ref ? (enXml ? ref.noteHtml : ref.note) + dehors
-                    : (enXml ? "" : reference(t));
+      // La forme minimale vaut pour les DEUX sorties. Elle ne valait que pour le
+      // texte : en HTML, un bloc sans style perdait sa référence en silence — dans
+      // la sortie même qui part vers Word, et sans rien qui le signale.
+      const r = ref ? (enXml ? ref.noteHtml : ref.note) + dehors : reference(t);
       sorties.push(enXml ? enBlocHtml(texte, t.langue, r, Boolean(ref))
                          : enBlocTexte(texte, r));
       continue;
