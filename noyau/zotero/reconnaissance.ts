@@ -241,20 +241,27 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const veutCsl = process.argv.includes("--csl");
   const cleCsl = arg("csl");
   if (veutCsl) {
-    const { csljson } = await import("./csljson.ts");
+    const { csljson, csljsonJoint } = await import("./csljson.ts");
     const client = new ClientZotero({ bibliotheque, type, cle: process.env.SITACION_ZOTERO_KEY });
-    try {
-      const brut = cleCsl && !cleCsl.startsWith("--") ? cleCsl : undefined;
-      console.log(JSON.stringify(await csljson(client, brut), null, 2));
-    } catch (e) {
-      if (!(e instanceof CleAbsente)) throw e;
-      console.error(e.message);
-      process.exit(1);
+    const item = cleCsl && !cleCsl.startsWith("--") ? cleCsl : undefined;
+    // Les deux voies, montrées côte à côte : l'une remplace la réponse par du CSL-JSON,
+    // l'autre en joint une part à la réponse normale. Laquelle répond, et ce qu'elle
+    // rend, est justement ce qu'on cherche à savoir.
+    for (const [nom, aller] of [["format=csljson", csljson], ["include=csljson", csljsonJoint]] as const) {
+      console.log(`\n── ${nom} ─────────────────────────────`);
+      try {
+        console.log(JSON.stringify(await aller(client, item), null, 2));
+      } catch (e) {
+        if (e instanceof CleAbsente) { console.error(e.message); break; }
+        // Un refus est un résultat : c'est lui qui dit que cette voie n'existe pas ici.
+        console.error(`refusé — ${(e as Error).message}`);
+      }
     }
-    process.exit(0);
-  }
-
-  const compte = await reconnaitre({
+    // Pas de `process.exit` ici : sous Windows, couper le processus pendant qu'il reste
+    // des descripteurs en vol fait abandonner libuv sur une assertion (`UV_HANDLE_CLOSING`)
+    // — un plantage dont la cause n'a rien à voir avec ce qui s'affiche juste avant.
+  } else {
+    const compte = await reconnaitre({
     bibliotheque,
     type,
     cle: process.env.SITACION_ZOTERO_KEY,
@@ -263,5 +270,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(e.message);
     process.exit(1);
   });
-  console.log(process.argv.includes("--json") ? JSON.stringify(compte, null, 2) : rendre(compte));
+    console.log(process.argv.includes("--json") ? JSON.stringify(compte, null, 2) : rendre(compte));
+  }
 }

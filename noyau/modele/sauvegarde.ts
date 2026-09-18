@@ -161,10 +161,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       `  format ${s.format}, migrations ${s.migrations.length}`,
     ].join("\n"));
     db.close();
-    process.exit(0);
-  }
-
-  try {
+  } else try {
     const comptes = restaurer(db, JSON.parse(readFileSync(depuis!, "utf8")) as Sauvegarde);
     for (const [t, n] of Object.entries(comptes)) if (n) console.log(`  ${t}  ${n}`);
     console.log("\nRestauré.");

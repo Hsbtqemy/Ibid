@@ -139,17 +139,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       console.log(`\n${e.length} écartée(s). Les reprendre : --reprendre CLE`);
     }
     db.close();
-    process.exit(0);
-  }
-
-  if (repris) {
+  } else if (repris) {
     console.log(reprendre(db, repris)
       ? `${repris} reprise : le prochain import la relira.`
       : `${repris} n'était pas écartée — rien à reprendre.`);
     db.close();
-    process.exit(0);
-  }
-
+  } else {
   let cible = version;
   if (!cible) {
     const candidates = retrouver(db, trouve!);
@@ -200,15 +195,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (!ecrire) {
     console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
     db.close();
-    process.exit(0);
-  }
-
-  if (c.origine) {
+  } else if (c.origine) {
     ecarter(db, c.origine, arg("raison"));
     console.log(`\nSupprimée. L'annotation ${c.origine} est écartée : l'import ne la ramènera pas.`);
     console.log(`La reprendre un jour : npm run supprimer -- --reprendre ${c.origine}`);
+    db.close();
   } else {
     console.log("\nSupprimée.");
+    db.close();
   }
-  db.close();
+  }
 }

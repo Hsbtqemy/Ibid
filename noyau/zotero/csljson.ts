@@ -27,3 +27,16 @@ export async function csljson(client: ClientZotero, cleItem?: string): Promise<u
     ? client.brut(`items/${encodeURIComponent(cleItem)}`, { format: "csljson" })
     : client.brut("items", { format: "csljson", limit: "1" });
 }
+
+/** L'autre voie que l'API offre pour la même chose : au lieu de REMPLACER la réponse
+ *  par du CSL-JSON, en JOINDRE une part à la réponse normale.
+ *
+ *  Elle a un avantage décisif si elle fonctionne : la réponse garde la clé de l'item à
+ *  côté du CSL-JSON, donc le rattachement est donné au lieu d'être à deviner. Avec
+ *  `format`, la réponse ne contient que du CSL-JSON, dont le champ `id` n'est pas
+ *  nécessairement la clé Zotero. */
+export async function csljsonJoint(client: ClientZotero, cleItem?: string): Promise<unknown> {
+  return cleItem
+    ? client.brut(`items/${encodeURIComponent(cleItem)}`, { include: "data,csljson" })
+    : client.brut("items", { include: "data,csljson", limit: "1" });
+}
