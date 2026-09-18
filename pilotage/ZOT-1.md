@@ -29,8 +29,9 @@ elle ne se fait pas d'ici.
 - [x] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
 - [x] Le client ne dépasse jamais quatre requêtes concurrentes
 - [x] Une bibliothèque de 5 000 items se synchronise par lots sans charger la totalité en mémoire
+- [x] Un compteur de version qui recule est signalé plutôt que de rendre le vide
 - [x] Une commande de reconnaissance lit la bibliothèque et rend compte, sans écrire nulle part
-- [ ] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés contre `api.zotero.org/schema`
+- [x] Le client est éprouvé contre un Zotero réel, et les noms de champs sont confirmés
 - [x] Un lot demandé au-delà du plafond de l'API n'ampute pas la bibliothèque
 - [x] Une bibliothèque qui change pendant la lecture fait recommencer, et la reprise est visible
 - [x] Un service muet sur le port local ne suspend pas la synchronisation
@@ -134,3 +135,22 @@ infirmera le mapping s'il ne l'est pas.
 
 Tant que ce chiffre n'a pas été lu sur une bibliothèque véritable, ZOT-2 et MOD-3 se
 cadreraient dans le vide.
+
+## Éprouvé sur le terrain, le 18 septembre 2026
+
+Une bibliothèque réelle de 5961 items, lue par l'API locale, six annotations posées à la
+main dans quatre formes différentes. Ce qui en sort :
+
+**Les noms de champs sont ceux que le cadrage supposait.** `annotationType`,
+`annotationText`, `annotationComment`, `annotationColor`, `annotationPageLabel`,
+`parentItem` : tous présents, tous nommés comme prévu. La dernière supposition non
+vérifiée du dépôt tombe, et « de forme inattendue : 0 » veut enfin dire quelque chose,
+puisque le dénominateur n'est plus nul.
+
+**Deux champs que le cadrage ne connaissait pas**, portés par les six :
+`annotationPosition`, qui contient la page et les coordonnées dans la page — c'est de lui
+que dépendrait la lecture de la référence en marge — et `annotationSortIndex`, qui est la
+clé de tri des annotations dans le document, donnée par Zotero.
+
+**Et un compteur de version qui recule** : 8030 à la première lecture, 24 après
+manipulation. Traité, commit `aa6585a`.

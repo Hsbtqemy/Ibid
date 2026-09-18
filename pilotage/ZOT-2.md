@@ -14,7 +14,9 @@ statut: à venir
 - [x] Trancher si les couleurs deviennent des tags libres ou des facettes
 
 ### Import
-- [ ] Une bibliothèque de test contenant N annotations produit N versions de texte
+- [ ] Seules les annotations porteuses d'un texte de la source produisent une version ; les autres n'en produisent pas
+- [ ] Une annotation « note » ou « texte », dont le contenu est de la main du lecteur, ne devient jamais un `text_raw`
+- [ ] La position d'une annotation est conservée, page et coordonnées comprises
 - [ ] Chaque version importée porte le libellé de page fourni par Zotero
 - [ ] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
 - [ ] La couleur d'une annotation produit un tag
@@ -90,3 +92,27 @@ suffiraient à lever les deux inconnues d'un coup — le mapping des champs, qui
 toujours pas confirmé, et de quoi manger ce qu'on cuisine.
 
 Voir `docs/2026-09-18-premiere-bibliotheque.md`.
+
+## Mesure du 18 septembre 2026, sur six annotations réelles
+
+**Le mapping est confirmé** : les champs sont nommés comme cette fiche le supposait.
+
+**Mais une case de cette fiche était fausse.** Elle disait : « une bibliothèque de test
+contenant N annotations produit N versions de texte ». Sur six annotations réelles — deux
+surlignages, deux soulignements, une note, un texte —, **quatre seulement portent un
+`annotationText`**. Les deux autres n'ont qu'un commentaire.
+
+Et c'est heureux qu'elles n'en portent pas : dans une annotation de type « note » ou
+« texte », le contenu est de la main du LECTEUR, pas de celle de l'auteur. En faire un
+`text_raw` mettrait les mots de l'utilisateur dans la bouche du texte cité — ce que
+l'invariant 1 interdit dans son esprit même. La règle « le commentaire va dans la note et
+jamais dans le texte » était juste ; il fallait seulement en tirer que toutes les
+annotations ne deviennent pas des citations.
+
+**Deux champs à exploiter, que le cadrage ignorait.** `annotationPosition` porte la page et
+les coordonnées dans la page : c'est la matière première de la lecture de la marge, donc de
+MOD-3. `annotationSortIndex` donne l'ordre de lecture dans le document, déjà calculé par
+Zotero.
+
+**Et le libellé de page est présent sur 100 % des annotations** — ce que cette fiche
+rattache existe donc toujours, au moins sur un PDF.
