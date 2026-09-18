@@ -379,29 +379,31 @@ describe("l'identifiant de bibliothèque", () => {
     // proposer une clé enverrait chercher au mauvais endroit.
     const m = expliquer({ type: "statut", code: 400 }, "http://127.0.0.1:23119/api");
     assert.match(m, /fonctionne/);
-    assert.match(m, /refuse la requête/);
+    assert.match(m, /refuse cette bibliothèque/);
   });
 });
 
 describe("le nom de la bibliothèque dans l'URL", () => {
-  test("le personnel s'adresse par 0 en local, et par son numéro sur le web", async () => {
-    // Le cas vécu, et la raison d'être de la traduction : l'identifiant de compte sur
-    // l'API locale donne un 400, et 0 sur zotero.org n'existe pas. Sans traduction,
-    // l'un des deux chemins est toujours faux.
+  test("c'est celui qu'on nous a donné, y compris en local", async () => {
+    // Il a été traduit en `users/0` un moment, parce que l'API locale accepte ce nom.
+    // C'était une faute : elle accepte aussi le vrai numéro et refuse tout autre,
+    // donc elle VALIDE l'identifiant. Traduire, c'était lui retirer ce contrôle — et
+    // une faute de frappe dans le numéro a effectivement rempli une base sous une
+    // identité qui n'existait nulle part, sans que rien ne s'en aperçoive.
     const vus: string[] = [];
     const z = await zoteroDEssai((req, res) => {
       vus.push(new URL(req.url!, "http://x").pathname);
       res.writeHead(200, { "Content-Type": "application/json", "Last-Modified-Version": "1" });
       res.end("[]");
     });
-    const c = new ClientZotero({ bibliotheque: "29797", baseLocale: z.base, baseWeb: z.base });
+    const c = new ClientZotero({ bibliotheque: "2979700", baseLocale: z.base });
     for await (const _ of c.items()) { /* une seule page, vide */ }
-    assert.ok(vus.every((p) => p.startsWith("/api/users/0/")), `chemins vus : ${vus}`);
-    assert.ok(!vus.some((p) => p.includes("29797")), "le numéro de compte n'a pas sa place en local");
+    assert.ok(vus.length > 0, "la sonde et la lecture sont bien passées");
+    assert.ok(vus.every((p) => p.startsWith("/api/users/2979700/")), `chemins vus : ${vus}`);
     await z.arreter();
   });
 
-  test("un groupe garde son numéro", async () => {
+  test("un groupe aussi", async () => {
     const vus: string[] = [];
     const z = await zoteroDEssai((req, res) => {
       vus.push(new URL(req.url!, "http://x").pathname);
@@ -414,12 +416,11 @@ describe("le nom de la bibliothèque dans l'URL", () => {
     await z.arreter();
   });
 
-  test("un 400 sur un groupe désigne le numéro ; sur le personnel, non", () => {
-    // Depuis la traduction, un 400 sur le personnel ne peut plus venir de là :
-    // continuer à le suggérer enverrait chercher une cause qui n'existe plus.
-    const groupe = expliquer({ type: "statut", code: 400 }, "http://x", { type: "groups", bibliotheque: "12345" });
-    assert.match(groupe, /12345/);
-    const perso = expliquer({ type: "statut", code: 400 }, "http://x", { type: "users", bibliotheque: "29797" });
-    assert.doesNotMatch(perso, /--bibliotheque 0/);
+  test("un 400 nomme la bibliothèque refusée, qui est la seule chose à corriger", () => {
+    const m = expliquer({ type: "statut", code: 400 }, "http://x", { type: "users", bibliotheque: "29797" });
+    assert.match(m, /29797/);
+    assert.match(m, /zotero\.org\/settings\/keys/);
+    // Et surtout plus de conseil de passer 0 : il cassait la bascule web.
+    assert.doesNotMatch(m, /--bibliotheque 0/);
   });
 });

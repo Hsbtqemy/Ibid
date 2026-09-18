@@ -16,7 +16,8 @@
     "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts",
     "corriger": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/corriger.ts",
     "rendre": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts",
-    "importer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/importer.ts"
+    "importer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/importer.ts",
+    "oublier": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/oublier.ts"
   },
   "devDependencies": {
     "pilote": "git+https://github.com/Hsbtqemy/pilote.git"

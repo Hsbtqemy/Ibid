@@ -185,6 +185,18 @@ export function ecrireCitation(
                                           language = ?, edition_id = COALESCE(?, edition_id)
                    WHERE id = ?`)
         .run(texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null, version);
+      // Le passage suit l'œuvre de l'édition. Sans ça, une notice rapatriée sous un
+      // autre nom de bibliothèque — un numéro de compte corrigé — laissait le passage
+      // accroché à l'œuvre de l'ancienne, pendant que sa version pointait la nouvelle :
+      // deux œuvres pour un livre, et « mes citations de ce livre » en aurait manqué
+      // la moitié sans qu'aucune erreur ne se produise.
+      //
+      // Inconditionnel parce que rien, aujourd'hui, ne permet de rattacher un passage
+      // à la main. Le jour où MOD-2 le permettra, ça devra cesser de l'être.
+      if (edition)
+        db.prepare(`UPDATE passage SET work_id = (SELECT work_id FROM edition WHERE id = ?)
+                     WHERE id = (SELECT passage_id FROM text_version WHERE id = ?)`)
+          .run(edition, version);
     } else {
       const passage = ulid();
       version = ulid();

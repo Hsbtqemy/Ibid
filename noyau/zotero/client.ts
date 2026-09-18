@@ -106,11 +106,10 @@ export function verifierBibliotheque(id: string, type: "users" | "groups" = "use
     return `identifiant de bibliothèque invalide : « ${id} ».\n` +
       "C'est un nombre. Il se lit sur zotero.org/settings/keys.";
   if (type === "users" && id === "0")
-    return "0 est le nom que l'API LOCALE donne à la bibliothèque personnelle, " +
-      "et zotero.org ne le connaît pas.\n" +
-      "Poser ici le numéro de compte, lisible sur zotero.org/settings/keys : l'outil " +
-      "le traduit tout seul pour l'API locale, et la lecture continue de fonctionner " +
-      "Zotero fermé.";
+    return "0 est un nom que l'API LOCALE accepte pour la bibliothèque personnelle, " +
+      "et que zotero.org ne connaît pas.\n" +
+      "Poser ici le numéro de compte, lisible sur zotero.org/settings/keys : il vaut " +
+      "des deux côtés, et c'est lui que l'API locale vérifie.";
   return null;
 }
 
@@ -140,12 +139,15 @@ export function expliquer(r: RaisonBascule | null, base: string, cible?: Cible):
         // zotero.org c'est le numéro du compte ; en local c'est 0, quel que soit le
         // compte. Poser le numéro de compte sur l'API locale donne ce 400 — et
         // basculer sur le web n'y changerait rien, puisque c'est la même requête.
+        // L'API locale ne sert qu'une bibliothèque : celle qui est ouverte. Un 400
+        // dit qu'on lui en a demandé une autre — c'est un contrôle, pas une panne, et
+        // c'est le seul endroit où une faute de frappe dans le numéro se voit.
         : r.code === 400
-        ? `${base} répond 400 : l'API locale fonctionne, mais refuse la requête.` +
-          (cible?.type === "groups"
-            ? `\nVérifier le numéro du groupe (${cible.bibliotheque}) : c'est lui que ` +
-              "l'API locale rejette, et zotero.org le rejetterait de même."
-            : "\nC'est la requête qu'il faut regarder, pas la connexion.")
+        ? `${base} répond 400 : l'API locale fonctionne, et refuse cette bibliothèque.` +
+          (cible
+            ? `\n${cible.bibliotheque} n'est pas celle que ce Zotero a ouverte. ` +
+              "Le bon numéro se lit sur zotero.org/settings/keys."
+            : "\nCe n'est pas la connexion qu'il faut regarder, c'est l'identifiant.")
         : `${base} répond ${r.code}`;
     case "reseau":
       return `${base} injoignable — ${r.detail}`;
@@ -247,17 +249,18 @@ export class ClientZotero {
   /** Ce qu'on vise, pour que l'explication d'un refus puisse le nommer. */
   get cible(): Cible { return { type: this.#cfg.type, bibliotheque: this.#cfg.bibliotheque }; }
 
-  /** Le nom de la bibliothèque DANS L'URL — qui n'est pas le même des deux côtés.
+  /** Le nom de la bibliothèque dans l'URL : celui qu'on nous a donné, des deux côtés.
    *
-   *  L'API locale ne connaît qu'une bibliothèque personnelle, et l'appelle `0` quel
-   *  que soit le compte ; `zotero.org` l'appelle par son numéro de compte. Un groupe,
-   *  lui, garde son numéro partout.
+   *  Il a été traduit un moment — `users/0` en local, où l'API accepte ce nom pour la
+   *  bibliothèque personnelle. C'était une faute. L'API locale accepte AUSSI le vrai
+   *  numéro de compte, et refuse tout autre : elle VALIDE donc l'identifiant, et lui
+   *  envoyer `0` quoi qu'on lui demande revenait à lui retirer cette vérification.
+   *  Une faute de frappe dans le numéro passait alors sans bruit, et la base se
+   *  remplissait sous une identité qui n'existe nulle part.
    *
-   *  Traduire ici plutôt que de le demander à l'utilisateur : sinon l'identifiant qui
-   *  marche Zotero ouvert cesse de marcher Zotero fermé, et la bascule web — qui
-   *  existe précisément pour n'avoir rien à faire — devient une panne. */
-  #nom(source: Source): string {
-    return source === "local" && this.#cfg.type === "users" ? "0" : this.#cfg.bibliotheque;
+   *  Un contrôle gratuit rendu par celui qui sait, c'est ce qu'on garde en dernier. */
+  #nom(_source: Source): string {
+    return this.#cfg.bibliotheque;
   }
   /** Ce qui a été constaté sur l'API locale. Non nul dès qu'on a basculé sur le web. */
   get raison(): RaisonBascule | null { return this.#raison; }
