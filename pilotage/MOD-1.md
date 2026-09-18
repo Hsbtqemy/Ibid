@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — migration initiale, applicateur et identifiants posés et testés, commit `37ddea2`. Reste l'encodage des clés de tri, le jeu des six cas, et la distinction publiée / personnelle à exercer.
+**Arrêté sur** — schéma, applicateur, identifiants, clés de tri et jeu des six cas posés et testés, commit `e153012`. Ne reste que le mode de journalisation de SQLite, qui se tranche avec la synchronisation.
 
 ## Reste
 
