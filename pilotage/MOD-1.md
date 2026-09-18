@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`. Ne reste que le mode de journalisation de SQLite.
+**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Ne reste que le mode de journalisation de SQLite.
 
 ## Reste
 
@@ -38,7 +38,8 @@ statut: interrompu
 ### En ligne de commande
 - [x] Une citation se saisit, se retrouve et se rend sans aucune interface
 - [x] Le texte d'une citation se recoupe sans SQL, et reste retrouvable aussitôt par ses nouveaux mots
-- [ ] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
+- [x] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
+- [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie
 
 ### Migrations
 - [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur

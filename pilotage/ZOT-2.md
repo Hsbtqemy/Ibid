@@ -32,6 +32,7 @@ des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zoter
 - [x] Une citation recoupée à la main n'est pas réécrite par la réimportation ; le reste de ses champs se rafraîchit
 - [x] Une annotation modifiée des deux côtés est signalée à chaque import, et tranchée par personne d'autre que l'utilisateur
 - [ ] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
+- [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
 - [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
