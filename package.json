@@ -4,8 +4,8 @@
   "type": "module",
   "engines": { "node": ">=22.18" },
   "scripts": {
-    "test": "node --experimental-sqlite --test \"tests/**/*.test.ts\"",
-    "migrer": "node --experimental-sqlite noyau/modele/migrer.ts",
+    "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test \"tests/**/*.test.ts\"",
+    "migrer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/migrer.ts",
     "journal": "pilote",
     "verifier": "pilote verifier",
     "arreter": "pilote arreter"

@@ -217,7 +217,7 @@ describe("l'acte de citer", () => {
     db.prepare("INSERT INTO passage_use (id, passage_id, claim) VALUES (?,?,?)")
       .run(u, p, "L'allégorie pose la question de l'éducation, pas celle de la connaissance.");
     for (const [rang, v] of [grec, fr].entries())
-      db.prepare("INSERT INTO passage_use_version (use_id, version_id, rank) VALUES (?,?,?)").run(u, v, rang);
+      db.prepare("INSERT INTO passage_use_version (use_id, version_id, passage_id, rank) VALUES (?,?,?,?)").run(u, v, p, rang);
 
     const rendu = db.prepare(`
       SELECT v.language, v.locator FROM passage_use_version uv
@@ -236,6 +236,94 @@ describe("l'acte de citer", () => {
     db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
     db.prepare("INSERT INTO passage_use (id, passage_id) VALUES (?,?)").run(u, p);
     assert.throws(() => db.prepare("DELETE FROM passage WHERE id = ?").run(p), /FOREIGN KEY/i);
+    db.close();
+  });
+});
+
+// Trouvés en relisant le schéma à froid : trois choses que la base laissait passer
+// et qu'elle refuse désormais elle-même.
+describe("ce que la relecture a fermé", () => {
+  const deuxPassages = (db: ReturnType<typeof ouvrir>) => {
+    const a = ulid(), b = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(a);
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(b);
+    const v = (p: string, role = "original") => {
+      const id = ulid();
+      db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                  VALUES (?,?,?,?,?,?,?)`).run(id, p, role, "grc", "…", "published", "manual");
+      return id;
+    };
+    return { a, b, vA: v(a), vB: v(b), v };
+  };
+
+  test("un usage ne peut pas rendre la version d'un autre passage", () => {
+    const db = neuve("croise-usage.db");
+    const { a, vA, vB } = deuxPassages(db);
+    const u = ulid();
+    db.prepare("INSERT INTO passage_use (id, passage_id) VALUES (?,?)").run(u, a);
+    const lier = (v: string) =>
+      db.prepare("INSERT INTO passage_use_version (use_id, version_id, passage_id, rank) VALUES (?,?,?,0)").run(u, v, a);
+    assert.throws(() => lier(vB), /FOREIGN KEY/i);
+    lier(vA); // la version du bon passage passe
+    db.close();
+  });
+
+  test("une version ne peut pas dériver de la version d'un autre passage", () => {
+    const db = neuve("croise-derive.db");
+    const { a, vA, vB } = deuxPassages(db);
+    const derive = (source: string) =>
+      db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, derived_from_id)
+                  VALUES (?,?,?,?,?,?,?,?)`).run(ulid(), a, "transliteration", "grc-Latn", "alētheia", "own", "manual", source);
+    assert.throws(() => derive(vB), /FOREIGN KEY/i);
+    derive(vA);
+    db.close();
+  });
+
+  test("supprimer une version dont une autre dérive est refusé, mais effacer le passage entier passe", () => {
+    const db = neuve("derive-suppr.db");
+    const { a, vA } = deuxPassages(db);
+    const t = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, derived_from_id)
+                VALUES (?,?,?,?,?,?,?,?)`).run(t, a, "transliteration", "grc-Latn", "alētheia", "own", "manual", vA);
+    // Contrôle différé : il tombe à la validation, pas à l'instruction.
+    assert.throws(() => {
+      db.exec("BEGIN");
+      db.prepare("DELETE FROM text_version WHERE id = ?").run(vA);
+      db.exec("COMMIT");
+    }, /FOREIGN KEY/i);
+    db.exec("ROLLBACK");
+    // …alors que l'effacement du passage emporte les deux d'un coup, dans un ordre
+    // que SQLite ne garantit pas : c'est exactement ce que le report achète.
+    db.prepare("DELETE FROM passage WHERE id = ?").run(a);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(a).n, 0);
+    db.close();
+  });
+
+  test("`updated_at` bouge, sans écraser une date posée par l'appelant", () => {
+    const db = neuve("touche.db");
+    const p = ulid();
+    db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
+    const lu = () => db.prepare("SELECT updated_at FROM passage WHERE id = ?").get(p).updated_at;
+    const avant = lu();
+    db.prepare("UPDATE passage SET note = ? WHERE id = ?").run("modifié", p);
+    assert.notEqual(lu(), avant);
+    // Une date explicite est respectée : la synchronisation devra pouvoir en poser une.
+    db.prepare("UPDATE passage SET note = ?, updated_at = ? WHERE id = ?").run("re", "2001-01-01T00:00:00.000Z", p);
+    assert.equal(lu(), "2001-01-01T00:00:00.000Z");
+    db.close();
+  });
+
+  test("une œuvre sans édition connue s'enregistre sans qu'aucun champ obligatoire reste vide", () => {
+    const db = neuve("oeuvre-nue.db");
+    const w = ulid();
+    // Titre et clé de tri, rien d'autre : pas d'édition, pas d'auteur, pas de date.
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)").run(w, "Fragments", "fragments");
+    const lue = db.prepare("SELECT * FROM work WHERE id = ?").get(w);
+    for (const [col, val] of Object.entries(lue)) assert.notEqual(val, "", `\`${col}\` est vide`);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 0);
+    const p = ulid();
+    db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(p, w);
+    assert.equal(db.prepare("SELECT work_id FROM passage WHERE id = ?").get(p).work_id, w);
     db.close();
   });
 });

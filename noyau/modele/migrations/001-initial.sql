@@ -159,6 +159,9 @@ CREATE TABLE locus (
 ) STRICT;
 CREATE INDEX locus_passage ON locus(passage_id);
 CREATE INDEX locus_ordre   ON locus(system_id, sort_start, sort_end);
+-- Une adresse par système et par passage. Limite connue : une citation disjointe
+-- dans un même système — « 514a–b et 517c » — ne s'exprime pas, et devrait s'écrire
+-- comme deux passages.
 CREATE UNIQUE INDEX locus_un_systeme_par_passage ON locus(passage_id, system_id);
 -- Au plus une adresse préférée par passage, tenue par la base et non par le code.
 CREATE UNIQUE INDEX locus_une_preferee ON locus(passage_id) WHERE is_preferred = 1;
@@ -179,7 +182,7 @@ CREATE TABLE text_version (
   -- « une requête restreinte à une langue ignore les autres versions du passage »
   -- est infaisable.
   language             TEXT NOT NULL,
-  derived_from_id      TEXT REFERENCES text_version(id) ON DELETE SET NULL,
+  derived_from_id      TEXT,
 
   -- Invariant 1 : fidèle à la source, jamais modifié. Toute mise en forme s'applique
   -- au rendu, selon un profil.
@@ -213,7 +216,23 @@ CREATE TABLE text_version (
   created_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CHECK (id <> derived_from_id),
-  CHECK ((locator IS NULL) = (locator_kind IS NULL))
+  CHECK ((locator IS NULL) = (locator_kind IS NULL)),
+  -- Clé parente pour les liens qui doivent rester DANS le passage. Redondante avec
+  -- la clé primaire, et c'est le prix : SQLite exige une clé unique déclarée en face
+  -- d'une clé étrangère composée.
+  UNIQUE (id, passage_id),
+  -- On translittère le grec DE CE PASSAGE. Sans la colonne de passage dans la clé,
+  -- rien n'empêchait une version de dériver d'une version d'un autre passage.
+  -- Différée : la suppression d'un passage efface ses versions dans un ordre que
+  -- SQLite ne garantit pas, et le contrôle à la validation laisse l'effacement
+  -- complet passer tout en refusant qu'on supprime une source en laissant sa
+  -- dérivée seule. Pas de SET NULL ici : sur une clé composée il annulerait aussi
+  -- `passage_id`, qui est obligatoire.
+  --
+  -- Limite connue : le cycle long n'est pas empêché — A dérive de B et B de A reste
+  -- possible. Le CHECK ne couvre que l'auto-référence directe.
+  FOREIGN KEY (derived_from_id, passage_id)
+    REFERENCES text_version(id, passage_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 CREATE INDEX text_version_passage  ON text_version(passage_id);
 CREATE INDEX text_version_langue   ON text_version(language);
@@ -248,6 +267,21 @@ BEGIN
    WHERE edition_id = OLD.id AND edition_orphaned_at IS NULL;
 END;
 
+-- ─── fraîcheur ────────────────────────────────────────────────────────────────
+-- Une colonne nommée `updated_at` qui ne bouge pas ment, et le mensonge se découvre
+-- le jour où on en a besoin — au moment de synchroniser. La condition évite de
+-- réécrire une date que l'appelant a posée lui-même.
+CREATE TRIGGER person_touche       AFTER UPDATE ON person       FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE person       SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+CREATE TRIGGER work_touche         AFTER UPDATE ON work         FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE work         SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+CREATE TRIGGER edition_touche      AFTER UPDATE ON edition      FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE edition      SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+CREATE TRIGGER passage_touche      AFTER UPDATE ON passage      FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE passage      SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+CREATE TRIGGER text_version_touche AFTER UPDATE ON text_version FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE text_version SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
 -- ─── l'acte de citer ──────────────────────────────────────────────────────────
 -- `passage_use` et non `citation` : en anglais *citation* est l'acte et *quotation*
 -- le texte, alors qu'en français « citation » désigne le texte. Moche et sans piège.
@@ -264,17 +298,35 @@ CREATE TABLE passage_use (
   claim       TEXT,
   context     TEXT,
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  UNIQUE (id, passage_id)
 ) STRICT;
 CREATE INDEX passage_use_passage ON passage_use(passage_id);
+
+CREATE TRIGGER passage_use_touche  AFTER UPDATE ON passage_use  FOR EACH ROW WHEN NEW.updated_at IS OLD.updated_at
+BEGIN UPDATE passage_use  SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = NEW.id; END;
+
 
 -- Les versions effectivement rendues, dans l'ordre. Liste vide : on retombe sur le
 -- texte de base du passage. Le locator cité suit CES versions, jamais l'usage —
 -- sinon la pagination repasserait par le passage et l'invariant 3 sauterait.
 CREATE TABLE passage_use_version (
-  use_id      TEXT NOT NULL REFERENCES passage_use(id) ON DELETE CASCADE,
-  version_id  TEXT NOT NULL REFERENCES text_version(id) ON DELETE RESTRICT,
+  use_id      TEXT NOT NULL,
+  version_id  TEXT NOT NULL,
+  -- Repris de l'usage pour que la base puisse EXIGER que la version rendue soit une
+  -- version du passage cité. Sans cette colonne, un usage ancré sur un passage
+  -- pouvait rendre la version d'un autre, et rien ne s'y opposait.
+  --
+  -- Ce n'est pas de la donnée de passage recopiée au sens que MOD-3 interdit : c'est
+  -- une référence, qu'une fusion repointe comme les autres. Les deux clés sont
+  -- différées pour qu'une fusion puisse repointer l'usage et ses versions dans la
+  -- même transaction sans que l'ordre des UPDATE importe.
+  passage_id  TEXT NOT NULL,
   rank        INTEGER NOT NULL,
-  PRIMARY KEY (use_id, version_id)
+  PRIMARY KEY (use_id, version_id),
+  FOREIGN KEY (use_id, passage_id)
+    REFERENCES passage_use(id, passage_id)  ON DELETE CASCADE  DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (version_id, passage_id)
+    REFERENCES text_version(id, passage_id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 CREATE UNIQUE INDEX passage_use_version_rank ON passage_use_version(use_id, rank);
