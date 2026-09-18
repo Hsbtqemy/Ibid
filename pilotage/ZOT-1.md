@@ -41,6 +41,7 @@ pas la bibliothèque personnelle par le même nom.
 - [x] L'identifiant part tel quel à l'API locale, qui le vérifie — rien ne le remplace en chemin
 - [x] Une bibliothèque entrée sous un mauvais nom se retire sans qu'aucune citation disparaisse
 - [x] Une règle d'affichage corrigée se propage depuis le cache, sans rouvrir Zotero
+- [x] Le cache porte la forme CSL-JSON d'une notice, telle que Zotero la produit
 
 ## Contexte
 
