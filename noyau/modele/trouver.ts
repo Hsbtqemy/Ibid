@@ -3,12 +3,18 @@
 // La contrepartie de la saisie : une citation qu'on ne peut pas ressortir n'a pas
 // été enregistrée, du point de vue de qui l'a écrite.
 
-import { ouvrir } from "./migrer.ts";
+import { ouvrir, migrer } from "./migrer.ts";
 import { retrouver } from "./saisie.ts";
 
 const args = process.argv.slice(2);
-const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
-const requete = args.filter((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--base").join(" ");
+let base = "sitacion.db";
+const mots: string[] = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--base") { base = args[++i] ?? base; continue; }
+  if (args[i].startsWith("--")) continue;
+  mots.push(args[i]);
+}
+const requete = mots.join(" ");
 
 if (!requete) {
   console.error("usage : trouver <mots> [--base <fichier>]\n\n" +
@@ -17,12 +23,25 @@ if (!requete) {
   process.exit(2);
 }
 
-const db = ouvrir(arg("base") ?? "sitacion.db");
+const db = ouvrir(base);
+// Migrer ici aussi : sans ça, chercher avant d'avoir jamais rien saisi créait une
+// base vide puis rendait une erreur SQL brute — un message qui n'apprend rien à qui
+// vient d'ouvrir l'outil.
+migrer(db);
+
+const total = db.prepare("SELECT count(*) AS n FROM text_version").get().n as number;
 const trouvees = retrouver(db, requete);
-if (trouvees.length === 0) console.log("rien");
-for (const t of trouvees) {
-  const situation = [t.adresse, t.locator].filter(Boolean).join(", ");
-  console.log(`\n${t.texte}`);
-  console.log(`  — ${t.source ?? "source non identifiée"}${situation ? ` · ${situation}` : ""} [${t.langue}]`);
+
+if (total === 0) {
+  console.log(`Aucune citation dans ${base}. En saisir une : npm run citer -- --help`);
+} else if (trouvees.length === 0) {
+  console.log(`Rien pour « ${requete} » parmi ${total} citation(s).`);
+} else {
+  for (const t of trouvees) {
+    const situation = [t.adresse, t.locator].filter(Boolean).join(", ");
+    console.log(`\n${t.texte}`);
+    console.log(`  — ${t.source ?? "source non identifiée"}${situation ? ` · ${situation}` : ""} [${t.langue}]`);
+  }
+  console.log(`\n${trouvees.length} sur ${total}.`);
 }
 db.close();

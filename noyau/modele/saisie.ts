@@ -140,9 +140,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const cleItem = arg("source");
   const texte = lireEntree().trim();
 
-  if (!texte || (!cleItem && !arg("sans-source"))) {
+  if (!texte || (!cleItem && !arg("sans-source")) || args.includes("--help")) {
     console.error(
-      "usage : citer --bibliotheque <id> --source <clé de l'item Zotero> [options]\n" +
+      // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
+      // redirections, et un exemple copié tel quel va chercher un fichier.
+      "usage : citer --bibliotheque ID --source CLE_ITEM [options]\n" +
       "        citer --sans-source [options]\n\n" +
       "  Le texte vient de --texte, de --fichier <chemin>, ou de l'entrée standard.\n\n" +
       "  --langue <étiquette>     grc, fr, hbo, la…  (défaut : fr)\n" +
@@ -150,8 +152,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --systeme <id>           stephanus, book-line, diels-kranz, masoretic…\n" +
       "  --composantes \"514 a\"    les rangs de l'adresse, dans l'ordre\n" +
       "  --libelle \"Rép. 514a\"    comment elle s'écrit\n" +
-      "  --base <fichier>         défaut : sitacion.db\n\n" +
-      "  La clé d'un item se lit dans Zotero : clic droit → Exporter, ou l'URL de l'API.");
+      "  --base FICHIER           défaut : sitacion.db\n\n" +
+      "  La clé d'un item se lit dans Zotero, ou avec : npm run reconnaitre.\n\n" +
+      "  Exemple, en une seule ligne :\n" +
+      "    npm run citer -- --sans-source --langue grc --systeme stephanus " +
+      "--composantes \"514 a\" --libelle \"Rep. 514a\" --texte \"...\"");
     process.exit(2);
   }
 
