@@ -13,10 +13,30 @@
 import { ouvrir, migrer } from "../modele/migrer.ts";
 import { retrouver, type Trouvee } from "../modele/saisie.ts";
 
+/** Comment s'annonce un locator, selon ce qu'il EST.
+ *
+ *  Écrire « p. » devant n'importe quoi faisait sortir une position EPUB en fausse page —
+ *  une référence qu'aucun lecteur ne pourrait suivre, et qui ne se distingue pas d'une
+ *  vraie à la lecture. Un type inconnu ou absent se rend nu : mieux vaut un locator sans
+ *  étiquette qu'une étiquette qui ment. */
+export function annoncerLocator(locator: string, type: string | null): string {
+  switch (type) {
+    case "page": return `p. ${locator}`;
+    // « emplacement » est le mot que Kindle emploie en français, abrégé comme il l'est
+    // dans l'usage savant.
+    case "kindle_location": return `empl. ${locator}`;
+    // Un CFI est une adresse de machine, illisible et non abrégeable : on le donne tel
+    // quel, en disant seulement de quoi il s'agit.
+    case "epub_cfi": return `EPUB ${locator}`;
+    default: return locator;
+  }
+}
+
 /** La référence, dans l'ordre où on la lit : la source, puis le lieu dans le texte,
  *  puis la page — qui appartient à la version et non au passage. */
 export function reference(t: Trouvee): string {
-  return [t.source, t.adresse, t.locator && `p. ${t.locator}`].filter(Boolean).join(", ");
+  return [t.source, t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
+    .filter(Boolean).join(", ");
 }
 
 export function enTexte(t: Trouvee): string {

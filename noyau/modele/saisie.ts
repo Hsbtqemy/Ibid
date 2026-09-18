@@ -91,6 +91,9 @@ export type Trouvee = {
   texte: string;
   langue: string;
   locator: string | null;
+  /** Ce que le locator EST. Sans lui, le rendu l'annonçait « p. » quoi qu'il arrive,
+   *  et une position EPUB sortait en fausse page. */
+  typeLocator: string | null;
   adresse: string | null;
   source: string | null;
 };
@@ -101,6 +104,7 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
   if (!cle) return [];
   return db.prepare(`
     SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
+           v.locator_kind AS type_locator,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
            e.label AS source
@@ -112,7 +116,9 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
     .all(REGLE_VERSION, cle.replace(/[\\%_]/g, "\\$&"))
     .map((l) => ({
       version: String(l.version), texte: String(l.texte), langue: String(l.langue),
-      locator: l.locator as string | null, adresse: l.adresse as string | null,
+      locator: l.locator as string | null,
+      typeLocator: l.type_locator as string | null,
+      adresse: l.adresse as string | null,
       source: l.source as string | null,
     }));
 }

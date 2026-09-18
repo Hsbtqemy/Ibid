@@ -1,19 +1,36 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { enTexte, enHtml, reference } from "../../noyau/rendu/rendre.ts";
+import { enTexte, enHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
 import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({
   version: "V", texte: "Μετὰ ταῦτα δή", langue: "grc",
-  locator: null, adresse: null, source: null, ...o,
+  locator: null, typeLocator: null, adresse: null, source: null, ...o,
 });
 
 describe("sortie d'une citation", () => {
   test("la référence se lit dans l'ordre : source, lieu, page", () => {
     assert.equal(
-      reference(t({ source: "La République (Belles Lettres, 1932)", adresse: "Rép. 514a", locator: "273" })),
+      reference(t({ source: "La République (Belles Lettres, 1932)", adresse: "Rép. 514a",
+                    locator: "273", typeLocator: "page" })),
       "La République (Belles Lettres, 1932), Rép. 514a, p. 273");
     assert.equal(reference(t()), "");
+  });
+
+  test("un locator s'annonce pour ce qu'il est, ou ne s'annonce pas", () => {
+    // « p. » devant n'importe quoi faisait sortir une position EPUB en fausse page :
+    // une référence qu'aucun lecteur ne peut suivre, et qui ne se distingue pas d'une
+    // vraie à la lecture.
+    assert.equal(annoncerLocator("273", "page"), "p. 273");
+    assert.equal(annoncerLocator("1487", "kindle_location"), "empl. 1487");
+    assert.equal(annoncerLocator("epubcfi(/6/14!/4/2/14/2)", "epub_cfi"), "EPUB epubcfi(/6/14!/4/2/14/2)");
+    // Un type inconnu ou absent se rend nu : mieux vaut un locator sans étiquette
+    // qu'une étiquette qui ment.
+    assert.equal(annoncerLocator("§ 12", "other"), "§ 12");
+    assert.equal(annoncerLocator("§ 12", null), "§ 12");
+    // Et la référence entière en hérite.
+    assert.equal(reference(t({ source: "Un EPUB", locator: "epubcfi(/6/4)", typeLocator: "epub_cfi" })),
+                 "Un EPUB, EPUB epubcfi(/6/4)");
   });
 
   test("une citation sans référence sort quand même citable", () => {
