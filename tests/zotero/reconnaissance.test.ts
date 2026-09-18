@@ -114,3 +114,36 @@ describe("ce que l'API déclare", () => {
     await z.arreter();
   });
 });
+
+describe("les notes", () => {
+  test("elle mesure ce qui ferait d'une note un réservoir de citations", async () => {
+    const z = await zoteroDEssai(bibliotheque([
+      item({ itemType: "note", note: "<p>pense-bête</p>", parentItem: "ABC" }),
+      item({ itemType: "note", parentItem: "ABC",
+             note: "<blockquote><p>Μετὰ ταῦτα δή</p></blockquote><p>cf. p. 273</p>",
+             tags: [{ tag: "mimèsis" }] }),
+      item({ itemType: "note", note: "<p>" + "x".repeat(3000) + "</p>" }),
+    ]));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    assert.equal(c.notes.total, 3);
+    assert.equal(c.notes.rattachees, 2);
+    assert.equal(c.notes.autonomes, 1);
+    assert.equal(c.notes.avecCitation, 1);
+    assert.equal(c.notes.avecPage, 1);
+    assert.equal(c.notes.avecTags, 1);
+    assert.equal(c.notes.parLongueur["plus de 2 000 signes"], 1);
+    // Le pense-bête ET la note à citation : une fois les balises retirées, cette
+    // dernière ne fait que 23 signes. La longueur se mesure sur le texte et non sur le
+    // HTML — sinon une note vide dans un gabarit passerait pour une note nourrie.
+    assert.equal(c.notes.parLongueur["moins de 80 signes"], 2);
+    await z.arreter();
+  });
+
+  test("elle ne fait sortir aucun contenu de note", async () => {
+    const secret = "un passage que personne d'autre n'a à lire";
+    const z = await zoteroDEssai(bibliotheque([item({ itemType: "note", note: `<p>${secret}</p>` })]));
+    const c = await reconnaitre({ bibliotheque: "1", baseLocale: z.base });
+    assert.ok(!JSON.stringify(c).includes(secret), "le compte rendu ne porte que des nombres");
+    await z.arreter();
+  });
+});

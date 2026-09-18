@@ -40,7 +40,27 @@ export type Compte = {
     inattendues: number;
   };
   pieces: { total: number; parFormat: Record<string, number> };
+  /** Les notes. Là où l'annotation manque, c'est là que les citations peuvent vivre —
+   *  et rien dans le cadrage ne les avait regardées. Des COMPTES uniquement : aucun
+   *  contenu ne sort d'ici, ni à l'écran ni ailleurs. */
+  notes: {
+    total: number;
+    rattachees: number;
+    autonomes: number;
+    avecCitation: number;
+    avecPage: number;
+    avecTags: number;
+    parLongueur: Record<string, number>;
+  };
 };
+
+const SANS_BALISES = /<[^>]*>/g;
+const CITATION = /<blockquote[\s>]/i;
+// « p. 12 », « pp. 12-14 », « page 12 » : la marque d'une note qui situe ce qu'elle cite.
+const PAGE = /\b(?:pp?\.|pages?)\s*\d/i;
+const tranche = (n: number) =>
+  n === 0 ? "vide" : n < 80 ? "moins de 80 signes" : n < 400 ? "80 à 400" :
+  n < 2000 ? "400 à 2 000" : "plus de 2 000 signes";
 
 const compter = (r: Record<string, number>, c: unknown) => {
   const k = typeof c === "string" && c !== "" ? c : "(absent)";
@@ -61,6 +81,8 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
     annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
                    avecTexte: 0, couleurs: {}, inattendues: 0 },
     pieces: { total: 0, parFormat: {} },
+    notes: { total: 0, rattachees: 0, autonomes: 0, avecCitation: 0, avecPage: 0,
+             avecTags: 0, parLongueur: {} },
   };
 
   for await (const page of client.items()) {
@@ -71,7 +93,9 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
       Object.assign(compte, { items: 0, parType: {},
         annotations: { total: 0, parType: {}, avecLibellePage: 0, avecCommentaire: 0,
                        avecTexte: 0, couleurs: {}, inattendues: 0 },
-        pieces: { total: 0, parFormat: {} } });
+        pieces: { total: 0, parFormat: {} },
+        notes: { total: 0, rattachees: 0, autonomes: 0, avecCitation: 0, avecPage: 0,
+                 avecTags: 0, parLongueur: {} } });
     }
     compte.version = page.version;
 
@@ -95,6 +119,15 @@ export async function reconnaitre(cfg: Config): Promise<Compte> {
       } else if (type === "attachment") {
         compte.pieces.total++;
         compter(compte.pieces.parFormat, d.contentType);
+      } else if (type === "note") {
+        const n = compte.notes;
+        const html = typeof d.note === "string" ? d.note : "";
+        n.total++;
+        if (d.parentItem) n.rattachees++; else n.autonomes++;
+        if (CITATION.test(html)) n.avecCitation++;
+        if (PAGE.test(html)) n.avecPage++;
+        if (Array.isArray(d.tags) && d.tags.length > 0) n.avecTags++;
+        compter(n.parLongueur, tranche(html.replace(SANS_BALISES, "").trim().length));
       }
     }
   }
@@ -113,8 +146,9 @@ function rendre(c: Compte): string {
       ...(reste ? [`    ${String(reste).padStart(6)}  (${tout.length - n} autres types)`] : []),
     ].join("\n") || "    (aucun)";
   };
-  const a = c.annotations;
-  const part = (n: number) => a.total ? ` (${Math.round((n / a.total) * 100)} %)` : "";
+  const a = c.annotations, n = c.notes;
+  const part = (v: number) => a.total ? ` (${Math.round((v / a.total) * 100)} %)` : "";
+  const partN = (v: number) => n.total ? ` (${Math.round((v / n.total) * 100)} %)` : "";
   return [
     `Source      ${c.source}${c.reprises ? `  — ${c.reprises} reprise(s), la bibliothèque bougeait` : ""}`,
     ...(c.constat ? [`            API locale écartée : ${c.constat}`] : []),
@@ -125,7 +159,7 @@ function rendre(c: Compte): string {
         : c.declare.items !== null ? "   (conforme à ce que l'API déclare)" : ""),
     "",
     "Par type",
-    liste(c.parType),
+    liste(c.parType, 20),
     "",
     `Annotations ${a.total}` +
       (c.declare.annotations !== null
@@ -139,6 +173,14 @@ function rendre(c: Compte): string {
     liste(a.parType),
     "  par couleur",
     liste(a.couleurs),
+    "",
+    `Notes        ${n.total}`,
+    `  rattachées à un item ${n.rattachees}   ·   autonomes ${n.autonomes}`,
+    `  contenant une citation en bloc ${n.avecCitation}${partN(n.avecCitation)}`,
+    `  mentionnant une page           ${n.avecPage}${partN(n.avecPage)}`,
+    `  portant des tags               ${n.avecTags}${partN(n.avecTags)}`,
+    "  par longueur",
+    liste(n.parLongueur),
     "",
     `Pièces jointes ${c.pieces.total}`,
     liste(c.pieces.parFormat),
