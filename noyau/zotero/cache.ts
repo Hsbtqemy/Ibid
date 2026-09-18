@@ -14,6 +14,46 @@ import type { ClientZotero } from "./client.ts";
 
 export type Source = { edition: string; work: string; label: string };
 
+/** Le CSL-JSON d'un item, extrait de la réponse de Zotero et rendu prêt à stocker.
+ *
+ *  Trois choses mesurées sur une réponse réelle, et dont aucune ne se devinait :
+ *
+ *    · `csljson` est une CHAÎNE contenant du JSON, pas un objet ;
+ *    · elle contient un TABLEAU, même pour un item unique ;
+ *    · l'`id` y est une URI — `http://zotero.org/users/2979700/items/ZHZ33PLC` — et
+ *      non la clé nue. C'est pour ça qu'on passe par `include` : la clé reste à côté,
+ *      dans la réponse, au lieu d'être à extraire d'une URI.
+ *
+ *  L'enveloppe de tableau ne se garde pas : la requête portait sur un item, le tableau
+ *  est un artefact du point d'entrée. Un tableau qui n'a pas exactement un élément rend
+ *  `null` — dont le cas normal est l'annotation, qui rend `[]` parce qu'elle n'a aucune
+ *  forme bibliographique. */
+export function extraireCsl(item: unknown): string | null {
+  const brut = (item as { csljson?: unknown }).csljson;
+  if (typeof brut !== "string" || !brut.trim()) return null;
+  try {
+    const lu: unknown = JSON.parse(brut);
+    const un = Array.isArray(lu) ? (lu.length === 1 ? lu[0] : null) : lu;
+    if (!un || typeof un !== "object") return null;
+    return JSON.stringify(un);
+  } catch {
+    // Un CSL-JSON illisible n'empêche pas de rapatrier la notice : sans lui on ne sait
+    // pas écrire la référence, avec rien du tout on ne sait même plus qui elle est.
+    return null;
+  }
+}
+
+/** Ce que Zotero a dit de cet item en CSL-JSON, prêt pour le moteur. */
+export function csl(
+  db: DatabaseSync, bibliotheque: string, cleItem: string,
+): Record<string, unknown> | null {
+  const l = db.prepare(`SELECT csljson FROM zotero_item_cache
+                         WHERE zotero_library_id = ? AND zotero_item_key = ?`)
+    .get(bibliotheque, cleItem) as { csljson?: string | null } | undefined;
+  if (!l?.csljson) return null;
+  try { return JSON.parse(l.csljson) as Record<string, unknown>; } catch { return null; }
+}
+
 /** L'année d'une date de notice, quand la date en est une.
  *
  *  Une référence porte une année, jamais un jour : « (2021-11-22) » sous un titre
@@ -51,15 +91,19 @@ export function rapatrier(
 
   db.prepare(`
     INSERT INTO zotero_item_cache
-      (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, fetched_at)
-    VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, csljson, fetched_at)
+    VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     ON CONFLICT (zotero_library_id, zotero_item_key) DO UPDATE
        SET zotero_item_version = excluded.zotero_item_version,
            fields_json = excluded.fields_json,
+           -- Un rapatriement qui n'a pas ramené de CSL-JSON ne doit pas effacer celui
+           -- qu'on avait : l'absence vient du point d'entrée employé, pas de la notice.
+           csljson = COALESCE(excluded.csljson, zotero_item_cache.csljson),
            fetched_at = excluded.fetched_at,
            -- Un item revenu n'est plus disparu.
            disappeared_at = NULL`)
-    .run(bibliotheque, cle, Number(brut.version ?? d.version ?? 0), JSON.stringify(d));
+    .run(bibliotheque, cle, Number(brut.version ?? d.version ?? 0), JSON.stringify(d),
+         extraireCsl(item));
 
   const existante = db.prepare(
     "SELECT id, work_id FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?")

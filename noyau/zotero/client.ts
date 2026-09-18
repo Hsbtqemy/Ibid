@@ -355,7 +355,13 @@ export class ClientZotero {
       if (!this.#cfg.cle) throw new CleAbsente(expliquer(this.#raison, this.#cfg.baseLocale, this.cible));
       entetes["Zotero-API-Key"] = this.#cfg.cle;
     }
-    const url = `${base}/${this.#cfg.type}/${this.#nom(source)}/items/${encodeURIComponent(cle)}`;
+    // `include=data,csljson` : une seule requête rend les deux formes. Le CSL-JSON
+    // arrive à côté de la réponse normale, donc la clé de l'item reste disponible pour
+    // le rattacher — ce que `format=csljson`, qui REMPLACE la réponse, ne permet pas.
+    // Mesuré : sur l'API locale, `format=csljson` rend un tableau vide, `include`
+    // fonctionne.
+    const url = `${base}/${this.#cfg.type}/${this.#nom(source)}/items/${encodeURIComponent(cle)}` +
+                "?include=data,csljson";
     const r = await this.#requete(url, entetes);
     if (r.status === 404) throw new Error(`aucun item ${cle} dans cette bibliothèque`);
     if (!r.ok) throw new Error(`Zotero ${r.status} sur ${url}`);

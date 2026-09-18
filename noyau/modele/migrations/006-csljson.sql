@@ -1,0 +1,25 @@
+-- ZOT-1 — la forme que le moteur CSL sait lire.
+--
+-- Le cache garde le schéma NATIF de Zotero : `itemType`, `publicationTitle`,
+-- `creators`. Un moteur CSL ne lit pas ça — il lit `type`, `container-title`, `author`.
+-- Mesuré sur une notice réelle, les deux formes du même article :
+--
+--   natif  itemType: "journalArticle"   publicationTitle: "Revue critique…"
+--          creators: [{firstName, lastName, creatorType}]
+--   CSL    type: "article-journal"      container-title: "Revue critique…"
+--          author: [{family, given}]    issued: {date-parts: [["2016", 6]]}
+--
+-- Les deux schémas ne se recouvrent pas, et la conversion est une table de plusieurs
+-- centaines de lignes avec des cas par type d'item. Zotero sait la faire et fait foi
+-- sur ses propres métadonnées — invariant 4 —, donc on la lui demande.
+--
+-- Une colonne à côté de `fields_json` plutôt qu'à sa place : les deux servent à des
+-- choses différentes. Le natif porte la langue, la clé de l'item, ce qui distingue un
+-- PDF d'une notice ; le CSL porte de quoi écrire une référence. Jeter l'un pour l'autre
+-- obligerait à le redemander.
+--
+-- Nullable, et sans regret : une annotation n'a aucune forme bibliographique — Zotero
+-- rend `[]` pour elle, ce qui est la bonne réponse et non une panne. Et les notices
+-- rapatriées avant cette migration n'en ont pas encore ; elles l'auront au prochain
+-- passage, sans que rien ne casse d'ici là.
+ALTER TABLE zotero_item_cache ADD COLUMN csljson TEXT;
