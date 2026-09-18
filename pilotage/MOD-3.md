@@ -1,12 +1,13 @@
 ---
 chantier: MOD-3
-statut: à venir
+statut: différé
 ---
 
 # MOD-3 — rapprochement des passages
 
 **Point de départ** — dépend de ZOT-2 pour les données à rapprocher, et de MOD-2 pour ce
-qui doit migrer quand deux passages n'en font plus qu'un.
+qui doit migrer quand deux passages n'en font plus qu'un. Mis en attente le 18 septembre
+2026 : sans annotations importées, il n'a pas d'objet.
 
 ## Reste
 
@@ -83,3 +84,19 @@ d'égalité mais de recouvrement. Un surlignage de 514a–514c et un autre de 51
 chevauchent sans désigner le même passage. Ça ne change pas la règle — aucune fusion sans
 confirmation — mais ça change ce que l'écran doit montrer pour que l'utilisateur décide :
 les deux intervalles, leur part commune, et ce que chacun a en propre.
+
+## Mise en attente du 18 septembre 2026
+
+Ce chantier était entré dans le premier arc sur un argument de volume : « l'essentiel de la
+base vient de l'import d'annotations, donc les passages sans locus seront la règle, donc le
+rapprochement est ce qui donne corps au modèle ».
+
+La première bibliothèque réelle lue n'a aucune annotation. L'argument ne tient plus — non
+parce qu'il était faux, mais parce qu'il portait sur des données qui n'arrivent pas.
+
+Rien ici n'est à jeter : la lecture de la référence en marge reste le bon levier, l'ancrage
+reste la façon de passer de trois mille fusions à cinq, et la réversibilité reste une
+exigence. Le chantier attend simplement qu'il y ait quelque chose à rapprocher.
+
+`différé` et non `à venir` : c'est une mise en attente décidée, derrière l'arrivée de
+données par l'import. Voir `docs/2026-09-18-premiere-bibliotheque.md`.

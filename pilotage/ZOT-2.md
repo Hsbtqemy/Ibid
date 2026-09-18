@@ -34,10 +34,11 @@ statut: à venir
 
 ## Contexte
 
-C'est le gisement. Tout utilisateur de Zotero a déjà une base de citations qui s'ignore,
-dispersée dans ses PDF sous forme de passages surlignés. Ce chantier la révèle en une
-opération, et c'est le meilleur onboarding possible : l'utilisateur voit ses citations
-apparaître sans avoir rien saisi.
+C'est le gisement — *hypothèse, et non constat : voir la mesure ci-dessous.* Un
+utilisateur de Zotero qui lit ses PDF dans le lecteur a déjà une base de citations qui
+s'ignore, dispersée en passages surlignés. Ce chantier la révélerait en une opération, et
+ce serait le meilleur onboarding possible : l'utilisateur voit ses citations apparaître
+sans avoir rien saisi.
 
 Dans l'API, les annotations sont des items enfants de la pièce jointe. Vérifier les noms
 exacts des champs contre le schéma publié sur `api.zotero.org/schema` avant d'écrire le
@@ -71,3 +72,21 @@ par version, tout ce qui justifie l'architecture n'existerait que pour les entr�
 propre à chaque utilisateur, ce qui interdit la facette, laquelle suppose un vocabulaire
 partagé. Et MOD-2 offre déjà le geste qui manque : promouvoir un tag libre dans le
 thésaurus en conservant ses affectations. Le mécanisme existe, il suffit de s'en servir.
+
+## Mesure du 18 septembre 2026
+
+Première bibliothèque réelle lue : 5954 items, **zéro annotation** — déclaré par l'API,
+pas déduit. Et 2981 des 3130 pièces jointes sont des captures HTML, qu'on n'annote pas,
+contre 141 PDF.
+
+La phrase d'ouverture de ce chantier était écrite comme un constat. C'en était une, sur
+une bibliothèque au moins. Elle reste plausible pour un lecteur de PDF ; elle n'est plus
+une donnée acquise.
+
+Conséquence pratique, indépendante de ce que font les autres utilisateurs : **ce chantier
+ne peut pas être éprouvé par celui qui l'écrit.** Le construire maintenant, c'est le
+construire à l'aveugle et le faire valider par personne. Cinq passages annotés à la main
+suffiraient à lever les deux inconnues d'un coup — le mapping des champs, qui n'est
+toujours pas confirmé, et de quoi manger ce qu'on cuisine.
+
+Voir `docs/2026-09-18-premiere-bibliotheque.md`.
