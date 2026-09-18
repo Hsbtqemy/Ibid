@@ -6,7 +6,7 @@ statut: interrompu
 # ZOT-2 — les annotations deviennent des citations
 
 **Arrêté sur** — l'interprétation d'une annotation, décidée à part du transport et de la
-base, commit `489543c`. Reste l'écriture : remonter d'une annotation à sa source, et
+base, commit `f578fb8`. Reste l'écriture : remonter d'une annotation à sa source, et
 l'idempotence de la réimportation.
 
 ## Reste
@@ -118,6 +118,41 @@ Zotero.
 
 **Et le libellé de page est présent sur 100 % des annotations** — ce que cette fiche
 rattache existe donc toujours, au moins sur un PDF.
+
+## La forme du geste dit de qui sont les mots
+
+Première version de la règle : une annotation devient une citation si elle porte un
+`annotationText`. Corrigée le jour même, sur une objection — chaque forme a sa
+spécificité, et la forme n'est pas du bruit.
+
+L'objection portait juste, et plus loin qu'elle ne le disait. Deux questions étaient
+confondues :
+
+| | |
+|---|---|
+| Y a-t-il de la matière à citer ? | le texte y répond |
+| **De qui sont ces mots ?** | **seule la forme y répond** |
+
+Surligner et souligner prennent les mots de l'auteur. Poser une note, écrire sur la page,
+tracer un trait posent ceux du lecteur. Se fier au champ marchait par *corrélation* —
+aujourd'hui le champ suit le geste — et une corrélation n'est pas une règle, surtout sur la
+seule chose qu'une base de citations ne doit jamais confondre.
+
+**Une forme inconnue ne se décide plus seule.** L'importer d'office risquerait d'attribuer
+à l'auteur les mots de son lecteur ; la jeter perdrait des citations en silence. Elle se
+range dans « à confirmer », et un import doit pouvoir annoncer sa répartition avant
+d'écrire quoi que ce soit. C'est un état, pas un défaut.
+
+**Et ce que Zotero dit d'une annotation était consommé puis jeté.** Une table le garde
+désormais, sur le modèle du cache d'items : on conserve son observation sans prétendre
+qu'elle est nôtre. La forme, parce qu'une règle irréparable ne se corrige plus ; la
+couleur, qui deviendra un tag quand MOD-2 existera et dont la perte obligerait à tout
+réimporter ; la position, matière première de la lecture de la marge ; l'ordre de lecture,
+que Zotero calcule déjà et qu'il serait absurde de recalculer.
+
+Le surlignage et le soulignement restent distincts sans changer de statut : deux gestes,
+une même provenance. La nuance se garde, elle ne décide de rien ici, et elle deviendra une
+facette ou un tag quand il y en aura.
 
 ## L'interprétation, séparée du reste
 
