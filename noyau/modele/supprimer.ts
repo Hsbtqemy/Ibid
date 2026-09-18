@@ -1,0 +1,214 @@
+// MOD-1 — supprimer une citation.
+//
+// Le geste manquait, et il manquait dans le sens le plus gênant : on pouvait saisir et
+// corriger, jamais défaire. Une erreur de saisie restait en base indéfiniment.
+//
+// Il obéit à la forme que `oublier` a dégagée : annoncer d'abord, refuser ce qui
+// emporterait autre chose, n'agir que sur demande explicite. Effacer ne doit jamais
+// être le moyen de découvrir ce qu'on perdait.
+//
+// Ce qui part avec la citation, et pourquoi :
+//   · sa clé de repli et ce que Zotero disait de son annotation — ce sont des dépendants
+//     purs, ils n'ont aucun sens sans elle ;
+//   · son passage et les adresses de ce passage, MAIS seulement s'il devient vide. Un
+//     passage qui porte encore une traduction reste : le passage est un lieu dans
+//     l'œuvre, pas la propriété d'une version.
+//
+// Ce qui ne part jamais : l'édition et l'œuvre. Elles viennent de Zotero, elles sont
+// partagées, et l'invariant 4 dit que nous n'en sommes pas propriétaires.
+
+import type { DatabaseSync } from "node:sqlite";
+
+export class Introuvable extends Error {}
+
+export type Consequence = {
+  version: string;
+  texte: string;
+  source: string | null;
+  locator: string | null;
+  /** Le passage part aussi : cette citation en était la seule version. */
+  passage: boolean;
+  /** Les adresses qui partiraient avec ce passage. */
+  loci: number;
+  /** Ce qui bloque : des usages citent cette version, ou son passage. */
+  usages: number;
+  /** La clé de l'annotation Zotero d'où elle vient, s'il y en a une. */
+  origine: string | null;
+  /** Le passage garde des versions mais perd son texte de base. */
+  sansBase: boolean;
+  ecrit: boolean;
+};
+
+const un = (db: DatabaseSync, sql: string, ...p: unknown[]): number =>
+  Number((db.prepare(sql).get(...p as never[]) as { n: number }).n);
+
+/** Ce qu'on retirerait, ou ce qu'on a retiré. Sans `ecrire`, rien n'est touché. */
+export function supprimer(
+  db: DatabaseSync, version: string, options: { ecrire?: boolean } = {},
+): Consequence {
+  const l = db.prepare(`
+    SELECT v.id, v.passage_id, v.text_raw, v.locator, v.is_base, v.origin, v.origin_key,
+           e.label AS source
+      FROM text_version v
+ LEFT JOIN edition e ON e.id = v.edition_id
+     WHERE v.id = ?`).get(version) as Record<string, unknown> | undefined;
+  if (!l) throw new Introuvable(`aucune citation ne porte l'identifiant ${version}`);
+
+  const passage = String(l.passage_id);
+  const restantes = un(db,
+    "SELECT count(*) AS n FROM text_version WHERE passage_id = ? AND id <> ?", passage, version);
+
+  // Deux verrous, et il faut les compter tous les deux : un usage peut citer CETTE
+  // version, ou seulement le passage par une autre. Le premier interdit la suppression
+  // de la version, le second celle du passage.
+  const usages = un(db, "SELECT count(*) AS n FROM passage_use_version WHERE version_id = ?", version);
+  const usagesDuPassage = un(db, "SELECT count(*) AS n FROM passage_use WHERE passage_id = ?", passage);
+
+  const videLePassage = restantes === 0 && usagesDuPassage === 0;
+  const c: Consequence = {
+    version,
+    texte: String(l.text_raw),
+    source: l.source === null || l.source === undefined ? null : String(l.source),
+    locator: l.locator === null || l.locator === undefined ? null : String(l.locator),
+    passage: videLePassage,
+    loci: videLePassage ? un(db, "SELECT count(*) AS n FROM locus WHERE passage_id = ?", passage) : 0,
+    usages,
+    origine: l.origin === "zotero_annotation" && l.origin_key ? String(l.origin_key) : null,
+    sansBase: restantes > 0 && l.is_base === 1,
+    ecrit: false,
+  };
+
+  if (!options.ecrire || usages > 0) return c;
+
+  db.exec("BEGIN");
+  try {
+    // La clé de repli et la ligne d'annotation partent d'elles-mêmes : elles pendent de
+    // la version en CASCADE. Les effacer à la main ici ferait croire que le schéma ne
+    // s'en charge pas.
+    db.prepare("DELETE FROM text_version WHERE id = ?").run(version);
+    if (videLePassage) db.prepare("DELETE FROM passage WHERE id = ?").run(passage);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  c.ecrit = true;
+  return c;
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { retrouver } = await import("./saisie.ts");
+  const { ecarter, reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const base = arg("base") ?? "sitacion.db";
+  const version = arg("version");
+  const trouve = arg("trouve");
+  const repris = arg("reprendre");
+  const lister = args.includes("--ecartees");
+
+  if ((!version && !trouve && !repris && !lister) || args.includes("--help")) {
+    console.error(
+      "usage : supprimer --trouve \"mots\" [--ecrire]\n" +
+      "        supprimer --version IDENTIFIANT [--ecrire]\n\n" +
+      "  Supprime une citation. Sans --ecrire, rien n'est touché : la commande dit ce\n" +
+      "  qui disparaîtrait avec elle.\n\n" +
+      "  Elle refuse si un usage cite cette version : une citation employée dans un\n" +
+      "  travail ne s'efface pas sous le travail qui l'emploie.\n\n" +
+      "  Une citation venue de Zotero est en outre ÉCARTÉE : sans ça l'import suivant\n" +
+      "  la recrée, et la décision est défaite en silence. L'annotation reste entière\n" +
+      "  dans Zotero — c'est notre lecture d'elle qui change.\n\n" +
+      "  --ecartees              liste les annotations écartées et pourquoi\n" +
+      "  --reprendre CLE         les remet dans le champ de l'import\n" +
+      "  --raison \"...\"          le motif gardé au registre\n" +
+      "  --base FICHIER          défaut : sitacion.db");
+    process.exit(2);
+  }
+
+  const db = ouvrir(base);
+  migrer(db);
+
+  if (lister) {
+    const e = listerEcartees(db);
+    if (!e.length) console.log("Aucune annotation écartée.");
+    else {
+      for (const x of e) console.log(`  ${x.origin_key}  ${x.ecartee_at.slice(0, 10)}  ${x.raison ?? "—"}`);
+      console.log(`\n${e.length} écartée(s). Les reprendre : --reprendre CLE`);
+    }
+    db.close();
+    process.exit(0);
+  }
+
+  if (repris) {
+    console.log(reprendre(db, repris)
+      ? `${repris} reprise : le prochain import la relira.`
+      : `${repris} n'était pas écartée — rien à reprendre.`);
+    db.close();
+    process.exit(0);
+  }
+
+  let cible = version;
+  if (!cible) {
+    const candidates = retrouver(db, trouve!);
+    if (candidates.length === 0) { console.error(`Rien pour « ${trouve} ».`); db.close(); process.exit(1); }
+    if (candidates.length > 1) {
+      // Supprimer « la première qui répond » effacerait la mauvaise sans le dire, et
+      // c'est le geste le moins rattrapable de l'outil.
+      console.error(`${candidates.length} citations répondent à « ${trouve} ». Préciser --version :\n`);
+      for (const c of candidates)
+        console.error(`  ${c.version}  ${c.texte.slice(0, 70)}${c.texte.length > 70 ? "…" : ""}`);
+      db.close();
+      process.exit(1);
+    }
+    cible = candidates[0].version;
+  }
+
+  const ecrire = args.includes("--ecrire");
+  const c = supprimer(db, cible, { ecrire });
+
+  // Chaque ligne n'apparaît que si elle est vraie de CETTE citation. Annoncer « ce que
+  // Zotero disait de son annotation » sous une citation saisie à la main, ou « restent
+  // l'édition et l'œuvre » quand il n'y en a pas, c'est décrire une autre suppression
+  // que celle qu'on va faire.
+  const adresses = c.loci === 1 ? "son adresse" : `ses ${c.loci} adresses`;
+  console.log([
+    `${c.texte.slice(0, 200)}${c.texte.length > 200 ? "…" : ""}`,
+    `  — ${c.source ?? "source non identifiée"}${c.locator ? ` · ${c.locator}` : ""}`,
+    "",
+    "Partiraient avec elle :",
+    "  sa clé de repli",
+    ...(c.origine ? [`  ce que Zotero disait de l'annotation ${c.origine}`] : []),
+    ...(c.passage ? [`  son passage${c.loci ? `, et ${adresses}` : ""} — elle en était la seule version`] : []),
+    ...(c.sansBase ? ["  son passage garderait ses autres versions, mais plus de texte de base"] : []),
+    ...(c.source ? ["Reste : l'édition, qui vient de Zotero et ne nous appartient pas."] : []),
+  ].join("\n"));
+
+  if (c.usages > 0) {
+    console.error([
+      "",
+      `${c.usages} usage(s) citent cette version : rien n'a été supprimé.`,
+      "Une citation employée dans un travail ne s'efface pas sous le travail qui",
+      "l'emploie. Retirer l'usage d'abord.",
+    ].join("\n"));
+    db.close();
+    process.exit(1);
+  }
+
+  if (!ecrire) {
+    console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
+    db.close();
+    process.exit(0);
+  }
+
+  if (c.origine) {
+    ecarter(db, c.origine, arg("raison"));
+    console.log(`\nSupprimée. L'annotation ${c.origine} est écartée : l'import ne la ramènera pas.`);
+    console.log(`La reprendre un jour : npm run supprimer -- --reprendre ${c.origine}`);
+  } else {
+    console.log("\nSupprimée.");
+  }
+  db.close();
+}

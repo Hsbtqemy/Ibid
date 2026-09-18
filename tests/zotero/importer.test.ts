@@ -6,6 +6,8 @@ import { ClientZotero } from "../../noyau/zotero/client.ts";
 import { importer, lienZotero, langueDe, autresBibliotheques } from "../../noyau/zotero/importer.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
+import { supprimer } from "../../noyau/modele/supprimer.ts";
+import { ecarter, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
 
 const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
 
@@ -76,7 +78,8 @@ describe("importer des annotations", () => {
     assert.equal(r.ecrit, false);
     // Et la somme des sortes retombe sur le nombre d'annotations : c'est ce que le
     // premier essai sur une bibliothèque réelle a démenti.
-    assert.equal(r.citations.total + r.commentaires + r.aConfirmer + r.sansObjet, r.annotations);
+    assert.equal(r.citations.total + r.commentaires + r.aConfirmer + r.sansObjet + r.ecartees,
+                 r.annotations);
     // Rien n'est entré : un import qui écrit avant d'avoir dit ce qu'il fait ne se
     // relit pas.
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 0);
@@ -345,6 +348,59 @@ describe("une correction locale ne s'écrase pas", () => {
     const r = await importer(db, client, "1", { ecrire: true });
     assert.equal(r.citations.majes, 1);
     assert.equal(texteDe(db), "le texte de Zotero");
+  });
+});
+
+describe("une annotation écartée ne revient pas", () => {
+  test("supprimer une citation importée, puis réimporter, ne la recrée pas", async (ctx) => {
+    // Sans registre, l'import ne connaît que la clé de l'annotation, la retrouve
+    // intacte dans Zotero et recrée ce qu'on vient d'effacer : la décision est défaite
+    // au passage suivant, sans que rien ne l'annonce.
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    const [t] = retrouver(db, "μετα ταυτα");
+    const c = supprimer(db, t.version, { ecrire: true });
+    assert.equal(c.origine, "A1", "la citation sait de quelle annotation elle vient");
+    ecarter(db, c.origine!, "surlignage d'un titre courant");
+
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.ecartees, 1);
+    assert.equal(r.citations.total, 2, "elle n'est plus comptée parmi les citations");
+    assert.equal(retrouver(db, "μετα ταυτα").length, 0, "et elle n'est pas revenue");
+    // La somme retombe toujours sur le nombre d'annotations : c'est le contrôle qui a
+    // démasqué le mode d'annonce faux, il doit tenir compte de la nouvelle sorte.
+    assert.equal(r.citations.total + r.commentaires + r.aConfirmer + r.sansObjet + r.ecartees,
+                 r.annotations);
+    // Et le motif est conservé : une décision sans motif ne se réexamine pas.
+    assert.deepEqual(listerEcartees(db).map((e) => [e.origin_key, e.raison]),
+                     [["A1", "surlignage d'un titre courant"]]);
+  });
+
+  test("la reprendre la remet dans le champ de l'import", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    const [t] = retrouver(db, "μετα ταυτα");
+    supprimer(db, t.version, { ecrire: true });
+    ecarter(db, "A1");
+    assert.equal((await importer(db, client, "1", { ecrire: true })).ecartees, 1);
+
+    assert.equal(reprendre(db, "A1"), true);
+    assert.equal(reprendre(db, "A1"), false, "reprendre deux fois n'annonce pas deux effets");
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.ecartees, 0);
+    assert.equal(r.citations.creees, 1, "elle est recréée, et comme une nouveauté");
+    assert.equal(retrouver(db, "μετα ταυτα").length, 1);
+  });
+
+  test("écarter est idempotent et garde le premier motif", (ctx) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    ecarter(db, "A1", "le motif qu'on a pris la peine d'écrire");
+    ecarter(db, "A1", "un second jet");
+    const e = listerEcartees(db);
+    assert.equal(e.length, 1);
+    assert.equal(e[0].raison, "le motif qu'on a pris la peine d'écrire");
   });
 });
 

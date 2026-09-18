@@ -15,6 +15,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ClientZotero } from "./client.ts";
 import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
+import { ecartees } from "./ecarter.ts";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 
@@ -26,6 +27,9 @@ export type Rapport = {
    *  versions sans qu'il l'ait su. */
   divergentes: string[];
   commentaires: number;
+  /** Les annotations dont on a décidé qu'elles ne sont pas des citations. Comptées et
+   *  annoncées : une exclusion silencieuse ne se réexamine jamais. */
+  ecartees: number;
   aConfirmer: number;
   formesAConfirmer: string[];
   sansObjet: number;
@@ -69,14 +73,19 @@ export async function importer(
   const rapport: Rapport = {
     annotations: annotations.length,
     citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
-    commentaires: 0, aConfirmer: 0,
+    commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, ecrit: ecrire,
   };
   const formes = new Set<string>();
+  // Chargé une fois : une requête par annotation coûterait plus que la table entière.
+  const refusees = ecartees(db);
   const notices = new Set<string>();         // les notices qui SERAIENT sollicitées
   const sources = new Map<string, string>(); // clé de notice → identifiant d'édition
 
   for (const a of annotations) {
+    // Avant toute interprétation : une annotation écartée n'a pas à être reclassée à
+    // chaque passage, et le compte doit valoir dans les deux modes.
+    if (refusees.has(String(a.key ?? ""))) { rapport.ecartees++; continue; }
     const i: Interpretation = interpreter(a);
     if (i.sorte === "commentaire") { rapport.commentaires++; continue; }
     if (i.sorte === "sans objet") { rapport.sansObjet++; continue; }
@@ -332,6 +341,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
                : ""),
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
+    `  écartées      ${r.ecartees}` +
+      (r.ecartees ? "   — décidées non citables ici ; les revoir : npm run supprimer -- --ecartees" : ""),
     `  sans objet    ${r.sansObjet}`,
     `  à confirmer   ${r.aConfirmer}` +
       (r.formesAConfirmer.length ? `   formes : ${r.formesAConfirmer.join(", ")}` : ""),
