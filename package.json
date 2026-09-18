@@ -16,6 +16,7 @@
     "trouver": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/trouver.ts",
     "corriger": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/corriger.ts",
     "supprimer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/supprimer.ts",
+    "sauvegarder": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/sauvegarde.ts",
     "rendre": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts",
     "styles": "node --disable-warning=ExperimentalWarning noyau/rendu/styles.ts",
     "importer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/importer.ts",

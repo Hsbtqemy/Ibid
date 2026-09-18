@@ -1,0 +1,92 @@
+import { test, describe, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
+import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
+import { charger } from "../../noyau/modele/jeu-essai.ts";
+import {
+  sauvegarder, restaurer, TABLES, FORMAT,
+  BaseNonVide, FormatInconnu, MigrationsManquantes,
+} from "../../noyau/modele/sauvegarde.ts";
+
+const neuve = (ctx: TestContext) => {
+  const db = ouvrir(":memory:");
+  migrer(db);
+  ctx.after(() => db.close());
+  return db;
+};
+
+describe("sauvegarder et restaurer", () => {
+  test("le jeu d'essai entier fait l'aller-retour à l'identique", (ctx) => {
+    const source = neuve(ctx);
+    charger(source);
+    saisir(source, {
+      texte: "une citation saisie à la main", langue: "fr", locator: "76",
+      typeLocator: "page", adresse: { systeme: "book-line", libelle: "VII, 514", debut: [7, 514] },
+    });
+
+    const s = sauvegarder(source);
+    const cible = neuve(ctx);
+    restaurer(cible, s);
+
+    // Table par table, ligne par ligne : une sauvegarde qui perd une table sans le
+    // dire est pire que pas de sauvegarde du tout.
+    for (const t of TABLES) {
+      const a = source.prepare(`SELECT * FROM ${t}`).all();
+      const b = cible.prepare(`SELECT * FROM ${t}`).all();
+      assert.deepEqual(b, a, t);
+    }
+    // Et ce qui compte vraiment : la citation se retrouve par ses mots, donc sa clé de
+    // repli a voyagé avec elle.
+    assert.equal(retrouver(cible, "saisie à la main").length, 1);
+  });
+
+  test("elle refuse une base qui contient déjà quelque chose", (ctx) => {
+    const source = neuve(ctx);
+    saisir(source, { texte: "la première", langue: "fr" });
+    const s = sauvegarder(source);
+
+    const cible = neuve(ctx);
+    saisir(cible, { texte: "un travail déjà commencé ici", langue: "fr" });
+    assert.throws(() => restaurer(cible, s), BaseNonVide);
+    // Rien n'a été touché : le refus est total, pas partiel.
+    assert.equal(retrouver(cible, "déjà commencé").length, 1);
+    assert.equal(retrouver(cible, "la première").length, 0);
+  });
+
+  test("elle refuse un format qu'elle ne sait pas lire", (ctx) => {
+    const db = neuve(ctx);
+    assert.throws(() => restaurer(db, { ...sauvegarder(db), format: FORMAT + 1 }), FormatInconnu);
+  });
+
+  test("elle refuse une sauvegarde venue d'une base plus récente", (ctx) => {
+    const db = neuve(ctx);
+    const s = sauvegarder(db);
+    // Écrire des lignes dans des colonnes qui n'existent pas encore ici échouerait à
+    // mi-chemin ; mieux vaut le dire avant d'ouvrir la transaction.
+    assert.throws(() => restaurer(db, { ...s, migrations: [...s.migrations, "099-a-venir"] }),
+                  MigrationsManquantes);
+  });
+
+  test("les systèmes de locus ne sont pas sauvegardés", (ctx) => {
+    const db = neuve(ctx);
+    // Ils viennent de la migration et sont identiques partout. Les relire entrerait en
+    // conflit avec ce que la migration a déjà posé.
+    assert.ok(!(TABLES as readonly string[]).includes("locus_system"));
+    const s = sauvegarder(db);
+    assert.equal(s.tables.locus_system, undefined);
+    // Et la restauration les trouve quand même, puisque la migration les a posés.
+    const cible = neuve(ctx);
+    restaurer(cible, s);
+    assert.ok((cible.prepare("SELECT count(*) n FROM locus_system").get() as { n: number }).n > 0);
+  });
+
+  test("le fichier est du JSON lisible, sans binaire ni encodage maison", (ctx) => {
+    const db = neuve(ctx);
+    saisir(db, { texte: "Il nous semble qu’elle révèle aussi", langue: "fr" });
+    const texte = JSON.stringify(sauvegarder(db), null, 1);
+    // L'apostrophe typographique traverse telle quelle : c'est la promesse du format,
+    // qu'un éditeur de texte ouvre et qu'un script quelconque relit.
+    assert.ok(texte.includes("Il nous semble qu’elle révèle aussi"));
+    assert.deepEqual(JSON.parse(texte).tables.text_version.length, 1);
+  });
+});

@@ -1,0 +1,181 @@
+// MOD-1 — sortir la base de la base.
+//
+// Le besoin s'est imposé le soir où le lecteur réseau qui portait `sitacion.db` a
+// disparu : le code, les fiches et les notes étaient sur GitHub, le travail de saisie
+// nulle part. Une base locale sans sortie, c'est un fichier qu'on copie à la main en
+// espérant ne pas l'oublier.
+//
+// Mais la vraie raison est plus longue que l'incident. Les citations d'un chercheur
+// doivent survivre à l'outil qui les tient — à ce projet, à SQLite, à ce schéma. Un
+// fichier JSON lisible, qu'un éditeur de texte ouvre et qu'un script quelconque relit,
+// est ce qui rend cette promesse tenable. C'est l'esprit de l'invariant 1 appliqué à
+// la base entière : ce qui compte, c'est le texte, pas le contenant.
+//
+// Ce n'est PAS un rendu. Aucun profil, aucune mise en forme, aucun CSL : REN-1 s'en
+// charge, et pour d'autres destinataires. Ici on écrit ce qui est, tel quel.
+
+import type { DatabaseSync } from "node:sqlite";
+
+/** Le numéro de format, à incrémenter dès qu'une sauvegarde ancienne cesserait d'être
+ *  relisible telle quelle. Un fichier sans numéro serait indéchiffrable dans cinq ans,
+ *  ce qui est précisément la durée qui justifie ce module. */
+export const FORMAT = 1;
+
+/** Les tables, dans l'ordre où elles se relisent — une table ne vient jamais avant
+ *  celle dont ses clés étrangères dépendent.
+ *
+ *  Énumérées à la main plutôt que lues dans `sqlite_master` : une liste explicite
+ *  refuse d'elle-même de sauvegarder une table qu'on aurait ajoutée sans y penser,
+ *  alors qu'une liste déduite l'emporterait en silence dans un format qui n'en dit
+ *  rien. Ajouter une table est un geste ; l'inscrire ici en est la seconde moitié. */
+export const TABLES = [
+  "person",
+  "work",
+  "work_creator",
+  "zotero_item_cache",
+  "edition",
+  "passage",
+  "locus",
+  "text_version",
+  "text_version_fold",
+  "text_version_creator",
+  "passage_use",
+  "passage_use_version",
+  "zotero_sync_state",
+  "zotero_annotation",
+  "zotero_annotation_ecartee",
+] as const;
+
+// `locus_system` n'y est pas : c'est du contenu de migration, posé à l'identique sur
+// toute base. Le sauvegarder ferait croire qu'il nous appartient, et le relire
+// entrerait en conflit avec ce que la migration a déjà écrit.
+
+export type Sauvegarde = {
+  format: number;
+  faite_le: string;
+  /** Les migrations appliquées à la base d'origine. Relire une sauvegarde dans une
+   *  base plus ancienne que la sienne écrirait dans des colonnes qui n'existent pas. */
+  migrations: string[];
+  tables: Record<string, Array<Record<string, unknown>>>;
+};
+
+export function sauvegarder(db: DatabaseSync): Sauvegarde {
+  const tables: Record<string, Array<Record<string, unknown>>> = {};
+  for (const t of TABLES) {
+    tables[t] = db.prepare(`SELECT * FROM ${t}`).all() as Array<Record<string, unknown>>;
+  }
+  return {
+    format: FORMAT,
+    faite_le: new Date().toISOString(),
+    migrations: db.prepare("SELECT id FROM schema_migration ORDER BY id")
+      .all().map((l) => String((l as { id: unknown }).id)),
+    tables,
+  };
+}
+
+export class BaseNonVide extends Error {}
+export class FormatInconnu extends Error {}
+export class MigrationsManquantes extends Error {}
+
+/** Relit une sauvegarde dans une base VIDE, et seulement vide.
+ *
+ *  Le refus n'est pas une précaution timide : fusionner deux bases est un problème
+ *  entier — quelle version l'emporte, que faire de deux passages qui décrivent le même
+ *  lieu — et le résoudre à la sauvette sous couvert de restauration détruirait du
+ *  travail en silence. Restaurer, c'est retrouver un état, pas en mélanger deux. */
+export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, number> {
+  if (s.format !== FORMAT)
+    throw new FormatInconnu(
+      `sauvegarde au format ${s.format}, cet outil lit le format ${FORMAT}`);
+
+  const ici = new Set(db.prepare("SELECT id FROM schema_migration").all()
+    .map((l) => String((l as { id: unknown }).id)));
+  const absentes = s.migrations.filter((m) => !ici.has(m));
+  if (absentes.length)
+    throw new MigrationsManquantes(
+      `la sauvegarde vient d'une base plus récente : ${absentes.join(", ")} manque(nt) ici`);
+
+  for (const t of TABLES) {
+    const n = (db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
+    if (Number(n) > 0) throw new BaseNonVide(`la table ${t} contient déjà ${n} ligne(s)`);
+  }
+
+  const comptes: Record<string, number> = {};
+  db.exec("BEGIN");
+  try {
+    for (const t of TABLES) {
+      const lignes = s.tables[t] ?? [];
+      comptes[t] = lignes.length;
+      if (!lignes.length) continue;
+      // Les colonnes viennent de la PREMIÈRE ligne : une sauvegarde est homogène par
+      // construction, elle sort d'un `SELECT *`.
+      const colonnes = Object.keys(lignes[0]);
+      const req = db.prepare(
+        `INSERT INTO ${t} (${colonnes.join(", ")}) VALUES (${colonnes.map(() => "?").join(", ")})`);
+      for (const l of lignes) req.run(...colonnes.map((c) => l[c] ?? null) as never[]);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return comptes;
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { writeFileSync, readFileSync } = await import("node:fs");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const base = arg("base") ?? "sitacion.db";
+  const vers = arg("vers");
+  const depuis = arg("depuis");
+
+  if ((!vers && !depuis) || args.includes("--help")) {
+    console.error(
+      "usage : sauvegarder --vers FICHIER.json [--base FICHIER]\n" +
+      "        sauvegarder --depuis FICHIER.json [--base FICHIER]\n\n" +
+      "  Écrit tout ce que la base contient dans un fichier JSON lisible, ou le\n" +
+      "  relit dans une base VIDE.\n\n" +
+      "  Ce n'est pas un rendu : aucun profil, aucune mise en forme. C'est ce qu'il\n" +
+      "  faut pour que tes citations survivent à cet outil.\n\n" +
+      "  La relecture refuse une base qui contient déjà quelque chose. Fusionner deux\n" +
+      "  bases est un autre problème, et le résoudre à la sauvette détruirait du\n" +
+      "  travail sans le dire.");
+    process.exit(2);
+  }
+
+  const db = ouvrir(base);
+  migrer(db);
+
+  if (vers) {
+    const s = sauvegarder(db);
+    writeFileSync(vers, JSON.stringify(s, null, 1) + "\n", "utf8");
+    const total = Object.values(s.tables).reduce((n, l) => n + l.length, 0);
+    const citations = s.tables.text_version.length;
+    console.log([
+      `${vers}`,
+      `  ${citations} citation(s), ${total} ligne(s) au total`,
+      `  format ${s.format}, migrations ${s.migrations.length}`,
+    ].join("\n"));
+    db.close();
+    process.exit(0);
+  }
+
+  try {
+    const comptes = restaurer(db, JSON.parse(readFileSync(depuis!, "utf8")) as Sauvegarde);
+    for (const [t, n] of Object.entries(comptes)) if (n) console.log(`  ${t}  ${n}`);
+    console.log("\nRestauré.");
+  } catch (e) {
+    if (e instanceof BaseNonVide)
+      console.error(`${(e as Error).message}.\nRestaurer dans une base vide : --base une-base-neuve.db`);
+    else if (e instanceof FormatInconnu || e instanceof MigrationsManquantes)
+      console.error((e as Error).message);
+    else throw e;
+    db.close();
+    process.exit(1);
+  }
+  db.close();
+}
