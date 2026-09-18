@@ -123,22 +123,21 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
 // qu'aucune n'est jamais entrée.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("./migrer.ts");
-  const { readFileSync } = await import("node:fs");
+  const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
-  const lireEntree = (): string => {
-    const t = arg("texte");
-    if (t) return t;
-    const f = arg("fichier");
-    if (f) return readFileSync(f, "utf8");
-    try { return readFileSync(0, "utf8"); } catch { return ""; }
-  };
-
   const base = arg("base") ?? "sitacion.db";
   const bibliotheque = arg("bibliotheque");
   const cleItem = arg("source");
-  const texte = lireEntree().trim();
+  let texte = "";
+  try { texte = texteEntrant(arg); }
+  catch (e) {
+    if (!(e instanceof EntreeIllisible)) throw e;
+    // Pas d'aide entière pour un fichier manquant : la plainte doit tenir sur une
+    // ligne, et l'aide reste à un `--help` de distance.
+    if (arg("fichier") || arg("texte")) { console.error(e.message); process.exit(2); }
+  }
 
   if (!texte || (!cleItem && !arg("sans-source")) || args.includes("--help")) {
     console.error(

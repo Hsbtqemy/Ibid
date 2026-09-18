@@ -66,7 +66,7 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("./migrer.ts");
   const { retrouver } = await import("./saisie.ts");
-  const { readFileSync } = await import("node:fs");
+  const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -75,16 +75,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const version = arg("version");
   const trouve = arg("trouve");
   const revenir = args.includes("--depuis-zotero");
-  // Ne pas lire l'entrée standard quand le texte est déjà désigné : sous `cmd`, une
-  // commande sans redirection resterait suspendue sur une console ouverte.
-  const texte = revenir ? "" : (() => {
-    const t = arg("texte");
-    if (t) return t;
-    const f = arg("fichier");
-    if (f) return readFileSync(f, "utf8");
-    try { return readFileSync(0, "utf8"); } catch { return ""; }
-  })().trim();
+  let texte = "";
+  let plainte: string | null = null;
+  // `--depuis-zotero` fournit son propre texte : ne rien lire, et surtout pas
+  // l'entrée standard.
+  if (!revenir && (version || trouve) && !args.includes("--help")) {
+    try { texte = texteEntrant(arg); }
+    catch (e) {
+      if (!(e instanceof EntreeIllisible)) throw e;
+      plainte = e.message;
+    }
+  }
 
+  if (plainte) { console.error(plainte); process.exit(2); }
   if ((!version && !trouve) || (!texte && !revenir) || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
