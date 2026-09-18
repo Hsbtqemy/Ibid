@@ -40,6 +40,8 @@ statut: interrompu
 - [x] Le texte d'une citation se recoupe sans SQL, et reste retrouvable aussitôt par ses nouveaux mots
 - [x] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
 - [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie
+- [x] La base entière sort dans un fichier lisible, et y rentre à l'identique
+- [x] Une restauration refuse une base déjà peuplée plutôt que de mélanger deux états
 
 ### Migrations
 - [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur
