@@ -1,0 +1,15 @@
+# Les fins de ligne sont normalisées en LF dans le dépôt ET dans la copie de travail.
+#
+# Pas une préférence de style : le TEXTE des migrations se retrouve tel quel dans
+# `sqlite_master`, donc dans le schéma de chaque base. Un dépôt cloné sous Windows avec
+# `core.autocrlf=true` produisait des `CREATE TABLE` en CRLF, et le contrôle de
+# rechargement du schéma échouait sur des `\r\r\n` que personne n'avait écrits.
+#
+# Autrement dit : ici, la fin de ligne d'un fichier source est de la donnée.
+* text=auto eol=lf
+
+# Binaires, qu'aucune normalisation ne doit toucher.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.db  binary

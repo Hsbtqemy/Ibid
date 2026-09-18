@@ -60,8 +60,14 @@ describe("migrations", () => {
 
     // Le rechargement a lieu dans un client qui n'a AUCUNE fonction applicative
     // enregistrée : c'est précisément ce que cette case vérifie.
+    // Les retours chariot sont neutralisés avant comparaison. Sous Windows, le client
+    // `sqlite3` écrit sa sortie en mode texte : les sauts de ligne INTERNES à un
+    // `CREATE TABLE` — ceux de nos migrations — ressortent en CRLF, et un aller-retour
+    // en ajoute un de plus. Ce que cette case affirme, c'est que le schéma se recharge
+    // à l'identique, pas que le client préserve les octets de fin de ligne.
     const objets = (base: string) =>
-      sqlite3(base, "SELECT type||' '||name||' '||coalesce(sql,'') FROM sqlite_master ORDER BY 1");
+      sqlite3(base, "SELECT type||' '||name||' '||coalesce(sql,'') FROM sqlite_master ORDER BY 1")
+        .replace(/\r/g, "");
     // L'ordre de `sqlite_master` suit l'ordre de création, et un dump recrée les
     // index après les tables : on compare des ENSEMBLES d'objets, pas une suite.
     assert.equal(objets(b), objets(a));
@@ -69,7 +75,8 @@ describe("migrations", () => {
     // Et le dump est son propre point fixe : recharger puis redumper ne dérive pas.
     const c = join(dossier, "dump-c.db");
     execFileSync("sqlite3", [c], { input: sqlite3(b, ".dump"), stdio: ["pipe", "pipe", "pipe"] });
-    assert.equal(sqlite3(c, ".dump"), sqlite3(b, ".dump"));
+    const dump = (base: string) => sqlite3(base, ".dump").replace(/\r/g, "");
+    assert.equal(dump(c), dump(b));
   });
 });
 
