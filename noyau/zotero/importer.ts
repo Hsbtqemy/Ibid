@@ -162,7 +162,7 @@ export async function importer(
     // l'ouvrage. Un surlignage dans un texte grec est du grec ; s'en tenir à
     // « indéterminé » rendrait inutile, sur tout l'import, le filtre par langue que
     // RCH-1 exige.
-    const issue = ecrireCitation(db, cle, i, edition, langueDe(db, edition));
+    const issue = ecrireCitation(db, bibliotheque, cle, i, edition, langueDe(db, edition));
     if (issue === "creee") rapport.citations.creees++;
     else if (issue === "maj") rapport.citations.majes++;
     else {
@@ -230,19 +230,27 @@ export type Issue = "creee" | "maj" | "preservee" | "divergente";
  *  texte qu'on recoupe à la main, pas la pagination, et rien ne permet encore de savoir
  *  qu'un autre champ aurait été retouché. */
 export function ecrireCitation(
-  db: DatabaseSync, cleAnnotation: string, i: Interpretation, edition?: string,
-  langue = "und",
+  db: DatabaseSync, bibliotheque: string, cleAnnotation: string, i: Interpretation,
+  edition?: string, langue = "und",
 ): Issue {
   if (i.sorte !== "citation" && i.sorte !== "à confirmer")
     throw new Error("seule une citation s'écrit comme telle");
 
+  // La PORTÉE fait partie de l'identité : une clé Zotero n'est unique que dans sa
+  // bibliothèque. Sans elle, importer une seconde bibliothèque dont une annotation
+  // partage une clé avec la première écrasait la citation de la première — en silence.
+  //
+  // La portée vide reste acceptée : ce sont les lignes d'avant la migration 013 qui
+  // n'avaient pas d'édition d'où tirer leur bibliothèque. Le premier import qui les revoit
+  // les ADOPTE, et elles cessent d'être ambiguës.
   const existante = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw AS local, za.texte_importe AS base,
            za.couleur AS couleur_avant
       FROM text_version v
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
-     WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?`)
-    .get(cleAnnotation) as {
+     WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?
+       AND (v.origin_scope = ? OR v.origin_scope = '')`)
+    .get(cleAnnotation, bibliotheque) as {
       id?: string; passage_id?: string; local?: string; base?: string | null;
       couleur_avant?: string | null;
     } | undefined;
@@ -274,9 +282,13 @@ export function ecrireCitation(
       // La langue se rafraîchit aussi : une règle d'attribution améliorée doit pouvoir
       // se propager par une simple réimportation, sans reprise à la main.
       db.prepare(`UPDATE text_version SET text_raw = ?, locator = ?, locator_kind = ?,
-                                          language = ?, edition_id = COALESCE(?, edition_id)
+                                          language = ?, edition_id = COALESCE(?, edition_id),
+                                          origin_scope = ?
                    WHERE id = ?`)
-        .run(texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null, version);
+        .run(texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null,
+             // L'adoption d'une ligne d'avant la migration 013 : elle avait une portée
+             // vide, elle prend celle de la bibliothèque qui vient de la relire.
+             bibliotheque, version);
       // Le passage suit l'œuvre de l'édition. Sans ça, une notice rapatriée sous un
       // autre nom de bibliothèque — un numéro de compte corrigé — laissait le passage
       // accroché à l'œuvre de l'ancienne, pendant que sa version pointait la nouvelle :
@@ -296,10 +308,11 @@ export function ecrireCitation(
         .run(passage, edition ?? null);
       db.prepare(`INSERT INTO text_version
                   (id, passage_id, role, language, text_raw, authority, origin, origin_key,
-                   edition_id, locator, locator_kind, is_base)
-                  VALUES (?,?,'original',?,?,?, 'zotero_annotation', ?, ?, ?, ?, 1)`)
+                   origin_scope, edition_id, locator, locator_kind, is_base)
+                  VALUES (?,?,'original',?,?,?, 'zotero_annotation', ?, ?, ?, ?, ?, 1)`)
         .run(version, passage, langue, texte, edition ? "published" : "unpublished_other",
-             cleAnnotation, edition ?? null, i.page ?? null, i.page ? "page" : null);
+             cleAnnotation, bibliotheque, edition ?? null, i.page ?? null,
+             i.page ? "page" : null);
     }
 
     db.prepare(`INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)
