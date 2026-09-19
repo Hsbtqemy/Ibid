@@ -5,7 +5,7 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import {
   creer, renommer, promouvoir, affecter, retirer, passages, conceptsDe, tous,
   descendants, ancetres, concept, parLibelle,
-  Introuvable, DejaPris, CycleRefuse, NatureRefusee,
+  Introuvable, DejaPris, CycleRefuse, NatureRefusee, NoeudPorteur, supprimer,
 } from "../../noyau/modele/concepts.ts";
 
 const monter = (ctx: TestContext) => {
@@ -122,6 +122,21 @@ describe("le thésaurus et les tags libres", () => {
     // Effacer une branche entière du thésaurus sur un seul geste n'est pas un geste.
     assert.throws(() => db.prepare("DELETE FROM concept WHERE id = ?").run(rhetorique.id),
                   /FOREIGN KEY/i);
+  });
+
+  test("la commande de suppression porte les mêmes garanties que la table", (ctx) => {
+    const db = monter(ctx);
+    const { rhetorique, metaphore, a } = jeu(db);
+    // Les deux cases ci-dessus tenaient par les contraintes de la table, et rien ne les
+    // exerçait par le geste qu'un humain fait. Une garantie qu'aucune commande ne porte
+    // ne protège que les tests.
+    assert.throws(() => supprimer(db, rhetorique.id), NoeudPorteur);
+    assert.equal(supprimer(db, metaphore.id), 1, "le compte de ce qu'on perd, avant de perdre");
+    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(a.passage).n, 1,
+                 "et la citation reste");
+    // Le parent devient supprimable une fois son enfant parti.
+    assert.equal(supprimer(db, rhetorique.id), 1);
+    assert.throws(() => supprimer(db, "01INEXISTANT"), Introuvable);
   });
 
   test("l'ordre alphabétique est celui de la langue, et non celui des octets", (ctx) => {

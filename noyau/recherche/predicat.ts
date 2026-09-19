@@ -1,0 +1,122 @@
+// RCH-1 — le prédicat de recherche.
+//
+// Une recherche est une DONNÉE, pas une chaîne de requête. C'est ce que le cadrage
+// exigeait sans le dire tout à fait : « une recherche sauvegardée survit au renommage
+// d'un tag qu'elle utilise ». Stockée en toutes lettres — « tag:mimèsis » —, elle
+// mourrait au premier renommage, en silence, et ce qu'elle rendrait ensuite serait faux
+// sans être vide. Ici elle référence des IDENTIFIANTS, comme les affectations de MOD-2.
+//
+// Le texte cherché, lui, reste du texte : c'est ce qu'on cherche, pas ce qu'on désigne.
+// La distinction est exactement celle des affectations — un identifiant pour ce qui a une
+// identité, du texte pour ce qui n'en a pas.
+//
+// ─── Comment les axes se combinent ───────────────────────────────────────────
+//
+// À l'intérieur d'un axe, OU : demander deux concepts rend ce qui porte l'un OU l'autre,
+// parce que c'est ce qu'on veut en cochant deux cases d'une même liste. Entre les axes,
+// ET : un concept ET une langue restreignent l'un l'autre. C'est le comportement des
+// facettes partout, et le seul qui ne surprenne pas.
+//
+// ─── Deux étages, et c'est la clé de tout ────────────────────────────────────
+//
+// Certains axes qualifient le PASSAGE — le lieu textuel dans l'œuvre : les concepts, les
+// collections. D'autres qualifient une VERSION — le texte, la langue, l'édition.
+//
+// Les seconds doivent être satisfaits par UNE MÊME version, et c'est le piège multilingue
+// que la fiche nomme. Une requête « en français » sur un passage dont seul l'original grec
+// porte les mots cherchés ne doit pas remonter ce passage : la requête restreinte à une
+// langue ignore les autres versions. Les évaluer séparément — « un passage qui a une
+// version française » ET « un passage dont une version porte ces mots » — rendrait une
+// réponse fausse sans qu'aucune erreur ne se produise.
+//
+// Et l'unité de résultat est le PASSAGE, jamais la version : sans quoi le même passage
+// sortirait deux fois parce qu'il existe en grec et en traduction.
+
+export type Predicat = {
+  /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
+   *  locution se cherche telle quelle — c'est la recherche d'expression exacte, et elle
+   *  ne coûte rien de plus que le mot seul. */
+  texte?: string;
+  /** Identifiants de concepts. L'héritage est le défaut : demander « rhétorique » rend
+   *  ce qui porte « métaphore ». C'est ce qu'on veut en cherchant, et l'autre réponse
+   *  s'obtient par `conceptsStricts`. */
+  concepts?: readonly string[];
+  conceptsStricts?: boolean;
+  /** Identifiants de collections : les passages qu'elles citent. */
+  collections?: readonly string[];
+  /** Étiquettes de langue, comparées sur leur base : `fr` rend aussi `fr-CA`. */
+  langues?: readonly string[];
+  /** Identifiants d'éditions. */
+  editions?: readonly string[];
+};
+
+export class PredicatVide extends Error {}
+
+/** Un prédicat sans aucun critère rendrait la base entière sous couleur de recherche.
+ *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
+export function vide(p: Predicat): boolean {
+  return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
+      && !p.langues?.length && !p.editions?.length;
+}
+
+/** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
+ *  dit rien. Deux prédicats équivalents s'écrivent pareil, donc se comparent. */
+export function normaliser(p: Predicat): Predicat {
+  const liste = (l?: readonly string[]) => {
+    const propre = [...new Set((l ?? []).map((x) => x.trim()).filter(Boolean))].sort();
+    return propre.length ? propre : undefined;
+  };
+  const n: Predicat = {};
+  const texte = p.texte?.trim();
+  if (texte) n.texte = texte;
+  const concepts = liste(p.concepts);
+  if (concepts) {
+    n.concepts = concepts;
+    // Sans concepts, « strict » ne qualifie rien : le garder ferait deux écritures d'un
+    // même prédicat.
+    if (p.conceptsStricts) n.conceptsStricts = true;
+  }
+  const collections = liste(p.collections);
+  if (collections) n.collections = collections;
+  const langues = liste(p.langues?.map((l) => l.toLowerCase()));
+  if (langues) n.langues = langues;
+  const editions = liste(p.editions);
+  if (editions) n.editions = editions;
+  return n;
+}
+
+/** Relit un prédicat écrit en JSON, en refusant ce qui n'en est pas un.
+ *
+ *  Une recherche sauvegardée traverse le temps, les sauvegardes et les versions du
+ *  logiciel. Accepter n'importe quelle forme ferait sortir l'erreur au moment de la
+ *  rejouer, c'est-à-dire devant une liste de résultats qu'on croit complète. */
+export function lire(json: string): Predicat {
+  const brut: unknown = JSON.parse(json);
+  if (!brut || typeof brut !== "object" || Array.isArray(brut))
+    throw new TypeError("un prédicat est un objet");
+  const o = brut as Record<string, unknown>;
+
+  const chaines = (v: unknown, nom: string): string[] | undefined => {
+    if (v === undefined || v === null) return undefined;
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string"))
+      throw new TypeError(`${nom} : une liste de chaînes`);
+    return v as string[];
+  };
+  if (o.texte !== undefined && typeof o.texte !== "string")
+    throw new TypeError("texte : une chaîne");
+  if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
+    throw new TypeError("conceptsStricts : un booléen");
+
+  return normaliser({
+    texte: o.texte as string | undefined,
+    concepts: chaines(o.concepts, "concepts"),
+    conceptsStricts: o.conceptsStricts as boolean | undefined,
+    collections: chaines(o.collections, "collections"),
+    langues: chaines(o.langues, "langues"),
+    editions: chaines(o.editions, "editions"),
+  });
+}
+
+export function ecrire(p: Predicat): string {
+  return JSON.stringify(normaliser(p));
+}

@@ -1,0 +1,47 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { normaliser, lire, ecrire, vide } from "../../noyau/recherche/predicat.ts";
+
+describe("le prédicat de recherche", () => {
+  test("deux prédicats équivalents s'écrivent pareil", () => {
+    // Sans forme canonique, deux recherches identiques se rangeraient côte à côte sans
+    // qu'on puisse dire qu'elles le sont.
+    const a = ecrire({ concepts: ["B", "A", "B"], langues: ["FR", "fr"], texte: "  mimèsis  " });
+    const b = ecrire({ texte: "mimèsis", langues: ["fr"], concepts: ["A", "B"] });
+    assert.equal(a, b);
+  });
+
+  test("ce qui ne dit rien disparaît", () => {
+    assert.deepEqual(normaliser({ texte: "   ", concepts: [], langues: [""] }), {});
+    // « strict » sans concepts ne qualifie rien : le garder ferait deux écritures d'un
+    // même prédicat.
+    assert.deepEqual(normaliser({ conceptsStricts: true }), {});
+    assert.deepEqual(normaliser({ concepts: ["A"], conceptsStricts: true }),
+                     { concepts: ["A"], conceptsStricts: true });
+  });
+
+  test("un prédicat sans critère se reconnaît", () => {
+    assert.equal(vide({}), true);
+    assert.equal(vide({ texte: "  " }), true);
+    assert.equal(vide({ concepts: [] }), true);
+    assert.equal(vide({ langues: ["fr"] }), false);
+  });
+
+  test("il se relit, et refuse ce qui n'en est pas un", () => {
+    const p = { texte: "mimèsis", concepts: ["A"], conceptsStricts: true, langues: ["fr"] };
+    assert.deepEqual(lire(ecrire(p)), p);
+    // Une recherche traverse le temps, les sauvegardes et les versions du logiciel.
+    // Accepter n'importe quelle forme ferait sortir l'erreur au moment de la rejouer,
+    // c'est-à-dire devant une liste de résultats qu'on croit complète.
+    assert.throws(() => lire('"une chaîne"'), TypeError);
+    assert.throws(() => lire("[]"), TypeError);
+    assert.throws(() => lire('{"texte": 12}'), TypeError);
+    assert.throws(() => lire('{"concepts": "A"}'), TypeError);
+    assert.throws(() => lire('{"concepts": [1, 2]}'), TypeError);
+    assert.throws(() => lire('{"conceptsStricts": "oui"}'), TypeError);
+    // Ce qu'on ne connaît pas est ignoré, et non refusé : une version plus ancienne du
+    // logiciel doit pouvoir relire ce qu'une plus récente a écrit, en perdant ce qu'elle
+    // ne sait pas faire plutôt qu'en refusant d'ouvrir.
+    assert.deepEqual(lire('{"texte": "x", "inconnu": 42}'), { texte: "x" });
+  });
+});

@@ -1,0 +1,234 @@
+import { test, describe, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
+import { saisir } from "../../noyau/modele/saisie.ts";
+import { ulid } from "../../noyau/modele/id.ts";
+import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
+import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
+
+const monter = (ctx: TestContext) => {
+  const db = ouvrir(":memory:");
+  migrer(db);
+  ctx.after(() => db.close());
+  return db;
+};
+
+/** Une seconde version sur un passage existant — une traduction, avec sa clé de repli :
+ *  c'est par elle que la recherche passe. */
+const versionner = (
+  db: ReturnType<typeof ouvrir>, passage: string, texte: string, langue: string,
+) => {
+  const id = ulid();
+  db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+              VALUES (?,?,'translation',?,?,'published','manual')`)
+    .run(id, passage, langue, texte);
+  db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
+    .run(id, plier(texte), REGLE_VERSION);
+  return id;
+};
+
+describe("chercher", () => {
+  test("une requête sans accents remonte les formes accentuées", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "La mimèsis n'est pas une copie", langue: "fr" });
+    // C'est la clé de repli qui le permet : sans accents, sans casse, et les mots coupés
+    // en fin de ligne recollés. La recherche n'a rien à savoir de tout ça.
+    assert.equal(chercher(db, { texte: "mimesis" }).total, 1);
+    assert.equal(chercher(db, { texte: "MIMÈSIS" }).total, 1);
+    assert.equal(chercher(db, { texte: "mimèsis" }).total, 1);
+  });
+
+  test("une expression cherche la locution exacte", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "une imitation qui n'est pas une copie", langue: "fr" });
+    saisir(db, { texte: "une copie qui n'est pas une imitation", langue: "fr" });
+    // Les deux portent les mêmes mots ; une seule porte la locution.
+    assert.equal(chercher(db, { texte: "pas une copie" }).total, 1);
+    assert.equal(chercher(db, { texte: "copie" }).total, 2);
+  });
+
+  test("le même passage ne sort pas deux fois parce qu'il est bilingue", (ctx) => {
+    const db = monter(ctx);
+    const { passage } = saisir(db, { texte: "μίμησις est le mot", langue: "grc" });
+    versionner(db, passage, "mimèsis est le mot", "fr");
+    saisir(db, { texte: "un autre passage sur le mot", langue: "fr" });
+
+    const r = chercher(db, { texte: "le mot" });
+    // L'unité de résultat est le PASSAGE. Deux lignes pour une citation fausseraient le
+    // compte, donc la phrase « j'ai trente citations sur la mimèsis ».
+    assert.equal(r.total, 2);
+    assert.deepEqual(r.trouvailles.map((t) => t.passage).sort(), [passage, r.trouvailles[1]!.passage].sort());
+    const bilingue = r.trouvailles.find((t) => t.passage === passage)!;
+    assert.equal(bilingue.versions, 2, "mais on sait que deux versions répondent");
+    assert.equal(bilingue.langue, "grc", "et c'est le texte de base qu'on montre");
+  });
+
+  test("une requête restreinte à une langue ignore les autres versions du passage", (ctx) => {
+    const db = monter(ctx);
+    const { passage } = saisir(db, { texte: "ἦθος ἀνθρώπῳ δαίμων", langue: "grc" });
+    versionner(db, passage, "le caractère est le destin de l'homme", "fr");
+
+    // Le piège multilingue, et c'est le cœur du module : les mots cherchés et la langue
+    // demandée doivent être portés par UNE MÊME version. Les évaluer séparément —
+    // « ce passage a une version française » ET « ce passage a une version qui porte
+    // ces mots » — rendrait ce passage, à tort.
+    assert.equal(chercher(db, { texte: "δαίμων", langues: ["fr"] }).total, 0);
+    assert.equal(chercher(db, { texte: "δαίμων", langues: ["grc"] }).total, 1);
+    assert.equal(chercher(db, { texte: "destin", langues: ["fr"] }).total, 1);
+    // Et sans contrainte de langue, le passage répond par celle qui porte les mots.
+    assert.equal(chercher(db, { texte: "destin" }).trouvailles[0]?.langue, "fr");
+  });
+
+  test("une langue se compare sur sa base", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "une citation d'ici", langue: "fr-CA" });
+    assert.equal(chercher(db, { langues: ["fr"] }).total, 1);
+    assert.equal(chercher(db, { langues: ["FR"] }).total, 1);
+    assert.equal(chercher(db, { langues: ["grc"] }).total, 0);
+  });
+
+  test("les quatre axes se combinent dans une même requête", (ctx) => {
+    const db = monter(ctx);
+    const rhetorique = promouvoir(db, creer(db, "rhétorique").id);
+    const metaphore = promouvoir(db, creer(db, "métaphore").id, rhetorique.id);
+    const chapitre = creerCollection(db, "chapitre II");
+
+    const vise = saisir(db, { texte: "la métaphore file et le style suit", langue: "fr" });
+    affecter(db, vise.passage, metaphore.id);
+    citer(db, { passage: vise.passage, collection: chapitre.id, claim: "le style est une signature" });
+
+    // Trois leurres : chacun rate par un seul axe.
+    const sansTag = saisir(db, { texte: "la métaphore file et le style suit", langue: "fr" });
+    citer(db, { passage: sansTag.passage, collection: chapitre.id });
+    const sansCollection = saisir(db, { texte: "la métaphore file et le style suit", langue: "fr" });
+    affecter(db, sansCollection.passage, metaphore.id);
+    const mauvaiseLangue = saisir(db, { texte: "la métaphore file et le style suit", langue: "grc" });
+    affecter(db, mauvaiseLangue.passage, metaphore.id);
+    citer(db, { passage: mauvaiseLangue.passage, collection: chapitre.id });
+
+    const r = chercher(db, {
+      texte: "la métaphore file", concepts: [rhetorique.id],
+      collections: [chapitre.id], langues: ["fr"],
+    });
+    // Entre les axes, ET. Et le concept remonte par héritage : on a demandé
+    // « rhétorique », le passage porte « métaphore ».
+    assert.equal(r.total, 1);
+    assert.equal(r.trouvailles[0]?.passage, vise.passage);
+
+    // À l'intérieur d'un axe, OU : cocher deux cases d'une même liste élargit.
+    assert.equal(chercher(db, { concepts: [metaphore.id], langues: ["fr", "grc"] }).total, 3);
+    // Et « strict » rend l'autre réponse : ce qui est affecté ici, pas plus bas.
+    assert.equal(chercher(db, { concepts: [rhetorique.id], conceptsStricts: true }).total, 0);
+  });
+
+  test("l'édition est un axe de version, comme la langue", (ctx) => {
+    const db = monter(ctx);
+    const belles = ulid(), garnier = ulid();
+    for (const [id, label] of [[belles, "Les Belles Lettres, 1932"], [garnier, "Garnier, 1966"]])
+      db.prepare("INSERT INTO edition (id, label) VALUES (?,?)").run(id, label);
+    const a = saisir(db, { texte: "le même passage, une édition", langue: "fr", edition: belles });
+    saisir(db, { texte: "le même passage, une autre édition", langue: "fr", edition: garnier });
+
+    assert.equal(chercher(db, { editions: [belles] }).total, 1);
+    assert.equal(chercher(db, { editions: [belles, garnier] }).total, 2, "OU dans un même axe");
+    assert.equal(chercher(db, { texte: "autre édition", editions: [belles] }).total, 0,
+                 "ET entre les axes, et sur la MÊME version");
+    const r = chercher(db, { editions: [belles] });
+    assert.equal(r.trouvailles[0]?.passage, a.passage);
+    assert.equal(r.trouvailles[0]?.source, "Les Belles Lettres, 1932");
+  });
+
+  test("un concept qui n'existe plus ne rend rien, et surtout pas tout", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "une citation quelconque", langue: "fr" });
+    // Le défaut qu'on redoute ici est l'inverse : un critère qui tombe et laisse passer
+    // toute la base sous couleur de résultat filtré.
+    assert.equal(chercher(db, { concepts: ["01INEXISTANT"] }).total, 0);
+    assert.equal(chercher(db, { collections: ["01INEXISTANT"] }).total, 0);
+    assert.equal(chercher(db, { editions: ["01INEXISTANT"] }).total, 0);
+    assert.equal(chercher(db, { texte: "citation", concepts: ["01INEXISTANT"] }).total, 0);
+  });
+
+  test("une recherche sans aucun critère est refusée", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "une citation quelconque", langue: "fr" });
+    // Rendre la base entière sous couleur de résultat, c'est le même mensonge qu'une
+    // liste tronquée donnée pour entière.
+    assert.throws(() => chercher(db, {}), RechercheVide);
+    assert.throws(() => chercher(db, { texte: "   " }), RechercheVide);
+  });
+
+  test("le total reste exact quand la page ne montre pas tout", (ctx) => {
+    const db = monter(ctx);
+    for (let i = 0; i < 7; i++) saisir(db, { texte: `citation numéro ${i}`, langue: "fr" });
+
+    const r = chercher(db, { texte: "citation numéro" }, { page: 3 });
+    // L'invariant 7 : ce qui est donné pour une liste l'est intégralement. On borne les
+    // lignes, jamais le compte — et on dit qu'on les borne.
+    assert.equal(r.total, 7);
+    assert.equal(r.trouvailles.length, 3);
+    assert.equal(r.tronquee, true);
+
+    const suite = chercher(db, { texte: "citation numéro" }, { page: 3, depuis: 6 });
+    assert.equal(suite.total, 7);
+    assert.equal(suite.trouvailles.length, 1);
+    assert.equal(suite.tronquee, false, "la dernière page ne se dit pas tronquée");
+    // Les pages ne se recouvrent pas et ne sautent rien.
+    const tous = [0, 3, 6].flatMap((d) =>
+      chercher(db, { texte: "citation numéro" }, { page: 3, depuis: d }).trouvailles.map((t) => t.passage));
+    assert.equal(new Set(tous).size, 7);
+  });
+
+  test("une clé périmée s'annonce, et seulement quand elle est en jeu", (ctx) => {
+    const db = monter(ctx);
+    const a = saisir(db, { texte: "une citation indexée", langue: "fr" });
+    const b = saisir(db, { texte: "une citation dont la clé a vieilli", langue: "fr" });
+    const tag = creer(db, "les deux");
+    for (const p of [a.passage, b.passage]) affecter(db, p, tag.id);
+    db.prepare("UPDATE text_version_fold SET rule_version = 0 WHERE version_id = ?").run(b.version);
+
+    const parTexte = chercher(db, { texte: "une citation" });
+    assert.equal(parTexte.total, 1, "la clé périmée ne répond pas, et c'est voulu");
+    assert.match(parTexte.avertissement ?? "", /indexer/,
+                 "donc la liste est incomplète, et elle le dit");
+
+    // Une recherche par concept ne passe pas par l'index de repli : l'avertir ferait du
+    // bruit, et un avertissement qu'on apprend à ignorer ne protège plus de rien.
+    const parTag = chercher(db, { concepts: [tag.id] });
+    assert.equal(parTag.total, 2);
+    assert.equal(parTag.avertissement, null);
+  });
+
+  test("dix mille citations répondent en moins de cent millisecondes", (ctx) => {
+    const db = monter(ctx);
+    // Écrites au plus court : ce qui se mesure ici est la recherche, pas la saisie.
+    const p = db.prepare("INSERT INTO passage (id) VALUES (?)");
+    const v = db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, is_base)
+                          VALUES (?,?,'original','fr',?,'published','manual',1)`);
+    const f = db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)");
+    const MOTS = ("la mimèsis chez Aristote désigne une imitation qui n'est pas une copie mais " +
+      "une reconfiguration du vraisemblable et du nécessaire tandis que la catharsis demeure " +
+      "l'objet d'un débat interminable entre philologues").split(" ");
+    db.exec("BEGIN");
+    for (let i = 0; i < 10000; i++) {
+      const t = Array.from({ length: 45 }, (_, k) => MOTS[(i * 7 + k * 13) % MOTS.length]).join(" ") +
+        (i === 4242 ? " une aiguille dans la botte de foin" : "");
+      const pid = ulid(), vid = ulid();
+      p.run(pid); v.run(vid, pid, t); f.run(vid, plier(t), REGLE_VERSION);
+    }
+    db.exec("COMMIT");
+
+    chercher(db, { texte: "aiguille dans la botte" });   // le premier tir chauffe
+    const t0 = performance.now();
+    const r = chercher(db, { texte: "aiguille dans la botte" });
+    const ms = performance.now() - t0;
+
+    assert.equal(r.total, 1);
+    // Le seuil du cadrage : au-delà, une recherche cesse d'être un geste et devient une
+    // attente. La mesure du 19 septembre donnait 4 ms sur disque ; la marge est là pour
+    // une machine chargée, pas pour couvrir une régression d'un ordre de grandeur.
+    assert.ok(ms < 100, `${ms.toFixed(1)} ms — le seuil du cadrage est 100 ms`);
+  });
+});

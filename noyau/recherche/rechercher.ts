@@ -1,0 +1,203 @@
+// RCH-1 — la ligne de commande de la recherche.
+//
+// Elle est l'endroit où l'invariant 7 se voit ou ne se voit pas. Un total juste caché
+// sous une page de cinquante lignes ne sert à rien si l'écran ne dit pas qu'il y en a
+// trois cents : c'est l'affichage qui ment, pas la requête.
+
+import { ouvrir, migrer } from "../modele/migrer.ts";
+import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
+import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
+import { chercher, type Reponse } from "./chercher.ts";
+import { RechercheVide } from "./chercher.ts";
+import type { Predicat } from "./predicat.ts";
+import {
+  enregistrer, recherches, parLibelle as rechercheParLibelle, rejouer, supprimerRecherche,
+} from "./sauvegardees.ts";
+
+const args = process.argv.slice(2);
+const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+/** Un axe se répète : `--tag a --tag b` coche deux cases de la même liste. */
+const tous = (n: string) => args.reduce<string[]>(
+  (acc, a, i) => (a === `--${n}` && args[i + 1] ? [...acc, args[i + 1]!] : acc), []);
+
+/** Les options qui prennent une valeur, énumérées plutôt que devinées.
+ *
+ *  Sans cette liste, ce qui suit une option était compté comme du texte à chercher — ou,
+ *  pire et c'est ce qui est arrivé, le texte placé après une option n'était plus vu du
+ *  tout : `chercher --base x "copie"` cherchait sans le mot, et rendait donc PLUS que
+ *  ce qu'on demandait, en silence. Un critère qui s'évapore est le défaut qu'on redoute
+ *  le plus ici : la liste reste plausible. */
+const AVEC_VALEUR = new Set([
+  "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
+  "base", "texte",
+]);
+
+/** Ce qui n'est ni une option ni la valeur d'une option. */
+function positionnels(): string[] {
+  const libres: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a.startsWith("--")) { if (AVEC_VALEUR.has(a.slice(2))) i++; continue; }
+    libres.push(a);
+  }
+  return libres;
+}
+
+if (args.includes("--help") || args.length === 0) {
+  console.error(
+    "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
+    "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
+    "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
+    "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
+    "  la locution exacte. L'unité de résultat est la CITATION, jamais la version :\n" +
+    "  un passage qui existe en grec et en traduction ne sort pas deux fois.\n\n" +
+    "  --tag LIBELLÉ           répétable ; l'héritage du thésaurus est compris\n" +
+    "  --strict                sans l'héritage : ce qui est affecté à ce nœud\n" +
+    "  --dans LIBELLÉ          une collection ; répétable\n" +
+    "  --langue ÉTIQUETTE      fr, grc, hbo… ; répétable, comparée sur sa base\n" +
+    "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
+    "  --depuis N              la suite\n\n" +
+    "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
+    "  --recherches            les recherches enregistrées\n" +
+    "  --rejouer LIBELLÉ       rejoue l'une d'elles, sur la base d'aujourd'hui\n" +
+    "  --oublier LIBELLÉ       la jette ; aucune citation ne disparaît\n" +
+    "  --base FICHIER          défaut : sitacion.db");
+  process.exit(2);
+}
+
+const db = ouvrir(arg("base") ?? "sitacion.db");
+migrer(db);
+const fin = (code = 0) => { db.close(); process.exit(code); };
+const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : ""}`;
+
+/** Un libellé tapé à la main devient un identifiant, ou la commande s'arrête. Deviner
+ *  ferait chercher autre chose que ce qui a été demandé, et sans le dire. */
+const idsDe = (libelles: string[], quoi: "tag" | "collection") => {
+  const ids: string[] = [];
+  for (const l of libelles) {
+    const trouve = quoi === "tag" ? tagParLibelle(db, l) : collectionParLibelle(db, l);
+    if (!trouve) {
+      console.error(quoi === "tag" ? `Aucun tag « ${l} ».` : `Aucune collection « ${l} ».`);
+      fin(1);
+    }
+    ids.push(trouve!.id);
+  }
+  return ids;
+};
+
+function afficher(r: Reponse, quoi: string) {
+  if (r.avertissement) console.error(`${r.avertissement}\n`);
+  if (r.total === 0) { console.log(`Rien pour ${quoi}.`); return; }
+
+  for (const t of r.trouvailles) {
+    console.log(court(t.texte));
+    const marges = [
+      t.source ?? "source non identifiée",
+      t.adresse,
+      t.locator ? `${t.typeLocator === "page" ? "p. " : ""}${t.locator}` : null,
+      t.langue,
+      // Le dire plutôt que de le taire : la citation est là dans deux langues, et une
+      // seule ligne pourrait faire croire qu'on a perdu l'autre.
+      t.versions > 1 ? `${t.versions} versions répondent` : null,
+    ].filter(Boolean);
+    console.log(`  — ${marges.join(" · ")}`);
+  }
+
+  // Le compte porte sur les CITATIONS, et il est exact même quand la page ne l'est pas.
+  console.log(`\n${r.total} citation(s) pour ${quoi}.`);
+  if (r.tronquee)
+    console.log(`Cette page en montre ${r.trouvailles.length}. La suite : --depuis ${r.trouvailles.length}`);
+}
+
+const libelle = (p: Predicat, texte?: string) => [
+  texte ? `« ${texte} »` : null,
+  tous("tag").length ? `tag ${tous("tag").join(" ou ")}` : null,
+  tous("dans").length ? `collection ${tous("dans").join(" ou ")}` : null,
+  p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
+].filter(Boolean).join(", ") || "cette recherche";
+
+// ─── les recherches enregistrées ──────────────────────────────────────────────
+
+if (args.includes("--recherches")) {
+  const liste = recherches(db);
+  if (!liste.length) console.log("Aucune recherche enregistrée. En sauver une : --sauver \"…\"");
+  for (const r of liste) {
+    const p = r.predicat;
+    console.log(`  ${r.label}${r.note ? `  — ${r.note}` : ""}`);
+    console.log(`      ${[
+      p.texte ? `« ${p.texte} »` : null,
+      p.concepts?.length ? `${p.concepts.length} tag(s)${p.conceptsStricts ? ", sans l'héritage" : ""}` : null,
+      p.collections?.length ? `${p.collections.length} collection(s)` : null,
+      p.langues?.length ? p.langues.join(", ") : null,
+    ].filter(Boolean).join(" · ")}`);
+  }
+  fin();
+}
+
+const oublie = arg("oublier");
+if (oublie) {
+  const r = rechercheParLibelle(db, oublie);
+  if (!r) { console.error(`Aucune recherche « ${oublie} ».`); fin(1); }
+  supprimerRecherche(db, r!.id);
+  console.log(`« ${r!.label} » oubliée. Aucune citation n'a bougé : une question qu'on jette`);
+  console.log("n'emporte pas ses réponses.");
+  fin();
+}
+
+const rejoue = arg("rejouer");
+if (rejoue) {
+  const r = rechercheParLibelle(db, rejoue);
+  if (!r) { console.error(`Aucune recherche « ${rejoue} ».`); fin(1); }
+  // Refaite, jamais relue : c'est ce qui fait qu'elle intègre les citations ajoutées
+  // depuis qu'on l'a écrite.
+  afficher(rejouer(db, r!.id, { page: Number(arg("page") ?? 20), depuis: Number(arg("depuis") ?? 0) }),
+           `« ${r!.label} »`);
+  fin();
+}
+
+// ─── une recherche neuve ──────────────────────────────────────────────────────
+
+// L'argument libre est le texte cherché : c'est le geste le plus fréquent, et l'obliger
+// à porter un drapeau le rendrait moins immédiat.
+const libres = positionnels();
+if (libres.length > 1) {
+  // Deux mots non guillemetés sont presque toujours une locution qu'on a oublié de
+  // guillemeter. En prendre un et taire l'autre chercherait autre chose que ce qui a
+  // été demandé — et rendrait plus de résultats, pas moins.
+  console.error(`${libres.length} textes donnés : ${libres.map((l) => `« ${l} »`).join(", ")}.`);
+  console.error("Une recherche porte sur un texte ; mettre la locution entre guillemets.");
+  fin(2);
+}
+const texte = libres[0] ?? arg("texte");
+
+const predicat: Predicat = {
+  texte,
+  concepts: idsDe(tous("tag"), "tag"),
+  conceptsStricts: args.includes("--strict"),
+  collections: idsDe(tous("dans"), "collection"),
+  langues: tous("langue"),
+};
+
+let reponse: Reponse;
+try {
+  reponse = chercher(db, predicat, {
+    page: Number(arg("page") ?? 20), depuis: Number(arg("depuis") ?? 0),
+  });
+} catch (e) {
+  if (!(e instanceof RechercheVide)) throw e;
+  console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
+  console.error("un --tag, une --dans ou une --langue.");
+  fin(2);
+}
+
+afficher(reponse!, libelle(predicat, texte));
+
+const sauve = arg("sauver");
+if (sauve) {
+  const r = enregistrer(db, sauve, predicat, { note: arg("note") });
+  console.log(`\nEnregistrée sous « ${r.label} ». La rejouer : --rejouer "${r.label}"`);
+  console.log("Elle intégrera les citations ajoutées d'ici là, et survivra au renommage");
+  console.log("des tags qu'elle utilise — c'est un prédicat, pas une liste.");
+}
+
+db.close();

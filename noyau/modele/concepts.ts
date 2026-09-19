@@ -188,6 +188,29 @@ export function retirer(
   return Number(r.changes) > 0;
 }
 
+export class NoeudPorteur extends Error {}
+
+/** Supprime un concept. Ses affectations partent avec lui ; aucune citation ne bouge.
+ *
+ *  C'est le bon sens de la cascade, et il est dans le schéma : l'inverse — refuser de
+ *  supprimer un tag affecté — obligerait à le retirer partout à la main avant de pouvoir
+ *  le jeter. Un nœud dont d'AUTRES NŒUDS pendent est refusé, lui : effacer une branche
+ *  entière du thésaurus sur un seul geste n'est pas une suppression, c'est un accident.
+ *
+ *  Rend le nombre d'affectations retirées — un compte qu'on veut voir avant de confirmer. */
+export function supprimer(db: DatabaseSync, id: string): number {
+  concept(db, id);
+  const enfants = db.prepare("SELECT count(*) AS n FROM concept WHERE parent_id = ?")
+    .get(id) as { n: number };
+  if (Number(enfants.n) > 0)
+    throw new NoeudPorteur(
+      `${enfants.n} nœud(s) pendent de « ${concept(db, id).label} » : les déplacer d'abord`);
+  const perdues = Number((db.prepare(
+    "SELECT count(*) AS n FROM passage_concept WHERE concept_id = ?").get(id) as { n: number }).n);
+  db.prepare("DELETE FROM concept WHERE id = ?").run(id);
+  return perdues;
+}
+
 /** L'origine d'une affectation, ou rien si elle n'existe pas. */
 export function origineDe(db: DatabaseSync, passage: string, conceptId: string): Origine | null {
   const l = db.prepare("SELECT origine FROM passage_concept WHERE passage_id = ? AND concept_id = ?")
@@ -259,6 +282,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --sous LIBELLÉ          sous quel nœud (avec --promouvoir)\n" +
       "  --renommer LIBELLÉ --en LIBELLÉ\n" +
       "  --citations LIBELLÉ     ce que porte ce nœud, descendants compris\n" +
+      "  --supprimer LIBELLÉ     le jette ; aucune citation ne disparaît\n" +
       "  --base FICHIER          défaut : sitacion.db");
     process.exit(2);
   }
@@ -316,6 +340,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const noms = conceptsDe(db, d!.passage).map((x) => x.label);
       console.log(`Ce passage porte : ${noms.join(", ")}`);
     }
+    fin();
+  } else if (arg("supprimer")) {
+    const c = exigerNoeud(arg("supprimer")!);
+    const portees = passages(db, c.id, { strict: true }).length;
+    if (!args.includes("--ecrire")) {
+      console.log(`« ${c.label} » est posé sur ${portees} citation(s).`);
+      console.log("Le supprimer retire ces affectations, et aucune citation.");
+      console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
+      fin();
+    }
+    const perdues = supprimer(db, c.id);
+    console.log(`« ${c.label} » supprimé. ${perdues} affectation(s) retirée(s), aucune citation.`);
     fin();
   } else if (citations) {
     const c = exigerNoeud(citations);
