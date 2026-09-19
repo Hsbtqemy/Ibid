@@ -15,6 +15,8 @@
 // charge, et pour d'autres destinataires. Ici on écrit ce qui est, tel quel.
 
 import type { DatabaseSync } from "node:sqlite";
+import { openSync, readSync, closeSync, writeFileSync, renameSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 /** Le numéro de format, à incrémenter dès qu'une sauvegarde ancienne cesserait d'être
  *  relisible telle quelle. Un fichier sans numéro serait indéchiffrable dans cinq ans,
@@ -127,10 +129,76 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
   return comptes;
 }
 
+export class CibleEstUneBase extends Error {}
+export class SourceEstUneBase extends Error {}
+
+// Les seize premiers octets de tout fichier SQLite. C'est le seul moyen honnête de
+// reconnaître une base : l'extension ne prouve rien, et l'utilisateur est libre de
+// nommer la sienne comme il veut.
+const SIGNATURE = Buffer.from("SQLite format 3\u0000", "latin1");
+
+function estUneBase(chemin: string): boolean {
+  let fd: number;
+  try { fd = openSync(chemin, "r"); } catch { return false; } // absent : rien à écraser
+  try {
+    const tete = Buffer.alloc(SIGNATURE.length);
+    return readSync(fd, tete, 0, tete.length, 0) === tete.length && tete.equals(SIGNATURE);
+  } finally { closeSync(fd); }
+}
+
+/** Écrit la sauvegarde dans un fichier, et refuse d'écrire sur une base.
+ *
+ *  Les deux gardes sont ici, et non dans la ligne de commande, parce que c'est ici
+ *  qu'est le geste : une coque, un script de sauvegarde automatique, un appelant qu'on
+ *  n'a pas écrit en hériteraient sinon sans rien y pouvoir.
+ *
+ *  ─── Écrire sur une base ─────────────────────────────────────────────────────
+ *
+ *  `sauvegarder --base sitacion.db --vers sitacion.db` remplaçait la base par sa propre
+ *  sauvegarde : trois cent soixante ko de SQLite devenaient treize ko de JSON, et le
+ *  fichier cessait d'être une base. Rien n'était perdu — ce qui écrasait était
+ *  justement une sauvegarde complète — mais c'est un hasard, pas une garantie, et il
+ *  faut le savoir pour s'en servir. Un module dont la raison d'être est le jour où la
+ *  base a disparu ne peut pas être ce qui la fait disparaître.
+ *
+ *  La signature plutôt que l'extension : on refuse TOUTE base, pas seulement celle
+ *  qu'on est en train de lire, et un fichier nommé autrement n'y échappe pas.
+ *
+ *  ─── Écrire à moitié ─────────────────────────────────────────────────────────
+ *
+ *  L'écriture directe remplaçait la sauvegarde précédente avant d'avoir produit la
+ *  suivante : disque plein, machine éteinte, et il ne restait ni l'une ni l'autre. On
+ *  écrit donc à côté, puis on renomme — un renommage ne laisse jamais voir un état
+ *  intermédiaire, et l'ancienne sauvegarde tient jusqu'à la dernière seconde. */
+export function ecrire(chemin: string, s: Sauvegarde, base?: string): void {
+  if (base && resolve(chemin) === resolve(base))
+    throw new CibleEstUneBase(
+      `${chemin} est la base qu'on est en train de lire : la sauvegarder sur elle-même ` +
+      "l'effacerait.");
+  if (estUneBase(chemin))
+    throw new CibleEstUneBase(
+      `${chemin} est une base SQLite, pas un fichier de sauvegarde : l'écraser ` +
+      "détruirait ce qu'elle contient.");
+
+  const provisoire = `${chemin}.part`;
+  writeFileSync(provisoire, JSON.stringify(s, null, 1) + "\n", "utf8");
+  renameSync(provisoire, chemin);
+}
+
+/** Relit un fichier de sauvegarde. Le refus d'une base est ici aussi : sans lui,
+ *  `--depuis ma-base.db` ne donnait qu'une erreur d'analyse JSON sur un octet
+ *  quelconque, ce qui n'apprend rien à qui s'est trompé de fichier. */
+export function lire(chemin: string): Sauvegarde {
+  if (estUneBase(chemin))
+    throw new SourceEstUneBase(
+      `${chemin} est une base SQLite, pas une sauvegarde. Pour en tirer une : ` +
+      `sauvegarder --base ${chemin} --vers une-sauvegarde.json`);
+  return JSON.parse(readFileSync(chemin, "utf8")) as Sauvegarde;
+}
+
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("./migrer.ts");
-  const { writeFileSync, readFileSync } = await import("node:fs");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -155,9 +223,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const db = ouvrir(base);
   migrer(db);
 
-  if (vers) {
+  if (vers) try {
     const s = sauvegarder(db);
-    writeFileSync(vers, JSON.stringify(s, null, 1) + "\n", "utf8");
+    ecrire(vers, s, base);
     const total = Object.values(s.tables).reduce((n, l) => n + l.length, 0);
     const citations = s.tables.text_version.length;
     console.log([
@@ -165,15 +233,20 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       `  ${citations} citation(s), ${total} ligne(s) au total`,
       `  format ${s.format}, migrations ${s.migrations.length}`,
     ].join("\n"));
+  } catch (e) {
+    if (!(e instanceof CibleEstUneBase)) throw e;
+    console.error(`${(e as Error).message}\nChoisir un autre fichier : --vers une-sauvegarde.json`);
     db.close();
+    process.exit(1);
   } else try {
-    const comptes = restaurer(db, JSON.parse(readFileSync(depuis!, "utf8")) as Sauvegarde);
+    const comptes = restaurer(db, lire(depuis!));
     for (const [t, n] of Object.entries(comptes)) if (n) console.log(`  ${t}  ${n}`);
     console.log("\nRestauré.");
   } catch (e) {
     if (e instanceof BaseNonVide)
       console.error(`${(e as Error).message}.\nRestaurer dans une base vide : --base une-base-neuve.db`);
-    else if (e instanceof FormatInconnu || e instanceof MigrationsManquantes)
+    else if (e instanceof FormatInconnu || e instanceof MigrationsManquantes
+             || e instanceof SourceEstUneBase)
       console.error((e as Error).message);
     else throw e;
     db.close();

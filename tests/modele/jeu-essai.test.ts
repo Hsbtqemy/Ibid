@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
-import { charger, CAS, type Charge } from "../../noyau/modele/jeu-essai.ts";
+import { charger, CAS, BaseHabitee, type Charge } from "../../noyau/modele/jeu-essai.ts";
 import { ulid } from "../../noyau/modele/id.ts";
+import { saisir } from "../../noyau/modele/saisie.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
 
 const dossier = dossierTemporaire("sitacion-jeu-");
@@ -26,10 +27,27 @@ describe("le jeu d'essai", () => {
     assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, CAS.length);
   });
 
+  test("une base qui porte du vrai travail refuse le jeu d'essai", () => {
+    // Le cas qui comptait, et que le refus accidentel ne couvrait pas : une base réelle
+    // n'a aucune clé en commun avec le jeu, donc rien ne butait. Les six cas s'y
+    // ajoutaient sans un mot, mêlés au reste et impossibles à retrouver — rien ne garde
+    // la liste de leurs identifiants. Et le chemin tenait en une touche : la ligne de
+    // commande écrivait dans `sitacion.db` par défaut.
+    const reelle = ouvrir(":memory:");
+    migrer(reelle);
+    saisir(reelle, { texte: "une citation qui est le travail de quelqu'un", langue: "fr" });
+    assert.throws(() => charger(reelle), BaseHabitee);
+    assert.equal(reelle.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    reelle.close();
+  });
+
   test("un second chargement est refusé net, et ne laisse rien derrière lui", () => {
     const avant = db.prepare("SELECT count(*) n FROM passage").get()!.n;
-    // La clé d'origine du surlignage est unique : le second passage bute dessus.
-    assert.throws(() => charger(db), /UNIQUE/i);
+    // Le refus était accidentel : la clé d'origine du surlignage est unique, et le
+    // second passage butait dessus. Une base portant du VRAI travail n'a aucune clé en
+    // commun avec le jeu — les six cas s'y ajoutaient sans un mot. C'est la base
+    // HABITÉE qu'on refuse maintenant, et le second chargement n'en est qu'un cas.
+    assert.throws(() => charger(db), BaseHabitee);
     // Et surtout, rien n'est resté : un jeu à moitié chargé est pire qu'un jeu absent.
     assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, avant);
     // `exec` ne lève pas sur ce pragma : il faut LIRE ce qu'il rend, sinon la ligne

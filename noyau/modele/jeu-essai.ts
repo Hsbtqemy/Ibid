@@ -126,9 +126,27 @@ export const CAS: Cas[] = [
 
 export type Charge = Record<string, { passage: string; versions: string[] }>;
 
-/** Charge le jeu dans une base migrée. Aucune intervention : tout ce qu'il faut est
- *  ici, y compris les œuvres, les personnes et les éditions. */
+export class BaseHabitee extends Error {}
+
+/** Charge le jeu dans une base migrée et VIDE. Aucune intervention : tout ce qu'il faut
+ *  est ici, y compris les œuvres, les personnes et les éditions.
+ *
+ *  Le refus d'une base habitée est la moitié utile du geste. Un second chargement était
+ *  déjà repoussé, mais par accident : la clé d'origine du surlignage est unique, et le
+ *  second passage butait dessus. Une base qui porte du VRAI travail, elle, n'a aucune
+ *  clé en commun avec le jeu — les six cas s'y ajoutaient sans un mot, mêlés au reste et
+ *  impossibles à retrouver, puisque rien ne garde la liste de leurs identifiants.
+ *
+ *  Le chemin par lequel on y arrivait tenait en une touche : la ligne de commande
+ *  écrivait dans `sitacion.db` par défaut, comme tous les outils du noyau — sauf que les
+ *  autres demandent `--ecrire`, et que celui-ci écrit pour toute réponse. */
 export function charger(db: DatabaseSync): Charge {
+  const n = Number((db.prepare("SELECT count(*) AS n FROM passage").get() as { n: number }).n);
+  if (n > 0)
+    throw new BaseHabitee(
+      `cette base porte déjà ${n} passage(s) : le jeu d'essai s'y mêlerait sans qu'on ` +
+      "puisse l'en retirer.\nLe charger dans une base neuve.");
+
   db.exec("BEGIN");
   try {
     const charge = poser(db);
@@ -202,9 +220,27 @@ function poser(db: DatabaseSync): Charge {
 // Chargeable en ligne de commande, comme tout ce qui est dans le noyau.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { ouvrir, migrer } = await import("./migrer.ts");
-  const db = ouvrir(process.argv[2] ?? "sitacion.db");
+  // Pas de base par défaut, et c'est le fond de l'affaire : `sitacion.db` était le
+  // défaut, et taper la commande sans argument suffisait à mêler six cas d'essai au
+  // travail réel.
+  const chemin = process.argv[2];
+  if (!chemin || chemin.startsWith("--")) {
+    console.error(
+      "usage : jeu-essai FICHIER.db\n\n" +
+      "  Charge les six cas d'essai dans une base NEUVE. Le chemin est exigé : ce\n" +
+      "  qu'on charge ici ne se retire pas d'une base qui porte du vrai travail.");
+    process.exit(2);
+  }
+  const db = ouvrir(chemin);
   migrer(db);
-  const charge = charger(db);
-  console.log(`chargé : ${Object.keys(charge).join(", ")}`);
+  try {
+    const charge = charger(db);
+    console.log(`chargé : ${Object.keys(charge).join(", ")}`);
+  } catch (e) {
+    if (!(e instanceof BaseHabitee)) throw e;
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
+  }
   db.close();
 }
