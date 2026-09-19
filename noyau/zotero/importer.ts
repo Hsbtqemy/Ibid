@@ -433,8 +433,8 @@ export const lienZotero = (cleAnnotation: string): string =>
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortir } = await import("../modele/entree.ts");
-  const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("./client.ts");
+  const { baseOuSortirNommee } = await import("../modele/entree.ts");
+  const { ClientZotero, verifierBibliotheque, CleAbsente, cleZotero } = await import("./client.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -445,7 +445,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (args.includes("--disparues") && !bibliotheque) {
     const { ouvrir, migrer } = await import("../modele/migrer.ts");
     const { disparus } = await import("./disparition.ts");
-    const db = baseOuSortir(arg("base") ?? "sitacion.db");
+    const db = baseOuSortirNommee(arg("base"));
     migrer(db);
     const d = disparus(db);
     if (!d.length) console.log("Aucune notice marquée disparue.");
@@ -478,7 +478,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const plainte = verifierBibliotheque(bibliotheque, "users");
   if (plainte) { console.error(plainte); process.exit(2); }
 
-  const db = baseOuSortir(arg("base") ?? "sitacion.db");
+  const db = baseOuSortirNommee(arg("base"));
   migrer(db);
 
   const anciennes = autresBibliotheques(db, bibliotheque);
@@ -497,7 +497,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "",
     ].join("\n"));
   }
-  const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
+  const client = new ClientZotero({ bibliotheque, cle: cleZotero() });
   // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
   // pile d'appels qui n'apprend rien.

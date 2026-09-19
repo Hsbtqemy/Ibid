@@ -7,7 +7,7 @@ import { demarrer } from "../../coques/web/service.ts";
 import { verrouiller, occupant, DejaOuverte } from "../../coques/web/verrou.ts";
 import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 
-const dossier = dossierTemporaire("sitacion-verrou-");
+const dossier = dossierTemporaire("ibid-verrou-");
 let n = 0;
 const uneBase = () => join(dossier, `base-${n++}.db`);
 

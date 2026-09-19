@@ -131,13 +131,13 @@ export function supprimer(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
   const { retrouver } = await import("./saisie.ts");
   const { reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
-  const base = arg("base") ?? "sitacion.db";
+  const base = baseDemandee(arg("base"));
   const version = arg("version");
   const trouve = arg("trouve");
   const repris = arg("reprendre");
@@ -157,7 +157,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --ecartees              liste les annotations écartées et pourquoi\n" +
       "  --reprendre CLE         les remet dans le champ de l'import\n" +
       "  --raison \"...\"          le motif gardé au registre\n" +
-      "  --base FICHIER          défaut : sitacion.db");
+      "  --base FICHIER          défaut : ibid.db");
     process.exit(2);
   }
 

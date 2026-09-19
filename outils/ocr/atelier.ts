@@ -38,7 +38,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, statSync, c
 import { join, resolve, basename } from "node:path";
 import { tmpdir } from "node:os";
 
-const PREFIXE = "sitacion-ocr-";
+const PREFIXE = "ibid-ocr-";
+// Le projet s'appelait Sitacion. Un atelier abandonné sous l'ancien préfixe ne serait
+// jamais ramassé si le balayage ne connaissait que le nouveau : une promesse de ménage
+// qui s'arrête au changement de nom n'en est pas une.
+const PREFIXES = [PREFIXE, "sitacion-ocr-"];
 /** Au-delà, un atelier est forcément abandonné. */
 export const PEREMPTION_MS = 6 * 60 * 60 * 1000;
 
@@ -79,7 +83,7 @@ export function balayer(racine = tmpdir(), maintenant = Date.now()): number {
   let entrees: string[];
   try { entrees = readdirSync(racine); } catch { return 0; }
   for (const nom of entrees) {
-    if (!nom.startsWith(PREFIXE)) continue;
+    if (!PREFIXES.some((p) => nom.startsWith(p))) continue;
     const chemin = join(racine, nom);
     try {
       if (maintenant - statSync(chemin).mtimeMs < PEREMPTION_MS) continue;

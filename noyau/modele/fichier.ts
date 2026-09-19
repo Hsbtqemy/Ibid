@@ -2,7 +2,7 @@
 //
 // Deux commandes du noyau écrivent un fichier que l'utilisateur nomme : `sauvegarder
 // --vers`, et `rendre --docx`. Toutes deux écrasaient la cible sans la regarder, et
-// toutes deux pouvaient donc remplacer la base elle-même — `--vers sitacion.db` l'a fait
+// toutes deux pouvaient donc remplacer la base elle-même — `--vers ibid.db` l'a fait
 // pour de bon pendant l'essai : trois cent soixante ko de SQLite devenus treize ko de
 // JSON, et SQLite qui répond ensuite « file is not a database ».
 //

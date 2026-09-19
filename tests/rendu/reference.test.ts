@@ -81,7 +81,7 @@ describe("la référence dans le style de l'utilisateur", () => {
 
 describe("charger un style depuis le dossier Zotero", () => {
   const monter = () => {
-    const d = dossierTemporaire("sitacion-style-");
+    const d = dossierTemporaire("ibid-style-");
     mkdirSync(join(d, "styles"), { recursive: true });
     writeFileSync(join(d, "styles", "le-lyonnais-ecrituresfr.csl"), STYLE);
     writeFileSync(join(d, "styles", "autre.csl"), STYLE.replace("Essai note", "Autre"));
@@ -109,7 +109,7 @@ describe("charger un style depuis le dossier Zotero", () => {
   test("une désignation ambiguë est refusée, jamais arbitrée", () => {
     // Choisir à la place de l'utilisateur produirait une bibliographie dans un style
     // qu'il n'a pas demandé — ce qui ne se voit qu'à la relecture du mémoire.
-    const d = dossierTemporaire("sitacion-ambigu-");
+    const d = dossierTemporaire("ibid-ambigu-");
     mkdirSync(join(d, "styles"), { recursive: true });
     writeFileSync(join(d, "styles", "a.csl"), STYLE);
     writeFileSync(join(d, "styles", "b.csl"), STYLE);

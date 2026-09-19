@@ -60,7 +60,7 @@ const CANDIDATS: Lecteur[] = [
 const TEMOIN = { entree: "temoin.txt", contenu: "é à ù — insécable\u00A0: oui" };
 
 const choisi: Lecteur | null = (() => {
-  const d = mkdtempSync(join(tmpdir(), "sitacion-lecteur-"));
+  const d = mkdtempSync(join(tmpdir(), "ibid-lecteur-"));
   try {
     const f = join(d, "temoin.zip");
     writeFileSync(f, zipper([{ chemin: TEMOIN.entree, contenu: TEMOIN.contenu }]));

@@ -101,7 +101,7 @@ export function repartition(db: DatabaseSync, maintenant: Date): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortir } = await import("../modele/entree.ts");
+  const { baseOuSortirNommee } = await import("../modele/entree.ts");
   const { profil, ProfilIllisible } = await import("../rendu/profils.ts");
   const { EntreeIllisible } = await import("../modele/entree.ts");
 
@@ -122,7 +122,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --trous \"23-27\"   refait le masque d'une carte périmée, et la remet en jeu\n" +
       "  --reprendre       lève une mise de côté faite à la main\n" +
       "  --profil NOM      la typographie du rendu ; défaut : francais\n" +
-      "  --base FICHIER    défaut : sitacion.db\n\n" +
+      "  --base FICHIER    défaut : ibid.db\n\n" +
       "  Le paramétrage, qui appartient à la base parce qu'il se réentraîne sur SON\n" +
       "  historique :\n\n" +
       "  --retention X            la rétention visée, strictement entre 0 et 1\n" +
@@ -147,7 +147,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = baseOuSortir(arg("base") ?? "sitacion.db");
+  const db = baseOuSortirNommee(arg("base"));
   migrer(db);
 
   const dire = (s: string) => { console.log(s); db.close(); process.exit(0); };

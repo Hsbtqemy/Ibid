@@ -9,7 +9,8 @@
 // qui rendait une erreur SQL brute — un outil qui jette ses entrailles n'apprend rien
 // à qui s'en sert, et le corriger à un seul endroit vaut mieux qu'à deux.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { ouvrir, BaseIllisible } from "./migrer.ts";
 
@@ -68,4 +69,49 @@ export function baseOuSortir(chemin: string): DatabaseSync {
     console.error((e as Error).message);
     process.exit(1);
   }
+}
+
+// ─── le nom de la base, et l'ancien nom ──────────────────────────────────────
+
+/** Le fichier qu'une commande ouvre quand on ne lui en nomme aucun. */
+export const BASE_PAR_DEFAUT = "ibid.db";
+
+/** L'ancien nom, gardé le temps que les bases existantes soient renommées. */
+const ANCIEN_DEFAUT = "sitacion.db";
+
+/** Le chemin de la base, avec un garde-fou pour le changement de nom du projet.
+ *
+ *  Le projet s'appelait Sitacion ; sa base par défaut s'appelait `ibid.db`. Renommer
+ *  le défaut sans rien dire aurait produit la pire des pannes de cette famille : une
+ *  commande qui ouvre `ibid.db`, ne le trouve pas, le CRÉE vide, et répond « aucune
+ *  citation ne correspond » sur une base de dix ans qui dort juste à côté. Pas d'erreur,
+ *  pas de perte — seulement un outil qui a l'air de mentir.
+ *
+ *  Le garde ne se déclenche que sur le DÉFAUT : celui qui nomme sa base la connaît. */
+export function baseDemandee(donne: string | undefined): string {
+  if (donne) return donne;
+  if (existsSync(BASE_PAR_DEFAUT) || !existsSync(ANCIEN_DEFAUT)) return BASE_PAR_DEFAUT;
+  console.error(
+    `${ANCIEN_DEFAUT} est là, ${BASE_PAR_DEFAUT} ne l'est pas — et le projet s'appelle ` +
+    "maintenant ibid.\n" +
+    "Continuer sans rien dire créerait une base vide à côté de la vôtre, et toutes les\n" +
+    "recherches répondraient « rien » sur dix ans de citations.\n\n" +
+    `La renommer :  mv ${ANCIEN_DEFAUT} ${BASE_PAR_DEFAUT}\n` +
+    `Ou la nommer :  --base ${ANCIEN_DEFAUT}`);
+  process.exit(2);
+}
+
+/** Le même garde, pour une base nommée dans un dossier quelconque — celui qui écrit
+ *  `--base ~/travail/ibid.db` mérite la même phrase que celui qui n'écrit rien. */
+export function baseOuSortirNommee(donne: string | undefined): DatabaseSync {
+  const chemin = baseDemandee(donne);
+  if (donne && !existsSync(chemin)) {
+    const ancien = join(dirname(resolve(chemin)), ANCIEN_DEFAUT);
+    if (existsSync(ancien))
+      console.error(
+        `— ${chemin} n'existe pas encore, et ${ANCIEN_DEFAUT} est dans le même dossier.\n` +
+        "  Le projet s'appelait Sitacion ; si c'est votre base, la renommer plutôt que\n" +
+        "  d'en créer une vide.");
+  }
+  return baseOuSortir(chemin);
 }

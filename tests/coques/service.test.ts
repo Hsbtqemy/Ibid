@@ -38,7 +38,7 @@ const brut = (
   });
 
 const avec = (s: Service, chemin: string, entetes: Record<string, string> = {}) =>
-  brut(s.port, chemin, { "Sitacion-Jeton": s.jeton, ...entetes });
+  brut(s.port, chemin, { "Ibid-Jeton": s.jeton, ...entetes });
 
 const json = (r: Retour): Record<string, any> => JSON.parse(r.corps);
 
@@ -52,7 +52,7 @@ describe("un service local est un service", () => {
     // On ne peut pas éprouver sans réseau qu'aucune autre interface ne répond. Ce qu'on
     // peut éprouver, et qui est la parade réelle, c'est qu'un hôte annoncé autrement que
     // le nôtre est refusé.
-    assert.equal((await avec(service, "/api/etat", { Host: "sitacion.example" })).statut, 403);
+    assert.equal((await avec(service, "/api/etat", { Host: "ibid.example" })).statut, 403);
   });
 
   test("un hôte qui n'est pas le nôtre est refusé", async (ctx) => {
@@ -86,11 +86,11 @@ describe("un service local est un service", () => {
   test("sans le bon jeton, rien ne répond", async (ctx) => {
     const { service } = await monter(ctx);
     assert.equal((await brut(service.port, "/api/etat")).statut, 403);
-    assert.equal((await brut(service.port, "/api/etat", { "Sitacion-Jeton": "pas-le-bon" })).statut, 403);
+    assert.equal((await brut(service.port, "/api/etat", { "Ibid-Jeton": "pas-le-bon" })).statut, 403);
     // Un jeton de la bonne longueur mais faux non plus — la comparaison est à temps
     // constant, elle n'est pas moins stricte pour autant.
     assert.equal((await brut(service.port, "/api/etat",
-      { "Sitacion-Jeton": "x".repeat(service.jeton.length) })).statut, 403);
+      { "Ibid-Jeton": "x".repeat(service.jeton.length) })).statut, 403);
     // Par l'adresse : c'est ainsi que la page s'ouvre, et c'est le seul moment où le
     // navigateur n'a pas encore notre code.
     assert.equal((await brut(service.port, `/api/etat?jeton=${service.jeton}`)).statut, 200);
@@ -108,7 +108,7 @@ describe("un service local est un service", () => {
     // Le nom porte le PORT : un cookie ignore le port, donc deux bases ouvertes en même
     // temps — ce que le verrou autorise, puisqu'il n'interdit que deux services sur la
     // MÊME base — se chassaient l'une l'autre. Une thèse et un cours côte à côte.
-    assert.match(pose, new RegExp(`sitacion_${service.port}=`));
+    assert.match(pose, new RegExp(`ibid_${service.port}=`));
     // `SameSite=Strict` est ce qui rend le cookie sûr ici : un navigateur ne l'attache
     // jamais à une requête partie d'un autre site. `HttpOnly` interdit à un script de
     // le lire.
@@ -117,14 +117,14 @@ describe("un service local est un service", () => {
 
     // Et ce cookie suffit ensuite, comme le ferait le navigateur pour `/app.js`.
     const sousRessource = await brut(service.port, "/app.js",
-                                     { Cookie: `sitacion_${service.port}=${service.jeton}` });
+                                     { Cookie: `ibid_${service.port}=${service.jeton}` });
     assert.equal(sousRessource.statut, 200);
     // Un faux cookie ne suffit pas, évidemment.
     assert.equal((await brut(service.port, "/app.js",
-                             { Cookie: `sitacion_${service.port}=pas-le-bon` })).statut, 403);
+                             { Cookie: `ibid_${service.port}=pas-le-bon` })).statut, 403);
     // Et le cookie d'un AUTRE service, pourtant présent dans le même pot, n'ouvre rien.
     assert.equal((await brut(service.port, "/app.js",
-                             { Cookie: `sitacion_9999=${service.jeton}` })).statut, 403);
+                             { Cookie: `ibid_9999=${service.jeton}` })).statut, 403);
     // Et le cookie n'est posé que lorsque l'adresse portait le jeton : un appel par
     // en-tête ne doit pas en semer un.
     assert.equal((await avec(service, "/api/etat")).entetes["set-cookie"], undefined);
@@ -133,11 +133,11 @@ describe("un service local est un service", () => {
   test("on n'écrit pas par cette porte, et on ne sort pas du dossier public", async (ctx) => {
     const { service } = await monter(ctx);
     const poste = await brut(service.port, "/api/etat",
-                             { "Sitacion-Jeton": service.jeton }, "POST");
+                             { "Ibid-Jeton": service.jeton }, "POST");
     assert.equal(poste.statut, 405, "aucune route n'écrit encore : le dire vaut mieux que l'ignorer");
 
     // Sans la normalisation du chemin, ceci servait la base elle-même.
-    for (const chemin of ["/..%2f..%2f..%2fsitacion.db", "/../../package.json"]) {
+    for (const chemin of ["/..%2f..%2f..%2fibid.db", "/../../package.json"]) {
       const dehors = await avec(service, chemin);
       assert.ok(dehors.statut === 403 || dehors.statut === 404, `${chemin} → ${dehors.statut}`);
     }

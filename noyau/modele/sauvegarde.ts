@@ -1,6 +1,6 @@
 // MOD-1 — sortir la base de la base.
 //
-// Le besoin s'est imposé le soir où le lecteur réseau qui portait `sitacion.db` a
+// Le besoin s'est imposé le soir où le lecteur réseau qui portait `ibid.db` a
 // disparu : le code, les fiches et les notes étaient sur GitHub, le travail de saisie
 // nulle part. Une base locale sans sortie, c'est un fichier qu'on copie à la main en
 // espérant ne pas l'oublier.
@@ -156,7 +156,7 @@ export { CibleEstUneBase };
  *  là-dessus, et deux copies de la même garde divergent toujours.
  *
  *  Le cas qui a fait écrire la garde est pourtant celui-ci : `sauvegarder --base
- *  sitacion.db --vers sitacion.db` remplaçait la base par sa propre sauvegarde. Rien
+ *  ibid.db --vers ibid.db` remplaçait la base par sa propre sauvegarde. Rien
  *  n'était perdu — ce qui écrasait était justement une sauvegarde complète — mais c'est
  *  un hasard, pas une garantie, et un module dont la raison d'être est le soir où la base
  *  a disparu ne peut pas être ce qui la fait disparaître. */
@@ -193,11 +193,11 @@ export function lire(chemin: string): Sauvegarde {
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
-  const base = arg("base") ?? "sitacion.db";
+  const base = baseDemandee(arg("base"));
   const vers = arg("vers");
   const depuis = arg("depuis");
 

@@ -1,8 +1,14 @@
-# Sitacion
+# ibid
 
 Une base de citations pour les humanités. L'unité première est la **citation**, pas le
 document — c'est ce qui la distingue de Zotero, qui gère les sources, et de Readwise, qui
 garde des surlignages sans appareil critique.
+
+> *ibid.*, pour *ibidem* : « au même endroit ». C'est la note qu'on écrit quand la
+> référence est celle d'avant — le mot le plus court du métier, et celui qui suppose
+> qu'on sait de quoi on parlait. Le projet s'appelait Sitacion jusqu'au 19 septembre 2026 ;
+> une base nommée `sitacion.db` se renomme `ibid.db`, et les commandes le disent plutôt
+> que d'en créer une vide à côté.
 
 > Ce fichier est opératoire. Il dit **comment on s'en sert**, pour le jour où l'on rouvre
 > le dépôt après trois semaines. Le *pourquoi* vit ailleurs : les décisions dans
@@ -22,7 +28,7 @@ contrôle, pas un préalable.
 
 ## La base
 
-Toutes les commandes prennent `--base FICHIER`, et retombent sur `sitacion.db` dans le
+Toutes les commandes prennent `--base FICHIER`, et retombent sur `ibid.db` dans le
 dossier courant. Elle se crée toute seule au premier usage : chaque commande applique les
 migrations qui manquent avant de travailler.
 
@@ -70,7 +76,7 @@ qui ne touchent qu'à des données dérivées — `indexer` — agissent tout de
 ## Zotero
 
 ```
-export SITACION_ZOTERO_KEY=…                    # seulement pour l'API web
+export IBID_ZOTERO_KEY=…                    # seulement pour l'API web
 npm run reconnaitre -- --bibliotheque 2979700   # lire et rendre compte, sans rien écrire
 npm run importer -- --bibliotheque 2979700              # annonce
 npm run importer -- --bibliotheque 2979700 --ecrire     # et écrit

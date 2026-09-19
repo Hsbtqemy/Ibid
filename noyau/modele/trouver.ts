@@ -4,13 +4,13 @@
 // été enregistrée, du point de vue de qui l'a écrite.
 
 import { migrer } from "./migrer.ts";
-import { baseOuSortir } from "./entree.ts";
+import { baseOuSortir, baseDemandee } from "./entree.ts";
 import { retrouver } from "./saisie.ts";
 import { avertirIndex } from "./indexer.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 
 const args = process.argv.slice(2);
-let base = "sitacion.db";
+let base: string | undefined;
 const mots: string[] = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--base") { base = args[++i] ?? base; continue; }
@@ -26,7 +26,7 @@ if (!requete) {
   process.exit(2);
 }
 
-const db = baseOuSortir(base);
+const db = baseOuSortir(baseDemandee(base));
 // Migrer ici aussi : sans ça, chercher avant d'avoir jamais rien saisi créait une
 // base vide puis rendait une erreur SQL brute — un message qui n'apprend rien à qui
 // vient d'ouvrir l'outil.

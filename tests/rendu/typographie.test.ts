@@ -191,7 +191,7 @@ describe("les profils, qui sont des fichiers", () => {
   test("un profil reçu d'ailleurs se désigne par le chemin de son fichier", () => {
     // C'est la raison d'être du choix des fichiers : un profil se partage. Un labo,
     // un directeur, une revue peuvent en faire circuler un.
-    const d = dossierTemporaire("sitacion-profil-");
+    const d = dossierTemporaire("ibid-profil-");
     const f = join(d, "revue-x.json");
     writeFileSync(f, JSON.stringify({ nom: "revue-x", espaces: "insecable",
                                       espacesPour: ["fr"], seuilBloc: 500 }));
@@ -241,7 +241,7 @@ describe("les profils, qui sont des fichiers", () => {
   });
 
   test("un JSON illisible nomme le fichier", () => {
-    const d = dossierTemporaire("sitacion-profil-casse-");
+    const d = dossierTemporaire("ibid-profil-casse-");
     const f = join(d, "casse.json");
     writeFileSync(f, "{ ceci n'est pas du JSON");
     assert.throws(() => profil(f), (e: unknown) => {

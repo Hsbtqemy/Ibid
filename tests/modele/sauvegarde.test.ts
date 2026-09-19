@@ -152,10 +152,10 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
   // `after` : sous Windows un fichier ouvert ne se supprime pas, et un ménage qui passe
   // avant la fermeture d'une base ferait échouer le fichier d'essai entier sans qu'aucune
   // case ne soit rouge.
-  const dossier = () => dossierTemporaire("sitacion-sauvegarde-");
+  const dossier = () => dossierTemporaire("ibid-sauvegarde-");
   // Une vraie base sur le disque : c'est sa SIGNATURE qu'on veut voir refuser, pas une
   // extension de fichier.
-  const base = (d: string, nom = "sitacion.db") => {
+  const base = (d: string, nom = "ibid.db") => {
     const chemin = join(d, nom);
     const db = baseDEssai(chemin);
     migrer(db);

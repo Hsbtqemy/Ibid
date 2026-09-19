@@ -20,7 +20,7 @@ import {
 import { balayer, ouvrirAtelier, dansUnAtelier, NomHorsAtelier, NomDejaPris, PEREMPTION_MS }
   from "../../outils/ocr/atelier.ts";
 
-const BOITE = dossierTemporaire("sitacion-ocr-essai-");
+const BOITE = dossierTemporaire("ibid-ocr-essai-");
 const ATELIERS = join(BOITE, "ateliers");
 mkdirSync(ATELIERS, { recursive: true });
 
@@ -50,7 +50,7 @@ const pages = (n: number) => Array.from({ length: n }, (_, i) => ({
 }));
 
 const ateliersRestants = () =>
-  readdirSync(ATELIERS).filter((d) => d.startsWith("sitacion-ocr-"));
+  readdirSync(ATELIERS).filter((d) => d.startsWith("ibid-ocr-"));
 
 describe("un exécutant rend ce qu'on lui demande", () => {
   test("le texte revient, page par page, avec le moteur qui l'a rendu", (ctx) => {

@@ -16,7 +16,8 @@
 // Elle compte donc aussi ce qu'elle ne reconnaît PAS, ce qui est le plus utile des
 // deux : un champ absent se verrait, un champ renommé passerait inaperçu.
 
-import { ClientZotero, expliquer, type Config, verifierBibliotheque, CleAbsente } from "./client.ts";
+import { ClientZotero, expliquer, type Config, verifierBibliotheque, CleAbsente, cleZotero }
+  from "./client.ts";
 
 export type Compte = {
   source: string;
@@ -226,7 +227,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  sienne, qu'un moteur CSL sait lire. Sans clé, la première notice venue.\n\n" +
       "  L'identifiant est celui qui apparaît sur zotero.org/settings/keys.\n" +
       "  Zotero ouvert, la lecture passe par l'API locale et ne demande aucune clé.\n" +
-      "  Zotero fermé, poser la clé dans SITACION_ZOTERO_KEY.\n\n" +
+      "  Zotero fermé, poser la clé dans IBID_ZOTERO_KEY.\n\n" +
       "  Aucune écriture : ni dans Zotero, ni dans une base.");
     process.exit(2);
   }
@@ -242,7 +243,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const cleCsl = arg("csl");
   if (veutCsl) {
     const { csljson, csljsonJoint } = await import("./csljson.ts");
-    const client = new ClientZotero({ bibliotheque, type, cle: process.env.SITACION_ZOTERO_KEY });
+    const client = new ClientZotero({ bibliotheque, type, cle: cleZotero() });
     const item = cleCsl && !cleCsl.startsWith("--") ? cleCsl : undefined;
     // Les deux voies, montrées côte à côte : l'une remplace la réponse par du CSL-JSON,
     // l'autre en joint une part à la réponse normale. Laquelle répond, et ce qu'elle
@@ -264,7 +265,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const compte = await reconnaitre({
     bibliotheque,
     type,
-    cle: process.env.SITACION_ZOTERO_KEY,
+    cle: cleZotero(),
   }).catch((e: unknown) => {
     if (!(e instanceof CleAbsente)) throw e;
     console.error(e.message);

@@ -203,12 +203,12 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
 // qu'aucune n'est jamais entrée.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
-  const base = arg("base") ?? "sitacion.db";
+  const base = baseDemandee(arg("base"));
   const bibliotheque = arg("bibliotheque");
   const cleItem = arg("source");
   let texte = "";
@@ -236,7 +236,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                           --jusqu-a \"1 7\", et JAMAIS --composantes \"1-7\", qui\n" +
       "                           se rangerait après tous les rangs numériques\n" +
       "  --libelle \"Rép. 514a\"    comment elle s'écrit\n" +
-      "  --base FICHIER           défaut : sitacion.db\n\n" +
+      "  --base FICHIER           défaut : ibid.db\n\n" +
       "  La clé d'un item se lit dans Zotero, ou avec : npm run reconnaitre.\n\n" +
       "  Exemple, en une seule ligne :\n" +
       "    npm run citer -- --sans-source --langue grc --systeme stephanus " +
@@ -250,11 +250,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   let edition: string | undefined;
   if (cleItem) {
     if (!bibliotheque) { console.error("--source demande --bibliotheque"); process.exit(2); }
-    const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("../zotero/client.ts");
+    const { ClientZotero, verifierBibliotheque, CleAbsente, cleZotero } =
+      await import("../zotero/client.ts");
     const plainte = verifierBibliotheque(bibliotheque, "users");
     if (plainte) { console.error(plainte); process.exit(2); }
     const { rapatrierParCle } = await import("../zotero/cache.ts");
-    const client = new ClientZotero({ bibliotheque, cle: process.env.SITACION_ZOTERO_KEY });
+    const client = new ClientZotero({ bibliotheque, cle: cleZotero() });
     const source = await rapatrierParCle(db, client, bibliotheque, cleItem)
       .catch((e: unknown) => {
         if (!(e instanceof CleAbsente)) throw e;

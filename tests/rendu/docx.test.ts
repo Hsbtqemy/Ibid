@@ -12,7 +12,7 @@ describe("l'archive", () => {
        { skip: !lisible && `aucun lecteur ZIP ne s’est prouvé ici (${lecteur})` }, () => {
     // Le seul contrôle qui vaille pour un format : qu'un autre programme le lise. Une
     // archive que seul son auteur sait ouvrir n'est pas une archive.
-    const d = dossierTemporaire("sitacion-zip-");
+    const d = dossierTemporaire("ibid-zip-");
     const f = join(d, "a.zip");
     writeFileSync(f, zipper([
       { chemin: "accents.txt", contenu: "é à ù — insécable\u00A0: oui" },
@@ -186,7 +186,7 @@ describe("le document", () => {
 
   test("le document entier se relit avec un lecteur indépendant",
        { skip: !lisible && `aucun lecteur ZIP ne s’est prouvé ici (${lecteur})` }, () => {
-    const d = dossierTemporaire("sitacion-docx-");
+    const d = dossierTemporaire("ibid-docx-");
     const f = join(d, "a.docx");
     writeFileSync(f, docx([{ ...CITATION, note: "Bréan, <i>Revue</i>, p.&#160;76." }]));
     const liste = listerArchive(f);

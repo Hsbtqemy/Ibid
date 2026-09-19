@@ -10,7 +10,7 @@ import { corriger } from "../../noyau/modele/corriger.ts";
 import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = dossierTemporaire("sitacion-idx-");
+const dossier = dossierTemporaire("ibid-idx-");
 
 let db: ReturnType<typeof ouvrir>;
 before(() => {

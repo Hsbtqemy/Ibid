@@ -6,7 +6,7 @@ import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = dossierTemporaire("sitacion-fid-");
+const dossier = dossierTemporaire("ibid-fid-");
 
 let db: ReturnType<typeof ouvrir>;
 let passage: string;

@@ -9,6 +9,31 @@ tant que la version majeure est zéro, une version mineure peut casser ce qui pr
 migration de schéma n'est jamais un changement cassant en soi — les migrations
 s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans geste.
 
+## Non publié
+
+**Le projet s'appelle ibid.** Il s'appelait Sitacion. *Ibid.*, pour *ibidem*, « au même
+endroit » : la note qu'on écrit quand la référence est celle d'avant.
+
+Ce qui change pour qui s'en sert :
+
+| | avant | maintenant |
+|---|---|---|
+| base par défaut | `sitacion.db` | `ibid.db` |
+| clé Zotero | `SITACION_ZOTERO_KEY` | `IBID_ZOTERO_KEY` (l'ancien nom reste accepté) |
+| paquet npm | `sitacion` | `ibid` |
+
+**Une base existante se renomme** — `mv sitacion.db ibid.db` — ou se nomme à chaque
+commande par `--base sitacion.db`. Tant qu'elle ne l'est pas, les commandes REFUSENT de
+s'exécuter plutôt que de créer une base vide à côté : sans ce garde, une recherche
+répondrait « rien » sur dix ans de citations, sans erreur et sans perte, avec un outil qui
+aurait seulement l'air de mentir.
+
+**L'ancien nom de la clé Zotero reste lu.** Une variable posée dans un `.bashrc` ou dans
+les réglages d'un système ne se renomme pas parce qu'un projet a changé de nom.
+
+Le dépôt, lui, s'appelle encore `Sitacion` sur GitHub : le renommer est un geste à faire
+là-bas, et GitHub redirige l'ancien nom.
+
 ## 0.1.0 — 19 septembre 2026
 
 > L'étiquette `v0.1.0` existe **en local seulement** : l'environnement où ce numéro a été

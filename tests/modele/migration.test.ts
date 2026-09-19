@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { migrer, ouvrir, lireMigrations } from "../../noyau/modele/migrer.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
-const dossier = dossierTemporaire("sitacion-");
+const dossier = dossierTemporaire("ibid-");
 
 const neuve = (nom: string) => {
   const db = baseDEssai(join(dossier, nom));

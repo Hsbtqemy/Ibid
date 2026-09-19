@@ -142,7 +142,7 @@ export function chercher(db: DatabaseSync, requete: string): string[] {
 // lui dire que son index est en retard.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir } = await import("./entree.ts");
+  const { baseOuSortirNommee } = await import("./entree.ts");
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
 
@@ -157,7 +157,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   // Le chemin peut rester positionnel : c'est ainsi qu'il était, et le casser
   // gratuitement n'apporte rien.
-  const db = baseOuSortir(arg("base") ?? args.find((a) => !a.startsWith("--")) ?? "sitacion.db");
+  const db = baseOuSortirNommee(arg("base") ?? args.find((a) => !a.startsWith("--")));
   migrer(db);
   const avant = perimees(db);
   if (avant === 0) console.log("Toutes les clés sont à jour.");

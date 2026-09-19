@@ -158,13 +158,31 @@ export function expliquer(r: RaisonBascule | null, base: string, cible?: Cible):
 
 /** Absence de clé : ce n'est pas une panne, c'est une manœuvre à faire. Le message dit
  *  ce qui a été CONSTATÉ, puis la manœuvre — plutôt qu'une trace d'exception. */
+/** Le nom de la variable d'environnement qui porte la clé Zotero.
+ *
+ *  Lu à quatre endroits avant ce jour, chacun écrivant le nom à la main. Le projet a
+ *  changé de nom, et quatre copies d'un nom sont quatre occasions d'en oublier une —
+ *  celle qu'on oublie ne se plaint pas, elle lit une variable vide et annonce que la clé
+ *  manque. */
+export const NOM_DE_LA_CLE = "IBID_ZOTERO_KEY";
+const ANCIEN_NOM_DE_LA_CLE = "SITACION_ZOTERO_KEY";
+
+/** La clé, sous son nom d'aujourd'hui ou sous celui d'hier.
+ *
+ *  L'ancien nom reste accepté : une variable posée dans un `.bashrc` ou dans les réglages
+ *  d'un système ne se renomme pas parce qu'un projet a changé de nom, et la panne qu'on
+ *  éviterait ainsi — « clé absente » alors qu'elle est là — se cherche longtemps. */
+export function cleZotero(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env[NOM_DE_LA_CLE] ?? env[ANCIEN_NOM_DE_LA_CLE];
+}
+
 export class CleAbsente extends Error {
   constructor(constat: string) {
     super(
       `${constat}.\n\n` +
       "La lecture passe donc par zotero.org, qui demande une clé : en créer une en " +
       "lecture seule sur zotero.org/settings/keys, puis la poser dans " +
-      "SITACION_ZOTERO_KEY — jamais dans la base, qui doit rester copiable sans danger.",
+      `${NOM_DE_LA_CLE} — jamais dans la base, qui doit rester copiable sans danger.`,
     );
     this.name = "CleAbsente";
   }

@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { texteEntrant, EntreeIllisible } from "../../noyau/modele/entree.ts";
+import { texteEntrant, EntreeIllisible, baseDemandee } from "../../noyau/modele/entree.ts";
 import { ouvrir, migrer, BaseIllisible } from "../../noyau/modele/migrer.ts";
 import { saisir, SystemeInconnu } from "../../noyau/modele/saisie.ts";
 import { lire, SourceIntrouvable } from "../../noyau/modele/sauvegarde.ts";
 import { tmpdir } from "node:os";
 
-const dossier = dossierTemporaire("sitacion-entree-");
+const dossier = dossierTemporaire("ibid-entree-");
 
 /** Un lecteur d'arguments minimal, à la façon des commandes. */
 const donne = (valeurs: Record<string, string>) => (n: string) => valeurs[n];
@@ -102,5 +102,55 @@ describe("ce qu'une commande fait d'une option fautive", () => {
                     assert.match((e as Error).message, /aucune sauvegarde/);
                     return true;
                   });
+  });
+});
+
+describe("le changement de nom du projet ne fait pas disparaître une base", () => {
+  // Le projet s'appelait Sitacion ; sa base par défaut s'appelait `sitacion.db`. Renommer
+  // le défaut sans rien dire aurait produit la pire des pannes de cette famille : une
+  // commande qui ouvre `ibid.db`, ne le trouve pas, le CRÉE vide, et répond « aucune
+  // citation ne correspond » sur une base de dix ans qui dort juste à côté. Pas d'erreur,
+  // pas de perte — seulement un outil qui a l'air de mentir.
+  const dans = (f: () => void, ou: string) => {
+    const avant = process.cwd();
+    process.chdir(ou);
+    try { f(); } finally { process.chdir(avant); }
+  };
+
+  test("l'ancienne base seule : la commande refuse et nomme la manœuvre", (ctx) => {
+    void ctx;
+    const d = dossierTemporaire("ibid-renom-");
+    writeFileSync(join(d, "sitacion.db"), "");
+    const dits: string[] = [];
+    const vraiErreur = console.error, vraiSortie = process.exit;
+    console.error = (m: unknown) => { dits.push(String(m)); };
+    (process as { exit: unknown }).exit = ((c: number) => { throw new Error(`sortie ${c}`); });
+    try {
+      dans(() => assert.throws(() => baseDemandee(undefined), /sortie 2/), d);
+    } finally { console.error = vraiErreur; (process as { exit: unknown }).exit = vraiSortie; }
+    assert.match(dits.join("\n"), /mv sitacion\.db ibid\.db/);
+    assert.match(dits.join("\n"), /--base sitacion\.db/);
+  });
+
+  test("la nouvelle base présente : rien à dire", (ctx) => {
+    void ctx;
+    const d = dossierTemporaire("ibid-renom2-");
+    writeFileSync(join(d, "sitacion.db"), "");
+    writeFileSync(join(d, "ibid.db"), "");
+    dans(() => assert.equal(baseDemandee(undefined), "ibid.db"), d);
+  });
+
+  test("ni l'une ni l'autre : on ouvre la neuve, comme avant", (ctx) => {
+    void ctx;
+    const d = dossierTemporaire("ibid-renom3-");
+    dans(() => assert.equal(baseDemandee(undefined), "ibid.db"), d);
+  });
+
+  test("une base nommée passe toujours, c'est le défaut seul qui garde", (ctx) => {
+    void ctx;
+    const d = dossierTemporaire("ibid-renom4-");
+    writeFileSync(join(d, "sitacion.db"), "");
+    dans(() => assert.equal(baseDemandee("sitacion.db"), "sitacion.db"), d);
+    dans(() => assert.equal(baseDemandee("ailleurs.db"), "ailleurs.db"), d);
   });
 });

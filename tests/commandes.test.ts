@@ -57,7 +57,7 @@ function commande(chemin: string, ...args: string[]): Sortie {
 
 /** Une base chargée du jeu d'essai et indexée, faite une fois pour toute la suite. */
 const base = (() => {
-  const chemin = join(dossierTemporaire("sitacion-cmd-"), "t.db");
+  const chemin = join(dossierTemporaire("ibid-cmd-"), "t.db");
   commande("noyau/modele/jeu-essai.ts", chemin);
   commande("noyau/modele/indexer.ts", "--base", chemin);
   return chemin;
@@ -130,7 +130,7 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
 
 describe("le chemin heureux des commandes qui écrivent", () => {
   test("saisir, retrouver, corriger, supprimer — de bout en bout", () => {
-    const b = join(dossierTemporaire("sitacion-cmd2-"), "t.db");
+    const b = join(dossierTemporaire("ibid-cmd2-"), "t.db");
     const ecrit = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
                            "--texte", "une citation saisie par la commande", "--page", "76");
     assert.equal(ecrit.code, 0, ecrit.texte);
@@ -165,7 +165,7 @@ describe("le chemin heureux des commandes qui écrivent", () => {
 // un geste, par lot, ou les deux » est un arbitrage ouvert, et `reviser` n'a donc
 // délibérément pas de `--creer`.
 const carte = (() => {
-  const chemin = join(dossierTemporaire("sitacion-memo-"), "t.db");
+  const chemin = join(dossierTemporaire("ibid-memo-"), "t.db");
   const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
                      "--langue", "fr",
                      "--texte", "Qui suis-je? Un homme: rien de plus.",
@@ -341,7 +341,7 @@ describe("réviser refuse lisiblement ce qu'on tape de travers", () => {
 
 describe("un masque périmé se refait par la commande", () => {
   test("la carte refuse de se présenter, puis repart une fois le masque refait", () => {
-    const chemin = join(dossierTemporaire("sitacion-masque-"), "t.db");
+    const chemin = join(dossierTemporaire("ibid-masque-"), "t.db");
     const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
                        "--langue", "fr", "--texte", "Qui suis-je? Un homme: rien de plus.");
     const version = /version\s+([0-9A-Z]{26})/.exec(r.texte)?.[1];

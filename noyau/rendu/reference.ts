@@ -49,7 +49,7 @@ export async function referenceCsl(
   o: { locator?: string | null; typeLocator?: string | null } = {},
 ): Promise<Reference> {
   const CSL = await moteurCsl();
-  const id = String(item.id ?? "sitacion:sans-id");
+  const id = String(item.id ?? "ibid:sans-id");
   const sys = {
     retrieveLocale: (etiquette: string) => locale(etiquette),
     retrieveItem: (demande: string) => (demande === id ? item : undefined),

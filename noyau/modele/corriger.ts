@@ -81,14 +81,14 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
   const { retrouver } = await import("./saisie.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
 
-  const base = arg("base") ?? "sitacion.db";
+  const base = baseDemandee(arg("base"));
   const version = arg("version");
   const trouve = arg("trouve");
   const revenir = args.includes("--depuis-zotero");
@@ -128,7 +128,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                    l'espacement EST le texte — une édition critique, un vers,\n" +
       "                    une inscription\n" +
       "  --defiger         lève la déclaration\n" +
-      "  --base FICHIER    défaut : sitacion.db\n\n" +
+      "  --base FICHIER    défaut : ibid.db\n\n" +
       "  Rien n'est écrit dans Zotero, et ce que Zotero avait donné reste gardé : la\n" +
       "  réimportation reconnaîtra la correction au lieu de l'écraser.");
     process.exit(2);

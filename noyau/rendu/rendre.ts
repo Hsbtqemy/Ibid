@@ -11,14 +11,14 @@
 // et il vieillit là où personne ne le relit.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortir } from "../modele/entree.ts";
+import { baseOuSortir, baseDemandee } from "../modele/entree.ts";
 import { retrouver } from "../modele/saisie.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  let base = "sitacion.db";
+  let base: string | undefined;
   let nomStyle: string | null = null;
   // Le dossier de données de Zotero se déplace dans ses préférences : `styles` le
   // prévoit déjà, et l'oublier ici obligerait à choisir entre les deux commandes.
@@ -67,7 +67,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = baseOuSortir(base);
+  const db = baseOuSortir(baseDemandee(base));
   migrer(db);
   // Une liste incomplète donnée pour entière est ce que l'invariant 7 interdit.
   const alerte = (await import("../modele/indexer.ts")).avertirIndex(db);
@@ -144,7 +144,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
     const pages = sortie!.rendus.map((r) => r.paragraphe);
     try {
-      // `--docx sitacion.db` écrasait la base, et l'écriture directe remplaçait le
+      // `--docx ibid.db` écrasait la base, et l'écriture directe remplaçait le
       // document précédent avant d'avoir produit le nouveau. Le second cas est le pire
       // des deux : ce qui écrase une sauvegarde est une sauvegarde, mais ce qui écrase
       // un chapitre de thèse est une liste de citations, et l'original n'est nulle part.

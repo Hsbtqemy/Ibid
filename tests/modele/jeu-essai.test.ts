@@ -10,7 +10,7 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
 import { premier, a } from "../seul.ts";
 
-const dossier = dossierTemporaire("sitacion-jeu-");
+const dossier = dossierTemporaire("ibid-jeu-");
 
 let db: ReturnType<typeof ouvrir>;
 let jeu: Charge;
@@ -34,7 +34,7 @@ describe("le jeu d'essai", () => {
     // n'a aucune clé en commun avec le jeu, donc rien ne butait. Les six cas s'y
     // ajoutaient sans un mot, mêlés au reste et impossibles à retrouver — rien ne garde
     // la liste de leurs identifiants. Et le chemin tenait en une touche : la ligne de
-    // commande écrivait dans `sitacion.db` par défaut.
+    // commande écrivait dans `ibid.db` par défaut.
     const reelle = ouvrir(":memory:");
     migrer(reelle);
     saisir(reelle, { texte: "une citation qui est le travail de quelqu'un", langue: "fr" });

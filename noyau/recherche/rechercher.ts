@@ -5,7 +5,7 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortir } from "../modele/entree.ts";
+import { baseOuSortirNommee } from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
@@ -62,7 +62,7 @@ if (args.includes("--help") || args.length === 0) {
     "  --recherches            les recherches enregistrées\n" +
     "  --rejouer LIBELLÉ       rejoue l'une d'elles, sur la base d'aujourd'hui\n" +
     "  --oublier LIBELLÉ       la jette ; aucune citation ne disparaît\n" +
-    "  --base FICHIER          défaut : sitacion.db");
+    "  --base FICHIER          défaut : ibid.db");
   process.exit(2);
 }
 
@@ -80,7 +80,7 @@ const borne = (nom: string, defaut: number): number => {
   return Math.trunc(n);
 };
 
-const db = baseOuSortir(arg("base") ?? "sitacion.db");
+const db = baseOuSortirNommee(arg("base"));
 migrer(db);
 const fin = (code = 0) => { db.close(); process.exit(code); };
 const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : ""}`;

@@ -161,7 +161,7 @@ export function executant(chemin: string): Executant {
     throw new ExecutantIllisible(
       `exécutant introuvable : ${chemin}\n` +
       "Un exécutant est un fichier JSON qui dit comment l'invoquer :\n" +
-      '  { "nom": "tesseract-local", "commande": ["ocr-sitacion"], "langues": ["grc", "fra"] }');
+      '  { "nom": "tesseract-local", "commande": ["ocr-ibid"], "langues": ["grc", "fra"] }');
   }
   try { return validerExecutant(JSON.parse(texte), chemin); }
   catch (e) {

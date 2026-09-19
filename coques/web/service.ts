@@ -86,7 +86,7 @@ function memeJeton(donne: string, attendu: string): boolean {
  *
  *  Le nom distinct ne rend pas le cookie moins partagé — rien ne le peut en HTTP — mais
  *  il l'empêche d'être écrasé, et c'est ce qui manquait. */
-const nomDuCookie = (port: number) => `sitacion_${port}`;
+const nomDuCookie = (port: number) => `ibid_${port}`;
 
 function cookie(req: IncomingMessage, port: number): string | null {
   const attendu = nomDuCookie(port);
@@ -166,7 +166,7 @@ export async function demarrer(
     // ensuite, parce qu'un navigateur ne met aucun en-tête sur les sous-ressources qu'il
     // va chercher lui-même ; l'EN-TÊTE pour ce qui appelle sans navigateur.
     const parAdresse = url.searchParams.get("jeton");
-    const donne = String(req.headers["sitacion-jeton"] ?? parAdresse ?? cookie(req, ecoute) ?? "");
+    const donne = String(req.headers["ibid-jeton"] ?? parAdresse ?? cookie(req, ecoute) ?? "");
     if (!memeJeton(donne, jeton))
       return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
 
@@ -197,7 +197,7 @@ export async function demarrer(
 
     // ─── les fichiers de l'écran ───
     const demande = url.pathname === "/" ? "/index.html" : url.pathname;
-    // `normalize` puis vérification du préfixe : sans elle, `/../../sitacion.db` sort du
+    // `normalize` puis vérification du préfixe : sans elle, `/../../ibid.db` sort du
     // dossier public et sert la base elle-même.
     const fichier = normalize(join(PUBLIC, demande));
     if (!fichier.startsWith(DANS_PUBLIC)) return refuser(res, 403, "hors du dossier public");
@@ -226,7 +226,7 @@ export async function demarrer(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../../noyau/modele/migrer.ts");
-  const { baseOuSortir } = await import("../../noyau/modele/entree.ts");
+  const { baseOuSortir, baseDemandee } = await import("../../noyau/modele/entree.ts");
   const { DejaOuverte } = await import("./verrou.ts");
 
   const args = process.argv.slice(2);
@@ -240,12 +240,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Le service n'écoute que sur 127.0.0.1, refuse une origine ou un hôte qui ne\n" +
       "  sont pas les siens, et ne s'ouvre pas deux fois sur la même base — un seul\n" +
       "  écrivain, c'est ce qui fait tenir les garanties du noyau.\n\n" +
-      "  --base FICHIER   défaut : sitacion.db\n" +
+      "  --base FICHIER   défaut : ibid.db\n" +
       "  --port N         défaut : un port libre, tiré par le système");
     process.exit(2);
   }
 
-  const base = arg("base") ?? "sitacion.db";
+  const base = baseDemandee(arg("base"));
   const db = baseOuSortir(base);
   migrer(db);
 
@@ -274,7 +274,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   console.log([
-    `Sitacion sert ${base} :`,
+    `ibid sert ${base} :`,
     "",
     `  ${service!.url}`,
     "",

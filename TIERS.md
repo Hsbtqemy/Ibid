@@ -127,7 +127,7 @@ réputation.
 
 **Aucun des trois n'entre dans ce que le produit livre.** TypeScript ne produit pas de
 sortie — `noEmit` —, les types disparaissent au chargement, et `pilote` ne lit que
-`pilotage/`. Une version publiée de Sitacion ne contient donc rien d'eux, et leurs
+`pilotage/`. Une version publiée d'ibid ne contient donc rien d'eux, et leurs
 licences n'imposent rien à ses utilisateurs.
 
 C'est le seul motif pour lequel elles sont notées ici sans y être discutées comme celle de

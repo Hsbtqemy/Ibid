@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { recenser, entete, candidats } from "../../noyau/rendu/styles.ts";
 import { premier } from "../seul.ts";
 
-const racine = dossierTemporaire("sitacion-styles-");
+const racine = dossierTemporaire("ibid-styles-");
 
 const CSL = (id: string, titre: string, format = "note", locale?: string) =>
   `<?xml version="1.0" encoding="utf-8"?>

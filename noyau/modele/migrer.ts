@@ -85,7 +85,8 @@ export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigration
 // Tout dans le noyau s'exerce en ligne de commande, y compris ceci.
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const chemin = args.find((a) => !a.startsWith("--")) ?? "sitacion.db";
+  const { baseDemandee } = await import("./entree.ts");
+  const chemin = baseDemandee(args.find((a) => !a.startsWith("--")));
   const db = ouvrir(chemin);
   if (args.includes("--etat")) {
     const deja = appliquees(db);

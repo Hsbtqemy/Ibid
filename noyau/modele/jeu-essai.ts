@@ -138,7 +138,7 @@ export class BaseHabitee extends Error {}
  *  impossibles à retrouver, puisque rien ne garde la liste de leurs identifiants.
  *
  *  Le chemin par lequel on y arrivait tenait en une touche : la ligne de commande
- *  écrivait dans `sitacion.db` par défaut, comme tous les outils du noyau — sauf que les
+ *  écrivait dans `ibid.db` par défaut, comme tous les outils du noyau — sauf que les
  *  autres demandent `--ecrire`, et que celui-ci écrit pour toute réponse. */
 export function charger(db: DatabaseSync): Charge {
   const n = Number((db.prepare("SELECT count(*) AS n FROM passage").get() as { n: number }).n);
@@ -221,7 +221,7 @@ function poser(db: DatabaseSync): Charge {
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
   const { baseOuSortir } = await import("./entree.ts");
-  // Pas de base par défaut, et c'est le fond de l'affaire : `sitacion.db` était le
+  // Pas de base par défaut, et c'est le fond de l'affaire : `ibid.db` était le
   // défaut, et taper la commande sans argument suffisait à mêler six cas d'essai au
   // travail réel.
   const chemin = process.argv[2];

@@ -23,7 +23,7 @@ async function appeler(chemin, parametres = {}) {
   const url = new URL(chemin, location.origin);
   for (const [cle, valeur] of Object.entries(parametres))
     for (const v of [valeur].flat()) if (v) url.searchParams.append(cle, v);
-  const r = await fetch(url, { headers: { "Sitacion-Jeton": jeton } });
+  const r = await fetch(url, { headers: { "Ibid-Jeton": jeton } });
   const corps = await r.json();
   if (!r.ok) throw new Error(corps.erreur ?? `erreur ${r.status}`);
   return corps;

@@ -91,7 +91,7 @@ describe("transport", () => {
       assert.match(e.message, /rien n'écoute/, "le constat, pas une supposition");
       assert.match(e.message, /Zotero n'est pas lancé/);
       assert.match(e.message, /zotero\.org\/settings\/keys/, "puis la manœuvre");
-      assert.match(e.message, /SITACION_ZOTERO_KEY/);
+      assert.match(e.message, /IBID_ZOTERO_KEY/);
       assert.doesNotMatch(e.message, /undefined|\bat \b/, "pas de trace d'exception");
       return true;
     });
