@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Puis les deux gestes qui pouvaient écrire par-dessus le travail réel, commit `a19b86e`. Ne reste que le mode de journalisation de SQLite.
+**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Puis les deux gestes qui pouvaient écrire par-dessus le travail réel, commit `a19b86e`, et la saisie d'un intervalle, qui n'existait pas, commit `27a9442`. Ne reste que le mode de journalisation de SQLite.
 
 ## Reste
 
@@ -34,6 +34,8 @@ statut: interrompu
 - [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
 - [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
 - [x] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
+- [x] Un intervalle se saisit en ligne de commande, et l'écrire en un seul morceau est refusé
+- [x] SQLite et le noyau ordonnent les clés de tri à l'identique, et `BETWEEN` dit ce que `contient` dit
 
 ### En ligne de commande
 - [x] Une citation se saisit, se retrouve et se rend sans aucune interface
@@ -339,3 +341,45 @@ laissée ouverte : elle dit que la question a été posée.
 
 Le chemin est maintenant exigé, et `charger` refuse une base habitée — dans la fonction,
 pour les mêmes raisons que ci-dessus.
+
+## L'intervalle qu'on ne pouvait pas saisir, le 19 septembre 2026
+
+La passe portait sur l'invariant 6, le seul dont la fiche dise qu'il « ne se rattrape pas
+sans repasser sur toutes les données ». Le module d'encodage est soigné et son raisonnement
+tient — le cadrage par des zéros, le préfixe qui précède ce qu'il préfixe, le terminateur
+qui ferme l'intervalle sur ses subdivisions, tout y est et tout est éprouvé.
+
+**Le défaut était à l'entrée.** `citer` ne savait exprimer qu'un point. Le modèle porte
+pourtant l'intervalle depuis le premier jour, l'encodeur aussi, et « Il. I, 1–7 » est l'un
+des six cas du jeu d'essai ; le type `Adresse` a même un champ `fin` que rien n'alimentait.
+
+Qui voulait un intervalle l'écrivait donc comme on l'écrit partout : `--composantes "1-7"`.
+Et « 1-7 » n'est pas un nombre. Il échappait au cadrage par des zéros, restait tel quel, et
+se rangeait **après toutes les composantes numériques** — après 10, donc après le chant
+entier. Le libellé, lui, restait juste :
+
+    ordre obtenu : 1 2  <  1 10  <  2  <  10  <  1-7
+
+C'est le défaut exact que la clé de tri existe pour rendre impossible. Et le fichier portait,
+quelques lignes plus bas, le commentaire d'un cousin déjà repéré : « un guillemet mangé
+transforme 514 a en 514 : le libellé reste juste, la clé de tri devient fausse, et rien ne le
+dirait ». Le même piège, par une autre porte, à côté d'un avertissement qui décrit le piège.
+
+**Le refus reconnaît les tirets du domaine**, et pas seulement celui de l'ASCII : un
+helléniste écrit « I, 1–7 » au demi-cadratin. Le refuser sans le reconnaître donnerait
+« composante invalide » là où la manœuvre est nommable. Le trait d'union reste admis
+ailleurs — une section peut légitimement s'appeler « a-b ».
+
+## Le pont que le module affirmait sans l'éprouver
+
+Le module dit depuis le début que « la même comparaison s'écrit en SQL — `? BETWEEN
+sort_start AND sort_end` — et c'est voulu : la recherche et le noyau doivent ordonner
+pareil ». **Personne ne l'avait vérifié, et aucune requête ne s'en sert encore.** La clé est
+écrite, l'index `locus_ordre` existe, et rien n'ordonne ni ne filtre par eux : « mes
+citations du livre VII dans l'ordre » est possible et pas fait.
+
+C'est précisément la raison d'éprouver l'égalité maintenant. Elle tient — et elle tient pour
+une raison qu'il vaut mieux avoir écrite : les clés sont en ASCII pur, et la comparaison
+binaire de SQLite coïncide alors avec celle de JavaScript sur les unités UTF-16. C'est
+l'encodage qui le garantit, pas la chance, puisque toute composante hors de cet alphabet est
+refusée. Le jour où quelqu'un élargira l'alphabet, deux essais tomberont.
