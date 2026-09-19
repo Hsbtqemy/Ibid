@@ -149,6 +149,20 @@ selon le défaut qu'on aurait choisi, et les deux sont muets.
 Et `und` — ce que l'import pose quand la notice ne déclare aucune langue — traverse
 intact : ne pas savoir n'autorise pas à réécrire.
 
+**L'appel de note précède la ponctuation finale**, et reste dans les guillemets :
+« …quelque chose de plus positif¹ » et non « … »¹. C'est l'usage français, relevé par
+l'utilisateur sur le premier document produit.
+
+Ce réglage ne suit PAS la langue de la citation, contrairement à l'espacement — et la
+distinction vaut d'être notée, parce qu'elle n'est pas intuitive. L'espacement appartient
+au texte cité, donc à sa langue. L'appel de note appartient au document qu'on écrit : une
+thèse française qui cite l'anglais place ses appels à la française. D'où un réglage simple
+sur le profil, et non une seconde liste de langues.
+
+Le défaut du réglage lui-même reste l'usage anglais, qui est aussi le comportement d'avant
+son existence : un profil qui ne dit rien ne doit pas se mettre à déplacer des appels de
+note.
+
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
 « http :// » et « 14:30 » devenait « 14 :30 » : la règle censée embellir abîmait toute

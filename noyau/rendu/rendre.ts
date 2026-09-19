@@ -243,7 +243,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const corps = bloc ? echapper(texte)
                          : `&#171;&#160;${echapper(texte)}&#160;&#187;`;
       const note = ref ? ref.noteHtml + dehors : echapper(reference(t));
-      pages.push({ html: corps, langue: t.langue, retrait: bloc, note: note || undefined });
+      pages.push({ html: corps, langue: t.langue, retrait: bloc, note: note || undefined,
+                   appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation" });
       continue;
     }
 

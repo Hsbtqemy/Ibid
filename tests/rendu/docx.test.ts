@@ -106,6 +106,46 @@ describe("le document", () => {
     assert.match(notes, /<w:i\/>/, "l'italique du titre survit jusque dans la note");
   });
 
+  test("l'appel de note précède la ponctuation finale, comme le veut l'usage français", () => {
+    // « …qu'une simple ne¹ » et non « … »¹. C'est la règle française, et c'est une
+    // propriété du document qu'on écrit — pas de la langue citée.
+    const cit = { html: "&#171;&#160;qu’une simple ne&#160;&#187;", langue: "fr",
+                  note: "Bréan, p.&#160;76." };
+    const avant = documentXml([{ ...cit, appelAvantPonctuation: true }]);
+    // Le texte est coupé en deux runs, et l'appel se glisse entre eux.
+    assert.match(avant, /qu’une simple ne<\/w:t><\/w:r><w:r><w:rPr><w:vertAlign[^>]*\/><\/w:rPr><w:footnoteReference w:id="1"\/><\/w:r>/);
+    assert.match(avant, /<w:footnoteReference w:id="1"\/><\/w:r><w:r>[\s\S]*?<w:t xml:space="preserve">\u00A0»<\/w:t>/);
+
+    // Le défaut reste l'autre usage, et c'est le comportement d'avant ce réglage : un
+    // profil qui ne dit rien ne doit pas se mettre à déplacer des appels de note.
+    const apres = documentXml([cit]);
+    assert.match(apres, /\u00A0»<\/w:t><\/w:r><w:r><w:rPr><w:vertAlign[^>]*\/><\/w:rPr><w:footnoteReference/);
+  });
+
+  test("en bloc, l'appel précède le point final", () => {
+    const x = documentXml([{ html: "un long passage qui se termine par un point.",
+                             langue: "fr", retrait: true, note: "Ibid.",
+                             appelAvantPonctuation: true }]);
+    assert.match(x, /par un point<\/w:t><\/w:r><w:r><w:rPr><w:vertAlign/);
+    assert.match(x, /<w:footnoteReference w:id="1"\/><\/w:r><w:r>[\s\S]*?<w:t xml:space="preserve">\.<\/w:t>/);
+  });
+
+  test("sans ponctuation finale, l'appel reste au bout", () => {
+    // Un texte qui finit sur un mot — ou sur une balise fermante — n'a rien devant quoi
+    // se glisser, et l'appel ne doit pas pour autant disparaître.
+    const x = documentXml([{ html: "voir <i>la Revue</i>", langue: "fr", note: "n. 1",
+                             appelAvantPonctuation: true }]);
+    assert.match(x, /la Revue<\/w:t><\/w:r><w:r><w:rPr><w:vertAlign/);
+  });
+
+  test("une apostrophe finale n'est pas de la ponctuation", () => {
+    // « aujourd'hui » existe ; un mot ne doit pas perdre sa fin parce qu'il s'achève
+    // sur une apostrophe.
+    const x = documentXml([{ html: "il vient d’aujourd’hui", langue: "fr", note: "n.",
+                             appelAvantPonctuation: true }]);
+    assert.match(x, /d’aujourd’hui<\/w:t><\/w:r><w:r><w:rPr><w:vertAlign/);
+  });
+
   test("sans note, le document ne déclare pas de partie qu'il ne porte pas", () => {
     // Word refuse un document qui annonce une partie absente.
     const sans = docx([CITATION]);

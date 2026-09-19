@@ -27,6 +27,17 @@ const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "profils");
  *  certaines polices n'ont pas de glyphe pour U+202F, où la fine sort en carré blanc. */
 export type Espaces = "imprimerie-nationale" | "insecable" | "aucune";
 
+/** Où se place l'appel de note par rapport à la ponctuation finale.
+ *
+ *  L'usage français le met AVANT : « …quelque chose de plus positif¹ ». L'usage anglais
+ *  le met après, hors des guillemets. Les deux existent, aucun n'est une erreur.
+ *
+ *  Contrairement à l'espacement, ce réglage ne suit PAS la langue de la citation : il
+ *  suit celle du document qu'on écrit. Une thèse française qui cite l'anglais place ses
+ *  appels à la française. D'où un réglage simple ici, et non une seconde liste de
+ *  langues. */
+export type AppelDeNote = "avant-ponctuation" | "apres-ponctuation";
+
 export type Profil = {
   nom: string;
   note?: string;
@@ -41,6 +52,7 @@ export type Profil = {
    *  Une langue absente de la liste traverse sans modification. `und` — indéterminé —
    *  en fait partie par construction : ne pas savoir n'autorise pas à réécrire. */
   espacesPour: string[];
+  appelDeNote: AppelDeNote;
   /** Au-delà de ce nombre de caractères, la citation se rend en bloc — sans guillemets,
    *  la référence détachée. Zéro désactive le bloc.
    *
@@ -55,6 +67,7 @@ export type Profil = {
 export class ProfilIllisible extends Error {}
 
 const ESPACES_CONNUES: readonly Espaces[] = ["imprimerie-nationale", "insecable", "aucune"];
+const APPELS_CONNUS: readonly AppelDeNote[] = ["avant-ponctuation", "apres-ponctuation"];
 
 /** Vérifie et complète. Un profil venu d'ailleurs est une entrée, pas du code : ce qu'il
  *  déclare de faux doit se dire, et non produire un rendu silencieusement différent de
@@ -85,6 +98,14 @@ export function valider(brut: unknown, provenance: string): Profil {
     throw new ProfilIllisible(`${provenance} : « espacesPour » doit être une liste`);
   }
 
+  // Le défaut est l'usage anglais, qui est aussi le comportement d'avant ce réglage :
+  // un profil qui ne dit rien ne doit pas se mettre à déplacer des appels de note.
+  const appel = o.appelDeNote ?? "apres-ponctuation";
+  if (!APPELS_CONNUS.includes(appel as AppelDeNote))
+    throw new ProfilIllisible(
+      `${provenance} : « appelDeNote » vaut « ${String(appel)} », attendu ` +
+      APPELS_CONNUS.join(" ou "));
+
   const seuil = o.seuilBloc ?? 0;
   if (typeof seuil !== "number" || !Number.isInteger(seuil) || seuil < 0)
     throw new ProfilIllisible(`${provenance} : « seuilBloc » doit être un entier positif ou nul`);
@@ -103,6 +124,7 @@ export function valider(brut: unknown, provenance: string): Profil {
     note: typeof o.note === "string" ? o.note : undefined,
     espaces: espaces as Espaces,
     espacesPour: (Array.isArray(pour) ? pour : []).map((l) => String(l)),
+    appelDeNote: appel as AppelDeNote,
     seuilBloc: seuil,
     isolantsBidi: o.isolantsBidi === true,
   };

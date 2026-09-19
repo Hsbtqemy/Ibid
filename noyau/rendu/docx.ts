@@ -31,6 +31,9 @@ export type Paragraphe = {
    *  on ne colle pas une note : Word ne lit pas « ceci est une note » dans un collage
    *  HTML. Ici, le format porte la chose elle-même. */
   note?: string;
+  /** Placer l'appel de note AVANT la ponctuation finale, comme le veut l'usage
+   *  français : « …quelque chose de plus positif¹ » et non « … »¹. */
+  appelAvantPonctuation?: boolean;
 };
 
 const ECHAPPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -53,7 +56,7 @@ export function decoder(s: string): string {
   });
 }
 
-type Fragment = { texte: string; italique: boolean; gras: boolean };
+export type Fragment = { texte: string; italique: boolean; gras: boolean };
 
 /** Découpe un HTML restreint en fragments portant leur mise en forme.
  *
@@ -91,9 +94,9 @@ export function fragments(html: string): Fragment[] {
 const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
 const estRtl = (langue: string) => DROITE_A_GAUCHE.has(langue.toLowerCase().split("-")[0] ?? "");
 
-/** Les runs d'un HTML restreint, dans une langue donnée. */
-function runs(html: string, langue: string, rtl: boolean, avant = ""): string {
-  return avant + fragments(html).map((f) => {
+/** Les runs de fragments déjà découpés. */
+function runsDe(morceaux: readonly Fragment[], langue: string, rtl: boolean): string {
+  return morceaux.filter((f) => f.texte).map((f) => {
     const rpr = [
       f.italique ? "<w:i/>" : "",
       f.gras ? "<w:b/>" : "",
@@ -108,10 +111,22 @@ function runs(html: string, langue: string, rtl: boolean, avant = ""): string {
   }).join("");
 }
 
+/** Les runs d'un HTML restreint, dans une langue donnée. */
+const runs = (html: string, langue: string, rtl: boolean): string =>
+  runsDe(fragments(html), langue, rtl);
+
 // L'appel de note, en exposant. Posé à la main plutôt que par un style : sans
 // `styles.xml`, un `w:rStyle` désignerait un style absent, et Word rendrait le numéro
 // dans le corps du texte.
 const EXPOSANT = "<w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>";
+
+// La ponctuation finale d'un paragraphe : guillemets fermants, isolant de fin, espaces
+// — y compris insécables — et signes de ponctuation. C'est devant ce groupe que l'appel
+// de note vient se placer.
+//
+// L'apostrophe n'en fait PAS partie : « l'homme' » n'existe pas, mais « aujourd'hui »
+// oui, et un mot ne doit pas perdre sa fin parce qu'il s'achève sur une apostrophe.
+const PONCTUATION_FINALE = /[\s\u00A0\u202F»"\)\]\u2069.,;:!?…]+$/u;
 
 function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   const rtl = estRtl(p.langue);
@@ -119,9 +134,28 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
     p.retrait ? '<w:ind w:left="567"/>' : "",
     rtl ? "<w:bidi/>" : "",
   ].join("");
-  const corps = runs(p.html, p.langue, rtl);
   const appel = numeroNote === null ? ""
     : `<w:r>${EXPOSANT}<w:footnoteReference w:id="${numeroNote}"/></w:r>`;
+
+  // L'appel se glisse dans le DERNIER fragment, avant sa ponctuation finale. Découper
+  // le texte plutôt que le HTML : une balise fermante traîne souvent après le dernier
+  // mot, et couper le HTML à l'aveugle produirait du balisage impossible.
+  if (appel && p.appelAvantPonctuation) {
+    const morceaux = fragments(p.html);
+    const dernier = morceaux[morceaux.length - 1];
+    if (dernier) {
+      const finale = PONCTUATION_FINALE.exec(dernier.texte)?.[0] ?? "";
+      if (finale) {
+        const avant = morceaux.slice(0, -1);
+        const debut = dernier.texte.slice(0, dernier.texte.length - finale.length);
+        return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
+          runsDe([...avant, { ...dernier, texte: debut }], p.langue, rtl) + appel +
+          runsDe([{ ...dernier, texte: finale }], p.langue, rtl) + "</w:p>";
+      }
+    }
+  }
+
+  const corps = runs(p.html, p.langue, rtl);
   return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}${corps}${appel}</w:p>`;
 }
 

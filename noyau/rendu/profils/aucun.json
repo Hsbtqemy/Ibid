@@ -3,5 +3,6 @@
   "note": "Ne touche à rien. Le comportement d'avant les profils, gardé explicitement : c'est ce qu'il faut pour vérifier qu'une règle est bien la cause de ce qu'on voit, et pour une langue dont on ne connaît pas les usages.",
   "espaces": "aucune",
   "seuilBloc": 0,
-  "isolantsBidi": false
+  "isolantsBidi": false,
+  "appelDeNote": "apres-ponctuation"
 }

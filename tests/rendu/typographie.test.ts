@@ -168,6 +168,17 @@ describe("les profils, qui sont des fichiers", () => {
     assert.equal(valider({}, "x").isolantsBidi, false);
   });
 
+  test("l'appel de note est un réglage du document, pas de la langue citée", () => {
+    // Une thèse française qui cite l'anglais place ses appels à la française : c'est le
+    // document qui décide, d'où un réglage simple et non une seconde liste de langues.
+    assert.equal(profil("francais").appelDeNote, "avant-ponctuation");
+    assert.equal(profil("aucun").appelDeNote, "apres-ponctuation");
+    // Le défaut est l'usage d'avant ce réglage : un profil muet ne déplace rien.
+    assert.equal(valider({ espaces: "aucune" }, "x").appelDeNote, "apres-ponctuation");
+    assert.throws(() => valider({ espaces: "aucune", appelDeNote: "au milieu" }, "x"),
+                  ProfilIllisible);
+  });
+
   test("un nom inconnu renvoie à ce qui existe", () => {
     assert.throws(() => profil("chicago"), (e: unknown) => {
       assert.match((e as Error).message, /Livrés : aucun, francais/);

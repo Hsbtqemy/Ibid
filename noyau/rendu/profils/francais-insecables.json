@@ -6,5 +6,6 @@
   "isolantsBidi": true,
   "espacesPour": [
     "fr"
-  ]
+  ],
+  "appelDeNote": "avant-ponctuation"
 }
