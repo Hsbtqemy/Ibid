@@ -72,8 +72,16 @@ export async function importer(
   const ecrire = options.ecrire ?? false;
   const filiation = new Map<string, Filiation>();
   let annotations: Array<Record<string, unknown>> = [];
+  // Ce que la lecture permet de conclure sur ce qui MANQUE. Une lecture incrémentale ne
+  // rapporte que ce qui a changé : comparer la base à ce qu'elle rapporte marquerait
+  // disparue toute la bibliothèque inchangée. Le client le dit déjà, page par page ; il
+  // suffit de le lire — et c'est ce qu'on ne faisait pas.
+  let integrale = true;
+  let pages = 0;
 
   for await (const page of client.items()) {
+    pages++;
+    if (!page.integral) integrale = false;
     // Une reprise repart de zéro : la passe abandonnée portait sur un état de la
     // bibliothèque qui n'existe plus.
     if (page.reprise > 0 && annotations.length && page.items.length) {
@@ -167,17 +175,29 @@ export async function importer(
   // La lecture a rencontré TOUS les items : `filiation` les porte tous, et une reprise
   // la vide avant de la reconstruire. C'est donc ici, et seulement ici, que la
   // comparaison est juste.
-  try {
-    const bilan = ecrire
-      ? marquer(db, bibliotheque, new Set(filiation.keys()))
-      : comparer(db, bibliotheque, new Set(filiation.keys()));
-    rapport.disparues = bilan.disparus;
-    rapport.revenues = bilan.revenus;
-  } catch (e) {
-    if (!(e instanceof LectureVide)) throw e;
-    // Le refus se raconte au lieu de faire échouer tout l'import : ce qui a été lu reste
-    // bon, c'est la comparaison qui ne l'est pas.
-    rapport.disparitionsNonComparees = e.message;
+  if (client.inchangee) {
+    // L'API a répondu « rien n'a bougé » : le cas NOMINAL d'une seconde exécution. Zéro
+    // page, mais pas une bibliothèque vide — et surtout pas une alerte.
+    rapport.disparitionsNonComparees =
+      "rien n'a changé depuis la dernière lecture : les disparitions n'ont pas été comparées.";
+  } else if (!integrale) {
+    rapport.disparitionsNonComparees =
+      "la lecture n'était pas intégrale — elle n'a rapporté que ce qui a changé.\n" +
+      "Les disparitions ne se comparent que sur une lecture complète : sinon toute la\n" +
+      "bibliothèque inchangée passerait pour disparue.";
+  } else {
+    try {
+      const bilan = ecrire
+        ? marquer(db, bibliotheque, new Set(filiation.keys()))
+        : comparer(db, bibliotheque, new Set(filiation.keys()));
+      rapport.disparues = bilan.disparus;
+      rapport.revenues = bilan.revenus;
+    } catch (e) {
+      if (!(e instanceof LectureVide)) throw e;
+      // Le refus se raconte au lieu de faire échouer tout l'import : ce qui a été lu
+      // reste bon, c'est la comparaison qui ne l'est pas.
+      rapport.disparitionsNonComparees = e.message;
+    }
   }
 
   rapport.formesAConfirmer = [...formes];
@@ -440,8 +460,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour` +
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
                : ""),
+    `  dont notées   ${r.notes}   — elles portent une note de lecture, gardée à côté`,
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
-    `  dont notées   ${r.notes}   — citations qui portent en plus une note de lecture`,
     `  écartées      ${r.ecartees}` +
       (r.ecartees ? "   — décidées non citables ici ; les revoir : npm run supprimer -- --ecartees" : ""),
     `  sans objet    ${r.sansObjet}`,

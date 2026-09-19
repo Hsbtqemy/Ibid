@@ -673,3 +673,69 @@ describe("la note de lecture", () => {
     assert.deepEqual([...notesDeLecture(db, [])], [], "et rien ne se demande pour rien");
   });
 });
+
+describe("ce qu'une lecture permet de conclure sur ce qui manque", () => {
+  /** Un client qui rend UNE page non intégrale — ce que fait une lecture incrémentale,
+   *  qui ne rapporte que ce qui a changé. Le vrai client sait déjà le dire ; c'est de ne
+   *  pas l'écouter qui serait le défaut. */
+  const incrementale = (integral: boolean) => ({
+    inchangee: false,
+    async *items() {
+      yield {
+        items: [
+          item({ key: "PDF", itemType: "attachment", contentType: "application/pdf" }),
+          item({ key: "A1", itemType: "annotation", parentItem: "PDF",
+                 annotationType: "highlight", annotationText: "un passage lu depuis" }),
+        ].map((i) => ({ data: i.data })),
+        version: 9, reprise: 0, integral,
+      };
+    },
+  });
+
+  const avecCache = (ctx: TestContext) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    // Une notice en cache que la lecture ne reverra PAS : si la comparaison avait lieu,
+    // elle serait marquée disparue.
+    db.prepare(`INSERT INTO zotero_item_cache
+                  (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, fetched_at)
+                VALUES ('1', 'AILLEURS', 1, '{}', '2026-01-01T00:00:00.000Z')`).run();
+    return db;
+  };
+
+  test("une lecture incrémentale ne fait disparaître personne", async (ctx) => {
+    const db = avecCache(ctx);
+    const r = await importer(db, incrementale(false) as never, "1", { ecrire: true });
+
+    // La mine : une lecture qui ne rapporte que ce qui a changé, comparée à la base
+    // entière, marquerait disparue TOUTE la bibliothèque inchangée.
+    assert.equal(r.citations.creees, 1, "l'import fait son travail");
+    assert.deepEqual(r.disparues, []);
+    assert.match(r.disparitionsNonComparees ?? "", /intégrale/);
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1"), []);
+  });
+
+  test("une lecture intégrale, elle, conclut", async (ctx) => {
+    const db = avecCache(ctx);
+    const r = await importer(db, incrementale(true) as never, "1", { ecrire: true });
+    assert.deepEqual(r.disparues.map((d) => d.cle), ["AILLEURS"]);
+    assert.equal(r.disparitionsNonComparees, null);
+  });
+
+  test("« rien n'a changé » n'est pas « la bibliothèque est vide »", async (ctx) => {
+    const db = avecCache(ctx);
+    // Zéro page dans les deux cas, et deux sens opposés. Sans la distinction, la seconde
+    // exécution d'un import incrémental crierait à la disparition générale.
+    const rien = { inchangee: true, async *items() { /* 304 : rien n'est servi */ } };
+    const r = await importer(db, rien as never, "1", { ecrire: true });
+    assert.deepEqual(r.disparues, []);
+    assert.match(r.disparitionsNonComparees ?? "", /rien n'a changé/);
+
+    const vide = { inchangee: false, async *items() { /* lecture qui ne rend rien */ } };
+    const v = await importer(db, vide as never, "1", { ecrire: true });
+    assert.deepEqual(v.disparues, []);
+    assert.match(v.disparitionsNonComparees ?? "", /aucun item/);
+  });
+});

@@ -234,6 +234,7 @@ export class ClientZotero {
   #detection: Promise<Source> | null = null;
   #raison: RaisonBascule | null = null;
   #recul: Recul | null = null;
+  #inchangee = false;
 
   constructor(cfg: Config) {
     const plainte = verifierBibliotheque(cfg.bibliotheque, cfg.type ?? "users");
@@ -271,6 +272,14 @@ export class ClientZotero {
   get baseLocale(): string { return this.#cfg.baseLocale; }
   /** Non nul quand le compteur a reculé et qu'on a donc tout relu. */
   get recul(): Recul | null { return this.#recul; }
+
+  /** Vrai quand l'API a répondu « rien n'a bougé » et n'a donc rien servi.
+   *
+   *  À distinguer d'une lecture qui ne rend rien : les deux donnent zéro page, et elles
+   *  ne veulent pas du tout dire la même chose. Sans cette distinction, l'appelant qui
+   *  compare sa base à ce qu'il vient de lire ne peut pas savoir s'il a le droit de
+   *  conclure que ce qu'il ne revoit pas a disparu. */
+  get inchangee(): boolean { return this.#inchangee; }
 
   /** L'API locale quand elle répond, l'API web sinon — sans rien demander à personne.
    *
@@ -428,8 +437,10 @@ export class ClientZotero {
         const r = await this.#requete(url, entetes);
 
         // Rien n'a bougé depuis la dernière fois : c'est le cas nominal d'une seconde
-        // exécution, et il ne coûte qu'un aller-retour.
-        if (r.status === 304) return;
+        // exécution, et il ne coûte qu'un aller-retour. On le NOTE, parce qu'une lecture
+        // qui ne sert rien parce que rien n'a changé ne se confond pas avec une lecture
+        // qui ne sert rien parce qu'elle a échoué.
+        if (r.status === 304) { this.#inchangee = true; return; }
         if (!r.ok) throw new Error(`Zotero ${r.status} sur ${url}`);
 
         // La bibliothèque a-t-elle bougé PENDANT qu'on la parcourait ? Si oui, les
