@@ -25,8 +25,8 @@ README qui n'existe pas.
 - [x] Trois contrôles tournent à chaque poussée : journal, types, essais
 - [x] Les deux versions de Node que le dépôt annonce sont vérifiées, et Windows aussi
 - [x] `noUncheckedIndexedAccess` est activé et ses soixante-quatre sites repris
-- [ ] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
-- [ ] Le contrôle de types couvre `coques/` le jour où il y en aura une
+- [x] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
+- [x] Le contrôle de types couvre `coques/` le jour où il y en aura une
 
 ### La surface d'entrée
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
@@ -37,7 +37,7 @@ README qui n'existe pas.
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
 - [ ] Une version publiée porte un numéro et la liste de ce qui a changé
-- [ ] Les licences des tiers sont vérifiables sans lire `node_modules`
+- [x] Les licences des tiers sont vérifiables sans lire `node_modules`
 
 ### Ce que la première passe a trouvé
 - [x] `rendre.ts` recopiait le type des paragraphes docx, et sa copie avait dérivé

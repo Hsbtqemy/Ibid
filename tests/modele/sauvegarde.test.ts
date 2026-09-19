@@ -9,7 +9,7 @@ import {
 } from "../../noyau/modele/sauvegarde.ts";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 
 const neuve = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -157,7 +157,7 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
   // extension de fichier.
   const base = (d: string, nom = "sitacion.db") => {
     const chemin = join(d, nom);
-    const db = ouvrir(chemin);
+    const db = baseDEssai(chemin);
     migrer(db);
     saisir(db, { texte: "le travail de saisie de plusieurs mois", langue: "fr" });
     db.close();
@@ -174,7 +174,7 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
 
   test("l'aller-retour passe par le disque, et ne laisse rien derrière lui", (ctx) => {
     const d = dossier();
-    const db = ouvrir(join(d, "b.db"));
+    const db = baseDEssai(join(d, "b.db"));
     migrer(db);
     charger(db);
     ctx.after(() => db.close());
@@ -184,7 +184,7 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
     assert.deepEqual(readdirSync(d).filter((f) => f.endsWith(".part")), [],
                      "le fichier provisoire ne survit pas à son renommage");
 
-    const rendue = ouvrir(join(d, "rendue.db"));
+    const rendue = baseDEssai(join(d, "rendue.db"));
     migrer(rendue);
     ctx.after(() => rendue.close());
     restaurer(rendue, lire(cible));

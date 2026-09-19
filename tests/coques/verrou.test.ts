@@ -5,14 +5,14 @@ import { writeFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { demarrer } from "../../coques/web/service.ts";
 import { verrouiller, occupant, DejaOuverte } from "../../coques/web/verrou.ts";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 
 const dossier = dossierTemporaire("sitacion-verrou-");
 let n = 0;
 const uneBase = () => join(dossier, `base-${n++}.db`);
 
 const servir = async (ctx: TestContext, base: string) => {
-  const db = ouvrir(base);
+  const db = baseDEssai(base);
   migrer(db);
   const service = await demarrer(db, { base });
   ctx.after(async () => { await service.arreter(); db.close(); });
@@ -24,7 +24,7 @@ describe("un seul écrivain", () => {
     const base = uneBase();
     const premier = await servir(ctx, base);
 
-    const db = ouvrir(base);
+    const db = baseDEssai(base);
     ctx.after(() => db.close());
     // SQLite sait très bien gérer deux écrivains — c'est le piège. Nos invariants, eux,
     // vivent dans le noyau et pas dans le fichier : deux services écriraient des lignes
@@ -42,7 +42,7 @@ describe("un seul écrivain", () => {
   test("le port ne suffirait pas comme verrou", async (ctx) => {
     const base = uneBase();
     const premier = await servir(ctx, base);
-    const db = ouvrir(base);
+    const db = baseDEssai(base);
     ctx.after(() => db.close());
     // Le cas que le port laisse passer, et qui est celui qu'on fait vraiment : relancer
     // la commande en ayant oublié la première fenêtre. Un autre port, la même base.
@@ -54,7 +54,7 @@ describe("un seul écrivain", () => {
 
   test("le verrou se rend à l'arrêt", async (ctx) => {
     const base = uneBase();
-    const db = ouvrir(base);
+    const db = baseDEssai(base);
     migrer(db);
     const premier = await demarrer(db, { base });
     assert.ok(existsSync(`${base}.verrou`));
@@ -110,7 +110,7 @@ describe("un seul écrivain", () => {
   test("le refus dit quel fichier effacer", async (ctx) => {
     const base = uneBase();
     await servir(ctx, base);
-    const db = ouvrir(base);
+    const db = baseDEssai(base);
     ctx.after(() => db.close());
     let e: unknown;
     try { await demarrer(db, { base }); } catch (x) { e = x; }

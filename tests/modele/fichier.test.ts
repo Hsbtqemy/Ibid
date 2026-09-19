@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { ecrireFichier, estUneBase, CibleEstUneBase } from "../../noyau/modele/fichier.ts";
@@ -17,7 +17,7 @@ const dossier = () => dossierTemporaire("sitacion-fichier-");
 // extension de fichier.
 const base = (d: string, nom = "sitacion.db") => {
   const chemin = join(d, nom);
-  const db = ouvrir(chemin);
+  const db = baseDEssai(chemin);
   migrer(db);
   saisir(db, { texte: "le travail de saisie de plusieurs mois", langue: "fr" });
   db.close();

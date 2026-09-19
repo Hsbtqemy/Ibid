@@ -1,6 +1,6 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { texteEntrant, EntreeIllisible } from "../../noyau/modele/entree.ts";

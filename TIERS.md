@@ -70,3 +70,32 @@ telles quelles.
 
 **`en-US` est là bien que personne ne la demande** : `citeproc` s'en sert de repli et
 s'arrête sans elle.
+
+---
+
+## L'outillage de développement
+
+Relevé le 19 septembre 2026 dans les paquets installés, et non supposé d'après leur
+réputation.
+
+| Paquet | Version | Licence | Ce qu'il fait ici |
+|---|---|---|---|
+| `typescript` | 5.9.3 | Apache-2.0 | Le contrôle de types. Rien n'est compilé : Node retire les annotations lui-même. |
+| `@types/node` | 22.20.4 | MIT | Les types de la bibliothèque standard, sans lesquels le contrôle ne dit rien. |
+| `pilote` | 0.1.0 | MIT | Le journal de bord. Dépendance `git+`, hors registre — c'est l'outil de l'auteur. |
+
+**Aucun des trois n'entre dans ce que le produit livre.** TypeScript ne produit pas de
+sortie — `noEmit` —, les types disparaissent au chargement, et `pilote` ne lit que
+`pilotage/`. Une version publiée de Sitacion ne contient donc rien d'eux, et leurs
+licences n'imposent rien à ses utilisateurs.
+
+C'est le seul motif pour lequel elles sont notées ici sans y être discutées comme celle de
+`citeproc` : **ce qui ne part pas n'oblige à rien**. La ligne reste utile le jour où l'une
+d'elles cesserait d'être un outil pour devenir une dépendance de sortie ; il faudrait
+alors la reprendre dans la section du dessus.
+
+**`pilote` est une dépendance `git+`**, donc sans version figée par un registre. C'est
+volontaire — l'outil et le dépôt avancent ensemble — et c'est aussi ce qui la rend fragile
+pour quelqu'un d'autre : une installation depuis un clone frais dépend de l'accès à ce
+dépôt-là. Le jour où le noyau se publie, cette dépendance devra sortir des
+`devDependencies` ou devenir facultative.

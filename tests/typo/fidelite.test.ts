@@ -1,6 +1,6 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
@@ -11,7 +11,7 @@ const dossier = dossierTemporaire("sitacion-fid-");
 let db: ReturnType<typeof ouvrir>;
 let passage: string;
 before(() => {
-  db = ouvrir(join(dossier, "fid.db"));
+  db = baseDEssai(join(dossier, "fid.db"));
   migrer(db);
   passage = ulid();
   db.prepare("INSERT INTO passage (id) VALUES (?)").run(passage);

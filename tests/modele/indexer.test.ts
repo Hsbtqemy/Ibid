@@ -1,6 +1,6 @@
 import { after, before, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
@@ -14,7 +14,7 @@ const dossier = dossierTemporaire("sitacion-idx-");
 
 let db: ReturnType<typeof ouvrir>;
 before(() => {
-  db = ouvrir(join(dossier, "idx.db"));
+  db = baseDEssai(join(dossier, "idx.db"));
   migrer(db);
   charger(db);
 });

@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { dossierTemporaire } from "../temporaire.ts";
+import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { ulid } from "../../noyau/modele/id.ts";
 const dossier = dossierTemporaire("sitacion-");
 
 const neuve = (nom: string) => {
-  const db = ouvrir(join(dossier, nom));
+  const db = baseDEssai(join(dossier, nom));
   migrer(db);
   return db;
 };
@@ -26,7 +26,7 @@ const sqlite3 = (base: string, ...args: string[]) =>
 
 describe("migrations", () => {
   test("s'applique sur une base vide", () => {
-    const db = ouvrir(join(dossier, "vide.db"));
+    const db = baseDEssai(join(dossier, "vide.db"));
     const jouees = migrer(db);
     assert.deepEqual(jouees, lireMigrations().map((m) => m.id));
     assert.ok(Number(db.prepare("SELECT count(*) n FROM locus_system").get()!.n) > 0);
@@ -389,7 +389,7 @@ describe("le rattrapage d'une base déjà peuplée", () => {
     const avant = toutes.filter((m) => m.id < "004");
     assert.ok(avant.length < toutes.length, "il y a bien des migrations après 003");
 
-    const db = ouvrir(join(dossier, "rattrapage.db"));
+    const db = baseDEssai(join(dossier, "rattrapage.db"));
     migrer(db, avant);
     const version = ulid(), passage = ulid();
     db.prepare("INSERT INTO passage (id) VALUES (?)").run(passage);
@@ -418,7 +418,7 @@ describe("le rattrapage d'une base importée avant la portée", () => {
     const avant = toutes.filter((m) => m.id < "013");
     assert.ok(avant.length < toutes.length, "il y a bien des migrations après 012");
 
-    const db = ouvrir(join(dossier, "portee.db"));
+    const db = baseDEssai(join(dossier, "portee.db"));
     migrer(db, avant);
 
     const oeuvre = ulid(), edition = ulid();
