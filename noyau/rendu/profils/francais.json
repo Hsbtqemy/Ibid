@@ -1,7 +1,10 @@
 {
   "nom": "francais",
-  "note": "Usage français courant, règle de l'Imprimerie nationale. Le défaut, parce que le style de citation de la première installation réelle se déclare fr-FR.",
+  "note": "Usage français courant, règle de l'Imprimerie nationale. Le défaut, parce que le style de citation de la première installation réelle se déclare fr-FR. La règle ne vaut que pour le français : l'anglais, l'allemand et l'espagnol ne mettent pas d'espace devant les signes doubles, et une citation dans ces langues doit traverser sans modification.",
   "espaces": "imprimerie-nationale",
   "seuilBloc": 320,
-  "isolantsBidi": true
+  "isolantsBidi": true,
+  "espacesPour": [
+    "fr"
+  ]
 }

@@ -13,39 +13,82 @@ const RIEN = profil("aucun");
 describe("l'espace avant les signes doubles", () => {
   test("la règle de l'Imprimerie nationale distingue la fine du deux-points", () => {
     // Fine insécable devant `; ! ?`, insécable ordinaire devant `:`.
-    assert.equal(espacer("il dit: bonjour", FR), "il dit\u00A0: bonjour");
-    assert.equal(espacer("Vraiment?", FR), "Vraiment\u202F?");
-    assert.equal(espacer("ainsi; et donc", FR), "ainsi\u202F; et donc");
-    assert.equal(espacer("Enfin!", FR), "Enfin\u202F!");
+    assert.equal(espacer("il dit: bonjour", FR, "fr"), "il dit\u00A0: bonjour");
+    assert.equal(espacer("Vraiment?", FR, "fr"), "Vraiment\u202F?");
+    assert.equal(espacer("ainsi; et donc", FR, "fr"), "ainsi\u202F; et donc");
+    assert.equal(espacer("Enfin!", FR, "fr"), "Enfin\u202F!");
   });
 
   test("le tout-insécable ne se distingue que sur trois signes", () => {
-    assert.equal(espacer("Vraiment?", INS), "Vraiment\u00A0?");
+    assert.equal(espacer("Vraiment?", INS, "fr"), "Vraiment\u00A0?");
     // Le deux-points prend l'insécable ordinaire dans les DEUX réglages : c'est ce que
     // prescrit l'Imprimerie nationale, donc le seul signe qui met tout le monde
     // d'accord.
-    assert.equal(espacer("il dit: bonjour", INS), espacer("il dit: bonjour", FR));
+    assert.equal(espacer("il dit: bonjour", INS, "fr"), espacer("il dit: bonjour", FR, "fr"));
   });
 
   test("une espace déjà là est remplacée, pas doublée", () => {
-    assert.equal(espacer("il dit : bonjour", FR), "il dit\u00A0: bonjour");
-    assert.equal(espacer("il dit\u202F: bonjour", FR), "il dit\u00A0: bonjour");
+    assert.equal(espacer("il dit : bonjour", FR, "fr"), "il dit\u00A0: bonjour");
+    assert.equal(espacer("il dit\u202F: bonjour", FR, "fr"), "il dit\u00A0: bonjour");
     // Rejouer la règle ne change plus rien : elle est idempotente.
-    assert.equal(espacer(espacer("il dit: bonjour", FR), FR), espacer("il dit: bonjour", FR));
+    const une = espacer("il dit: bonjour", FR, "fr");
+    assert.equal(espacer(une, FR, "fr"), une);
   });
 
   test("ce que la garde protège, et c'est là qu'est tout le risque", () => {
     // Sans la garde, la règle censée embellir abîmait toute adresse citée.
-    assert.equal(espacer("voir http://exemple.org/a", FR), "voir http://exemple.org/a");
-    assert.equal(espacer("à 14:30", FR), "à 14:30");
-    assert.equal(espacer("le ratio 3:1", FR), "le ratio 3:1");
+    assert.equal(espacer("voir http://exemple.org/a", FR, "fr"), "voir http://exemple.org/a");
+    assert.equal(espacer("à 14:30", FR, "fr"), "à 14:30");
+    assert.equal(espacer("le ratio 3:1", FR, "fr"), "le ratio 3:1");
     // Un deux-points collé à sa suite n'est pas une ponctuation de phrase.
-    assert.equal(espacer("urn:x:y", FR), "urn:x:y");
+    assert.equal(espacer("urn:x:y", FR, "fr"), "urn:x:y");
   });
 
   test("le profil qui ne touche à rien ne touche à rien", () => {
     const source = "il dit: bonjour ! Et partit?";
-    assert.equal(espacer(source, RIEN), source);
+    assert.equal(espacer(source, RIEN, "fr"), source);
+  });
+});
+
+describe("la langue décide avant la règle", () => {
+  test("l'espace avant les signes doubles est un usage FRANÇAIS", () => {
+    // Le défaut était vivant : la règle s'appliquait à toutes les langues. Pour une
+    // base de citations en humanités, le multilingue est le cas normal — c'était
+    // l'anglais, l'allemand et l'espagnol qui étaient abîmés, pas un cas limite.
+    assert.equal(espacer("he said: hello", FR, "en"), "he said: hello");
+    assert.equal(espacer("er sagte: hallo", FR, "de"), "er sagte: hallo");
+    assert.equal(espacer("¿Verdad?", FR, "es"), "¿Verdad?");
+    assert.equal(espacer("Really?", FR, "en"), "Really?");
+    // Et le français reste servi.
+    assert.equal(espacer("il dit: bonjour", FR, "fr"), "il dit\u00A0: bonjour");
+  });
+
+  test("l'étiquette se compare sur sa base, et la casse n'a pas à être devinée", () => {
+    assert.equal(espacer("il dit: bonjour", FR, "fr-CA"), "il dit\u00A0: bonjour");
+    assert.equal(espacer("il dit: bonjour", FR, "FR"), "il dit\u00A0: bonjour");
+  });
+
+  test("ne pas savoir n'autorise pas à réécrire", () => {
+    // `und` est ce que l'import pose quand la notice ne déclare aucune langue. Une
+    // citation dont on ignore la langue traverse intacte.
+    assert.equal(espacer("il dit: bonjour", FR, "und"), "il dit: bonjour");
+    assert.equal(espacer("il dit: bonjour", FR, ""), "il dit: bonjour");
+  });
+
+  test("un profil qui espace sans dire pour qui est refusé", () => {
+    // C'est la façon dont le défaut se serait reproduit : sans langue déclarée, la
+    // règle s'applique à tout ou à rien selon le défaut qu'on aurait choisi, et les
+    // deux sont muets.
+    assert.throws(() => valider({ espaces: "insecable" }, "x"), (e: unknown) => {
+      assert.ok(e instanceof ProfilIllisible);
+      assert.match((e as Error).message, /espacesPour/);
+      assert.match((e as Error).message, /anglais et au grec/);
+      return true;
+    });
+    assert.throws(() => valider({ espaces: "insecable", espacesPour: [] }, "x"), ProfilIllisible);
+    assert.throws(() => valider({ espaces: "insecable", espacesPour: "fr" }, "x"), ProfilIllisible);
+    // Sans règle d'espacement, la question ne se pose pas.
+    assert.equal(valider({ espaces: "aucune" }, "x").espacesPour.length, 0);
   });
 });
 
@@ -96,7 +139,8 @@ describe("les profils, qui sont des fichiers", () => {
     // un directeur, une revue peuvent en faire circuler un.
     const d = dossierTemporaire("sitacion-profil-");
     const f = join(d, "revue-x.json");
-    writeFileSync(f, JSON.stringify({ nom: "revue-x", espaces: "insecable", seuilBloc: 500 }));
+    writeFileSync(f, JSON.stringify({ nom: "revue-x", espaces: "insecable",
+                                      espacesPour: ["fr"], seuilBloc: 500 }));
     const p = profil(f);
     assert.equal(p.nom, "revue-x");
     assert.equal(p.espaces, "insecable");
@@ -108,7 +152,7 @@ describe("les profils, qui sont des fichiers", () => {
     // Un profil venu d'ailleurs est une ENTRÉE, pas du code : une valeur inconnue qui
     // retomberait en silence sur un défaut produirait un rendu différent de ce que le
     // fichier annonce, et personne ne saurait pourquoi.
-    assert.throws(() => valider({ espaces: "fine-partout" }, "x"), (e: unknown) => {
+    assert.throws(() => valider({ espaces: "fine-partout", espacesPour: ["fr"] }, "x"), (e: unknown) => {
       assert.ok(e instanceof ProfilIllisible);
       assert.match((e as Error).message, /imprimerie-nationale/);
       return true;

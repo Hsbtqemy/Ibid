@@ -20,9 +20,19 @@ const INSECABLE = "\u00A0";
 // distinction est là, et elle ne demande aucun dictionnaire.
 const DOUBLES = /([\p{L}\p{N}»"')\]])([ \u00A0\u202F\t]*)([;!?:])(?=[\s»"')\]]|$)/gu;
 
-/** Le texte, espacé selon le profil. Rien d'autre n'est touché. */
-export function espacer(texte: string, profil: Profil): string {
+/** L'étiquette de base d'une langue : `fr-CA` et `FR` valent `fr`. */
+const base = (langue: string): string => langue.toLowerCase().split("-")[0] ?? "";
+
+/** Le texte, espacé selon le profil — et selon la LANGUE de la version.
+ *
+ *  La langue est le premier argument de la décision, pas un détail. L'espace avant les
+ *  signes doubles est un usage français ; l'appliquer à l'anglais, à l'allemand ou à
+ *  l'espagnol abîme la citation au lieu de la soigner. Une langue absente du profil
+ *  traverse donc sans modification, et `und` en fait partie : ne pas savoir n'autorise
+ *  pas à réécrire. */
+export function espacer(texte: string, profil: Profil, langue: string): string {
   if (profil.espaces === "aucune") return texte;
+  if (!profil.espacesPour.some((l) => base(l) === base(langue))) return texte;
   // Le deux-points prend l'insécable ORDINAIRE dans les deux réglages : c'est ce que
   // prescrit l'Imprimerie nationale, et c'est donc le seul signe sur lequel ses
   // partisans et ceux du tout-insécable sont d'accord. Les trois options ne se
@@ -37,8 +47,7 @@ export function espacer(texte: string, profil: Profil): string {
 // détection de caractères — une citation hébraïque peut commencer par un chiffre.
 const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
 
-export const estDroiteAGauche = (langue: string): boolean =>
-  DROITE_A_GAUCHE.has(langue.toLowerCase().split("-")[0] ?? "");
+export const estDroiteAGauche = (langue: string): boolean => DROITE_A_GAUCHE.has(base(langue));
 
 /** Encadre une version droite-à-gauche par des isolants directionnels.
  *

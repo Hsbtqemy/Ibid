@@ -228,7 +228,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // pouvoir faire basculer une citation en bloc en ajoutant trois caractères
     // invisibles.
     const bloc = enBloc(t.texte, regles);
-    const texte = isoler(espacer(t.texte, regles), t.langue, regles);
+    const texte = isoler(espacer(t.texte, regles, t.langue), t.langue, regles);
     const vu = { ...t, texte };
 
     if (bloc) {

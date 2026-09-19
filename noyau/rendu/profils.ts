@@ -31,6 +31,16 @@ export type Profil = {
   nom: string;
   note?: string;
   espaces: Espaces;
+  /** Les langues où la règle d'espacement s'applique, par étiquette de base.
+   *
+   *  Sans elle, la règle française s'appliquait à TOUT : « he said: hello » devenait
+   *  « he said : hello », et « ¿Verdad? » devenait « ¿Verdad ? ». Pour une base de
+   *  citations en humanités, le multilingue est le cas normal — c'est l'anglais, le
+   *  grec et l'allemand qui étaient abîmés, pas un cas limite.
+   *
+   *  Une langue absente de la liste traverse sans modification. `und` — indéterminé —
+   *  en fait partie par construction : ne pas savoir n'autorise pas à réécrire. */
+  espacesPour: string[];
   /** Au-delà de ce nombre de caractères, la citation se rend en bloc — sans guillemets,
    *  la référence détachée. Zéro désactive le bloc.
    *
@@ -60,6 +70,21 @@ export function valider(brut: unknown, provenance: string): Profil {
       `${provenance} : « espaces » vaut « ${String(espaces)} », attendu ` +
       ESPACES_CONNUES.join(", "));
 
+  // Une règle d'espacement sans langue ne veut rien dire, et c'est la façon dont le
+  // défaut se serait reproduit : un profil qui déclare `espaces` sans dire pour qui
+  // les appliquerait à tout, ou à rien, selon le défaut qu'on aurait choisi. Les deux
+  // sont muets. On exige donc de le dire.
+  const pour = o.espacesPour;
+  if (espaces !== "aucune") {
+    if (!Array.isArray(pour) || pour.length === 0 || pour.some((l) => typeof l !== "string"))
+      throw new ProfilIllisible(
+        `${provenance} : « espaces » vaut « ${String(espaces)} », il faut donc dire ` +
+        "pour quelles langues — « espacesPour » : [\"fr\"] par exemple.\n" +
+        "Une règle d'espacement sans langue s'appliquerait à l'anglais et au grec.");
+  } else if (pour !== undefined && !Array.isArray(pour)) {
+    throw new ProfilIllisible(`${provenance} : « espacesPour » doit être une liste`);
+  }
+
   const seuil = o.seuilBloc ?? 0;
   if (typeof seuil !== "number" || !Number.isInteger(seuil) || seuil < 0)
     throw new ProfilIllisible(`${provenance} : « seuilBloc » doit être un entier positif ou nul`);
@@ -77,6 +102,7 @@ export function valider(brut: unknown, provenance: string): Profil {
     nom: typeof o.nom === "string" && o.nom ? o.nom : provenance,
     note: typeof o.note === "string" ? o.note : undefined,
     espaces: espaces as Espaces,
+    espacesPour: (Array.isArray(pour) ? pour : []).map((l) => String(l)),
     seuilBloc: seuil,
     isolantsBidi: o.isolantsBidi === true,
   };

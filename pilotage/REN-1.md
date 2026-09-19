@@ -136,6 +136,19 @@ qu'on voit.
 Le défaut s'assume : un outil pour les humanités françaises qui sortirait « il dit: » par
 défaut demanderait un réglage pour être correct.
 
+**Un profil dit pour quelles LANGUES sa règle d'espacement vaut**, et c'est une
+correction du même jour : sans elle, la règle française s'appliquait à tout. « he said:
+hello » devenait « he said : hello », « ¿Verdad? » devenait « ¿Verdad ? ». Pour une base
+de citations en humanités, le multilingue est le cas normal — c'étaient l'anglais,
+l'allemand et l'espagnol qui étaient abîmés, pas un cas limite.
+
+Un profil qui déclare `espaces` sans dire pour qui est refusé. C'est la façon dont le
+défaut se serait reproduit : sans langue déclarée, la règle s'applique à tout ou à rien
+selon le défaut qu'on aurait choisi, et les deux sont muets.
+
+Et `und` — ce que l'import pose quand la notice ne déclare aucune langue — traverse
+intact : ne pas savoir n'autorise pas à réécrire.
+
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
 « http :// » et « 14:30 » devenait « 14 :30 » : la règle censée embellir abîmait toute

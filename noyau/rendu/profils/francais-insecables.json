@@ -1,7 +1,10 @@
 {
   "nom": "francais-insecables",
-  "note": "Comme `francais`, mais l'insécable ordinaire partout au lieu de la fine. Pour les chaînes de publication qui l'imposent, et pour les polices sans glyphe pour U+202F — où la fine sort en carré blanc.",
+  "note": "Comme `francais`, mais l'insécable ordinaire partout au lieu de la fine. Pour les chaînes de publication qui l'imposent, et pour les polices sans glyphe pour U+202F — où la fine sort en carré blanc. La règle ne vaut que pour le français : l'anglais, l'allemand et l'espagnol ne mettent pas d'espace devant les signes doubles, et une citation dans ces langues doit traverser sans modification.",
   "espaces": "insecable",
   "seuilBloc": 320,
-  "isolantsBidi": true
+  "isolantsBidi": true,
+  "espacesPour": [
+    "fr"
+  ]
 }
