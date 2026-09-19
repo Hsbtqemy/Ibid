@@ -1,11 +1,19 @@
 ---
 chantier: ZOT-1
-statut: interrompu
+statut: clos
 ---
 
 # ZOT-1 — client de lecture Zotero
 
-**Arrêté sur** — l'invariant 4 éprouvé plutôt que relu, commit `3ea61c8`, 19 septembre.
+**Clos le 19 septembre 2026** sur l'invariant 4 éprouvé plutôt que relu, commit `3ea61c8`.
+Les vingt-neuf items du `Reste` sont faits ; ce qui vient ensuite — la synchronisation
+incrémentale employée par défaut, un second compte Zotero — sera un chantier à soi, pas la
+reprise de celui-ci.
+
+`clos` et non `livré` : le dernier commit vit sur `dev`, et `livré` parle d'intégration —
+l'écran le démentirait à juste titre. Il le deviendra quand `dev` rejoindra `main`.
+
+Avant la clôture :
 Avant lui, le compteur de synchronisation, écrit pour la première fois, commit `d371221`. Avant lui : transport, détection, temporisation et lots posés et
 éprouvés contre un Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
 commande de reconnaissance, commit `2f9ccce`. L'épreuve contre un Zotero réel a eu lieu
