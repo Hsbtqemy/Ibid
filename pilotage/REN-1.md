@@ -5,7 +5,9 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — le rendu CSL complet : une citation sort avec sa référence dans le style
+**Arrêté sur** — le collage dans Word, vérifié sur une machine réelle, appel de note
+compris. Restent LaTeX, qui attend quelqu'un pour le compiler, et le collage dans
+LibreOffice. Avant cela : le rendu CSL complet : une citation sort avec sa référence dans le style
 que l'utilisateur a installé dans Zotero, en texte et en HTML, commit `098a88f` et le
 suivant. Restent les profils typographiques — insécables, isolants bidi, seuil de bloc —
 et les sorties de fichier, docx et LaTeX.
@@ -35,7 +37,7 @@ et les sorties de fichier, docx et LaTeX.
 
 ### Sortie
 - [x] Le presse-papier porte simultanément une représentation HTML et une représentation texte
-- [ ] Un collage dans Word conserve les italiques et les insécables
+- [x] Un collage dans Word conserve les italiques et les insécables
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
@@ -176,6 +178,11 @@ protège, pas toutes celles qui partagent son étiquette.
 Les isolants directionnels restent posés sur une version figée, et c'est délibéré : ils
 ne modifient pas le texte, ils le protègent de ce qui l'entoure — ce qu'une version figée
 demande précisément.
+
+**L'export LaTeX reste ouvert, et sans échéance.** L'utilisateur n'en fait pas — dit le
+19 septembre 2026 — donc personne ici ne peut vérifier qu'un fichier produit compile, ce
+qui est précisément ce que la case demande. L'écrire sans pouvoir l'éprouver reviendrait à
+cocher une case sur une promesse. La question se rouvrira le jour où quelqu'un compilera.
 
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
