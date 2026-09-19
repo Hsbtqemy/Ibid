@@ -1,11 +1,11 @@
 ---
 chantier: MOD-1
-statut: interrompu
+statut: livré
 ---
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Puis les deux gestes qui pouvaient écrire par-dessus le travail réel, commit `a19b86e`, et la saisie d'un intervalle, qui n'existait pas, commit `27a9442`. Ne reste que le mode de journalisation de SQLite.
+**Arrêté sur** — le chantier est complet. Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
 
 ## Reste
 
@@ -31,7 +31,7 @@ statut: interrompu
 - [x] Une version ne dérive que d'une version du même passage
 - [x] `updated_at` suit les modifications sans écraser une date posée par l'appelant
 - [x] Une version personnelle se distingue d'une version publiée sans qu'on ait à lire `edition_id`
-- [ ] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
+- [x] Une référence à un passage reste repointable : aucune donnée de passage n'est recopiée ailleurs
 - [x] Un passage porte plusieurs adresses dans des systèmes différents et se retrouve par n'importe laquelle
 - [x] Un locus couvrant un intervalle s'enregistre et se retrouve par l'une ou l'autre de ses bornes
 - [x] Un intervalle se saisit en ligne de commande, et l'écrire en un seul morceau est refusé

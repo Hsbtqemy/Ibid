@@ -30,6 +30,7 @@ qui doit migrer quand deux passages n'en font plus qu'un. Mis en attente le 18 s
 
 ### Fusion
 - [ ] Une fusion déplace les usages, les cartes et les tags des deux passages sans perte
+- [ ] Une fusion démote le texte de base et l'adresse préférée du passage absorbé, et n'en porte pas deux
 - [ ] Une fusion se défait et rend exactement l'état antérieur
 - [ ] Une référence à un passage fusionné continue de résoudre
 - [ ] Une réimportation postérieure à une fusion ne recrée pas le passage absorbé
