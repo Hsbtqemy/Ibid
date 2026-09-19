@@ -5,8 +5,8 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — le commentaire d'annotation, enfin conservé, commit `5f34470`,
-19 septembre. Restent la localisation EPUB et le retour au PDF à la bonne page.
+**Arrêté sur** — la passe adverse sur l'orphelinat, commit `69697ec`, 19 septembre.
+Restent la localisation EPUB et le retour au PDF à la bonne page.
 
 ## Reste
 
@@ -36,6 +36,7 @@ statut: interrompu
 - [x] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Une lecture qui ne rend rien ne fait marquer personne
 - [x] Une notice restaurée dans Zotero cesse d'être marquée, même sans être redemandée
+- [x] Une lecture incrémentale ne fait disparaître personne
 - [ ] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
@@ -106,6 +107,26 @@ que j'ai écrit visait justement celui que le cache couvrait déjà.
 **`edition_orphaned_at` ne dit pas la même chose** et ne se confond pas avec :
 il marque les versions quand une ÉDITION est supprimée CHEZ NOUS. Deux faits distincts,
 deux colonnes.
+
+
+## La passe adverse du 19 septembre, sur l'orphelinat
+
+**Les disparitions ne se concluent que d'une lecture intégrale**, et c'était une mine
+armée par la pose elle-même. Le client sait lire une bibliothèque de deux façons — tout,
+ou seulement ce qui a changé — et il le dit page par page, par un drapeau qui existe
+depuis le début. La comparaison ne le lisait pas.
+
+Ce n'est pas un défaut d'aujourd'hui : l'import lit tout. C'en est un de demain, le jour
+où quelqu'un branchera la lecture incrémentale que `zotero_sync_state` attend — et il
+aurait été posé par la fonctionnalité d'à côté, longtemps après que celle-ci a été écrite.
+Comparer la base entière à ce qu'une lecture incrémentale rapporte marquerait disparue
+toute la bibliothèque inchangée.
+
+**Et une distinction qui manquait au client lui-même.** « Rien n'a changé » et « la lecture
+n'a rien rendu » donnent tous deux zéro page, et veulent dire le contraire l'un de l'autre :
+un 304 est le cas nominal d'une seconde exécution, une lecture vide est ce qui déclenche la
+garde. Sans la distinction, le premier import incrémental crierait à la disparition
+générale sur le cas le plus ordinaire qui soit.
 
 
 ## Le commentaire, tranché le 19 septembre 2026
