@@ -5,8 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le verrou, qui pouvait tenir la base en otage après une coupure de
-courant, commit `677c156`, 19 septembre. Avant lui : la passe adverse sur la coque, après
+**Arrêté sur** — la couture, éprouvée route par route, commit `5481e4f`, 19 septembre.
+Avant elle, le verrou, qui pouvait tenir la base en otage après une coupure de courant,
+commit `677c156`. Avant lui : la passe adverse sur la coque, après
 laquelle chercher, lire et citer fonctionnent de bout en bout et deux bases s'ouvrent côte
 à côte sans se gêner. Restent trois arbitrages ouverts, et le collage éprouvé dans Word.
 
@@ -22,6 +23,7 @@ laquelle chercher, lire et citer fonctionnent de bout en bout et deux bases s'ou
 ### La couture
 - [x] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
 - [x] La couture est une surface d'appel testable sans navigateur
+- [x] Chaque route de la couture est éprouvée, facettes comprises — testable et testé ne sont pas le même mot
 - [x] Une seconde instance sur la même base est refusée, et le dit
 - [x] L'écran ne porte aucune décision : tout ce qui se décide se décide dans le noyau
 
@@ -291,3 +293,45 @@ l'écriture de son contenu, un second service le lirait vide et le prendrait pou
 Elle dure quelques microsecondes, dans le même tour de boucle ; la refermer demanderait de
 faire tenir un verrou illisible pendant un délai, c'est-à-dire d'introduire une heuristique
 de temps plus difficile à tenir que le risque qu'elle retire.
+
+## La couture était testable, et à moitié testée
+
+La passe suivante est allée voir ce que la couche entre l'écran et le noyau permettait
+vraiment. Elle n'a rien trouvé de cassé — et le résultat est ailleurs.
+
+**Trois routes sur six n'étaient touchées par aucun essai** : `/api/concepts`,
+`/api/collections`, `/api/styles`. Ce sont précisément celles que l'écran demande à chaque
+ouverture. Les essais de service couvraient le transport et deux routes ; ceux de vue
+couvraient les phrases. Entre les deux, deux cents lignes qui décident ce que l'écran a le
+droit de demander, et rien.
+
+**La case disait vrai, et c'est ce qui l'a protégée.** « La couture est une surface d'appel
+testable sans navigateur » : c'est exact, `traiter` est une fonction de requête à réponse.
+Testable et testé ne sont pas le même mot, et une case qui énonce une propriété de la
+CONCEPTION se lit comme une propriété vérifiée du code. Troisième fois cette semaine, après
+la sauvegarde — éprouvée de part en part en mémoire, jamais sur le disque — et le compteur
+de synchronisation, dont l'essai prouvait le client et pas l'outil.
+
+**Ce qui est fixé maintenant**, et qui ne l'était que par la lecture :
+
+Le compte affiché à côté d'un tag est celui que le clic dessus rend, thésaurus compris —
+cinq pour le parent, trois pour l'enfant. Un nombre qui ne serait pas celui de la liste
+qu'il ouvre ferait douter de la liste, pas du nombre. L'invariant 7 vit autant dans cette
+concordance que dans le total d'une page.
+
+La pagination ne saute ni ne répète aucune citation : éprouvé à trois tailles de page sur
+vingt résultats, en comparant l'ensemble parcouru à l'ensemble complet. **Une page qui
+saute une ligne est la sous-correspondance parfaite** — rien ne manque à l'écran, le total
+est juste, et une citation n'est jamais atteignable. C'était l'hypothèse de départ de la
+passe, et elle était fausse : la page borne les PASSAGES et rend une ligne par passage, si
+bien que le pas de l'écran et celui du noyau comptent la même chose. La chose était déjà
+juste, elle n'était pas tenue.
+
+Une liste bornée le dit, une entière ne le dit pas. Un refus est nommé. Une recherche vide
+est un résultat et non une erreur. Une référence à ce qui n'existe pas s'annonce, au lieu
+de rendre une liste vide qu'on prendrait pour un fait.
+
+**Mesuré, et laissé tel quel.** Les facettes comptent en construisant les objets pour en
+prendre la longueur : trois cents tags et trois mille citations donnent 42 ms, trois grosses
+collections 70 ms. C'est du N+1 franc, qui se remplacerait par un `count` groupé, mais rien
+ne le réclame à l'échelle d'une thèse — et une mesure vaut mieux qu'une inquiétude.
