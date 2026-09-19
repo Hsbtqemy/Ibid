@@ -5,8 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le balayage de la surface d'entrée, six commandes sur seize jetant leur
-pile d'appels à l'écran, commit `cbcb2a3`, 19 septembre. Avant lui, le contrôle de types et
+**Arrêté sur** — le point d'entrée partagé, et les deux défauts d'affichage trouvés en
+vérifiant son chemin heureux, commit `9992bc2`, 19 septembre. Avant lui, le balayage de la
+surface d'entrée, six commandes sur seize jetant leur pile d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et
 l'intégration continue, commit `7ec55ec`. Restent l'index non vérifié, l'empaquetage, et un
 README qui n'existe pas.
 
@@ -28,7 +29,7 @@ README qui n'existe pas.
 ### La surface d'entrée
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
 - [x] Une base qui ne s'ouvre pas dit son chemin et la cause probable
-- [ ] Un point d'entrée partagé ferme la dernière pile : `--base` sur un chemin qui n'ouvre pas
+- [x] Un point d'entrée partagé ferme la dernière pile : les seize commandes passent par lui
 
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
@@ -143,3 +144,34 @@ n'ouvre pas porte maintenant la bonne phrase en première ligne, et garde sa pil
 La fermer demande le même `catch` dans seize lignes de commande : une substitution mécanique
 de cette taille a déjà fait des dégâts dans cette session, et le vrai remède est un point
 d'entrée partagé — une case, pas un patch.
+
+## Vérifier le chemin heureux, et ce que ça a rapporté
+
+La case laissée ouverte est fermée : `baseOuSortir` vit dans `entree.ts`, dont c'est la
+raison d'être écrite en tête, et les seize commandes passent par lui. La substitution était
+sûre parce qu'elle a été vérifiée AVANT d'être faite — les seize appels à `ouvrir` vivaient
+tous dans un bloc de ligne de commande, aucun dans du code de bibliothèque. Une substitution
+mécanique se prépare ; c'est pour l'avoir oublié plus tôt dans la journée que des fiches ont
+été abîmées.
+
+Puis j'ai repassé les commandes sur leur chemin heureux — ce qu'aucun essai ne fait, les
+essais portant sur les fonctions et non sur les commandes. La sortie disait **« p. p. 273 »**.
+
+**Le locator porte la page NUE.** « 273 », et `annoncerLocator` ajoute l'étiquette au rendu,
+parce que lui seul sait qu'une page s'annonce « p. » et qu'un CFI d'EPUB ne s'abrège pas.
+L'import Zotero suit cette convention, le rendu aussi, les essais du rendu aussi. **Le jeu
+d'essai ne la suivait pas** : il stockait « p. 273 ». C'est la donnée de référence du dépôt
+— ce qu'elle montre s'apprend —, et toute référence qui en sortait doublait son étiquette.
+La convention n'était écrite nulle part ; elle l'est maintenant, là où on saisit.
+
+**Et le corriger en a découvert un second, plus grave.** Ni `trouver` ni `chercher`
+n'appelaient `annoncerLocator`. Le premier affichait le locator nu ; le second en
+réimplémentait la moitié, `typeLocator === "page" ? "p. " : ""`. Un emplacement Kindle et une
+position EPUB sortaient donc **sans dire ce qu'ils étaient**, dans les deux commandes de
+lecture les plus employées.
+
+C'est mot pour mot la faute que `formes.ts` a été extrait pour empêcher, et son propre
+en-tête l'annonce : « écrire p. devant n'importe quoi faisait sortir une position EPUB en
+fausse page — une référence qu'aucun lecteur ne pourrait suivre ». La règle avait été mise en
+commun ; **deux appelants ne l'avaient jamais adoptée**, et rien ne le disait puisque le cas
+de la page, le seul qu'on regarde, sortait juste des deux côtés.
