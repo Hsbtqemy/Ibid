@@ -23,6 +23,7 @@ import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
+import { notesDeLecture } from "../../noyau/zotero/notes.ts";
 
 export type Requete = {
   methode: string;
@@ -124,6 +125,8 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
       // le noyau — « une citation hébraïque peut commencer par un chiffre », dit-il.
       // L'écran ne doit ni la redécider ni s'en remettre à l'heuristique du navigateur,
       // qui regarde les caractères. La couture la transporte, c'est tout.
+      // Les notes de lecture en une requête, et non une par ligne.
+      const notes = notesDeLecture(db, reponse.trouvailles.map((t) => t.version));
       return {
         statut: 200,
         corps: {
@@ -134,6 +137,10 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
             // Et de même pour le locator : « p. » devant n'importe quoi ferait sortir
             // une position EPUB en fausse page. C'est le noyau qui sait le dire.
             annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
+            // Ce que le LECTEUR avait noté en marge. Il s'affiche à côté de la citation
+            // et ne part jamais dans un rendu : on colle la citation et sa référence,
+            // pas ce qu'on avait griffonné.
+            note: notes.get(t.version) ?? null,
           })),
         },
       };

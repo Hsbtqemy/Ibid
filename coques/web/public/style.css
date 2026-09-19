@@ -41,6 +41,10 @@ li p { margin: 0; }
  * de l'interface qu'on parcourt. */
 .texte { font-family: var(--citation); font-size: 1.05em; }
 .marge { opacity: .75; font-size: .85em; margin-top: .2rem; }
+/* La note de lecture se distingue à l'œil de la citation : ce ne sont pas les mots du
+   même auteur, et rien ne doit permettre de les confondre en parcourant. */
+.note { margin-top: .3rem; padding-left: .7rem; border-left: 2px solid; opacity: .8;
+        font-size: .92em; font-style: italic; }
 .actions { margin-top: .3rem; }
 .actions button { font-size: .85em; padding: .2rem .5rem; }
 .fait { opacity: .7; font-size: .85em; margin-left: .5rem; }

@@ -123,6 +123,11 @@ function ligne(t) {
   marge.className = "marge";
   marge.textContent = margeDe(t);
 
+  // La note de lecture, quand il y en a une : les mots du lecteur, à côté de ceux de
+  // l'auteur et jamais dedans. C'est souvent le début d'un claim.
+  const note = t.note ? document.createElement("p") : null;
+  if (note) { note.className = "note"; note.textContent = t.note; }
+
   const actions = document.createElement("p");
   actions.className = "actions";
   const copier = document.createElement("button");
@@ -133,7 +138,7 @@ function ligne(t) {
   copier.addEventListener("click", () => void copierCitation(t, fait));
   actions.append(copier, fait);
 
-  li.append(p, marge, actions);
+  li.append(p, marge, ...(note ? [note] : []), actions);
   return li;
 }
 

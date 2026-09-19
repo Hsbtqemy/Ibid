@@ -607,3 +607,69 @@ describe("un item disparu de Zotero", () => {
     assert.deepEqual(disparus(db, "1"), [], "annoncé, pas écrit");
   });
 });
+
+describe("la note de lecture", () => {
+  const avecCommentaire = () => [
+    item({ key: "LIVRE", itemType: "book", title: "La République", date: "1932" }),
+    item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+    item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+           annotationText: "un passage surligné", annotationComment: "à rapprocher de Rép. VII",
+           annotationPageLabel: "76" }),
+  ];
+
+  test("elle est conservée, et pas seulement comptée", async (ctx) => {
+    const bib = avecCommentaire();
+    const { db, client } = await monterSur(ctx, bib);
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(r.notes, 1);
+
+    const { noteDeLecture } = await import("../../noyau/zotero/notes.ts");
+    const version = retrouver(db, "un passage surligné")[0]!.version;
+    // Elle était calculée par l'interprétation, comptée par l'import, et écrite nulle
+    // part. La moitié d'une case était fausse depuis le début.
+    assert.equal(noteDeLecture(db, version), "à rapprocher de Rép. VII");
+  });
+
+  test("elle n'entre jamais dans le texte cité", async (ctx) => {
+    const bib = avecCommentaire();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+
+    // Les mots du LECTEUR ne vont pas dans la bouche du texte cité — c'est l'invariant 1
+    // dans son esprit, et c'est la moitié de la case qui, elle, était vraie.
+    const t = retrouver(db, "un passage surligné")[0]!;
+    assert.equal(t.texte, "un passage surligné");
+    assert.equal(retrouver(db, "à rapprocher").length, 0,
+                 "et elle n'est pas non plus indexée comme du texte de citation");
+
+    // Ni dans ce qu'on colle : on colle la citation et sa référence, pas ce qu'on avait
+    // griffonné en marge. La forme des données l'interdit — `Trouvee` ne porte pas la
+    // note —, et une case le vérifie plutôt que de s'y fier.
+    const { monter } = await import("../../noyau/rendu/sortie.ts");
+    const { profil } = await import("../../noyau/rendu/profils.ts");
+    const { rendus } = await monter(db, [t], { profil: profil("francais") });
+    for (const forme of [rendus[0]!.plat, rendus[0]!.html, rendus[0]!.paragraphe.html])
+      assert.equal(forme.includes("rapprocher"), false, forme);
+  });
+
+  test("elle suit ce que Zotero en fait", async (ctx) => {
+    const bib = avecCommentaire();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    const { noteDeLecture, notesDeLecture } = await import("../../noyau/zotero/notes.ts");
+    const version = retrouver(db, "un passage surligné")[0]!.version;
+
+    // Récrite dans Zotero : elle se rafraîchit comme la page et la couleur.
+    (bib[2] as { data: Record<string, unknown> }).data.annotationComment = "finalement, non";
+    await importer(db, client, "1", { ecrire: true });
+    assert.equal(noteDeLecture(db, version), "finalement, non");
+
+    // Effacée dans Zotero : elle s'efface. C'est une observation, pas un travail à nous —
+    // ce qui devient nôtre est le `claim`, et il se pose par un geste délibéré.
+    delete (bib[2] as { data: Record<string, unknown> }).data.annotationComment;
+    await importer(db, client, "1", { ecrire: true });
+    assert.equal(noteDeLecture(db, version), null);
+    assert.deepEqual([...notesDeLecture(db, [version])], []);
+    assert.deepEqual([...notesDeLecture(db, [])], [], "et rien ne se demande pour rien");
+  });
+});

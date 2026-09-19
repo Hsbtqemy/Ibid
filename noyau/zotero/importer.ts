@@ -41,6 +41,10 @@ export type Rapport = {
    *  se voit ici et nulle part ailleurs : sans elle, une référence manquerait au
    *  moment de rendre, c'est-à-dire trop tard. */
   csl: number;
+  /** Les citations qui portent une note de lecture — le commentaire de leur annotation.
+   *  Comptées à part des `commentaires`, qui sont les annotations faites ENTIÈREMENT de
+   *  mots du lecteur et ne deviennent pas des citations. */
+  notes: number;
   /** Les couleurs rencontrées, et combien de citations chacune. Comptées dans les deux
    *  modes : un import qui poserait des tags sans les annoncer d'abord écrirait dans le
    *  classement de l'utilisateur sans le lui dire. */
@@ -94,7 +98,7 @@ export async function importer(
     citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
-    disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
+    notes: 0, disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
   };
   const formes = new Set<string>();
   // Chargé une fois : une requête par annotation coûterait plus que la table entière.
@@ -121,6 +125,7 @@ export async function importer(
     // Compté dans les deux modes. Ne l'incrémenter qu'à l'écriture faisait annoncer
     // zéro citation au mode qui existe précisément pour les annoncer.
     rapport.citations.total++;
+    if ("commentaire" in i && i.commentaire) rapport.notes++;
     if (i.couleur) {
       // En minuscules, comme la clé : deux casses de la même couleur donneraient deux
       // lignes dans l'annonce, sous le même libellé, avec le compte coupé en deux.
@@ -286,14 +291,19 @@ export function ecrireCitation(
     // La base ne bouge pas tant que la divergence n'est pas tranchée : l'adopter
     // reviendrait à signaler le conflit une seule fois, puis à l'oublier.
     db.prepare(`INSERT INTO zotero_annotation
-                (version_id, forme, provenance, couleur, position_json, ordre, texte_importe)
-                VALUES (?,?,?,?,?,?,?)
+                (version_id, forme, provenance, couleur, position_json, ordre, texte_importe,
+                 commentaire)
+                VALUES (?,?,?,?,?,?,?,?)
                 ON CONFLICT (version_id) DO UPDATE SET forme = excluded.forme,
                   provenance = excluded.provenance, couleur = excluded.couleur,
                   position_json = excluded.position_json, ordre = excluded.ordre,
-                  texte_importe = excluded.texte_importe`)
+                  texte_importe = excluded.texte_importe,
+                  commentaire = excluded.commentaire`)
       .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre,
-           preserve ? existante!.base! : i.texte);
+           preserve ? existante!.base! : i.texte,
+           // Les mots du LECTEUR, gardés à part de ceux de l'auteur. Ils ne touchent
+           // jamais `text_raw` : l'invariant 1 les en exclut dans son esprit même.
+           "commentaire" in i ? i.commentaire : null);
 
     // Dans la même transaction que la ligne qui porte la couleur : un tag posé sans que
     // la couleur soit enregistrée serait rétracté au prochain import, et une couleur
@@ -431,6 +441,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
                : ""),
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
+    `  dont notées   ${r.notes}   — citations qui portent en plus une note de lecture`,
     `  écartées      ${r.ecartees}` +
       (r.ecartees ? "   — décidées non citables ici ; les revoir : npm run supprimer -- --ecartees" : ""),
     `  sans objet    ${r.sansObjet}`,

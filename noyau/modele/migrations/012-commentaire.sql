@@ -1,0 +1,34 @@
+-- ZOT-2 — le commentaire d'une annotation cesse d'être jeté.
+--
+-- Il était calculé par l'interprétation, compté par l'import, et écrit nulle part. L'écran
+-- de reconnaissance annonçait « va dans la note, jamais dans le texte » : seule la seconde
+-- moitié était vraie.
+--
+-- ─── Pourquoi ICI, et pas ailleurs ───────────────────────────────────────────
+--
+-- Trois endroits se discutaient, et deux se refusent pour des raisons qui sont déjà
+-- écrites dans ce dépôt.
+--
+-- `passage.note` : NON. Un commentaire porte sur l'ANNOTATION, pas sur le lieu textuel
+-- dans l'œuvre. Deux surlignages du même passage peuvent porter deux remarques
+-- différentes, et l'invariant 2 dit que le passage est indépendant de qui l'a lu. L'y
+-- mettre écraserait l'une par l'autre au prochain import.
+--
+-- `passage_use.claim` : NON, pas tout seul. Un commentaire EST souvent le début d'un
+-- claim, et MOD-2 lui a construit une place — mais promouvoir automatiquement une note
+-- de marge en « ce que cette citation sert à établir » dirait quelque chose de plus fort
+-- que ce que l'utilisateur a écrit. C'est le genre d'inférence que ce projet refuse
+-- ailleurs, et il n'y a pas de raison de l'accepter ici. Le geste existera ; il sera
+-- délibéré.
+--
+-- `zotero_annotation` : OUI. Cette table dit ce qu'elle garde — « ce que Zotero dit d'une
+-- annotation », conservé sans prétendre que c'est à nous. Un commentaire est exactement
+-- cela : une observation sur la façon dont quelqu'un a lu. Il y rejoint la forme, la
+-- couleur, la position et l'ordre de lecture.
+--
+-- ─── Ce que ça n'autorise pas ────────────────────────────────────────────────
+--
+-- Rien de ce texte n'entre jamais dans `text_raw`. Ce sont les mots du LECTEUR, et
+-- l'invariant 1 les en exclut dans son esprit même : « en faire un `text_raw` mettrait
+-- les mots de l'utilisateur dans la bouche du texte cité ».
+ALTER TABLE zotero_annotation ADD COLUMN commentaire TEXT;
