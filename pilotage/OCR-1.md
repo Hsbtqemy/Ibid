@@ -5,14 +5,15 @@ statut: interrompu
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — le contrat, l'atelier, l'invocation, puis la marque. Commits `4ed040f` et
-`b4f0e8a`. Le noyau écrit un travail, invoque une commande avec ce seul argument, lit le
-résultat qu'elle a écrit ; un binaire local, un conteneur sur un serveur à soi et
-l'océrisation d'un téléphone satisfont la même description. Ce qui en revient naît marqué
-« à vérifier », dans la même transaction que le texte — entre deux appels il y aurait un
-intervalle où un texte de machine passe pour un texte d'humain. Reste le geste d'un seul
-tenant, la visibilité de la marque dans les sorties, la reprise d'un lot, et les quatre
-mesures qui demandent des moteurs et des pages réelles.
+**Arrêté sur** — le contrat, l'atelier, l'invocation, la marque, et sa visibilité. Commits
+`4ed040f`, `b4f0e8a` et `584120d`. Le noyau écrit un travail, invoque une commande avec ce
+seul argument, lit le résultat qu'elle a écrit. Ce qui en revient naît marqué « à
+vérifier », dans la même transaction que le texte, et la marque voyage AVEC la citation —
+une marque qu'il faut penser à aller chercher est une marque qu'un écran sur deux
+oubliera. Elle se lève en corrigeant le texte, ce que la base pose elle-même, ou par
+`corriger --relu` pour ce qu'on accepte tel quel. Reste le geste d'un seul tenant, qui
+demande une coque, la reprise d'un lot, et les quatre mesures qui demandent des moteurs et
+des pages réelles.
 
 ## Reste
 
@@ -35,10 +36,10 @@ mesures qui demandent des moteurs et des pages réelles.
 
 ### Ce qui en revient
 - [x] Un texte océrisé entre comme `text_raw`, marqué à vérifier
-- [ ] La marque se voit partout où le texte s'affiche, se cherche et se rend
-- [ ] Un texte non vérifié ne se colle pas dans un travail sans que la marque soit dite
+- [x] La marque se voit partout où le texte s'affiche, se cherche et se rend
+- [x] Un texte non vérifié ne se colle pas dans un travail sans que la marque soit dite
 - [x] La relecture lève la marque, et c'est le geste de `corriger` qui sert
-- [ ] Une océrisation refaite ne détruit pas une relecture humaine déjà faite
+- [x] Une océrisation refaite ne détruit pas une relecture humaine déjà faite
 
 ### Le geste, d'un seul tenant
 - [ ] Photographier, océriser, prendre la citation et l'enregistrer se fait sans quitter l'écran
@@ -50,7 +51,7 @@ mesures qui demandent des moteurs et des pages réelles.
 - [x] Aucune image, aucune page, rien ne part hors de la machine sans un geste qui le dit
 - [x] L'image est retirée AUSSI quand l'océrisation échoue, quand on renonce, et quand le processus meurt
 - [x] Le fichier d'origine n'est jamais modifié
-- [ ] Aucune correction typographique n'est appliquée au passage — invariant 1
+- [x] Aucune correction typographique n'est appliquée au passage — invariant 1
 - [x] Une océrisation ratée ne laisse pas une version vide qui passerait pour une citation
 
 ### Ce qu'il faut mesurer avant de choisir
