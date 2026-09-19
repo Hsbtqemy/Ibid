@@ -194,7 +194,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       db.close();
       process.exit(1);
     }
-    cible = candidates[0].version;
+    // Les deux refus ci-dessus laissent passer exactement une candidate.
+    cible = candidates[0]!.version;
   }
 
   const ecrire = args.includes("--ecrire");

@@ -64,7 +64,8 @@ export function designer(
     throw new Ambigue(
       `${candidates.length} citations répondent à « ${o.trouve} ». Préciser --version :`,
       candidates);
-  return passageDe(db, candidates[0].version);
+  // Les deux refus ci-dessus laissent passer exactement une candidate.
+  return passageDe(db, candidates[0]!.version);
 }
 
 /** Ce qu'une commande affiche quand la désignation a échoué. Une seule forme, pour que

@@ -116,7 +116,7 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
       if (!lignes.length) continue;
       // Les colonnes viennent de la PREMIÈRE ligne : une sauvegarde est homogène par
       // construction, elle sort d'un `SELECT *`.
-      const colonnes = Object.keys(lignes[0]);
+      const colonnes = Object.keys(lignes[0]!);
       const req = db.prepare(
         `INSERT INTO ${t} (${colonnes.join(", ")}) VALUES (${colonnes.map(() => "?").join(", ")})`);
       for (const l of lignes) req.run(...colonnes.map((c) => l[c] ?? null) as never[]);
@@ -204,7 +204,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const s = sauvegarder(db);
     ecrire(vers, s, base);
     const total = Object.values(s.tables).reduce((n, l) => n + l.length, 0);
-    const citations = s.tables.text_version.length;
+    // `sauvegarder` écrit toutes les tables de la liste ; celle-ci en fait partie.
+    const citations = s.tables.text_version!.length;
     console.log([
       `${vers}`,
       `  ${citations} citation(s), ${total} ligne(s) au total`,

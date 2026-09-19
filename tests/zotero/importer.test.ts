@@ -8,6 +8,7 @@ import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { ecarter, ecartees, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
+import { seul } from "../seul.ts";
 
 const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
 
@@ -93,7 +94,7 @@ describe("importer des annotations", () => {
     assert.equal(r.citations.majes, 0);
     assert.equal(r.sources, 1, "une seule notice, redemandée une seule fois");
 
-    const [t] = retrouver(db, "μετα ταυτα");
+    const t = seul(retrouver(db, "μετα ταυτα"), "citation");
     assert.equal(t.source, "La République (Les Belles Lettres, 1932)");
     assert.equal(t.locator, "273");
     // La note n'a produit aucune version : les mots du lecteur ne sont pas cités.
@@ -149,7 +150,7 @@ describe("importer des annotations", () => {
   test("une citation sans notice s'enregistre quand même, et reste retrouvable", async (ctx) => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });
-    const [t] = retrouver(db, "sans notice");
+    const t = seul(retrouver(db, "sans notice"), "citation");
     assert.equal(t.source, null);
     assert.equal(t.locator, "3");
   });
@@ -319,7 +320,7 @@ describe("une correction locale ne s'écrase pas", () => {
     const bib = mouvante();
     const { db, client } = await monterSur(ctx, bib);
     await importer(db, client, "1", { ecrire: true });
-    const [t] = retrouver(db, "il nous semble");
+    const t = seul(retrouver(db, "il nous semble"), "citation");
     corriger(db, t.version, "Il nous semble qu’elle révèle aussi.");
 
     const r = await importer(db, client, "1", { ecrire: true });
@@ -337,7 +338,7 @@ describe("une correction locale ne s'écrase pas", () => {
     const bib = mouvante();
     const { db, client } = await monterSur(ctx, bib);
     await importer(db, client, "1", { ecrire: true });
-    const [t] = retrouver(db, "il nous semble");
+    const t = seul(retrouver(db, "il nous semble"), "citation");
     corriger(db, t.version, "un texte qu'on ne voulait pas");
 
     const donne = texteImporte(db, t.version);
@@ -373,7 +374,7 @@ describe("une annotation écartée ne revient pas", () => {
     // au passage suivant, sans que rien ne l'annonce.
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });
-    const [t] = retrouver(db, "μετα ταυτα");
+    const t = seul(retrouver(db, "μετα ταυτα"), "citation");
     const c = supprimer(db, t.version, { ecrire: true, raison: "surlignage d'un titre courant" });
     assert.equal(c.origine, "A1", "la citation sait de quelle annotation elle vient");
     // Aucun `ecarter` à la main ici, et c'est tout l'objet de la case : la garantie
@@ -398,7 +399,7 @@ describe("une annotation écartée ne revient pas", () => {
   test("la reprendre la remet dans le champ de l'import", async (ctx) => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });
-    const [t] = retrouver(db, "μετα ταυτα");
+    const t = seul(retrouver(db, "μετα ταυτα"), "citation");
     assert.equal(supprimer(db, t.version, { ecrire: true }).ecarte, true);
     assert.equal((await importer(db, client, "1", { ecrire: true })).ecartees, 1);
 
@@ -429,7 +430,7 @@ describe("une annotation écartée ne revient pas", () => {
     ecarter(db, "1", "A1", "un second jet");
     const e = listerEcartees(db);
     assert.equal(e.length, 1);
-    assert.equal(e[0].raison, "le motif qu'on a pris la peine d'écrire");
+    assert.equal(seul(e, "écartée").raison, "le motif qu'on a pris la peine d'écrire");
   });
 
   test("la décision ne déborde pas sur la même clé d'une autre bibliothèque", (ctx) => {

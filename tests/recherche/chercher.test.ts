@@ -127,7 +127,9 @@ describe("chercher", () => {
   test("l'édition est un axe de version, comme la langue", (ctx) => {
     const db = monter(ctx);
     const belles = ulid(), garnier = ulid();
-    for (const [id, label] of [[belles, "Les Belles Lettres, 1932"], [garnier, "Garnier, 1966"]])
+    const editions: Array<[string, string]> = [[belles, "Les Belles Lettres, 1932"],
+                                            [garnier, "Garnier, 1966"]];
+    for (const [id, label] of editions)
       db.prepare("INSERT INTO edition (id, label) VALUES (?,?)").run(id, label);
     const a = saisir(db, { texte: "le même passage, une édition", langue: "fr", edition: belles });
     saisir(db, { texte: "le même passage, une autre édition", langue: "fr", edition: garnier });

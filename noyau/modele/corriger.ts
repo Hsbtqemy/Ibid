@@ -156,7 +156,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         console.error(`  ${c.version}  ${c.texte.slice(0, 70)}${c.texte.length > 70 ? "…" : ""}`);
       process.exit(1);
     }
-    cible = candidates[0].version;
+    // Les deux refus ci-dessus laissent passer exactement une candidate.
+    cible = candidates[0]!.version;
   }
 
   if (gel !== null) {

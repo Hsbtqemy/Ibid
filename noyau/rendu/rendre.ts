@@ -36,8 +36,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
     if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
     if (args[i] === "--docx") { docxVers = args[++i] ?? null; continue; }
-    if (args[i].startsWith("--")) continue;
-    mots.push(args[i]);
+    if (args[i]!.startsWith("--")) continue;
+    mots.push(args[i]!);
   }
   const requete = mots.join(" ");
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
 import { relibeller } from "../../noyau/zotero/libelles.ts";
+import { seul } from "../seul.ts";
 
 const monter = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -25,8 +26,8 @@ describe("recalculer les libellés depuis le cache", () => {
 
     const annonce = relibeller(db);
     assert.equal(annonce.length, 1);
-    assert.equal(annonce[0].avant, "Héroïsme contrarié (2021-11-22)");
-    assert.equal(annonce[0].apres, "Héroïsme contrarié (2021)");
+    assert.equal(seul(annonce, "relibellé").avant, "Héroïsme contrarié (2021-11-22)");
+    assert.equal(seul(annonce, "relibellé").apres, "Héroïsme contrarié (2021)");
     assert.equal(db.prepare("SELECT label l FROM edition").get()!.l,
                  "Héroïsme contrarié (2021-11-22)", "sans --ecrire, rien n'est touché");
 

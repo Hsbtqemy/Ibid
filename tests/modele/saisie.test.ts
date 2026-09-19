@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { rapatrier, libelle } from "../../noyau/zotero/cache.ts";
+import { seul } from "../seul.ts";
 
 let db: ReturnType<typeof ouvrir>;
 before(() => { db = ouvrir(":memory:"); migrer(db); });
@@ -69,7 +70,7 @@ describe("saisir une citation", () => {
     });
     assert.ok(passage && version && locus);
 
-    const [t] = retrouver(db, "μετα ταυτα");
+    const t = seul(retrouver(db, "μετα ταυτα"), "citation");
     assert.equal(t.version, version);
     assert.equal(t.adresse, "Rép. 514a");
     assert.equal(t.locator, "273");
@@ -82,7 +83,7 @@ describe("saisir une citation", () => {
 
   test("une citation sans source s'enregistre et reste retrouvable", () => {
     const { version } = saisir(db, { langue: "fr", texte: "On ne se baigne jamais deux fois" });
-    const [t] = retrouver(db, "jamais deux fois");
+    const t = seul(retrouver(db, "jamais deux fois"), "citation");
     assert.equal(t.version, version);
     assert.equal(t.source, null);
     assert.equal(t.adresse, null);

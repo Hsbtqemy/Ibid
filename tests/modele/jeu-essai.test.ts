@@ -8,6 +8,7 @@ import { ulid } from "../../noyau/modele/id.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
+import { premier, a } from "../seul.ts";
 
 const dossier = dossierTemporaire("sitacion-jeu-");
 
@@ -101,8 +102,8 @@ describe("l'ordre du texte, tenu par la base", () => {
     const rangs = db.prepare("SELECT label, sort_start FROM locus ORDER BY sort_start").all();
     // SQLite range les NULL en tête : l'adresse sans ordre sort avant celles qui en
     // ont un. À savoir plutôt qu'à découvrir le jour où on pagine.
-    assert.equal(rangs[0].sort_start, null);
-    assert.equal(rangs[0].label, "P.Oxy. 1234");
+    assert.equal(premier(rangs, "locus").sort_start, null);
+    assert.equal(premier(rangs, "locus").label, "P.Oxy. 1234");
     assert.ok(rangs.slice(1).every((r) => r.sort_start !== null));
     // Et elle vit dans un système à elle : une cote d'inventaire n'est pas une
     // référence Diels-Kranz, et la base refuse désormais de les confondre.
@@ -116,7 +117,7 @@ describe("deux systèmes sur un même passage", () => {
     const par = (systeme: string, composantes: number[]) =>
       db.prepare("SELECT passage_id FROM locus WHERE system_id = ? AND ? BETWEEN sort_start AND sort_end")
         .get(systeme, cleDeTri(composantes))?.passage_id;
-    const attendu = jeu.miserere.passage;
+    const attendu = a(jeu, "miserere").passage;
     assert.equal(par("masoretic", [51, 1]), attendu);
     assert.equal(par("vulgate", [50, 1]), attendu);
     // Et le décalage est réel : le 50 de l'hébreu n'est pas ce passage.
@@ -125,7 +126,7 @@ describe("deux systèmes sur un même passage", () => {
 
   test("l'hébreu et le latin sont deux versions du même passage, pas deux citations", () => {
     const langues = db.prepare("SELECT language FROM text_version WHERE passage_id = ? ORDER BY language")
-      .all(jeu.miserere.passage).map((r) => r.language);
+      .all(a(jeu, "miserere").passage).map((r) => r.language);
     assert.deepEqual(langues, ["hbo", "la"]);
   });
 });
@@ -134,7 +135,7 @@ describe("ce que le jeu prouve du modèle", () => {
   test("une version personnelle se distingue d'une publiée sans qu'on lise `edition_id`", () => {
     const perso = db.prepare("SELECT language, edition_id FROM text_version WHERE authority = 'own'").all();
     assert.equal(perso.length, 1);
-    assert.equal(perso[0].language, "fr");
+    assert.equal(premier(perso, "version perso").language, "fr");
     // Son `edition_id` est nul — mais c'est aussi le cas de l'original grec du même
     // fragment, qui n'est pas une traduction personnelle. Le nul ne distingue rien.
     const nuls = db.prepare("SELECT count(*) n FROM text_version WHERE edition_id IS NULL").get()!.n;
@@ -142,7 +143,7 @@ describe("ce que le jeu prouve du modèle", () => {
   });
 
   test("un fragment se cite sans qu'aucune édition soit connue", () => {
-    const fragment = jeu.fleuve.passage;
+    const fragment = a(jeu, "fleuve").passage;
     assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ? AND edition_id IS NOT NULL").get(fragment)!.n, 0);
     assert.equal(db.prepare("SELECT label FROM locus WHERE passage_id = ?").get(fragment)!.label, "DK 22 B 12");
   });
@@ -150,7 +151,7 @@ describe("ce que le jeu prouve du modèle", () => {
   test("deux traductions du même passage portent des pages différentes", () => {
     const pages = db.prepare(`SELECT language, locator FROM text_version
                                WHERE passage_id = ? AND role = 'translation' ORDER BY language`)
-      .all(jeu.caverne.passage)
+      .all(a(jeu, "caverne").passage)
       // `node:sqlite` rend des objets à prototype nul : on compare des valeurs.
       .map((r) => [r.language, r.locator]);
     assert.deepEqual(pages, [["en", "193"], ["fr", "273"]]);
@@ -158,7 +159,7 @@ describe("ce que le jeu prouve du modèle", () => {
 
   test("une annotation importée porte sa clé d'origine, qui est ce qui rendra la réimportation idempotente", () => {
     const v = db.prepare("SELECT origin, origin_key, locator_kind FROM text_version WHERE passage_id = ?")
-      .get(jeu.surlignage.passage)!;
+      .get(a(jeu, "surlignage").passage)!;
     assert.equal(v.origin, "zotero_annotation");
     assert.ok(v.origin_key);
     assert.equal(v.locator_kind, "epub_cfi");
@@ -166,7 +167,7 @@ describe("ce que le jeu prouve du modèle", () => {
     assert.throws(
       () => db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, origin_key)
                         VALUES (?,?,?,?,?,?,?,?)`)
-        .run(ulid(), jeu.surlignage.passage, "translation", "fr", "…", "published", "zotero_annotation", v.origin_key),
+        .run(ulid(), a(jeu, "surlignage").passage, "translation", "fr", "…", "published", "zotero_annotation", String(v.origin_key)),
       /UNIQUE/i,
     );
   });

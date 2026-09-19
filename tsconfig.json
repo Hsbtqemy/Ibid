@@ -29,15 +29,22 @@
     "verbatimModuleSyntax": true,
 
     "strict": true,
-    // `noUncheckedIndexedAccess` n'y est PAS, et c'est une dette assumée : l'activer
-    // rend soixante-quatre sites fautifs d'un coup — un index de tableau devient
-    // `T | undefined`, ce qui est vrai et attrape de vrais débordements. Ça vaudra une
-    // passe à soi, pas une ligne glissée dans une autre. La case est dans INF-1.
+    // Activé le 19 septembre, après la passe qu'il réclamait. Un index de tableau devient
+    // `T | undefined`, ce qui est VRAI : rien ne garantit qu'une liste a un premier
+    // élément. Les soixante-quatre sites ont été repris un par un, et aucun ne cachait
+    // de défaut — le drapeau ne répare pas le présent, il interdit une famille entière
+    // pour l'avenir, et c'est celle qui a mordu le plus souvent cette semaine.
+    //
+    // Dix-sept étaient dans le code. La plupart se prouvaient par une garde trois lignes
+    // plus haut ; le seul qui demandait à réfléchir se prouvait par la ligne SUIVANTE,
+    // et elle a été remontée pour que la preuve soit locale.
+    "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     // `db.prepare(…).get()` rend `undefined` quand rien ne répond. Le dire partout est
     // pénible dans un essai qui vient d'écrire la ligne — d'où les `!` dans `tests/`,
-    // qui sont une affirmation et non un contournement.
+    // qui sont une affirmation et non un contournement. Pour les LISTES, `tests/seul.ts`
+    // fait mieux qu'affirmer : il vérifie.
     "exactOptionalPropertyTypes": false,
 
     "noEmit": true,

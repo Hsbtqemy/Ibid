@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
 import { ClientZotero, CleAbsente, Limiteur, DEFAUTS, BibliothequeMouvante, expliquer, verifierBibliotheque, BibliothequeInvalide } from "../../noyau/zotero/client.ts";
 import { csljson, csljsonJoint } from "../../noyau/zotero/csljson.ts";
+import { premier } from "../seul.ts";
 
 /** Un Zotero d'essai. Il sert les mêmes formes que l'API réelle — en-tête de version
  *  de bibliothèque, pagination, 304, 429 — et note ce qu'on lui a demandé. */
@@ -68,7 +69,7 @@ describe("transport", () => {
     assert.equal(await c.source(), "web");
     const pages = [];
     for await (const p of c.items()) pages.push(p);
-    assert.equal(pages[0].items.length, 1);
+    assert.equal(premier(pages, "page").items.length, 1);
     await z.arreter();
   });
 
@@ -79,7 +80,7 @@ describe("transport", () => {
     assert.equal(await c.source(), "web", "un 403 local doit faire basculer, pas échouer");
     const pages = [];
     for await (const p of c.items()) pages.push(p);
-    assert.equal(pages[0].items.length, 2);
+    assert.equal(premier(pages, "page").items.length, 2);
     await locale.arreter(); await web.arreter();
   });
 
@@ -133,11 +134,11 @@ describe("synchronisation", () => {
     const c = new ClientZotero({ bibliotheque: "1", baseLocale: z.base });
     const premiere = [];
     for await (const p of c.items()) premiere.push(p);
-    assert.equal(premiere[0].items.length, 3);
-    assert.equal(premiere[0].version, 42);
+    assert.equal(premier(premiere, "page").items.length, 3);
+    assert.equal(premier(premiere, "page").version, 42);
 
     const seconde = [];
-    for await (const p of c.items(premiere[0].version)) seconde.push(p);
+    for await (const p of c.items(premier(premiere, "page").version)) seconde.push(p);
     assert.deepEqual(seconde, [], "rien à importer, et un seul aller-retour pour le savoir");
     await z.arreter();
   });

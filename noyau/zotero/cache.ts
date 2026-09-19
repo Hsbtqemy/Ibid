@@ -63,7 +63,8 @@ export function csl(
  *  que ce qui est sans ambiguïté une date de machine. */
 export function annee(date: string): string {
   const iso = /^(\d{4})-\d{2}(-\d{2})?$/.exec(date.trim());
-  return iso ? iso[1] : date.trim();
+  // Le groupe 1 participe toujours à une correspondance réussie.
+  return iso ? iso[1]! : date.trim();
 }
 
 /** Le libellé qu'on affiche quand Zotero ne répond pas et que rien d'autre n'est là.

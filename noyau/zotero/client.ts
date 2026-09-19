@@ -328,11 +328,12 @@ export class ClientZotero {
       const r = await this.#limiteur.prendre(
         () => fetch(url, { headers: entetes, signal: AbortSignal.timeout(this.#cfg.delai) }));
       if (r.status !== 429) return r;
-      const annonce = Number(r.headers.get("Retry-After")) * 1000;
-      const attente = Math.min(
-        annonce || this.#cfg.attentes[Math.min(essai, this.#cfg.attentes.length - 1)],
-        ATTENTE_MAX);
+      // Le renoncement AVANT le calcul : c'est lui qui rend l'accès au tableau sûr, et
+      // le lire après obligeait à démontrer que `attentes[-1]` ne servait jamais. Une
+      // liste d'attentes vide ne retente donc rien, ce qui est le sens qu'on veut.
       if (essai >= this.#cfg.attentes.length) return r;
+      const annonce = Number(r.headers.get("Retry-After")) * 1000;
+      const attente = Math.min(annonce || this.#cfg.attentes[essai]!, ATTENTE_MAX);
       await this.#cfg.dormir(attente);
     }
   }

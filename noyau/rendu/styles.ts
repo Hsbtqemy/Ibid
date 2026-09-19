@@ -129,7 +129,8 @@ export function lireStyle(designation: string, i: Installation): string {
     throw new StyleIntrouvable(
       `« ${designation} » désigne ${candidats.length} styles : ` +
       candidats.map((s) => s.fichier).join(", "));
-  return readFileSync(join(i.dossier, "styles", candidats[0].fichier), "utf8");
+  // Les deux refus ci-dessus laissent passer exactement un candidat.
+  return readFileSync(join(i.dossier, "styles", candidats[0]!.fichier), "utf8");
 }
 
 // ─── ligne de commande ────────────────────────────────────────────────────────

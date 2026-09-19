@@ -35,12 +35,12 @@ function encoderAlea(octets: Uint8Array): string {
 function incrementer(alea: string): string | null {
   const c = alea.split("");
   for (let i = c.length - 1; i >= 0; i--) {
-    const v = ALPHABET.indexOf(c[i]);
+    const v = ALPHABET.indexOf(c[i]!);
     if (v < ALPHABET.length - 1) {
-      c[i] = ALPHABET[v + 1];
+      c[i] = ALPHABET[v + 1]!;
       return c.join("");
     }
-    c[i] = ALPHABET[0];
+    c[i] = ALPHABET[0]!;
   }
   return null; // 80 bits épuisés dans la même milliseconde : hors de portée réelle
 }

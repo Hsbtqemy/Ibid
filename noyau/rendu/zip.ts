@@ -28,7 +28,7 @@ const TABLE = (() => {
 
 export function crc32(octets: Uint8Array): number {
   let c = 0xffffffff;
-  for (let i = 0; i < octets.length; i++) c = TABLE[(c ^ octets[i]) & 0xff]! ^ (c >>> 8);
+  for (let i = 0; i < octets.length; i++) c = TABLE[(c ^ octets[i]!) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 

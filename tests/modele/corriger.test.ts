@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, figer, Introuvable, RienAFaire } from "../../noyau/modele/corriger.ts";
+import { seul } from "../seul.ts";
 
 /** `ctx` n'est pas décoratif : c'est lui qui referme la base quoi qu'il arrive, y
  *  compris quand un `assert` saute les lignes qui suivent. La moitié des essais le
@@ -71,13 +72,13 @@ describe("la typographie figée", () => {
     const fr = profil("francais");
 
     corriger(db, version, "Il dit: ceci ! cela?");
-    const [avant] = retrouver(db, "ceci");
+    const avant = seul(retrouver(db, "ceci"), "citation");
     assert.equal(avant.figee, false);
     // Non figée, la règle s'applique.
     assert.equal(espacer(avant.texte, fr, avant.langue), "Il dit\u00A0: ceci\u202F! cela\u202F?");
 
     assert.equal(figer(db, version), true);
-    const [apres] = retrouver(db, "ceci");
+    const apres = seul(retrouver(db, "ceci"), "citation");
     assert.equal(apres.figee, true);
     // Et c'est le RENDU qui doit s'en abstenir : la fonction d'espacement, elle, ne
     // connaît pas les versions. Le contrôle porte donc sur ce que la citation déclare.

@@ -4,6 +4,7 @@ import { dossierTemporaire } from "../temporaire.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { recenser, entete, candidats } from "../../noyau/rendu/styles.ts";
+import { premier } from "../seul.ts";
 
 const racine = dossierTemporaire("sitacion-styles-");
 
@@ -34,7 +35,8 @@ describe("recenser les styles installés dans Zotero", () => {
     assert.equal(i.styles.length, 2);
     assert.deepEqual(i.styles.map((s) => s.titre),
       ["Chicago Manual of Style 17th edition (note)", "Université de Montréal - Bibliothèques"]);
-    assert.equal(i.styles[0].id, "http://www.zotero.org/styles/chicago-note-bibliography");
+    assert.equal(premier(i.styles, "style").id,
+                 "http://www.zotero.org/styles/chicago-note-bibliography");
     assert.equal(i.locales.length, 0);
   });
 

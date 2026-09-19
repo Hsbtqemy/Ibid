@@ -14,8 +14,8 @@ let base = "sitacion.db";
 const mots: string[] = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--base") { base = args[++i] ?? base; continue; }
-  if (args[i].startsWith("--")) continue;
-  mots.push(args[i]);
+  if (args[i]!.startsWith("--")) continue;
+  mots.push(args[i]!);
 }
 const requete = mots.join(" ");
 

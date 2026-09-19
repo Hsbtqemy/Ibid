@@ -58,7 +58,7 @@ describe("ce que les six annotations réelles donnent", () => {
   });
 
   test("un surlignage garde tout ce que Zotero en dit", () => {
-    const i = interpreter(SIX[0]);
+    const i = interpreter(SIX[0]!);
     assert.equal(i.sorte, "citation");
     if (i.sorte !== "citation") return;
     assert.equal(i.texte, "Μετὰ ταῦτα δή");
@@ -73,12 +73,12 @@ describe("ce que les six annotations réelles donnent", () => {
   });
 
   test("le soulignement se distingue du surlignage, sans changer de statut", () => {
-    const s = interpreter(SIX[2]);
+    const s = interpreter(SIX[2]!);
     assert.equal(s.sorte, "citation");
     assert.equal(s.forme, "underline");
     // Deux gestes différents, la même provenance : la nuance se garde, elle ne décide
     // de rien ici, et deviendra un tag ou une facette quand il y en aura.
-    assert.equal(s.provenance, interpreter(SIX[0]).provenance);
+    assert.equal(s.provenance, interpreter(SIX[0]!).provenance);
   });
 
   test("un import doit pouvoir annoncer sa répartition avant d'écrire", () => {
