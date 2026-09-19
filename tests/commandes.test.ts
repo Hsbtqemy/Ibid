@@ -24,6 +24,11 @@ import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
 import { ouvrir, migrer } from "../noyau/modele/migrer.ts";
 import { creerCloze } from "../noyau/memo/cartes.ts";
+import { creerCollection, citer } from "../noyau/modele/collections.ts";
+
+const passageDe = (db: ReturnType<typeof ouvrir>, version: string): string =>
+  String((db.prepare("SELECT passage_id p FROM text_version WHERE id = ?")
+    .get(version) as { p: string }).p);
 
 const RACINE = resolve(import.meta.dirname, "..");
 
@@ -155,31 +160,35 @@ describe("le chemin heureux des commandes qui écrivent", () => {
   });
 });
 
+// La citation se saisit par la COMMANDE — c'est elle qui doit produire un locator nu
+// et une adresse triable. La carte, elle, se pose en direct : « une carte se crée par
+// un geste, par lot, ou les deux » est un arbitrage ouvert, et `reviser` n'a donc
+// délibérément pas de `--creer`.
+const carte = (() => {
+  const chemin = join(dossierTemporaire("sitacion-memo-"), "t.db");
+  const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
+                     "--langue", "fr",
+                     "--texte", "Qui suis-je? Un homme: rien de plus.",
+                     "--page", "76", "--systeme", "stephanus",
+                     "--composantes", "514 a", "--libelle", "Rép. 514a");
+  assert.equal(r.code, 0, r.texte);
+  const version = /version\s+([0-9A-Z]{26})/.exec(r.texte)?.[1];
+  assert.ok(version, `la saisie n'a pas rendu d'identifiant :\n${r.texte}`);
+  const db = ouvrir(chemin);
+  migrer(db);
+  const id = creerCloze(db, version!, [{ debut: 23, fin: 27 }]);
+  const col = creerCollection(db, "chapitre II");
+  citer(db, { collection: col.id, passage: passageDe(db, version!),
+              claim: "ce que ce fragment établit", versions: [version!] });
+  db.close();
+  return { chemin, id, version: version!, collection: col.id };
+})();
+
 describe("réviser se pilote en trois gestes", () => {
   // MEM-1. Une séance se prête mal à une commande, et c'est pour ça qu'il en faut une :
   // sans elle, la première coque découvrirait les manques. Ce qui est éprouvé ici n'est
   // pas l'ordonnancement — il l'est ailleurs — mais le fait que les trois gestes
   // s'enchaînent et que la sortie de l'un donne l'invitation à taper le suivant.
-  // La citation se saisit par la COMMANDE — c'est elle qui doit produire un locator nu
-  // et une adresse triable. La carte, elle, se pose en direct : « une carte se crée par
-  // un geste, par lot, ou les deux » est un arbitrage ouvert, et `reviser` n'a donc
-  // délibérément pas de `--creer`.
-  const carte = (() => {
-    const chemin = join(dossierTemporaire("sitacion-memo-"), "t.db");
-    const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
-                       "--langue", "fr",
-                       "--texte", "Qui suis-je? Un homme: rien de plus.",
-                       "--page", "76", "--systeme", "stephanus",
-                       "--composantes", "514 a", "--libelle", "Rép. 514a");
-    assert.equal(r.code, 0, r.texte);
-    const version = /version\s+([0-9A-Z]{26})/.exec(r.texte)?.[1];
-    assert.ok(version, `la saisie n'a pas rendu d'identifiant :\n${r.texte}`);
-    const db = ouvrir(chemin);
-    migrer(db);
-    const id = creerCloze(db, version!, [{ debut: 23, fin: 27 }]);
-    db.close();
-    return { chemin, id };
-  })();
 
   test("la séance annonce ce qui est dû, puis montre un recto troué", () => {
     const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin);
@@ -240,5 +249,47 @@ describe("réviser se pilote en trois gestes", () => {
     const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin, "--retention", "1.4");
     assert.notEqual(r.code, 0);
     assert.doesNotMatch(r.texte, PILE);
+  });
+});
+
+describe("poser des cartes : par lot ou par un geste", () => {
+  // L'arbitrage du 19 septembre, vu depuis la ligne de commande. Ce qui est éprouvé ici,
+  // c'est qu'un lot ANNONCE avant d'écrire — comme `importer` et `supprimer` — et qu'un
+  // masque se propose avant d'être posé.
+  test("un lot annonce, puis écrit, puis ne double pas", () => {
+    const vu = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                        "--creer", "source_to_quote", "--collection", carte.collection);
+    assert.equal(vu.code, 0, vu.texte);
+    assert.match(vu.texte, /1 carte\(s\) à poser/);
+    assert.match(vu.texte, /ajouter --ecrire/);
+
+    const fait = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                          "--creer", "source_to_quote", "--collection", carte.collection,
+                          "--ecrire");
+    assert.equal(fait.code, 0, fait.texte);
+    assert.match(fait.texte, /1 carte\(s\) posée\(s\)/);
+
+    const encore = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                            "--creer", "source_to_quote", "--collection", carte.collection,
+                            "--ecrire");
+    assert.match(encore.texte, /0 carte\(s\) posée\(s\)/);
+    assert.match(encore.texte, /1 en avaient déjà une/);
+  });
+
+  test("un texte à trous se propose, et refuse le lot en disant pourquoi", () => {
+    const propose = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                             "--creer", "cloze", "--version", carte.version);
+    assert.equal(propose.code, 0, propose.texte);
+    assert.match(propose.texte, /Masque proposé/);
+    // Le texte montré est le BRUT : c'est là que les bornes se comptent, et les montrer
+    // sur un texte espacé donnerait des nombres qui ne se retapent pas.
+    assert.match(propose.texte, /Qui \[…\]\? Un homme: rien de plus\./);
+    assert.match(propose.texte, /--trous "4-11" --ecrire/);
+
+    const lot = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                         "--creer", "cloze", "--collection", carte.collection);
+    assert.notEqual(lot.code, 0);
+    assert.match(lot.texte, /ne se pose pas par lot/);
+    assert.doesNotMatch(lot.texte, PILE);
   });
 });

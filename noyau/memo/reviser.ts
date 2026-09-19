@@ -15,8 +15,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dues, compterDues, repondre, Introuvable, CarteSansAncrage, type Mode }
+import { dues, compterDues, repondre, Introuvable, CarteSansAncrage, MasqueInvalide, type Mode }
   from "./cartes.ts";
+import { LotImpossible } from "./creation.ts";
 import { presenter, Perimee, type Bloc } from "./seance.ts";
 import { reglage, fixer, oublierReglage, regleeALaMain, ReglageIllisible } from "./reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, ReglageInvalide, type Note } from "./fsrs.ts";
@@ -109,8 +110,17 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --reglage-defaut         oublie le réglage de cette base\n\n" +
       "  Changer le paramétrage ne réécrit aucune carte : la stabilité et la difficulté\n" +
       "  déjà calculées restent, seules les révisions à venir suivent le nouveau réglage.\n\n" +
-      "  La création de cartes n'est pas ici : « par un geste, par lot, ou les deux »\n" +
-      "  est un arbitrage encore ouvert.");
+      "  Poser des cartes — par lot pour ce qui se déduit, un geste pour ce qui se\n" +
+      "  décide. Comme `importer` et `supprimer`, un lot annonce avant d'écrire :\n\n" +
+      "  reviser --creer quote_to_source --collection ID [--ecrire]\n" +
+      "  reviser --creer source_to_quote --collection ID [--ecrire]\n" +
+      "  reviser --creer claim_to_quote  --collection ID [--ecrire]\n" +
+      "  reviser --creer cloze --version ID                 propose un masque\n" +
+      "  reviser --creer cloze --version ID --trous \"23-27\" --ecrire\n" +
+      "  reviser --creer version_confrontation --version ID --contre ID --ecrire\n\n" +
+      "  Un texte à trous ne se pose pas par lot : son masque se confirme un par un.\n" +
+      "  Une confrontation non plus : un passage à trois versions donne trois couples,\n" +
+      "  et rien ne dit lequel on veut réviser.");
     process.exit(2);
   }
 
@@ -147,6 +157,68 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const maintenant = new Date();
     const regles: Profil = profil(arg("profil") ?? "francais");
     const mode = arg("mode") as Mode | undefined;
+
+    // ─── poser des cartes ───────────────────────────────────────────────────
+    const creer = arg("creer") as Mode | undefined;
+    if (creer) {
+      const { parLot, proposerMasque, lireTrous } = await import("./creation.ts");
+      const { creerCloze, creerConfrontation } = await import("./cartes.ts");
+      if (!(creer in LIBELLE))
+        plaindre(`mode inconnu : ${creer}. Attendu : ${Object.keys(LIBELLE).join(" · ")}`);
+
+      const version = arg("version");
+      if (creer === "cloze") {
+        if (!version)
+          plaindre("un texte à trous ne se pose pas par lot : son masque se confirme un par\n" +
+                   "un. Le poser sur une citation : --creer cloze --version ID");
+        const texte = String((db.prepare("SELECT text_raw t FROM text_version WHERE id = ?")
+          .get(version!) as { t?: string } | undefined)?.t ?? "");
+        if (!texte) plaindre(`aucune citation ne porte l'identifiant ${version}`);
+        const trous = arg("trous") ? lireTrous(arg("trous")!) : proposerMasque(texte);
+        // Une proposition vide est une réponse, pas un défaut : ce texte n'a aucun mot
+        // assez long pour qu'on le masque sans que la phrase devienne une devinette.
+        if (!trous.length)
+          plaindre("aucun mot assez long à masquer dans cette citation.\n" +
+                   "Les désigner à la main : --trous \"23-27\", en caractères, le second exclu.");
+        const { trouer } = await import("./seance.ts");
+        const vu = trouer(texte, trous);
+        const bornes = trous.map((t) => `${t.debut}-${t.fin}`).join(",");
+        if (!args.includes("--ecrire"))
+          dire([arg("trous") ? "Ce masque :" : "Masque proposé — à confirmer :",
+                "", `  ${vu.troue}`, "",
+                `  trous     ${bornes}`,
+                `  cachés    ${vu.reponses.join(" · ")}`,
+                // Le texte montré est le texte BRUT, sans la typographie du rendu, et
+                // c'est voulu : les bornes se comptent là-dedans. Les montrer sur un
+                // texte espacé donnerait des nombres qui ne se retapent pas.
+                "  (texte brut : c'est là que les bornes se comptent)", "",
+                `Poser : reviser --creer cloze --version ${version} --trous "${bornes}" --ecrire`]
+            .join("\n"));
+        dire(`Carte posée : ${creerCloze(db, version!, trous, maintenant)}`);
+      }
+
+      if (creer === "version_confrontation") {
+        const a = arg("version"), b = arg("contre");
+        if (!a || !b)
+          plaindre("une confrontation ne se pose pas par lot : un passage à trois versions\n" +
+                   "donne trois couples, et rien ne dit lequel on veut réviser.\n" +
+                   "La poser sur un couple : --version ID --contre ID");
+        if (!args.includes("--ecrire"))
+          dire(`Confronterait ${a} à ${b}.\nPoser : ajouter --ecrire`);
+        dire(`Carte posée : ${creerConfrontation(db, a!, b!, maintenant)}`);
+      }
+
+      const col = arg("collection");
+      if (!col)
+        plaindre(`${LIBELLE[creer]} se pose par lot sur une collection : --collection ID`);
+      const lot = parLot(db, creer, col!, { ecrire: args.includes("--ecrire"), maintenant });
+      dire([
+        `${LIBELLE[creer]} — ${lot.aPoser.length} carte(s) ${lot.ecrit ? "posée(s)" : "à poser"}.`,
+        ...(lot.deja ? [`  ${lot.deja} en avaient déjà une`] : []),
+        ...(lot.horsSujet ? [`  ${lot.horsSujet} hors sujet : ce mode ne s'y applique pas`] : []),
+        ...(lot.ecrit || !lot.aPoser.length ? [] : ["", "Poser : ajouter --ecrire"]),
+      ].join("\n"));
+    }
 
     const cible = arg("carte");
     if (cible) {
@@ -186,7 +258,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // prévue doit remonter entière, parce qu'elle signale un défaut et non une faute de
     // frappe. L'essai de commande a montré qu'il y manquait `ReglageInvalide`.
     for (const classe of [Perimee, ReglageIllisible, ReglageInvalide, ProfilIllisible,
-                          Introuvable, CarteSansAncrage, EntreeIllisible])
+                          Introuvable, CarteSansAncrage, EntreeIllisible, MasqueInvalide,
+                          LotImpossible])
       if (e instanceof classe) plaindre((e as Error).message);
     throw e;
   }

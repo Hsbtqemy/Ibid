@@ -123,8 +123,21 @@ paramètres se réentraînent sur l'historique de ce corpus-là, et appliqués �
 ne veulent rien dire. Les changer ne réécrit aucune carte — seules les révisions à venir
 suivent le nouveau réglage.
 
-La création de cartes n'a pas encore de commande : « par un geste, par lot, ou les deux »
-est un arbitrage ouvert de MEM-1.
+Poser des cartes — par lot pour les trois modes qui se déduisent de la citation, un geste
+pour les deux qui se décident :
+
+```
+npm run reviser -- --creer quote_to_source --collection ID          # annonce
+npm run reviser -- --creer quote_to_source --collection ID --ecrire
+npm run reviser -- --creer cloze --version ID                       # propose un masque
+npm run reviser -- --creer cloze --version ID --trous "23-27" --ecrire
+npm run reviser -- --creer version_confrontation --version ID --contre ID --ecrire
+```
+
+Le masque se propose — les mots longs, un sur cinq au plus, jamais deux de suite — et se
+confirme. Pas de dictionnaire ni de liste de mots vides : la longueur suffit là où le
+domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant courts et ce qui porte le sens
+étant long. C'est une régularité, pas une loi, et c'est assez pour une proposition.
 
 ## L'écran
 
