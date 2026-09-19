@@ -1,16 +1,46 @@
-/* Le strict nécessaire pour lire ce que la couture rend. La mise en page de l'écran
-   est un sujet à soi, et elle n'est pas ici. */
-:root { color-scheme: light dark; }
-body { font: 16px/1.6 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
-h1 { font-size: 1.4rem; }
-form { display: flex; gap: .5rem; margin: 1rem 0; }
-input[type=search] { flex: 1; }
-input, button { font: inherit; padding: .35rem .6rem; }
-.avis { background: Canvas; border-left: 3px solid currentColor; padding: .4rem .8rem; white-space: pre-wrap; }
-ol { padding-left: 1.4rem; }
-li { margin-bottom: 1rem; }
+/* IHM-1 — la mise en page, et rien de la typographie.
+ *
+ * Aucune règle d'espacement, aucun guillemet, aucun retrait de citation décidé ici : le
+ * rendu vient du noyau, selon un profil. Une règle d'espacement réécrite en feuille de
+ * style donnerait deux résultats différents pour la même citation selon qu'on la lit ou
+ * qu'on la colle — et c'est `text_raw` qu'on finirait par soupçonner. */
+
+:root {
+  color-scheme: light dark;
+  /* Aucune fonte distante : une application local-first qui s'affiche mal quand le wifi
+   * tombe n'est pas local-first, et une fonte distante dit à un tiers quand on travaille.
+   * Les fontes nommées ici sont celles que les systèmes portent déjà, et qui couvrent le
+   * grec polytonique et l'hébreu ponctué — les deux écritures que ce produit doit rendre
+   * sans rien faire installer. */
+  --texte: "Segoe UI", "Helvetica Neue", "Noto Sans", system-ui, sans-serif;
+  --citation: "Gentium Plus", "Gentium Book Plus", "Cardo", "Brill", "New Athena Unicode",
+              "SBL Hebrew", "Segoe UI Historic", "Noto Serif", Georgia, serif;
+}
+
+body { font: 16px/1.6 var(--texte); max-width: 48rem; margin: 2rem auto 4rem; padding: 0 1rem; }
+header { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+h1 { font-size: 1.3rem; margin: 0; }
+.discret { opacity: .7; font-size: .9em; margin: 0; }
+
+form { margin: 1.2rem 0 .6rem; }
+.facettes { display: flex; gap: .8rem; flex-wrap: wrap; align-items: center; margin-top: .6rem; }
+label { font-size: .9em; opacity: .85; }
+input, button, select { font: inherit; padding: .35rem .5rem; }
+#mots { width: 100%; }
+fieldset { border: 1px solid; border-radius: .3rem; padding: .5rem .8rem .8rem; margin: 0 0 1rem; }
+legend { font-size: .85em; opacity: .75; padding: 0 .3rem; }
+fieldset label { margin-right: 1rem; }
+
+.alerte { border-left: 3px solid currentColor; padding: .5rem .8rem; white-space: pre-wrap; font-size: .95em; }
+.compte { font-weight: 600; }
+
+ol { padding-left: 1.6rem; }
+li { margin-bottom: 1.4rem; }
 li p { margin: 0; }
-li .marge { opacity: .75; font-size: .9em; }
-/* La langue décide du sens d'écriture : l'hébreu ne se lit pas de gauche à droite parce
-   que la page est en français. */
-[lang="he"], [lang="arc"], [lang="ar"], [lang="fa"], [lang="yi"] { direction: rtl; }
+/* La citation dans une fonte à empattements, plus large : c'est du texte qu'on lit, pas
+ * de l'interface qu'on parcourt. */
+.texte { font-family: var(--citation); font-size: 1.05em; }
+.marge { opacity: .75; font-size: .85em; margin-top: .2rem; }
+.actions { margin-top: .3rem; }
+.actions button { font-size: .85em; padding: .2rem .5rem; }
+.fait { opacity: .7; font-size: .85em; margin-left: .5rem; }

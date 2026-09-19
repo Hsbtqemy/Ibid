@@ -21,6 +21,8 @@ import { perimees } from "../../noyau/modele/indexer.ts";
 import { retrouver, type Trouvee } from "../../noyau/modele/saisie.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
+import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
+import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 
 export type Requete = {
   methode: string;
@@ -125,7 +127,23 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
         page: entier(p.get("page"), 20),
         depuis: entier(p.get("depuis"), 0),
       });
-      return { statut: 200, corps: reponse };
+      // Le sens d'écriture se décide PAR L'ÉTIQUETTE DE LANGUE, et cette règle vit dans
+      // le noyau — « une citation hébraïque peut commencer par un chiffre », dit-il.
+      // L'écran ne doit ni la redécider ni s'en remettre à l'heuristique du navigateur,
+      // qui regarde les caractères. La couture la transporte, c'est tout.
+      return {
+        statut: 200,
+        corps: {
+          ...reponse,
+          trouvailles: reponse.trouvailles.map((t) => ({
+            ...t,
+            sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",
+            // Et de même pour le locator : « p. » devant n'importe quoi ferait sortir
+            // une position EPUB en fausse page. C'est le noyau qui sait le dire.
+            annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
+          })),
+        },
+      };
     }
 
     if (r.methode === "GET" && chemin === "/api/concepts") {
@@ -143,6 +161,29 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
         corps: collections(db, p.get("langue") ?? "fr").map((c) => ({
           ...c, usages: contenu(db, c.id).length,
         })),
+      };
+    }
+
+    if (r.methode === "GET" && chemin === "/api/styles") {
+      // Les styles INSTALLÉS dans Zotero, pas une liste que nous tiendrions : c'est
+      // l'invariant 4 dans son esprit — Zotero fait foi pour ce qui est à lui, et
+      // l'utilisateur ne doit pas réinstaller ailleurs ce qu'il a déjà.
+      const { installation, recenser } = await import("../../noyau/rendu/styles.ts");
+      const dossier = p.get("dossier");
+      const chez = dossier ? recenser(dossier) : installation();
+      return {
+        statut: 200,
+        corps: chez
+          ? {
+              dossier: chez.dossier,
+              styles: chez.styles
+                .filter((x) => x.titre)
+                .map((x) => ({ titre: x.titre, format: x.format, locale: x.locale }))
+                .sort((a, b) => String(a.titre).localeCompare(String(b.titre), "fr")),
+            }
+          // Pas de dossier trouvé n'est pas une panne : on cite alors dans la forme
+          // minimale, et l'écran doit pouvoir le dire plutôt que de rester muet.
+          : { dossier: null, styles: [] },
       };
     }
 

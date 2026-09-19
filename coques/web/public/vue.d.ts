@@ -1,0 +1,28 @@
+// Les types de `vue.js`, déclarés à côté plutôt que dans le fichier.
+//
+// Le navigateur charge du JavaScript, le dépôt ne compile pas, et les essais veulent
+// quand même être vérifiés : ce fichier est le pont. Il ne décrit que ce que `vue.js`
+// exporte — en déclarer davantage donnerait à croire qu'on l'a vérifié.
+
+export type Trouvaille = {
+  source: string | null;
+  adresse: string | null;
+  /** Le locator DÉJÀ annoncé par le noyau : « p. 76 », « empl. 1234 », « EPUB … ». */
+  annonce: string | null;
+  versions: number;
+};
+
+export type Reponse = {
+  total: number;
+  tronquee: boolean;
+  trouvailles: readonly unknown[];
+};
+
+export type Etat = { concepts: number; collections: number; perimees: number };
+
+export function phraseDuCompte(reponse: Reponse, depuis?: number): string;
+export function suivante(reponse: Reponse, depuis?: number): number | null;
+export function margeDe(t: Trouvaille): string;
+export function presseCitation(rendu: { html: string; plat: string }): Record<string, string>;
+export function phraseDeLEtat(etat: Pick<Etat, "concepts" | "collections">): string;
+export function alerteDIndex(etat: Pick<Etat, "perimees">): string | null;

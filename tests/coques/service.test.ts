@@ -96,6 +96,34 @@ describe("un service local est un service", () => {
     assert.equal((await brut(service.port, `/api/etat?jeton=${service.jeton}`)).statut, 200);
   });
 
+  test("le jeton passe au cookie, sans quoi la page se charge sans son code", async (ctx) => {
+    const { service } = await monter(ctx);
+    // Le défaut ne s'est vu qu'en ouvrant un vrai navigateur : `curl` ne demande que ce
+    // qu'on lui nomme, alors qu'un navigateur va chercher la feuille de style et les
+    // modules TOUT SEUL — et n'y met aucun en-tête. Ils partaient donc sans jeton et se
+    // faisaient refuser : la page s'affichait nue, sans un seul de ses gestes.
+    const page = await brut(service.port, `/?jeton=${service.jeton}`);
+    assert.equal(page.statut, 200);
+    const pose = String(page.entetes["set-cookie"]);
+    assert.match(pose, /sitacion=/);
+    // `SameSite=Strict` est ce qui rend le cookie sûr ici : un navigateur ne l'attache
+    // jamais à une requête partie d'un autre site. `HttpOnly` interdit à un script de
+    // le lire.
+    assert.match(pose, /SameSite=Strict/);
+    assert.match(pose, /HttpOnly/);
+
+    // Et ce cookie suffit ensuite, comme le ferait le navigateur pour `/app.js`.
+    const sousRessource = await brut(service.port, "/app.js",
+                                     { Cookie: `sitacion=${service.jeton}` });
+    assert.equal(sousRessource.statut, 200);
+    // Un faux cookie ne suffit pas, évidemment.
+    assert.equal((await brut(service.port, "/app.js",
+                             { Cookie: "sitacion=pas-le-bon" })).statut, 403);
+    // Et le cookie n'est posé que lorsque l'adresse portait le jeton : un appel par
+    // en-tête ne doit pas en semer un.
+    assert.equal((await avec(service, "/api/etat")).entetes["set-cookie"], undefined);
+  });
+
   test("on n'écrit pas par cette porte, et on ne sort pas du dossier public", async (ctx) => {
     const { service } = await monter(ctx);
     const poste = await brut(service.port, "/api/etat",

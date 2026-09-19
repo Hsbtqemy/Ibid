@@ -3,27 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sitacion — banc d'essai de la couture</title>
+<title>Sitacion</title>
 <link rel="stylesheet" href="/style.css">
+<!-- En clair dans la page, et non un fichier : un navigateur demande `/favicon.ico` tout
+     seul, et l'absence de réponse laissait un 404 dans la console à chaque ouverture. Un
+     bruit qu'on apprend à ignorer finit par cacher celui qui compte. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-<!--
-  Ce n'est PAS l'écran : c'est la preuve que la couture tient de bout en bout — le jeton
-  passe, l'origine est vérifiée, les appels rendent ce que le noyau décide. L'écran est
-  la zone suivante de la fiche IHM-1, et il se conçoit à part.
--->
-<h1>Sitacion</h1>
-<p class="avis" id="etat">…</p>
+
+<header>
+  <h1>Sitacion</h1>
+  <p id="etat" class="discret">…</p>
+</header>
+
+<p class="alerte" id="index" hidden></p>
 
 <form id="recherche">
-  <input type="search" id="mots" placeholder="des mots, une locution entière" autofocus>
-  <input type="text" id="langue" placeholder="langue (fr, grc…)" size="12">
-  <button>Chercher</button>
+  <input type="search" id="mots" placeholder="des mots — une expression entière cherche la locution" autofocus>
+  <div class="facettes">
+    <label>tag <select id="tags"><option value="">tous</option></select></label>
+    <label>collection <select id="collections"><option value="">toutes</option></select></label>
+    <label>langue <select id="langues"><option value="">toutes</option></select></label>
+    <button>Chercher</button>
+  </div>
 </form>
 
-<p class="avis" id="alerte" hidden></p>
-<p id="compte"></p>
+<fieldset id="citer">
+  <legend>Pour citer</legend>
+  <label>style <select id="styles"><option value="">forme minimale</option></select></label>
+  <label>profil <select id="profils"></select></label>
+  <p class="discret" id="styles-absents" hidden></p>
+</fieldset>
+
+<p class="alerte" id="alerte" hidden></p>
+<p id="compte" class="compte"></p>
 <ol id="resultats"></ol>
+<p><button id="suite" hidden>Montrer la suite</button></p>
 
 <script type="module" src="/app.js"></script>
 </body>

@@ -13,7 +13,15 @@
 //      à tout le réseau local — donc, sur un campus, à des milliers de machines.
 //
 //   2. **Un jeton tiré au démarrage**, porté par l'adresse que la commande imprime. Une
-//      page tierce peut atteindre le port ; elle ne peut pas deviner 256 bits.
+//      page tierce peut atteindre le port ; elle ne peut pas deviner 256 bits. Il passe
+//      ensuite par un COOKIE, posé à l'ouverture de la page : un navigateur n'ajoute pas
+//      d'en-tête aux sous-ressources qu'il va chercher tout seul — la feuille de style et
+//      les modules partaient donc sans jeton, et se faisaient refuser. Le défaut ne s'est
+//      vu qu'en ouvrant un vrai navigateur : `curl` ne demande que ce qu'on lui nomme.
+//
+//      `SameSite=Strict` est ce qui rend le cookie sûr ici : un navigateur ne l'attache
+//      jamais à une requête partie d'un autre site, donc la page tierce qui atteint le
+//      port n'en profite pas. `HttpOnly` interdit à tout script de le lire.
 //
 //   3. **Refuser une origine qui n'est pas la nôtre.** Le jeton protège du devinement,
 //      l'origine protège de la requête qu'un navigateur envoie tout seul.
@@ -60,6 +68,15 @@ export type Service = {
 function memeJeton(donne: string, attendu: string): boolean {
   const a = Buffer.from(donne), b = Buffer.from(attendu);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Le jeton porté par le cookie, s'il y en a un. */
+function cookie(req: IncomingMessage): string | null {
+  for (const part of (req.headers.cookie ?? "").split(";")) {
+    const [nom, ...reste] = part.trim().split("=");
+    if (nom === "sitacion") return reste.join("=");
+  }
+  return null;
 }
 
 /** Les hôtes que nous reconnaissons comme nous-mêmes. */
@@ -126,13 +143,20 @@ export async function demarrer(
 
     const url = new URL(req.url ?? "/", origineAttendue);
 
-    // Le jeton arrive par en-tête — ce qui rend la requête non simple, donc soumise à
-    // une vérification préalable qu'aucune page tierce ne passera. L'adresse ne le porte
-    // que pour l'ouverture de la page, qui est le seul moment où le navigateur n'a pas
-    // encore notre code.
-    const donne = String(req.headers["sitacion-jeton"] ?? url.searchParams.get("jeton") ?? "");
+    // Trois chemins pour le même secret, et chacun a sa raison : l'ADRESSE à l'ouverture
+    // de la page, seul moment où le navigateur n'a pas encore notre code ; le COOKIE
+    // ensuite, parce qu'un navigateur ne met aucun en-tête sur les sous-ressources qu'il
+    // va chercher lui-même ; l'EN-TÊTE pour ce qui appelle sans navigateur.
+    const parAdresse = url.searchParams.get("jeton");
+    const donne = String(req.headers["sitacion-jeton"] ?? parAdresse ?? cookie(req) ?? "");
     if (!memeJeton(donne, jeton))
       return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
+
+    // Posé dès que l'adresse l'a porté : la page qui suit ira chercher sa feuille de
+    // style et ses modules toute seule, sans rien pouvoir y ajouter.
+    if (parAdresse)
+      res.setHeader("Set-Cookie",
+        `sitacion=${jeton}; Path=/; HttpOnly; SameSite=Strict`);
 
     if (req.method !== "GET" && req.method !== "HEAD")
       return refuser(res, 405, `méthode ${req.method} non servie`);
