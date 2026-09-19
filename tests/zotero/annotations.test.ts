@@ -87,3 +87,44 @@ describe("ce que les six annotations réelles donnent", () => {
     assert.deepEqual(r.formesAConfirmer, ["forme-inedite"]);
   });
 });
+
+describe("une forme qui porte le nom d'une propriété de prototype", () => {
+  test("elle ne passe pas pour une forme connue", () => {
+    // `"toString" in { … }` rend VRAI : l'opérateur `in` parcourt la chaîne de
+    // prototypes. La garde laissait donc passer « toString », et la table rendait
+    // `Object.prototype.toString` — une FONCTION là où le type promet une des trois
+    // provenances. Le `?? "inconnue"` ne s'est jamais déclenché, une fonction n'étant
+    // pas nulle.
+    for (const nom of ["toString", "constructor", "hasOwnProperty", "valueOf", "__proto__"]) {
+      const i = interpreter({ annotationType: nom, annotationText: "des mots" });
+      assert.equal(typeof i.provenance, "string", nom);
+      assert.equal(i.provenance, "inconnue", nom);
+      assert.equal(i.sorte, "à confirmer", nom);
+      assert.equal(i.forme, "inconnue", nom);
+    }
+  });
+
+  test("et la sortie restait juste par accident, ce qui n'est pas une garantie", () => {
+    // L'interprétation retombait sur « à confirmer » parce qu'une fonction n'est égale
+    // à aucune des deux chaînes comparées. C'est le bon résultat pour la mauvaise
+    // raison : le jour où « à confirmer » s'écrirait en base, une fonction partirait
+    // dans une colonne sous CHECK.
+    const r = repartir([
+      { annotationType: "highlight", annotationText: "des mots de l'auteur" },
+      { annotationType: "toString", annotationText: "des mots" },
+    ]);
+    assert.equal(r.citation, 1);
+    assert.equal(r["à confirmer"], 1);
+    assert.deepEqual(r.formesAConfirmer, ["toString"]);
+  });
+
+  test("les formes réelles ne bougent pas", () => {
+    // La garde ne doit pas dégrader le cas nominal : c'est la forme du geste qui dit de
+    // qui sont les mots, et cette règle-là est la plus importante du module.
+    assert.equal(interpreter({ annotationType: "highlight", annotationText: "x" }).provenance,
+                 "auteur");
+    assert.equal(interpreter({ annotationType: "note", annotationComment: "x" }).provenance,
+                 "lecteur");
+    assert.equal(interpreter({ annotationType: "ink" }).sorte, "sans objet");
+  });
+});

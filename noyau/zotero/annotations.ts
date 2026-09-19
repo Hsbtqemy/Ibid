@@ -30,7 +30,20 @@ export type Forme = "highlight" | "underline" | "image" | "note" | "text" | "ink
  *  jamais confondre. */
 export type Provenance = "auteur" | "lecteur" | "inconnue";
 
-const PROVENANCES: Record<string, Provenance> = {
+// `Object.create(null)` et non un objet littéral : `"toString" in { … }` rend VRAI,
+// parce que l'opérateur `in` parcourt la chaîne de prototypes. Une annotation dont la
+// forme s'appellerait « toString » passait donc la garde, et la recherche rendait
+// `Object.prototype.toString` — une FONCTION là où le type promet « auteur », « lecteur »
+// ou « inconnue ». Le `?? "inconnue"` juste en dessous ne se déclenchait jamais, une
+// fonction n'étant pas nulle.
+//
+// L'interprétation retombait quand même sur « à confirmer », par accident : la fonction
+// n'est égale à aucune des deux chaînes comparées. Un accident n'est pas une garantie, et
+// le jour où « à confirmer » s'écrirait en base, c'est une fonction qui partirait dans une
+// colonne sous CHECK.
+//
+// Un objet sans prototype n'a aucune clé héritée : la garde redevient ce qu'elle dit.
+const PROVENANCES: Record<string, Provenance> = Object.assign(Object.create(null), {
   highlight: "auteur",
   underline: "auteur",
   // Une région de page. Ce qu'elle porte vient du document, océrisé ou non.
@@ -38,7 +51,7 @@ const PROVENANCES: Record<string, Provenance> = {
   note: "lecteur",
   text: "lecteur",
   ink: "lecteur",
-};
+});
 
 export type Interpretation =
   /** Des mots de l'auteur : ils deviennent une citation. */
