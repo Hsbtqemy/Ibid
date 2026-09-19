@@ -116,7 +116,7 @@ describe("transport", () => {
     const db = ouvrir(":memory:");
     migrer(db);
     const colonnes = db.prepare(
-      "SELECT lower(group_concat(sql, ' ')) AS s FROM sqlite_master WHERE type = 'table'").get().s as string;
+      "SELECT lower(group_concat(sql, ' ')) AS s FROM sqlite_master WHERE type = 'table'").get()!.s as string;
     for (const interdit of ["api_key", "apikey", "token", "secret", "password"])
       assert.ok(!colonnes.includes(interdit), `le schéma porte « ${interdit} »`);
     db.close();
@@ -207,8 +207,8 @@ describe("synchronisation", () => {
     poser("web", 12);
     // Le même identifiant de bibliothèque, deux compteurs sans rapport : les mélanger
     // produit une resynchronisation complète ou des items silencieusement sautés.
-    assert.equal(db.prepare("SELECT zotero_library_version v FROM zotero_sync_state WHERE source='local'").get().v, 900);
-    assert.equal(db.prepare("SELECT zotero_library_version v FROM zotero_sync_state WHERE source='web'").get().v, 12);
+    assert.equal(db.prepare("SELECT zotero_library_version v FROM zotero_sync_state WHERE source='local'").get()!.v, 900);
+    assert.equal(db.prepare("SELECT zotero_library_version v FROM zotero_sync_state WHERE source='web'").get()!.v, 12);
     assert.throws(() => poser("local", 901), /UNIQUE/i);
     assert.throws(() => poser("mobile", 1), /CHECK/i);
     db.close();

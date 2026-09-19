@@ -79,7 +79,7 @@ describe("la forme CSL-JSON d'une notice", () => {
     rapatrier(db, "2979700", "local", { key: "ZHZ33PLC", version: 31, data: REPONSE.data });
     assert.equal(csl(db, "2979700", "ZHZ33PLC")!.type, "article-journal");
     assert.equal(db.prepare(`SELECT zotero_item_version v FROM zotero_item_cache
-                              WHERE zotero_item_key = 'ZHZ33PLC'`).get().v, 31,
+                              WHERE zotero_item_key = 'ZHZ33PLC'`).get()!.v, 31,
                  "le reste s'est bien rafraîchi");
   });
 

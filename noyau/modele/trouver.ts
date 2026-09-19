@@ -35,7 +35,7 @@ migrer(db);
 const alerte = avertirIndex(db);
 if (alerte) console.error(`${alerte}\n`);
 
-const total = db.prepare("SELECT count(*) AS n FROM text_version").get().n as number;
+const total = db.prepare("SELECT count(*) AS n FROM text_version").get()!.n as number;
 const trouvees = retrouver(db, requete);
 
 if (total === 0) {

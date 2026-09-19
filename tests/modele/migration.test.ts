@@ -29,7 +29,7 @@ describe("migrations", () => {
     const db = ouvrir(join(dossier, "vide.db"));
     const jouees = migrer(db);
     assert.deepEqual(jouees, lireMigrations().map((m) => m.id));
-    assert.ok(db.prepare("SELECT count(*) n FROM locus_system").get().n > 0);
+    assert.ok(Number(db.prepare("SELECT count(*) n FROM locus_system").get()!.n) > 0);
     db.close();
   });
 
@@ -42,7 +42,7 @@ describe("migrations", () => {
 
   test("les clés étrangères sont actives sur une connexion ouverte par le noyau", () => {
     const db = neuve("fk.db");
-    assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
+    assert.equal(db.prepare("PRAGMA foreign_keys").get()!.foreign_keys, 1);
     assert.throws(
       () => db.prepare("INSERT INTO passage (id, work_id) VALUES (?, ?)").run(ulid(), "inexistant"),
       /FOREIGN KEY/i,
@@ -105,7 +105,7 @@ describe("ce que la base garantit elle-même", () => {
     // le grec perdu conservé en syriaque et en arménien n'est pas une anomalie.
     version(db, p, { role: "original", language: "syr" });
     version(db, p, { role: "original", language: "hye" });
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(p).n, 3);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(p)!.n, 3);
     db.close();
   });
 
@@ -168,12 +168,12 @@ describe("ce que la base garantit elle-même", () => {
 
     db.prepare("DELETE FROM edition WHERE id = ?").run(e);
 
-    const apres = db.prepare("SELECT edition_id, edition_orphaned_at FROM text_version WHERE id = ?").get(v);
+    const apres = db.prepare("SELECT edition_id, edition_orphaned_at FROM text_version WHERE id = ?").get(v)!;
     assert.equal(apres.edition_id, null);
     assert.ok(apres.edition_orphaned_at, "l'orphelinat doit se distinguer de l'absence d'édition");
     // La traduction personnelle n'a jamais eu d'édition : elle ne devient pas orpheline.
-    assert.equal(db.prepare("SELECT edition_orphaned_at FROM text_version WHERE id = ?").get(perso).edition_orphaned_at, null);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(p).n, 1);
+    assert.equal(db.prepare("SELECT edition_orphaned_at FROM text_version WHERE id = ?").get(perso)!.edition_orphaned_at, null);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(p)!.n, 1);
     db.close();
   });
 
@@ -182,8 +182,8 @@ describe("ce que la base garantit elle-même", () => {
     const p = ulid();
     db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
     const v = version(db, p, { text_raw: "On ne se baigne jamais deux fois…", authority: "unpublished_other" });
-    assert.equal(db.prepare("SELECT passage_id FROM text_version WHERE id = ?").get(v).passage_id, p);
-    assert.equal(db.prepare("SELECT count(*) n FROM locus WHERE passage_id = ?").get(p).n, 0);
+    assert.equal(db.prepare("SELECT passage_id FROM text_version WHERE id = ?").get(v)!.passage_id, p);
+    assert.equal(db.prepare("SELECT count(*) n FROM locus WHERE passage_id = ?").get(p)!.n, 0);
     db.close();
   });
 
@@ -203,7 +203,7 @@ describe("ce que la base garantit elle-même", () => {
     // Deux traductions du même passage portent des numéros de page différents, et la
     // requête les distingue : la page appartient à la version, jamais au passage.
     assert.deepEqual(trouve.map((r) => r.locator), ["p. 193", "p. 273", null]);
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 0);
     db.close();
   });
 
@@ -215,7 +215,7 @@ describe("ce que la base garantit elle-même", () => {
     db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, derived_from_id)
                 VALUES (?,?,?,?,?,?,?,?)`)
       .run(translit, p, "transliteration", "grc-Latn", "alētheia", "own", "manual", grec);
-    assert.equal(db.prepare("SELECT derived_from_id FROM text_version WHERE id = ?").get(translit).derived_from_id, grec);
+    assert.equal(db.prepare("SELECT derived_from_id FROM text_version WHERE id = ?").get(translit)!.derived_from_id, grec);
     assert.notEqual(grec, autre); // deux originaux coexistent, la dérivation dit duquel on part
     db.close();
   });
@@ -318,7 +318,7 @@ describe("ce que la relecture a fermé", () => {
     // …alors que l'effacement du passage emporte les deux d'un coup, dans un ordre
     // que SQLite ne garantit pas : c'est exactement ce que le report achète.
     db.prepare("DELETE FROM passage WHERE id = ?").run(a);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(a).n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ?").get(a)!.n, 0);
     db.close();
   });
 
@@ -326,7 +326,7 @@ describe("ce que la relecture a fermé", () => {
     const db = neuve("touche.db");
     const p = ulid();
     db.prepare("INSERT INTO passage (id) VALUES (?)").run(p);
-    const lu = () => String(db.prepare("SELECT updated_at FROM passage WHERE id = ?").get(p).updated_at);
+    const lu = () => String(db.prepare("SELECT updated_at FROM passage WHERE id = ?").get(p)!.updated_at);
     // Poser d'abord une date ancienne. Sans ça, l'insertion et la mise à jour tombent
     // dans la même milliseconde et le test échoue sur l'horloge plutôt que sur le
     // déclencheur — il passait par chance, ce qui est pire que ne pas exister.
@@ -348,12 +348,12 @@ describe("ce que la relecture a fermé", () => {
     const w = ulid();
     // Titre et clé de tri, rien d'autre : pas d'édition, pas d'auteur, pas de date.
     db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)").run(w, "Fragments", "fragments");
-    const lue = db.prepare("SELECT * FROM work WHERE id = ?").get(w);
+    const lue = db.prepare("SELECT * FROM work WHERE id = ?").get(w)!;
     for (const [col, val] of Object.entries(lue)) assert.notEqual(val, "", `\`${col}\` est vide`);
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 0);
     const p = ulid();
     db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(p, w);
-    assert.equal(db.prepare("SELECT work_id FROM passage WHERE id = ?").get(p).work_id, w);
+    assert.equal(db.prepare("SELECT work_id FROM passage WHERE id = ?").get(p)!.work_id, w);
     db.close();
   });
 });
@@ -379,7 +379,7 @@ describe("le rattrapage d'une base déjà peuplée", () => {
 
     migrer(db);
     assert.equal(
-      db.prepare("SELECT texte_importe t FROM zotero_annotation").get().t,
+      db.prepare("SELECT texte_importe t FROM zotero_annotation").get()!.t,
       "ns, il nous semble qu'elle révèl",
     );
     db.close();

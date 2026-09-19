@@ -12,6 +12,7 @@ const notice = (cle: string, titre: string) =>
 const citation: Interpretation = {
   sorte: "citation", texte: "un passage surligné", forme: "highlight",
   provenance: "auteur", couleur: null, position: null, ordre: null, page: "76",
+  commentaire: null,
 };
 
 const monter = (ctx: TestContext) => {
@@ -32,8 +33,8 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     assert.equal(b.ecrit, false, "le refus n'est pas un avertissement : rien n'est écrit");
     // Et rien n'a bougé : l'invariant 5 interdit qu'une source externe emporte une
     // citation, fût-ce par une commande faite exprès pour nettoyer.
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
   test("une fois les citations reparties, elle retire tout le reste", (ctx) => {
@@ -51,16 +52,16 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     assert.equal(annonce.editions, 1);
     assert.equal(annonce.notices, 1);
     assert.equal(annonce.ecrit, false, "sans --ecrire, rien n'est touché");
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 2);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 2);
 
     const b = oublier(db, "29797", { ecrire: true });
     assert.equal(b.ecrit, true);
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 1);
-    assert.equal(db.prepare("SELECT zotero_library_id b FROM edition").get().b, "2979700");
-    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 1);
+    assert.equal(db.prepare("SELECT zotero_library_id b FROM edition").get()!.b, "2979700");
+    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache").get()!.n, 1);
     // La citation est intacte, et sa source est la bonne.
     const v = db.prepare(`SELECT e.zotero_library_id b FROM text_version v
-                            JOIN edition e ON e.id = v.edition_id`).get();
+                            JOIN edition e ON e.id = v.edition_id`).get()!;
     assert.equal(v.b, "2979700");
   });
 
@@ -75,12 +76,12 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     const vrai = rapatrier(db, "2979700", "local", notice("ABCD", "La République"));
     ecrireCitation(db, "A1", citation, vrai.edition);
 
-    assert.equal(db.prepare("SELECT work_id w FROM passage").get().w, vrai.work);
+    assert.equal(db.prepare("SELECT work_id w FROM passage").get()!.w, vrai.work);
     const b = oublier(db, "29797", { ecrire: true });
     assert.equal(b.oeuvres, 1, "l'œuvre de la mauvaise notice ne sert plus à rien");
-    assert.equal(db.prepare("SELECT count(*) n FROM work").get().n, 1);
-    assert.equal(db.prepare("SELECT id FROM work").get().id, vrai.work);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM work").get()!.n, 1);
+    assert.equal(db.prepare("SELECT id FROM work").get()!.id, vrai.work);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
   test("une œuvre encore utilisée par un passage ne part pas", (ctx) => {
@@ -94,9 +95,9 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     assert.equal(b.citations, 0, "aucune version ne pend de l'édition");
     assert.equal(b.oeuvres, 0, "l'œuvre est comptée comme gardée, pas comme retirée");
     assert.equal(b.ecrit, true);
-    assert.equal(db.prepare("SELECT count(*) n FROM work WHERE id = ?").get(work).n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 0);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM work WHERE id = ?").get(work)!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
   });
 
   test("les autres bibliothèques ne sont pas touchées", (ctx) => {
@@ -104,8 +105,8 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     rapatrier(db, "29797", "local", notice("ABCD", "La République"));
     rapatrier(db, "2979700", "local", notice("EFGH", "Le Banquet"));
     oublier(db, "29797", { ecrire: true });
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM work").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM work").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache").get()!.n, 1);
   });
 });

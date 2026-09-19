@@ -220,6 +220,10 @@ type ConfigResolue = {
   concurrence: number;
   lot: number;
   attentes: number[];
+  /** Délai de garde par requête. Présent dans `DEFAUTS` depuis le début, et oublié ici :
+   *  la valeur était donc juste et le type muet, ce qui est la dérive exacte qu'un
+   *  contrôle de types attrape et qu'une suite de tests ne voit pas. */
+  delai: number;
   dormir: (ms: number) => Promise<void>;
 };
 

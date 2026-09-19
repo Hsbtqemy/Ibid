@@ -1,12 +1,17 @@
-import { test, describe } from "node:test";
+import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, figer, Introuvable, RienAFaire } from "../../noyau/modele/corriger.ts";
 
-const monter = () => {
+/** `ctx` n'est pas décoratif : c'est lui qui referme la base quoi qu'il arrive, y
+ *  compris quand un `assert` saute les lignes qui suivent. La moitié des essais le
+ *  passaient déjà — à une aide qui ne le prenait pas, donc sans effet, et sans que rien
+ *  ne le dise. C'est le contrôle de types qui l'a vu. */
+const monter = (ctx?: TestContext) => {
   const db = ouvrir(":memory:");
   migrer(db);
+  ctx?.after(() => db.close());
   const { version } = saisir(db, {
     texte: "ns, il nous semble qu’elle révèl", langue: "fr", locator: "76",
     typeLocator: "page",
@@ -18,8 +23,8 @@ const monter = () => {
 };
 
 describe("recouper une citation", () => {
-  test("le texte change, et la clé de repli suit", () => {
-    const { db, version } = monter();
+  test("le texte change, et la clé de repli suit", (ctx) => {
+    const { db, version } = monter(ctx);
     const r = corriger(db, version, "Il nous semble qu’elle révèle aussi.");
     assert.equal(r.avant, "ns, il nous semble qu’elle révèl");
     assert.equal(r.apres, "Il nous semble qu’elle révèle aussi.");
@@ -28,36 +33,32 @@ describe("recouper une citation", () => {
     // introuvable par ses propres mots jusqu'à la prochaine indexation.
     assert.equal(retrouver(db, "révèle aussi").length, 1);
     assert.equal(retrouver(db, "ns, il nous").length, 0);
-    db.close();
   });
 
-  test("rien d'autre ne bouge — on recoupe une phrase, on ne la déplace pas", () => {
-    const { db, version } = monter();
+  test("rien d'autre ne bouge — on recoupe une phrase, on ne la déplace pas", (ctx) => {
+    const { db, version } = monter(ctx);
     const avant = db.prepare(`SELECT v.passage_id p, v.locator loc, v.language lg,
                                      (SELECT count(*) FROM locus l WHERE l.passage_id = v.passage_id) n
-                                FROM text_version v WHERE v.id = ?`).get(version);
+                                FROM text_version v WHERE v.id = ?`).get(version)!;
     corriger(db, version, "Il nous semble qu’elle révèle aussi.");
     const apres = db.prepare(`SELECT v.passage_id p, v.locator loc, v.language lg,
                                      (SELECT count(*) FROM locus l WHERE l.passage_id = v.passage_id) n
-                                FROM text_version v WHERE v.id = ?`).get(version);
+                                FROM text_version v WHERE v.id = ?`).get(version)!;
     assert.deepEqual(apres, avant);
-    db.close();
   });
 
-  test("une citation qui n'existe pas se dit, et n'écrit rien", () => {
-    const { db } = monter();
+  test("une citation qui n'existe pas se dit, et n'écrit rien", (ctx) => {
+    const { db } = monter(ctx);
     assert.throws(() => corriger(db, "PAS_UN_IDENTIFIANT", "x"), Introuvable);
-    db.close();
   });
 
-  test("un texte vide ou identique n'est pas une correction", () => {
-    const { db, version } = monter();
+  test("un texte vide ou identique n'est pas une correction", (ctx) => {
+    const { db, version } = monter(ctx);
     assert.throws(() => corriger(db, version, "   "), RienAFaire);
     assert.throws(() => corriger(db, version, "ns, il nous semble qu’elle révèl"), RienAFaire);
     // L'espace de bordure ne fait pas une différence : sinon toute recopie depuis un
     // PDF passerait pour une correction.
     assert.throws(() => corriger(db, version, "  ns, il nous semble qu’elle révèl  "), RienAFaire);
-    db.close();
   });
 });
 
@@ -99,13 +100,13 @@ describe("la typographie figée", () => {
   test("le gel ne touche pas au texte, ni la correction au gel", (ctx) => {
     const { db, version } = monter(ctx);
     figer(db, version);
-    const avant = db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version);
+    const avant = db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version)!;
     figer(db, version, false);
     figer(db, version, true);
-    assert.equal(db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version).t, avant.t);
+    assert.equal(db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version)!.t, avant!.t);
     // Et corriger une citation figée la corrige : le gel parle du RENDU, pas de
     // l'écriture. `text_raw` restait déjà intouchable au sens de l'invariant 1.
     corriger(db, version, "un autre texte");
-    assert.equal(db.prepare("SELECT typography_frozen f FROM text_version WHERE id = ?").get(version).f, 1);
+    assert.equal(db.prepare("SELECT typography_frozen f FROM text_version WHERE id = ?").get(version)!.f, 1);
   });
 });

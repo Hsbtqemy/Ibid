@@ -21,7 +21,7 @@ const bibliotheque = (tous: unknown[], declare?: (filtre: string | null) => numb
       "Content-Type": "application/json", "Last-Modified-Version": "7",
     };
     if (declare) entetes["Total-Results"] = String(declare(p.get("itemType")));
-    const filtre = p.get("itemType");
+    const filtre = p.get("itemType")!;
     const vus = filtre
       ? tous.filter((i) => (i as { data: { itemType: string } }).data.itemType === filtre)
       : tous;

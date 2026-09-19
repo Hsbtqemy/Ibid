@@ -15,7 +15,7 @@ describe("rapatrier une source", () => {
     const s = rapatrier(db, "279", "local",
       item({ itemType: "book", title: "La République", publisher: "Les Belles Lettres", date: "1932" }));
     assert.equal(s.label, "La République (Les Belles Lettres, 1932)");
-    const cache = db.prepare("SELECT * FROM zotero_item_cache WHERE zotero_item_key = 'ABCD1234'").get();
+    const cache = db.prepare("SELECT * FROM zotero_item_cache WHERE zotero_item_key = 'ABCD1234'").get()!;
     assert.equal(cache.zotero_item_version, 42);
     assert.equal(JSON.parse(String(cache.fields_json)).title, "La République");
     assert.ok(cache.fetched_at);
@@ -29,8 +29,8 @@ describe("rapatrier une source", () => {
     assert.equal(a.work, b.work);
     // …et le cache suit l'item plutôt que de rester sur la première version vue.
     assert.equal(
-      db.prepare("SELECT zotero_item_version v FROM zotero_item_cache WHERE zotero_item_key='REPEAT'").get().v, 43);
-    assert.equal(db.prepare("SELECT count(*) n FROM edition WHERE zotero_item_key='REPEAT'").get().n, 1);
+      db.prepare("SELECT zotero_item_version v FROM zotero_item_cache WHERE zotero_item_key='REPEAT'").get()!.v, 43);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition WHERE zotero_item_key='REPEAT'").get()!.n, 1);
   });
 
   test("un item revenu n'est plus marqué disparu", () => {
@@ -38,7 +38,7 @@ describe("rapatrier une source", () => {
     db.prepare("UPDATE zotero_item_cache SET disappeared_at = '2026-01-01' WHERE zotero_item_key='GONE'").run();
     rapatrier(db, "279", "local", item({ itemType: "book", title: "Revenant" }, "GONE", 44));
     assert.equal(
-      db.prepare("SELECT disappeared_at d FROM zotero_item_cache WHERE zotero_item_key='GONE'").get().d, null);
+      db.prepare("SELECT disappeared_at d FROM zotero_item_cache WHERE zotero_item_key='GONE'").get()!.d, null);
   });
 
   test("un item sans titre reste affichable", () => {
@@ -75,9 +75,9 @@ describe("saisir une citation", () => {
     assert.equal(t.locator, "273");
     assert.equal(t.source, "La République (Les Belles Lettres, 1932)");
     // Le passage hérite de l'œuvre de son édition, sans qu'on ait à la nommer.
-    assert.equal(db.prepare("SELECT work_id w FROM passage WHERE id = ?").get(passage).w, s.work);
+    assert.equal(db.prepare("SELECT work_id w FROM passage WHERE id = ?").get(passage)!.w, s.work);
     // Et c'est le texte de base : il n'y en a qu'un, la base le garantit.
-    assert.equal(db.prepare("SELECT is_base b FROM text_version WHERE id = ?").get(version).b, 1);
+    assert.equal(db.prepare("SELECT is_base b FROM text_version WHERE id = ?").get(version)!.b, 1);
   });
 
   test("une citation sans source s'enregistre et reste retrouvable", () => {
@@ -87,11 +87,11 @@ describe("saisir une citation", () => {
     assert.equal(t.source, null);
     assert.equal(t.adresse, null);
     assert.equal(
-      db.prepare("SELECT authority a FROM text_version WHERE id = ?").get(version).a, "unpublished_other");
+      db.prepare("SELECT authority a FROM text_version WHERE id = ?").get(version)!.a, "unpublished_other");
   });
 
   test("ce qui ne serait pas une citation est refusé, et ne laisse rien derrière", () => {
-    const avant = db.prepare("SELECT count(*) n FROM passage").get().n;
+    const avant = db.prepare("SELECT count(*) n FROM passage").get()!.n;
     assert.throws(() => saisir(db, { langue: "fr", texte: "   " }), /sans texte/);
     assert.throws(() => saisir(db, { langue: "fr", texte: "x", locator: "273" }), /sans son type/);
     // Un système inconnu tombe APRÈS la création du passage : c'est la transaction
@@ -101,7 +101,7 @@ describe("saisir une citation", () => {
       langue: "fr", texte: "x",
       adresse: { systeme: "stephanous", libelle: "coquille", debut: [1] },
     }), /système de référence inconnu/);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, avant);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, avant);
   });
 
   test("une requête vide ne rend pas toute la base", () => {

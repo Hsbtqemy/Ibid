@@ -23,15 +23,15 @@ after(() => db.close());
 describe("le jeu d'essai", () => {
   test("se charge sans intervention sur une base fraîchement migrée", () => {
     assert.deepEqual(Object.keys(jeu), CAS.map((c) => c.cle));
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, CAS.length);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, CAS.length);
   });
 
   test("un second chargement est refusé net, et ne laisse rien derrière lui", () => {
-    const avant = db.prepare("SELECT count(*) n FROM passage").get().n;
+    const avant = db.prepare("SELECT count(*) n FROM passage").get()!.n;
     // La clé d'origine du surlignage est unique : le second passage bute dessus.
     assert.throws(() => charger(db), /UNIQUE/i);
     // Et surtout, rien n'est resté : un jeu à moitié chargé est pire qu'un jeu absent.
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, avant);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, avant);
     // `exec` ne lève pas sur ce pragma : il faut LIRE ce qu'il rend, sinon la ligne
     // rassure sans rien vérifier.
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
@@ -41,7 +41,7 @@ describe("le jeu d'essai", () => {
     const formes = db.prepare("SELECT DISTINCT form FROM locus ORDER BY form").all().map((r) => r.form);
     assert.deepEqual(formes, ["canonical", "corpus_id", "hierarchical", "opaque"]);
     assert.equal(
-      db.prepare("SELECT count(*) n FROM passage WHERE id NOT IN (SELECT passage_id FROM locus)").get().n,
+      db.prepare("SELECT count(*) n FROM passage WHERE id NOT IN (SELECT passage_id FROM locus)").get()!.n,
       1, "le surlignage importé n'a aucune adresse, et c'est le cas majoritaire à l'import",
     );
   });
@@ -88,7 +88,7 @@ describe("l'ordre du texte, tenu par la base", () => {
     // Et elle vit dans un système à elle : une cote d'inventaire n'est pas une
     // référence Diels-Kranz, et la base refuse désormais de les confondre.
     assert.equal(
-      db.prepare("SELECT form FROM locus_system WHERE id = 'papyrus-inventory'").get().form, "opaque");
+      db.prepare("SELECT form FROM locus_system WHERE id = 'papyrus-inventory'").get()!.form, "opaque");
   });
 });
 
@@ -118,14 +118,14 @@ describe("ce que le jeu prouve du modèle", () => {
     assert.equal(perso[0].language, "fr");
     // Son `edition_id` est nul — mais c'est aussi le cas de l'original grec du même
     // fragment, qui n'est pas une traduction personnelle. Le nul ne distingue rien.
-    const nuls = db.prepare("SELECT count(*) n FROM text_version WHERE edition_id IS NULL").get().n;
-    assert.ok(nuls > 1, "un `edition_id` nul recouvre plusieurs situations distinctes");
+    const nuls = db.prepare("SELECT count(*) n FROM text_version WHERE edition_id IS NULL").get()!.n;
+    assert.ok(Number(nuls) > 1, "un `edition_id` nul recouvre plusieurs situations distinctes");
   });
 
   test("un fragment se cite sans qu'aucune édition soit connue", () => {
     const fragment = jeu.fleuve.passage;
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ? AND edition_id IS NOT NULL").get(fragment).n, 0);
-    assert.equal(db.prepare("SELECT label FROM locus WHERE passage_id = ?").get(fragment).label, "DK 22 B 12");
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version WHERE passage_id = ? AND edition_id IS NOT NULL").get(fragment)!.n, 0);
+    assert.equal(db.prepare("SELECT label FROM locus WHERE passage_id = ?").get(fragment)!.label, "DK 22 B 12");
   });
 
   test("deux traductions du même passage portent des pages différentes", () => {
@@ -139,7 +139,7 @@ describe("ce que le jeu prouve du modèle", () => {
 
   test("une annotation importée porte sa clé d'origine, qui est ce qui rendra la réimportation idempotente", () => {
     const v = db.prepare("SELECT origin, origin_key, locator_kind FROM text_version WHERE passage_id = ?")
-      .get(jeu.surlignage.passage);
+      .get(jeu.surlignage.passage)!;
     assert.equal(v.origin, "zotero_annotation");
     assert.ok(v.origin_key);
     assert.equal(v.locator_kind, "epub_cfi");

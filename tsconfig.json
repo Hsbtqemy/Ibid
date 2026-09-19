@@ -1,0 +1,48 @@
+// INF-1 — le contrôle de types.
+//
+// Rien n'est compilé : Node retire les annotations et exécute. Ce fichier ne sert donc
+// qu'à VÉRIFIER, jamais à produire — d'où `noEmit`, qui n'est pas une précaution mais la
+// nature de l'outil ici.
+//
+// La note de runtime disait que le coût du TypeScript se paierait « à l'écriture plutôt
+// qu'au démarrage ». Encore fallait-il que quelque chose le fasse payer : sans ce
+// fichier, les annotations étaient décoratives, et la première passe l'a montré — six
+// dérives dans le noyau, dont trois formes tenues à la main à deux endroits et qui
+// avaient divergé sans que rien ne le dise.
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2023"],
+    "types": ["node"],
+
+    // Le réglage qui justifie le fichier à lui seul : il interdit ce que le retrait de
+    // types de Node ne sait pas faire — `enum`, espaces de noms, propriétés déclarées
+    // dans les paramètres du constructeur. Sans lui, l'erreur sort à l'exécution, sous
+    // la forme d'un module qui ne se charge pas. Elle est arrivée deux fois.
+    "erasableSyntaxOnly": true,
+    // On importe `./chose.ts` et non `./chose.js` : c'est ce que Node exécute.
+    "allowImportingTsExtensions": true,
+    // Un import de type est écrit comme tel, et s'efface vraiment. Ce n'est pas du style :
+    // un import de valeur chargerait un module qu'on voulait paresseux.
+    "verbatimModuleSyntax": true,
+
+    "strict": true,
+    // `noUncheckedIndexedAccess` n'y est PAS, et c'est une dette assumée : l'activer
+    // rend soixante-quatre sites fautifs d'un coup — un index de tableau devient
+    // `T | undefined`, ce qui est vrai et attrape de vrais débordements. Ça vaudra une
+    // passe à soi, pas une ligne glissée dans une autre. La case est dans INF-1.
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    // `db.prepare(…).get()` rend `undefined` quand rien ne répond. Le dire partout est
+    // pénible dans un essai qui vient d'écrire la ligne — d'où les `!` dans `tests/`,
+    // qui sont une affirmation et non un contournement.
+    "exactOptionalPropertyTypes": false,
+
+    "noEmit": true,
+    // Les types des dépendances ne sont pas notre affaire, et `@types/node` est gros.
+    "skipLibCheck": true
+  },
+  "include": ["noyau/**/*.ts", "tests/**/*.ts"]
+}

@@ -24,7 +24,7 @@ const allerRetour = (texte: string): string => {
   const id = ulid();
   db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
               VALUES (?,?,'original','grc',?,'published','manual')`).run(id, passage, texte);
-  return String(db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id).text_raw);
+  return String(db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id)!.text_raw);
 };
 
 describe("fidélité de `text_raw`", () => {
@@ -68,8 +68,8 @@ describe("fidélité de `text_raw`", () => {
     db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
                 VALUES (?,?,'original','grc',?,'published','manual')`).run(id, passage, source);
     indexer(db);
-    assert.equal(db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id).text_raw, source);
-    const cle = db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id).fold_key;
+    assert.equal(db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id)!.text_raw, source);
+    const cle = db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id)!.fold_key;
     assert.notEqual(cle, source);
     assert.equal(cle, "κοσμοσ, oeuvre");
   });

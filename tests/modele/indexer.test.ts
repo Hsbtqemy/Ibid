@@ -22,7 +22,7 @@ after(() => db.close());
 
 describe("clés de rapprochement", () => {
   test("tout ce qui est chargé est à indexer, et rien ne l'est deux fois", () => {
-    const total = db.prepare("SELECT count(*) n FROM text_version").get().n;
+    const total = db.prepare("SELECT count(*) n FROM text_version").get()!.n;
     assert.equal(perimees(db), total);
     assert.equal(indexer(db), total);
     assert.equal(perimees(db), 0);
@@ -43,7 +43,7 @@ describe("clés de rapprochement", () => {
     assert.equal(perimees(db), 0);
     // On simule une règle plus ancienne sur une ligne : c'est exactement ce qu'on
     // verra le jour où le pliage s'améliore.
-    const v = db.prepare("SELECT version_id FROM text_version_fold LIMIT 1").get().version_id;
+    const v = db.prepare("SELECT version_id FROM text_version_fold LIMIT 1").get()!.version_id;
     db.prepare("UPDATE text_version_fold SET rule_version = ? WHERE version_id = ?")
       .run(REGLE_VERSION - 1, v);
     assert.equal(perimees(db), 1);
@@ -65,14 +65,14 @@ describe("clés de rapprochement", () => {
   });
 
   test("une version nouvelle est vue comme à indexer, et sa clé suit son texte", () => {
-    const p = db.prepare("SELECT id FROM passage LIMIT 1").get().id;
+    const p = db.prepare("SELECT id FROM passage LIMIT 1").get()!.id;
     const id = "01J0000000000000000000000X";
     db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
                 VALUES (?,?,'translation','fr',?,'own','manual')`)
       .run(id, p, "L'ŒUVRE au noir");
     assert.equal(perimees(db), 1);
     indexer(db);
-    assert.equal(db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id).fold_key,
+    assert.equal(db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id)!.fold_key,
                  "l'oeuvre au noir");
     assert.ok(chercher(db, "oeuvre").includes(id));
     assert.ok(chercher(db, "ŒUVRE").includes(id));
@@ -83,7 +83,7 @@ describe("clés de rapprochement", () => {
 // sans rien dire. C'est le défaut que la normalisation existe pour éliminer.
 describe("ce que la relecture a fermé", () => {
   const version = (texte: string) => {
-    const p = db.prepare("SELECT id FROM passage LIMIT 1").get().id;
+    const p = db.prepare("SELECT id FROM passage LIMIT 1").get()!.id;
     const id = ulid();
     db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
                 VALUES (?,?,'original','fr',?,'own','manual')`).run(id, p, texte);

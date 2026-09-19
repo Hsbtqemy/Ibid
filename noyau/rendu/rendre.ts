@@ -15,6 +15,7 @@ import { retrouver } from "../modele/saisie.ts";
 import type { Trouvee } from "../modele/saisie.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
+import type { Paragraphe } from "./docx.ts";
 
 /** Comment s'annonce un locator, selon ce qu'il EST.
  *
@@ -195,7 +196,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     : { referenceCsl: null, StyleIllisible: null };
 
   const sorties: string[] = [];
-  const pages: Array<{ html: string; langue: string; retrait?: boolean; note?: string }> = [];
+  // Le type du docx, et non une forme recopiée : la copie avait déjà dérivé — elle
+  // ignorait `appelAvantPonctuation`, donc le contrôle de types ne voyait plus que
+  // cette sortie-ci le passait. Une forme tenue à la main à deux endroits diverge.
+  const pages: Paragraphe[] = [];
   // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
   // qui écrit. Affiner la requête est son geste, pas le nôtre.
   for (const t of trouvees) {

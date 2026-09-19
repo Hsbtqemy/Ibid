@@ -26,8 +26,8 @@ describe("supprimer une citation", () => {
     assert.equal(c.loci, 1);
     assert.equal(c.usages, 0);
     assert.equal(c.ecrit, false);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM locus").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM locus").get()!.n, 1);
   });
 
   test("avec --ecrire, la citation, son passage et ses adresses partent", (ctx) => {
@@ -36,7 +36,7 @@ describe("supprimer une citation", () => {
     const c = supprimer(db, version, { ecrire: true });
     assert.equal(c.ecrit, true);
     for (const t of ["text_version", "passage", "locus", "text_version_fold"])
-      assert.equal(db.prepare(`SELECT count(*) n FROM ${t}`).get().n, 0, t);
+      assert.equal(db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 0, t);
     assert.equal(retrouver(db, "saisie par erreur").length, 0);
   });
 
@@ -55,9 +55,9 @@ describe("supprimer une citation", () => {
     assert.equal(c.passage, false);
     assert.equal(c.loci, 0);
     assert.equal(c.sansBase, true, "le passage perd son texte de base, et on le dit");
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM locus").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM locus").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
   test("une citation employée dans un travail ne s'efface pas", (ctx) => {
@@ -71,7 +71,7 @@ describe("supprimer une citation", () => {
     const c = supprimer(db, version, { ecrire: true });
     assert.equal(c.usages, 1);
     assert.equal(c.ecrit, false, "le refus n'est pas un avertissement : rien n'est écrit");
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
   test("un usage sur le passage empêche le passage de partir, pas la version", (ctx) => {
@@ -85,8 +85,8 @@ describe("supprimer une citation", () => {
     assert.equal(c.usages, 0);
     assert.equal(c.passage, false);
     assert.equal(c.ecrit, true);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 0);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
   });
 
   test("une citation qui n'existe pas se dit", (ctx) => {

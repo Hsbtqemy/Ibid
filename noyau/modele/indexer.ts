@@ -14,7 +14,7 @@ export function perimees(db: DatabaseSync): number {
   return db.prepare(`
     SELECT count(*) AS n FROM text_version v
       LEFT JOIN text_version_fold f ON f.version_id = v.id
-     WHERE f.version_id IS NULL OR f.rule_version <> ?`).get(REGLE_VERSION).n as number;
+     WHERE f.version_id IS NULL OR f.rule_version <> ?`).get(REGLE_VERSION)!.n as number;
 }
 
 /** Calcule ce qui manque et rend le nombre de clés écrites.

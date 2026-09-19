@@ -82,7 +82,7 @@ describe("importer des annotations", () => {
                  r.annotations);
     // Rien n'est entré : un import qui écrit avant d'avoir dit ce qu'il fait ne se
     // relit pas.
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
   });
 
   test("il écrit trois citations sur quatre annotations, et remonte à la source", async (ctx) => {
@@ -122,10 +122,10 @@ describe("importer des annotations", () => {
     assert.equal(r.citations.total, 3);
     assert.equal(r.citations.creees, 0);
     assert.equal(r.citations.majes, 3);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get().n, 3);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage").get().n, 3);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 3);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 3);
     // Et la notice n'a pas été dupliquée non plus.
-    assert.equal(db.prepare("SELECT count(*) n FROM edition").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 1);
   });
 
   test("ce que Zotero dit de chaque annotation est conservé", async (ctx) => {
@@ -134,7 +134,7 @@ describe("importer des annotations", () => {
     const a = db.prepare(`SELECT za.forme, za.provenance, za.couleur, za.position_json, za.ordre
                             FROM zotero_annotation za
                             JOIN text_version v ON v.id = za.version_id
-                           WHERE v.origin_key = 'A1'`).get();
+                           WHERE v.origin_key = 'A1'`).get()!;
     assert.equal(a.forme, "highlight");
     assert.equal(a.provenance, "auteur");
     assert.equal(a.couleur, "#ffd400");
@@ -142,7 +142,7 @@ describe("importer des annotations", () => {
     assert.equal(a.ordre, "00272|000000");
     // Le soulignement se distingue, sans changer de statut.
     const u = db.prepare(`SELECT za.forme FROM zotero_annotation za JOIN text_version v ON v.id = za.version_id
-                           WHERE v.origin_key = 'A2'`).get();
+                           WHERE v.origin_key = 'A2'`).get()!;
     assert.equal(u.forme, "underline");
   });
 
@@ -226,7 +226,7 @@ describe("une correction locale ne s'écrase pas", () => {
   const corrigerEnSql = (db: ReturnType<typeof ouvrir>, texte: string) =>
     db.prepare("UPDATE text_version SET text_raw = ? WHERE origin_key = 'A1'").run(texte);
   const texteDe = (db: ReturnType<typeof ouvrir>) =>
-    db.prepare("SELECT text_raw t FROM text_version WHERE origin_key = 'A1'").get().t;
+    db.prepare("SELECT text_raw t FROM text_version WHERE origin_key = 'A1'").get()!.t;
   const annotationDe = (bib: unknown[]) => (bib[2] as { data: Record<string, unknown> }).data;
 
   test("la réimportation laisse le texte corrigé, et le dit", async (ctx) => {
@@ -257,7 +257,7 @@ describe("une correction locale ne s'écrase pas", () => {
     await importer(db, client, "1", { ecrire: true });
     const l = db.prepare(`SELECT v.locator p, za.couleur c FROM text_version v
                             JOIN zotero_annotation za ON za.version_id = v.id
-                           WHERE v.origin_key = 'A1'`).get();
+                           WHERE v.origin_key = 'A1'`).get()!;
     assert.equal(l.p, "77", "la page vient de Zotero, ce n'est pas elle qu'on a recoupée");
     assert.equal(l.c, "#5fb236");
     assert.equal(texteDe(db), "Il nous semble qu'elle révèle");
@@ -327,7 +327,7 @@ describe("une correction locale ne s'écrase pas", () => {
     assert.equal(texteDe(db), "Il nous semble qu’elle révèle aussi.");
     // Et ce que Zotero avait donné n'a pas été adopté au passage : c'est lui qui
     // permettra de reconnaître la correction au tour suivant.
-    assert.equal(db.prepare("SELECT texte_importe t FROM zotero_annotation").get().t,
+    assert.equal(db.prepare("SELECT texte_importe t FROM zotero_annotation").get()!.t,
                  "ns, il nous semble qu'elle révèl");
   });
 
@@ -458,10 +458,10 @@ describe("les couleurs deviennent des tags", () => {
     const r = await importer(db, client, "1");
     // Un import qui poserait des tags sans les annoncer d'abord écrirait dans le
     // classement de l'utilisateur sans le lui dire — plus intime qu'une citation de plus.
-    assert.deepEqual(r.couleurs, { "#ffd400": 1, "#f19837": 1 });
     // Le bleu de l'annotation « note » n'y est pas, et c'est juste : ses mots sont ceux
     // du lecteur, elle ne devient pas une citation, donc elle n'a rien à taguer.
-    assert.equal(r.couleurs["#2ea8e5"], undefined);
+    assert.equal(Object.hasOwn(r.couleurs, "#2ea8e5"), false);
+    assert.deepEqual(r.couleurs, { "#ffd400": 1, "#f19837": 1 });
     assert.equal(db.prepare("SELECT count(*) n FROM passage_concept").get()!.n, 0,
                  "et rien n'a été écrit");
   });

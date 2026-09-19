@@ -111,8 +111,8 @@ describe("le thésaurus et les tags libres", () => {
     const db = monter(ctx);
     const { metaphore, a } = jeu(db);
     db.prepare("DELETE FROM concept WHERE id = ?").run(metaphore.id);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage_concept").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(a.passage).n, 1,
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_concept").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(a.passage)!.n, 1,
                  "la citation reste");
   });
 
@@ -132,7 +132,7 @@ describe("le thésaurus et les tags libres", () => {
     // ne protège que les tests.
     assert.throws(() => supprimer(db, rhetorique.id), NoeudPorteur);
     assert.equal(supprimer(db, metaphore.id), 1, "le compte de ce qu'on perd, avant de perdre");
-    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(a.passage).n, 1,
+    assert.equal(db.prepare("SELECT count(*) n FROM passage WHERE id = ?").get(a.passage)!.n, 1,
                  "et la citation reste");
     // Le parent devient supprimable une fois son enfant parti.
     assert.equal(supprimer(db, rhetorique.id), 1);
@@ -176,7 +176,7 @@ describe("le thésaurus et les tags libres", () => {
     const { metaphore, a } = jeu(db);
     db.prepare("DELETE FROM passage WHERE id = ?").run(a.passage);
     assert.equal(db.prepare("SELECT count(*) n FROM passage_concept WHERE concept_id = ?")
-                   .get(metaphore.id).n, 0);
+                   .get(metaphore.id)!.n, 0);
     assert.ok(concept(db, metaphore.id), "le concept survit à la citation");
   });
 });

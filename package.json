@@ -7,6 +7,7 @@
   },
   "scripts": {
     "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
     "migrer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/migrer.ts",
     "reconnaitre": "node --disable-warning=ExperimentalWarning noyau/zotero/reconnaissance.ts",
     "journal": "pilote",
@@ -29,7 +30,9 @@
     "relibeller": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/libelles.ts"
   },
   "devDependencies": {
-    "pilote": "git+https://github.com/Hsbtqemy/pilote.git"
+    "@types/node": "^22.20.4",
+    "pilote": "git+https://github.com/Hsbtqemy/pilote.git",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "citeproc": "^2.4.63"

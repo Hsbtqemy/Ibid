@@ -1,0 +1,60 @@
+# INF-1 — ce qui se vérifie à chaque poussée.
+#
+# Trois contrôles, et l'ordre compte : le contrôleur du journal d'abord, parce qu'une
+# fiche mal lue fausse tout ce qu'on croit savoir de l'avancement ; le contrôle de types
+# ensuite, qui attrape ce qu'aucun essai ne voit ; les essais enfin.
+#
+# Deux versions de Node, et ce n'est pas du zèle : `node:sqlite` est expérimental, il a
+# changé de surface entre les deux, et le dépôt annonce `>=22.18`. Ne vérifier que la
+# version de la machine de développement ferait mentir cette annonce.
+#
+# Et Windows, qui est la machine de l'auteur. Trois défauts de cette semaine n'existaient
+# que là : des fins de ligne qui entrent dans le schéma, une base laissée ouverte qu'on ne
+# peut pas effacer, un chemin de fichier devenu « C:\C:\Users\… ». Aucun ne se voit sur
+# Linux, et tous se voient à l'exécution des essais.
+name: vérification
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  verifier:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Une combinaison qui casse ne masque pas les autres : on veut savoir LAQUELLE
+      # casse, pas seulement que quelque chose a cassé.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: ["22.18", "24"]
+        include:
+          # Une seule version sur Windows : ce qu'on y cherche est le système de
+          # fichiers, pas la version de Node.
+          - os: windows-latest
+            node: "24"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Le contrôleur du journal lit l'historique pour dater les chantiers. Sur un
+          # dépôt tronqué au dernier commit, il ne date rien et ne dément rien.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: contrôleur du journal
+        run: npm run verifier
+
+      - name: contrôle de types
+        run: npm run typecheck
+
+      - name: essais
+        run: npm test

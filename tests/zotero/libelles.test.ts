@@ -27,11 +27,11 @@ describe("recalculer les libellés depuis le cache", () => {
     assert.equal(annonce.length, 1);
     assert.equal(annonce[0].avant, "Héroïsme contrarié (2021-11-22)");
     assert.equal(annonce[0].apres, "Héroïsme contrarié (2021)");
-    assert.equal(db.prepare("SELECT label l FROM edition").get().l,
+    assert.equal(db.prepare("SELECT label l FROM edition").get()!.l,
                  "Héroïsme contrarié (2021-11-22)", "sans --ecrire, rien n'est touché");
 
     relibeller(db, { ecrire: true });
-    assert.equal(db.prepare("SELECT label l FROM edition").get().l, "Héroïsme contrarié (2021)");
+    assert.equal(db.prepare("SELECT label l FROM edition").get()!.l, "Héroïsme contrarié (2021)");
     // Et c'est idempotent : une seconde passe ne trouve plus rien.
     assert.deepEqual(relibeller(db, { ecrire: true }), []);
   });
@@ -43,7 +43,7 @@ describe("recalculer les libellés depuis le cache", () => {
     db.prepare(`INSERT INTO work (id, title, sort_title) VALUES ('W','Fragments','Fragments')`).run();
     db.prepare(`INSERT INTO edition (id, work_id, label) VALUES ('E','W','Diels-Kranz, 6e éd.')`).run();
     assert.deepEqual(relibeller(db, { ecrire: true }), []);
-    assert.equal(db.prepare("SELECT label l FROM edition WHERE id = 'E'").get().l, "Diels-Kranz, 6e éd.");
+    assert.equal(db.prepare("SELECT label l FROM edition WHERE id = 'E'").get()!.l, "Diels-Kranz, 6e éd.");
   });
 
   test("un cache illisible fait passer son édition, pas échouer les autres", (ctx) => {
@@ -59,6 +59,6 @@ describe("recalculer les libellés depuis le cache", () => {
 
     const c = relibeller(db, { ecrire: true });
     assert.equal(c.length, 1, "seule celle dont le cache se lit a changé");
-    assert.equal(db.prepare("SELECT label l FROM edition WHERE id = 'E2'").get().l, "intact");
+    assert.equal(db.prepare("SELECT label l FROM edition WHERE id = 'E2'").get()!.l, "intact");
   });
 });

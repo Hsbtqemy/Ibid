@@ -35,7 +35,7 @@ describe("sauvegarder et restaurer", () => {
     const { creer, promouvoir, affecter } = await import("../../noyau/modele/concepts.ts");
     const parent = promouvoir(source, creer(source, "rhétorique").id);
     const enfant = promouvoir(source, creer(source, "métaphore").id, parent.id);
-    affecter(source, source.prepare("SELECT id FROM passage LIMIT 1").get().id as string,
+    affecter(source, source.prepare("SELECT id FROM passage LIMIT 1").get()!.id as string,
              enfant.id);
     saisir(source, {
       texte: "une citation saisie à la main", langue: "fr", locator: "76",
