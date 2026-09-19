@@ -7,7 +7,6 @@ statut: interrompu
 
 **Arrêté sur** — le commentaire d'annotation, enfin conservé, commit `5f34470`,
 19 septembre. Restent la localisation EPUB et le retour au PDF à la bonne page.
-Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 
 ## Reste
 
