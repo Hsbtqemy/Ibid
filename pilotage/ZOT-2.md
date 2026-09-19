@@ -5,8 +5,8 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — le registre des annotations écartées, qui porte lui aussi sa
-bibliothèque, commit `ee85d63`, 19 septembre. Restent la localisation EPUB et le retour au
+**Arrêté sur** — la passe d'identité, menée jusqu'au bout des trois tables qui portent une
+clé Zotero, commit `87b66d8`, 19 septembre. Restent la localisation EPUB et le retour au
 PDF à la bonne page.
 
 ## Reste
@@ -35,6 +35,7 @@ PDF à la bonne page.
 - [x] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
 - [x] Une annotation écartée dans une bibliothèque reste importable dans une autre
+- [x] Une notice Zotero ne peut pas désigner deux éditions
 - [x] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Une lecture qui ne rend rien ne fait marquer personne
 - [x] Une notice restaurée dans Zotero cesse d'être marquée, même sans être redemandée
@@ -218,10 +219,21 @@ délibéré : qui tape « reprends A1 » désigne une annotation qu'il a sous le
 couple — et les décisions d'avant la migration n'ont de toute façon pas de bibliothèque à
 nommer.
 
+**La troisième table, où il n'y avait rien à réparer — ou presque.** `edition` portait le
+couple `(zotero_library_id, zotero_item_key)` depuis le premier jour : la portée y était.
+Ce qui manquait était l'unicité, l'index n'étant qu'un index de recherche. Rien ne crée de
+doublon aujourd'hui, `rapatrier` cherchant la ligne avant d'en écrire une — mais c'est
+précisément la forme de garantie qui a mordu deux fois cette semaine : **une règle qui vit
+dans une fonction tient tant que personne n'écrit une seconde fonction.** Elle est
+descendue dans le schéma, en index partiel : les éditions sans notice Zotero doivent
+coexister en nombre, et le NULL qui a fait échouer la migration 013 est ici exactement la
+propriété qu'on veut.
+
 **Ce que la passe apprend.** Un défaut d'identité ne se corrige pas à l'endroit où on l'a
-vu : il se corrige partout où la même clé sert de nom. Deux tables portaient la clé Zotero
-et une seule avait été regardée ; il reste `file_import`, qui n'existe pas encore et qui
-prendra sa portée à la naissance.
+vu : il se corrige partout où la même clé sert de nom. Trois tables portaient la clé
+Zotero, une seule avait été regardée, et les deux autres avaient chacune leur moitié du
+problème — l'une sans portée, l'autre sans unicité. Il reste `file_import`, qui n'existe
+pas encore et qui prendra les deux à la naissance.
 
 
 ## Contexte
