@@ -5,10 +5,9 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — l'interprétation d'une annotation, décidée à part du transport et de la
-base, puis l'import lui-même, commit `8ab205f`, et le marqueur qui empêche une
-réimportation d'écraser une citation recoupée à la main, commit `6c71193`. Reste le sort
-des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zotero.
+**Arrêté sur** — les couleurs devenues des tags libres, MOD-2 étant là pour les
+accueillir, commit `4fbe13f`, 19 septembre. Restent l'orphelinat d'un item supprimé côté
+Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 
 ## Reste
 
@@ -22,16 +21,16 @@ des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zoter
 - [x] La position d'une annotation est conservée, page et coordonnées comprises
 - [x] Chaque version importée porte le libellé de page fourni par Zotero
 - [x] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
-- [ ] La couleur d'une annotation produit un tag
+- [x] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
 - [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
-- [ ] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations
+- [x] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations
 
 ### Idempotence
 - [x] Une réimportation complète ne crée aucun doublon
 - [x] Une citation recoupée à la main n'est pas réécrite par la réimportation ; le reste de ses champs se rafraîchit
 - [x] Une annotation modifiée des deux côtés est signalée à chaque import, et tranchée par personne d'autre que l'utilisateur
-- [ ] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
+- [x] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
 - [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [ ] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
@@ -40,6 +39,44 @@ des couleurs, qui attend MOD-2, et l'orphelinat d'un item supprimé côté Zoter
 ### Retour à la source
 - [x] Une citation importée expose un lien qui ouvre son item dans Zotero
 - [ ] Une citation issue d'un PDF expose un lien qui ouvre le PDF à la bonne page
+
+## Les couleurs, une fois MOD-2 posé
+
+Le cadrage avait tranché la nature — des tags libres, préfixés par leur origine. Il
+restait à décider **par quoi l'import les retrouve**, et c'est là que tout se joue.
+
+**Par un identifiant, jamais par un libellé.** Une table de correspondance fait tenir la
+couleur à l'identifiant du tag. Chercher par libellé aurait défait MOD-2 d'une main après
+l'avoir posé de l'autre : l'utilisateur a le droit de renommer « zotero:jaune » en « à
+citer » et de le ranger dans son thésaurus — c'est même exactement ce que la promotion
+existe pour permettre. Un import qui cherche par libellé n'en trouve plus, en recrée un
+second, et les affectations se dispersent entre deux tags qui désignent la même chose.
+
+**L'affectation porte désormais son origine.** La case « met à jour sa version sans
+effacer les tags ajoutés localement » reposait sur la prudence du code, et rien d'autre :
+quand la couleur d'un surlignage change, l'import doit rétracter le tag de l'ancienne, et
+rien ne lui disait si ce tag venait de lui ou de la main de l'utilisateur. Il aurait
+retiré les deux, ou aucun. Avec l'origine, le retrait est chirurgical — l'import ne défait
+que ce que l'import a fait —, et la garantie est dans la forme des données.
+
+Le geste humain l'emporte dans les deux sens, et c'est délibéré : affecter à la main un
+tag posé par l'import le rend inrétractable, et un import ne dégrade jamais en « venu de
+Zotero » ce que la main a posé. Une machine ne reprend pas ce qu'un humain a décidé.
+
+**Les couleurs s'annoncent avant d'être posées**, comme le reste de l'import. Elles
+entrent dans le classement de l'utilisateur, ce qui est plus intime qu'une citation de
+plus.
+
+**Une couleur hors palette se range sous son code.** La palette de Zotero a déjà changé
+une fois ; un nom manquant ne doit pas faire perdre l'information — ce serait le pire
+moment pour la jeter.
+
+**Ce qu'une annotation « note » colore n'est pas tagué**, et c'est cohérent : ses mots
+sont ceux du lecteur, elle ne devient pas une citation, donc elle n'a rien à classer.
+
+`npm run couleurs` répond à « où sont passées mes couleurs ? » : le tag d'aujourd'hui,
+renommages et promotions compris, et ce que l'utilisateur y a ajouté lui-même — donner le
+seul total ferait passer son travail pour celui de la machine.
 
 ## Trouvé à la relecture du 18 septembre, non corrigé
 
@@ -216,8 +253,7 @@ mais aucun contenu de notice conservé. Celles dont on a besoin se redemandent u
 elles sont aussi peu nombreuses que les ouvrages annotés — le coût suit ce qu'on annote,
 pas ce qu'on possède.
 
-**Ce qui reste.** Les couleurs deviendront des tags libres quand MOD-2 existera ; le
-mécanisme est décidé, la table manque, et en inventer une à côté serait l'anticipation
-qu'on s'est interdite. La couleur est conservée en attendant, donc rien n'obligera à
-réimporter. Et l'orphelinat d'un item supprimé côté Zotero demande de savoir ce qui a
+**Ce qui reste.** Les couleurs sont devenues des tags le 19 septembre, MOD-2 une fois
+posé — et la couleur ayant été conservée depuis le début, aucune réimportation n'a été
+nécessaire, ce qui était l'objet de la garder. Reste l'orphelinat d'un item supprimé côté Zotero demande de savoir ce qui a
 disparu, donc une comparaison que ce chantier ne fait pas encore.
