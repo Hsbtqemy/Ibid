@@ -73,6 +73,47 @@ s'arrête sans elle.
 
 ---
 
+## FSRS — l'ordonnanceur de révision
+
+**Origine** `open-spaced-repetition/py-fsrs` 6.3.2 (FSRS-6) · **Licence** MIT ·
+**Copyright** 2022 Open Spaced Repetition · **Forme** portage, pas dépendance
+
+`noyau/memo/fsrs.ts` est un **portage en TypeScript** du code Python de `py-fsrs`, lu le
+19 septembre 2026. Rien n'est installé, rien n'est appelé : le code est ici, et c'est
+précisément ce qui crée l'obligation. Une dépendance qu'on n'ouvre pas ne pose aucune
+question de licence ; du code qu'on recopie en pose une.
+
+**Pourquoi porter plutôt que dépendre.** Il n'y a pas de choix : le noyau est en
+TypeScript pour tenir dans le processus d'un greffon Zotero et sur un téléphone, et une
+dépendance Python n'y entre pas. `ts-fsrs` existe et est MIT, mais ajouter une dépendance
+de sortie à un projet qui n'en a qu'une — `citeproc`, qui est irremplaçable — pour trois
+cents lignes d'arithmétique se défend mal. Le portage est petit, il ne bouge que lorsque
+FSRS change de version, et il est éprouvé contre les valeurs de l'original.
+
+**Ce que ça nous impose.** Conserver la notice de copyright et le texte de la licence MIT
+dans toute distribution. La ligne ci-dessus et l'en-tête de `noyau/memo/fsrs.ts` la
+portent ; le jour où le noyau se publie, le texte intégral de la licence MIT
+d'Open Spaced Repetition doit voyager avec lui. Rien d'autre : MIT n'impose pas de
+partage à l'identique, et notre code reste sous sa propre licence.
+
+**Ce qui n'est pas repris.** L'optimiseur — la partie qui réentraîne les vingt-et-un
+paramètres sur l'historique d'un utilisateur — dépend de PyTorch et n'est pas portée. Les
+paramètres par défaut, entraînés sur environ 700 millions de révisions, sont ceux du
+projet ; les rendre réglables est une case ouverte de MEM-1, les réentraîner n'est pas au
+programme.
+
+**L'algorithme lui-même n'est pas la question.** FSRS est publié et décrit ; ce qui est
+emprunté ici, c'est une *implémentation* — l'ordre des clauses, les bornes, les cas de
+bord des paliers. C'est elle qui est sous MIT, et c'est elle qu'on crédite.
+
+**Ce qui renverserait la décision.** FSRS-7, ou un changement de forme de l'état par
+carte. Le portage se reprend alors sur la nouvelle version de référence, et les valeurs
+d'épreuve de `tests/memo/fsrs.test.ts` se reprennent avec lui — elles viennent de la
+suite d'essais de `py-fsrs`, et c'est délibéré : c'est elle qui fait foi, pas notre
+lecture des formules.
+
+---
+
 ## L'outillage de développement
 
 Relevé le 19 septembre 2026 dans les paquets installés, et non supposé d'après leur
