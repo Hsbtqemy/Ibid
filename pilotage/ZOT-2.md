@@ -5,8 +5,9 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — la passe adverse sur l'orphelinat, commit `69697ec`, 19 septembre.
-Restent la localisation EPUB et le retour au PDF à la bonne page.
+**Arrêté sur** — l'identité d'une citation importée, qui porte enfin sa bibliothèque,
+commit `d7eac50`, 19 septembre. Restent la localisation EPUB et le retour au PDF à la
+bonne page.
 
 ## Reste
 
@@ -37,7 +38,8 @@ Restent la localisation EPUB et le retour au PDF à la bonne page.
 - [x] Une lecture qui ne rend rien ne fait marquer personne
 - [x] Une notice restaurée dans Zotero cesse d'être marquée, même sans être redemandée
 - [x] Une lecture incrémentale ne fait disparaître personne
-- [ ] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
+- [x] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
+- [x] Le numéro fautif se retire avec ses citations, par un geste qui le nomme
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
 ### Retour à la source
@@ -159,24 +161,36 @@ case le vérifie plutôt que de s'y fier.
 L'écran le montre à côté de la citation, en italique et derrière un filet. Rien ne doit
 permettre de confondre les mots du lecteur avec ceux de l'auteur en parcourant une liste.
 
-## Trouvé à la relecture du 18 septembre, non corrigé
+## Corrigé le 19 septembre : l'identité portait mal son nom
 
-**L'identité d'une annotation ne porte pas sa bibliothèque.** L'index unique est sur
-`(origin, origin_key)`, et `origin_key` est la clé Zotero de l'annotation — laquelle
-n'est unique QUE dans sa bibliothèque. Importer deux bibliothèques dont deux annotations
-partagent une clé ferait donc que la seconde met à jour la citation de la première : son
-texte, sa page et son édition sont réécrits, et la citation d'origine disparaît sans
-qu'aucune erreur ne se produise.
+Le défaut, gardé par écrit depuis le 18 en attendant une décision plutôt qu'une correction
+à la hâte : l'index unique portait sur `(origin, origin_key)`, et une clé Zotero n'est
+unique QUE dans sa bibliothèque. Deux bibliothèques dont deux annotations partagent une clé
+s'écrasaient — texte, page et édition réécrits, sans qu'aucune erreur ne se produise.
 
-C'est atteignable — `oublier` existe précisément parce que deux bibliothèques peuvent
-cohabiter dans une base — mais improbable : une clé Zotero fait huit caractères en
-base 32, soit une chance sur trente mille environ entre deux bibliothèques de six mille
-items. Silencieux et rare : le pire profil pour être découvert au bon moment, le
-meilleur pour attendre une décision réfléchie.
+**La colonne s'appelle `origin_scope`**, et non `origin_library` : c'est la portée dans
+laquelle la clé d'origine est unique. Pour un import de fichier ce sera le fichier, et
+c'est le même défaut qui attendait là-bas.
 
-La correction demande une migration qui touche l'identité de `text_version`, et elle
-n'a pas à être improvisée dans une passe de relecture. Elle est donc écrite ici, en
-toutes lettres, plutôt que corrigée à la hâte ou oubliée.
+**Elle est non nulle**, avec la chaîne vide pour « portée inconnue ». Le jeu d'essai l'a
+exigé dans la minute : dans un index unique SQLite, NULL n'est égal à rien, pas même à un
+autre NULL — une colonne nullable dans une clé d'unicité désactive l'unicité partout où
+elle est nulle.
+
+**Et la correction cassait le chemin de réparation que `oublier` documente.** « Réimporter
+sous le bon numéro, les citations suivront » : elles suivaient PARCE QUE l'identité ignorait
+la bibliothèque. Corriger le défaut, c'était retirer la manœuvre — et c'est celle que
+l'auteur avait réellement empruntée la semaine dernière.
+
+D'où un geste nommé plutôt qu'un défaut laissé derrière : `oublier --avec-citations` retire
+les citations du mauvais numéro en passant par `supprimer`, donc avec ses garanties — une
+citation employée dans un travail arrête tout, et l'annotation d'origine est écartée. Ce
+n'est pas une cascade au sens de l'invariant 5 : rien ne se déclenche depuis Zotero, c'est
+quelqu'un qui désigne une bibliothèque et dit qu'elle n'aurait jamais dû exister.
+
+**Une leçon de méthode.** Corriger un défaut rare peut retirer une manœuvre courante, et
+rien dans le défaut ne le dit : ce sont les essais du voisin qui l'ont montré, en tombant.
+
 
 ## Contexte
 
