@@ -93,3 +93,20 @@ describe("les citations qu'aucun mot ne retrouve", () => {
     assert.equal(phraseDesMuettes({}), null);
   });
 });
+
+describe("la marque d'une océrisation non relue", () => {
+  test("elle est dans la marge, avec ce qui dit d'où vient le texte", () => {
+    // Même nature que la source : la marge dit d'où vient ce qu'on lit, et « une machine
+    // l'a lu, personne ne l'a relu » en fait partie.
+    assert.match(margeDe({ source: "Platon", adresse: "Rép. 514a", annonce: "p. 76",
+                           versions: 1, aVerifier: true }),
+                 /Platon · Rép\. 514a · p\. 76 · à vérifier$/);
+  });
+
+  test("et elle ne s'invite pas quand un humain a écrit le texte", () => {
+    assert.doesNotMatch(margeDe({ source: "Platon", versions: 1, aVerifier: false }),
+                        /à vérifier/);
+    assert.doesNotMatch(margeDe({ source: "Platon", versions: 1 }), /à vérifier/);
+  });
+});
+

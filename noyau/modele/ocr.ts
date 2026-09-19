@@ -1,10 +1,10 @@
 // OCR-1 — la marque « à vérifier », et ce qu'on en fait.
 //
-// Ce fichier écrit en base, et c'est bien le noyau qui écrit : la règle du mono-écrivain
-// porte sur le PROCESSUS, pas sur le dossier. Ce qui ne doit jamais écrire, c'est
-// l'exécutant — il tourne ailleurs, il rend un fichier, et c'est tout ce qu'on lui
-// demande. Le code d'ici tourne dans le même processus que le reste du noyau, et il
-// est rangé sous `outils/ocr/` parce que le code suit le chantier et non le chemin.
+// Sous `noyau/modele/` et non sous `outils/ocr/`, bien que ce soit du travail d'OCR-1 :
+// `outils/` est « ce qui s'invoque hors processus », et ce fichier-ci lit et écrit la
+// base, en plein dans le processus du noyau. Le contrat, l'atelier et l'invocation
+// restent là-bas, parce qu'ils parlent à un programme qui n'est pas nous. Le code suit le
+// chantier, pas le chemin ; le chemin, lui, suit l'architecture.
 //
 // ─── Comment la marque se lève, et pourquoi par deux chemins ─────────────────
 //
@@ -130,3 +130,19 @@ export function moteurs(db: DatabaseSync): Array<{
       };
     });
 }
+
+/** La sous-requête qui dit « ce texte vient d'une machine et personne ne l'a relu ».
+ *
+ *  Écrite ICI, et appelée par les deux formes de résultat que le noyau rend — celle de
+ *  `saisie.ts` et celle de `chercher.ts`. Deux copies d'une règle divergent : ce dépôt
+ *  l'a payé six fois en une semaine, dont une où l'annonce d'un locator vivait en deux
+ *  exemplaires et où le second n'en tenait que la moitié.
+ *
+ *  `alias` est la façon dont la requête appelante nomme la version — « v.id » le plus
+ *  souvent. */
+export const sqlAVerifier = (alias: string): string =>
+  `(SELECT 1 FROM ocr_reading o WHERE o.version_id = ${alias} AND o.reviewed_at IS NULL)`;
+
+/** Et celle qui nomme le moteur, quand il y en a un. */
+export const sqlMoteur = (alias: string): string =>
+  `(SELECT o.engine FROM ocr_reading o WHERE o.version_id = ${alias})`;

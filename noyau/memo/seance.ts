@@ -41,7 +41,11 @@ export class Perimee extends Error {}
 export const TROU = "[…]";
 
 export type Bloc =
-  | { quoi: "citation"; texte: string; langue: string; bloc: boolean; reponses?: string[] }
+  | { quoi: "citation"; texte: string; langue: string; bloc: boolean; reponses?: string[];
+      /** Une machine a lu ce texte et personne ne l'a relu. Une carte qui interroge un
+       *  texte non vérifié fait apprendre une faute possible : la marque doit se voir
+       *  là autant qu'ailleurs. */
+      aVerifier?: boolean }
   | { quoi: "reference"; texte: string }
   | { quoi: "theme"; texte: string };
 
@@ -64,6 +68,7 @@ const citation = (t: Trouvee, profil: Profil, texte = t.texte, reponses?: string
   // invisibles.
   bloc: enBloc(texte, profil),
   ...(reponses ? { reponses } : {}),
+  ...(t.aVerifier ? { aVerifier: true } : {}),
 });
 
 const laVersion = (db: DatabaseSync, id: string): Trouvee => {

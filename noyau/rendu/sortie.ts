@@ -54,6 +54,9 @@ export type Rendu = {
   html: string;
   /** Ce que le docx consomme, où la référence descend en note de bas de page. */
   paragraphe: Paragraphe;
+  /** Ce texte vient d'une machine et personne ne l'a relu. Porté jusqu'ici pour qu'une
+   *  coque puisse le montrer à côté de ce qu'elle propose de coller. */
+  aVerifier: boolean;
 };
 
 export type Sortie = { rendus: Rendu[]; avis: Avis[] };
@@ -114,8 +117,23 @@ export async function monter(
     const refTexte = ref ? ref.note + dehors : minimale;
     const refHtml = ref ? ref.noteHtml + dehors : minimale;
 
+    // « Un texte non vérifié ne se colle pas dans un travail sans que la marque soit
+    // dite. » L'avis est le seul endroit possible : il se dit AU MOMENT de rendre, et il
+    // ne touche pas au texte — écrire « [à vérifier] » dans la citation serait modifier
+    // ce qu'on colle, ce que l'invariant 1 interdit et ce que personne ne veut dans une
+    // thèse.
+    if (t.aVerifier)
+      avis.push({
+        version: t.version,
+        message: `Non relue — ce texte vient de ${t.moteur ?? "une océrisation"} et ` +
+          "personne ne l'a vérifié.\n" +
+          `La relire : npm run corriger -- --version ${t.version} --texte "…"\n` +
+          `L'accepter telle quelle : npm run corriger -- --version ${t.version} --relu`,
+      });
+
     rendus.push({
       version: t.version,
+      aVerifier: t.aVerifier,
       langue: t.langue,
       source: t.texte,
       texte,

@@ -52,7 +52,12 @@ if (total === 0) {
     const situation = [t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null]
       .filter(Boolean).join(", ");
     console.log(`\n${t.texte}`);
-    console.log(`  — ${t.source ?? "source non identifiée"}${situation ? ` · ${situation}` : ""} [${t.langue}]`);
+    // La marque se voit PARTOUT où le texte s'affiche. Sur la même ligne que la source,
+    // parce qu'elle est de même nature : elle dit d'où vient ce qu'on lit.
+    const marque = t.aVerifier ? ` · à vérifier${t.moteur ? ` (${t.moteur})` : ""}` : "";
+    console.log(
+      `  — ${t.source ?? "source non identifiée"}${situation ? ` · ${situation}` : ""}` +
+      `${marque} [${t.langue}]`);
   }
   console.log(`\n${trouvees.length} sur ${total}.`);
 }

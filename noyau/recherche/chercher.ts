@@ -40,6 +40,7 @@ import { REGLE_VERSION } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
 import { descendants } from "../modele/concepts.ts";
 import { avertirIndex } from "../modele/indexer.ts";
+import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 
 export type Trouvaille = {
@@ -56,6 +57,10 @@ export type Trouvaille = {
   /** Combien de versions de ce passage répondent. Deux ne font pas deux résultats, mais
    *  le savoir change la lecture : la citation est là dans deux langues. */
   versions: number;
+  /** Ce texte vient d'une machine et personne ne l'a encore relu. La marque voyage avec
+   *  le résultat, parce qu'une marque qu'il faut aller chercher est une marque qu'un
+   *  écran sur deux oubliera. */
+  aVerifier: boolean;
 };
 
 export type Reponse = {
@@ -192,7 +197,8 @@ export function chercher(
   // Pour chaque passage, LA version qui a répondu. Le texte de base d'abord : c'est
   // celui qu'on reconnaît, et l'ordre doit être le même d'un appel à l'autre.
   const laVersion = db.prepare(
-    `SELECT v.id, v.text_raw, v.language, v.locator, v.locator_kind, v.edition_id
+    `SELECT v.id, v.text_raw, v.language, v.locator, v.locator_kind, v.edition_id,
+            ${sqlAVerifier("v.id")} AS a_verifier
        ${DE(fold)}
       WHERE ${sql} AND v.passage_id = ?
       ORDER BY v.is_base DESC, v.id LIMIT 1`);
@@ -220,6 +226,7 @@ export function chercher(
         ? txt((sourceDe.get(edition) as { label?: string } | undefined)?.label)
         : null,
       versions: Number((combien.get(...valeurs as never[], passage) as { n: number }).n),
+      aVerifier: l.a_verifier === 1,
     };
   });
 

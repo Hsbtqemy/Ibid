@@ -12,6 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { encoderIntervalle, type Composante } from "./locus.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 
 export type Adresse = {
@@ -143,6 +144,16 @@ export type Trouvee = {
   /** La typographie de cette version est déclarée figée : le rendu la laisse telle
    *  quelle. Pour un texte dont l'espacement EST le texte. */
   figee: boolean;
+  /** Ce texte vient d'une machine et personne ne l'a encore relu.
+   *
+   *  Il voyage AVEC la citation, et pas dans une requête à part, pour une raison qui
+   *  tient en une phrase : « la marque se voit partout où le texte s'affiche, se cherche
+   *  et se rend ». Une marque qu'il faut penser à aller chercher est une marque qu'un
+   *  écran sur deux oubliera, et l'invariant 7 dit exactement le contraire — ce qui est
+   *  approchant se présente à part et s'annonce comme tel. */
+  aVerifier: boolean;
+  /** Le moteur qui l'a lu, quand le texte vient d'une océrisation. */
+  moteur: string | null;
 };
 
 /** Les colonnes d'une citation prête à citer, écrites une seule fois.
@@ -156,7 +167,12 @@ const COLONNES = `
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
            e.label AS source, e.zotero_library_id AS bibliotheque,
-           e.zotero_item_key AS cle_item`;
+           e.zotero_item_key AS cle_item,
+           -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
+           -- chaque appel, et une jointure de plus serait une chose de plus à ne pas
+           -- oublier au prochain appelant. Deux lectures par clé primaire ne coûtent rien.
+           ${sqlAVerifier("v.id")} AS a_verifier,
+           ${sqlMoteur("v.id")} AS moteur`;
 
 const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
@@ -167,6 +183,8 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   bibliotheque: l.bibliotheque as string | null,
   cleItem: l.cle_item as string | null,
   figee: l.figee === 1,
+  aVerifier: l.a_verifier === 1,
+  moteur: l.moteur as string | null,
 });
 
 /** Une citation par son identifiant, sans passer par l'index de repli.

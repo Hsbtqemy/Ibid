@@ -49,6 +49,10 @@ export function margeDe(t) {
     // Le dire plutôt que le taire : la citation est là dans deux langues, et une seule
     // ligne pourrait faire croire qu'on a perdu l'autre.
     t.versions > 1 ? `${t.versions} versions répondent` : null,
+    // L'invariant 7 sur la même ligne que la source, parce que c'est de même nature :
+    // la marge dit d'où vient ce qu'on lit, et « une machine l'a lu, personne ne l'a
+    // relu » en fait partie.
+    t.aVerifier ? "à vérifier" : null,
   ].filter(Boolean).join(" · ");
 }
 

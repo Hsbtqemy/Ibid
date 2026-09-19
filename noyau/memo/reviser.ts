@@ -52,7 +52,12 @@ const estUnMode = (x: string): x is Mode => Object.hasOwn(LIBELLE, x);
 export function afficher(face: Bloc[]): string {
   return face.map((b) => {
     switch (b.quoi) {
-      case "citation": return b.bloc ? `  ${b.texte}` : `« ${b.texte} »`;
+      case "citation": {
+        const dit = b.bloc ? `  ${b.texte}` : `« ${b.texte} »`;
+        // Apprendre par cœur un texte qu'aucun humain n'a relu, c'est apprendre une
+        // faute possible. La marque se voit donc ici aussi.
+        return b.aVerifier ? `${dit}\n  [à vérifier : personne n'a relu ce texte]` : dit;
+      }
       case "reference": return `  — ${b.texte}`;
       case "theme": return `? ${b.texte}`;
     }

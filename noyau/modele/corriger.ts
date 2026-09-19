@@ -95,11 +95,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Figer ne demande aucun texte : c'est une déclaration sur la version, pas une
   // correction de son contenu.
   const gel = args.includes("--figer") ? true : args.includes("--defiger") ? false : null;
+  // « La relecture lève la marque, et c'est le geste de `corriger` qui sert. » Corriger le
+  // texte la lève tout seul — on ne corrige pas un texte qu'on n'a pas lu, et c'est la
+  // base qui le pose. Reste le texte qu'on accepte SANS y toucher, qui n'a aucun autre
+  // moyen de se déclarer relu : c'est ce drapeau.
+  const relu = args.includes("--relu");
   let texte = "";
   let plainte: string | null = null;
   // `--depuis-zotero` fournit son propre texte : ne rien lire, et surtout pas
   // l'entrée standard.
-  if (!revenir && gel === null && (version || trouve) && !args.includes("--help")) {
+  if (!revenir && gel === null && !relu && (version || trouve) && !args.includes("--help")) {
     try { texte = texteEntrant(arg); }
     catch (e) {
       if (!(e instanceof EntreeIllisible)) throw e;
@@ -108,7 +113,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   if (plainte) { console.error(plainte); process.exit(2); }
-  if ((!version && !trouve) || (!texte && !revenir && gel === null) || args.includes("--help")) {
+  if ((!version && !trouve) || (!texte && !revenir && gel === null && !relu)
+      || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.
@@ -128,6 +134,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                    l'espacement EST le texte — une édition critique, un vers,\n" +
       "                    une inscription\n" +
       "  --defiger         lève la déclaration\n" +
+      "  --relu            déclare une citation océrisée relue, sans y toucher. Corriger\n" +
+      "                    son texte la déclare relue tout seul ; ce drapeau est pour\n" +
+      "                    celle qu'on accepte telle quelle\n" +
       "  --base FICHIER    défaut : ibid.db\n\n" +
       "  Rien n'est écrit dans Zotero, et ce que Zotero avait donné reste gardé : la\n" +
       "  réimportation reconnaîtra la correction au lieu de l'écraser.");
@@ -158,6 +167,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
     // Les deux refus ci-dessus laissent passer exactement une candidate.
     cible = candidates[0]!.version;
+  }
+
+  if (relu) {
+    const { accepter, lecture, SansLecture } = await import("./ocr.ts");
+    try {
+      const change = accepter(db, cible);
+      const l = lecture(db, cible)!;
+      console.log(change
+        ? `Déclarée relue, telle quelle. Lue par ${l.moteur} ${l.versionMoteur}.`
+        : "Elle était déjà relue.");
+    } catch (e) {
+      if (!(e instanceof SansLecture)) throw e;
+      console.error((e as Error).message);
+      db.close();
+      process.exit(1);
+    }
+    db.close();
+    process.exit(0);
   }
 
   if (gel !== null) {

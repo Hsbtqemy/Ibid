@@ -123,6 +123,8 @@ function afficher(r: Reponse, quoi: string, depuis: number) {
       // Le dire plutôt que de le taire : la citation est là dans deux langues, et une
       // seule ligne pourrait faire croire qu'on a perdu l'autre.
       t.versions > 1 ? `${t.versions} versions répondent` : null,
+      // L'invariant 7 sur la même ligne que le reste : ce qui est approchant s'annonce.
+      t.aVerifier ? "à vérifier" : null,
     ].filter(Boolean);
     console.log(`  — ${marges.join(" · ")}`);
   }

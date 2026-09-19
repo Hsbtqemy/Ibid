@@ -9,13 +9,17 @@ import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { DatabaseSync } from "node:sqlite";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
-import { saisir } from "../../noyau/modele/saisie.ts";
+import { saisir, parVersion, retrouver } from "../../noyau/modele/saisie.ts";
+import { chercher } from "../../noyau/recherche/chercher.ts";
+import { indexer } from "../../noyau/modele/indexer.ts";
+import { monter } from "../../noyau/rendu/sortie.ts";
+import { profil } from "../../noyau/rendu/profils.ts";
 import { corriger, figer } from "../../noyau/modele/corriger.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { sauvegarder, restaurer } from "../../noyau/modele/sauvegarde.ts";
 import {
   lecture, aVerifier, accepter, restantAVerifier, parMoteur, moteurs, SansLecture,
-} from "../../outils/ocr/lecture.ts";
+} from "../../noyau/modele/ocr.ts";
 
 const neuve = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -214,5 +218,100 @@ describe("ce que la lecture suit, et ce qu'elle ne survit pas", () => {
     assert.equal(aVerifier(cible, v), true);
     assert.equal(lecture(cible, relu)!.relecture, "accepted");
     assert.deepEqual(cible.prepare("PRAGMA foreign_key_check").all(), []);
+  });
+});
+
+describe("la marque se voit partout où le texte s'affiche", () => {
+  // « Partout » est une exigence, pas une figure de style : une marque qu'il faut penser
+  // à aller chercher est une marque qu'un écran sur deux oubliera. Elle voyage donc AVEC
+  // la citation, dans les deux formes de résultat que le noyau rend, et l'essai vérifie
+  // les deux plutôt qu'une — la seconde a été ajoutée après coup, et c'est exactement
+  // celle qu'on aurait oubliée.
+  test("elle voyage avec la citation, par identifiant comme par les mots", (ctx) => {
+    const db = neuve(ctx);
+    const v = ocerisee(db, "τὸ γὰρ αὐτὸ νοεῖν", 0.5);
+    const humaine = saisir(db, { texte: "τὸ γὰρ αὐτὸ pensé par un humain", langue: "grc" }).version;
+
+    const par = (id: string) => parVersion(db, id)!;
+    assert.equal(par(v).aVerifier, true);
+    assert.equal(par(v).moteur, "tesseract");
+    assert.equal(par(humaine).aVerifier, false);
+    assert.equal(par(humaine).moteur, null);
+
+    const parLesMots = retrouver(db, "νοεῖν");
+    assert.equal(parLesMots.length, 1);
+    assert.equal(parLesMots[0]!.aVerifier, true);
+  });
+
+  test("et dans la recherche, qui a sa propre requête", (ctx) => {
+    const db = neuve(ctx);
+    const v = ocerisee(db, "τὸ γὰρ αὐτὸ νοεῖν");
+    indexer(db);
+    const r = chercher(db, { texte: "νοεῖν" });
+    assert.equal(r.trouvailles.length, 1);
+    assert.equal(r.trouvailles[0]!.aVerifier, true);
+    accepter(db, v);
+    assert.equal(chercher(db, { texte: "νοεῖν" }).trouvailles[0]!.aVerifier, false);
+  });
+
+  test("le rendu la DIT, et ne touche pas au texte", (ctx) => {
+    // Écrire « [à vérifier] » dans la citation serait modifier ce qu'on colle —
+    // l'invariant 1 l'interdit, et personne n'en veut dans une thèse. L'avis est donc le
+    // seul endroit possible, et il se dit au moment de rendre.
+    const db = neuve(ctx);
+    const v = ocerisee(db, "Μετὰ ταῦτα δή");
+    return monter(db, [parVersion(db, v)!], { profil: profil("aucun") }).then((s) => {
+      assert.equal(s.rendus[0]!.aVerifier, true);
+      assert.equal(s.rendus[0]!.texte, "Μετὰ ταῦτα δή", "le texte collé est intact");
+      assert.match(s.avis.map((a) => a.message).join("\n"), /Non relue/);
+      assert.match(s.avis.map((a) => a.message).join("\n"), /--relu/);
+    });
+  });
+
+  test("une citation relue ne se fait plus annoncer", (ctx) => {
+    const db = neuve(ctx);
+    const v = ocerisee(db, "Μετὰ ταῦτα δή");
+    accepter(db, v);
+    return monter(db, [parVersion(db, v)!], { profil: profil("aucun") }).then((s) => {
+      assert.equal(s.rendus[0]!.aVerifier, false);
+      assert.deepEqual(s.avis, []);
+    });
+  });
+});
+
+describe("une océrisation ne détruit pas une relecture humaine", () => {
+  test("un second passage de moteur sur la même version est refusé par la base", (ctx) => {
+    // Sans l'image, « refaire » veut dire rephotographier, donc SAISIR une nouvelle
+    // version — jamais écraser celle qu'un humain a corrigée. La clé primaire de
+    // `ocr_reading` le tient : une version n'a qu'une lecture, et la première est celle
+    // dont on a relu le texte.
+    const db = neuve(ctx);
+    const v = ocerisee(db, "premier passage de la machine");
+    corriger(db, v, "ce qu'un humain a relu et corrigé");
+    assert.equal(lecture(db, v)!.relecture, "corrected");
+
+    assert.throws(() => db.prepare(
+      `INSERT INTO ocr_reading (version_id, engine, engine_version, language)
+       VALUES (?, 'meilleur', '9.0', 'grc')`).run(v), /UNIQUE constraint failed/);
+    assert.equal(lecture(db, v)!.moteur, "tesseract");
+    assert.equal(
+      String((db.prepare("SELECT text_raw t FROM text_version WHERE id = ?")
+        .get(v) as { t: string }).t), "ce qu'un humain a relu et corrigé");
+  });
+
+  test("océriser de nouveau donne une AUTRE version, et laisse la première", (ctx) => {
+    const db = neuve(ctx);
+    const premiere = ocerisee(db, "μηνιν αειδε θεα");
+    corriger(db, premiere, "μῆνιν ἄειδε θεά");
+    const seconde = saisir(db, {
+      texte: "μῆνιν ἄειδε θεὰ", langue: "grc",
+      ocr: { moteur: "meilleur", versionMoteur: "9.0", langue: "grc" },
+    }).version;
+    assert.notEqual(premiere, seconde);
+    assert.equal(lecture(db, premiere)!.relecture, "corrected");
+    assert.equal(lecture(db, seconde)!.relecture, null);
+    assert.equal(
+      String((db.prepare("SELECT text_raw t FROM text_version WHERE id = ?")
+        .get(premiere) as { t: string }).t), "μῆνιν ἄειδε θεά");
   });
 });
