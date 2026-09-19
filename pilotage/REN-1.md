@@ -5,12 +5,10 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — le collage dans Word, vérifié sur une machine réelle, appel de note
-compris. Restent LaTeX, qui attend quelqu'un pour le compiler, et le collage dans
-LibreOffice. Avant cela : le rendu CSL complet : une citation sort avec sa référence dans le style
-que l'utilisateur a installé dans Zotero, en texte et en HTML, commit `098a88f` et le
-suivant. Restent les profils typographiques — insécables, isolants bidi, seuil de bloc —
-et les sorties de fichier, docx et LaTeX.
+**Arrêté sur** — le montage d'une citation, sorti de la ligne de commande pour qu'une
+coque puisse l'appeler, commit `b5def65`, 19 septembre. Avant lui : le collage dans Word,
+vérifié sur une machine réelle, appel de note compris. Restent LaTeX, qui attend quelqu'un
+pour le compiler, et le collage dans LibreOffice.
 
 ## Reste
 
@@ -35,6 +33,10 @@ et les sorties de fichier, docx et LaTeX.
 - [x] Une version dont la typographie est déclarée figée traverse le rendu sans modification
 - [x] `text_raw` est inchangé après un rendu
 
+### Ce que la préparation d'IHM-1 a ajouté
+- [x] Le montage d'une citation s'appelle : il ne vit plus dans la ligne de commande
+- [x] Ce qui doit se dire d'un rendu voyage avec lui, au lieu de s'imprimer au passage
+
 ### Sortie
 - [x] Le presse-papier porte simultanément une représentation HTML et une représentation texte
 - [x] Un collage dans Word conserve les italiques et les insécables
@@ -42,6 +44,28 @@ et les sorties de fichier, docx et LaTeX.
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
+
+## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
+
+IHM-1 pose que « l'écran ne porte aucune décision ». Le montage d'une citation rendue —
+quelle référence on retient, ce que CSL a laissé dehors, le seuil de bloc, l'espacement,
+les isolants — vivait entièrement dans la ligne de commande. Une coque aurait dû le
+refaire, donc le refaire autrement ; deux assemblages parallèles ne restent pas longtemps
+d'accord.
+
+Trois fichiers désormais : `formes.ts` pour les formes pures, `sortie.ts` pour le montage
+qui décide et rend des données, `rendre.ts` pour la façade qui lit des arguments et
+imprime. Le découpage n'est pas une coquetterie : un module qui porte une ligne de
+commande porte aussi un `await` de haut niveau, donc un cycle d'imports le jour où la
+bibliothèque et son appelant se citent — le cas s'est produit deux fois cette semaine.
+
+**Les avis sont rendus, plus imprimés au passage.** « Cette source n'a pas sa forme CSL en
+cache » doit s'afficher dans une coque, qui n'a pas d'erreur standard. Une référence
+appauvrie ne se distingue pas d'une complète à la lecture ; c'est toute la raison de
+l'annoncer.
+
+Et le montage n'avait aucun essai : il n'était atteignable qu'en lançant la commande. Il
+en a six.
 
 ## Contexte
 
