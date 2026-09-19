@@ -14,7 +14,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
-import { trier } from "../typo/collation.ts";
+import { trier, avertirEtiquette } from "../typo/collation.ts";
 import { base } from "../typo/langue.ts";
 
 export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
@@ -330,7 +330,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
     fin();
   } else {
-    const liste = collections(db, arg("tri-langue") ?? "fr");
+    const triLangue = arg("tri-langue") || "fr";
+    const plainte = avertirEtiquette(triLangue);
+    if (plainte) console.error(`${plainte}\n`);
+    const liste = collections(db, triLangue);
     if (!liste.length) { console.log("Aucune collection. En créer une : ranger --dans \"chapitre II\""); fin(); }
     for (const c of liste) {
       const n = contenu(db, c.id).length;

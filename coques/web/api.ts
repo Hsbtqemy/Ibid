@@ -153,7 +153,7 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
     if (r.methode === "GET" && chemin === "/api/concepts") {
       return {
         statut: 200,
-        corps: tousLesConcepts(db, p.get("langue") ?? "fr").map((c) => ({
+        corps: tousLesConcepts(db, p.get("langue") || "fr").map((c) => ({
           ...c, citations: passages(db, c.id).length,
         })),
       };
@@ -162,7 +162,7 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
     if (r.methode === "GET" && chemin === "/api/collections") {
       return {
         statut: 200,
-        corps: collections(db, p.get("langue") ?? "fr").map((c) => ({
+        corps: collections(db, p.get("langue") || "fr").map((c) => ({
           ...c, usages: contenu(db, c.id).length,
         })),
       };

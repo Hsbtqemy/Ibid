@@ -21,16 +21,61 @@
  *  les lettres distinctes le restent, ce qui est exactement le contraire du pliage. */
 const collateurs = new Map<string, Intl.Collator>();
 
+const REGLAGE: Intl.CollatorOptions = { sensitivity: "variant", numeric: true };
+
+/** Un comparateur pour cette langue, et jamais une exception.
+ *
+ *  `Intl.Collator` LÈVE sur une étiquette mal formée — « français », « fr_FR », et la
+ *  chaîne vide. Ce n'est pas une donnée du domaine mais une préférence d'affichage, qui
+ *  arrive par une option de ligne de commande ou par un paramètre d'URL : `?langue=`
+ *  suffisait à faire sortir la couture en erreur non traitée, sans liste et sans
+ *  explication.
+ *
+ *  On retombe donc sur l'ordre par défaut de la machine plutôt que de refuser. Ce n'est
+ *  pas la tolérance silencieuse que ce dépôt refuse ailleurs : là où une donnée fausse
+ *  se tait et fausse un résultat, ici le résultat est COMPLET et seul son ordre change
+ *  — et un ordre inattendu se voit, alors qu'une liste absente n'apprend rien. Trier
+ *  dans la mauvaise langue vaut mieux que ne rien montrer.
+ *
+ *  Une étiquette inconnue mais bien formée — « zz » — ne pose pas ce problème : `Intl`
+ *  l'accepte et retombe tout seul. */
 export function comparateur(langue: string): (a: string, b: string) => number {
   // Mémorisé par langue : construire un collateur coûte, et l'appeler dans une boucle
-  // de tri en construirait un par comparaison.
+  // de tri en construirait un par comparaison. Le repli se mémorise sous la même clé,
+  // pour ne pas relever l'exception à chaque appel.
   let c = collateurs.get(langue);
-  if (!c) collateurs.set(langue, (c = new Intl.Collator(langue, { sensitivity: "variant", numeric: true })));
+  if (!c) {
+    try {
+      c = new Intl.Collator(langue, REGLAGE);
+    } catch {
+      c = new Intl.Collator(undefined, REGLAGE);
+    }
+    collateurs.set(langue, c);
+  }
   return c.compare;
+}
+
+/** Vrai si cette étiquette est utilisable telle quelle. Sert à le DIRE là où quelqu'un
+ *  l'a saisie — une ligne de commande peut signaler la faute de frappe que le tri, lui,
+ *  se contente d'ignorer. */
+export function etiquetteUtilisable(langue: string): boolean {
+  try { new Intl.Collator(langue, REGLAGE); return true; } catch { return false; }
 }
 
 /** Trie une liste selon l'orthographe d'une langue. */
 export function trier<T>(items: readonly T[], langue: string, cle: (item: T) => string): T[] {
   const c = comparateur(langue);
   return [...items].sort((a, b) => c(cle(a), cle(b)));
+}
+
+/** L'avis à donner quand quelqu'un a TAPÉ une étiquette que `Intl` ne reconnaît pas.
+ *
+ *  Le tri, lui, retombe sans rien dire, et c'est le bon choix pour un affichage. Mais
+ *  celui qui vient d'écrire « --langue français » a fait une faute de frappe, pas un
+ *  choix : la lui signaler là où il peut la corriger coûte une ligne, et la taire le
+ *  laisserait croire que son tri est celui qu'il demandait. */
+export function avertirEtiquette(langue: string): string | null {
+  return etiquetteUtilisable(langue) ? null
+    : `« ${langue} » n'est pas une étiquette de langue : le tri se fait dans l'ordre par ` +
+      "défaut.\nCe sont les codes de BCP 47 qu'on attend — fr, en, grc, sv, fr-FR.";
 }

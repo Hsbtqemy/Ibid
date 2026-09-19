@@ -85,6 +85,20 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.equal(corps(await traiter(db, q("/api/chercher", `collection=${chapitre.id}`))).total, 2);
   });
 
+  test("une langue de tri mal formée ne fait pas tomber la liste", async (ctx) => {
+    const db = neuve(ctx);
+    meuble(db);
+    // L'étiquette vient de l'URL, donc de personne en particulier. `Intl.Collator` lève
+    // sur « français » comme sur la chaîne vide, et l'exception traversait la couture :
+    // `?langue=` suffisait à rendre un 500 sans liste et sans explication.
+    for (const params of ["langue=fr", "langue=français", "langue=fr_FR", "langue=", ""])
+      for (const route of ["/api/concepts", "/api/collections"]) {
+        const r = await traiter(db, q(route, params));
+        assert.equal(r.statut, 200, `${route}?${params}`);
+        assert.ok(Array.isArray(r.corps), `${route}?${params}`);
+      }
+  });
+
   test("une base vide rend des facettes vides, et non une panne", async (ctx) => {
     const db = neuve(ctx);
     assert.deepEqual((await traiter(db, q("/api/concepts"))).corps, []);

@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
-import { trier } from "../typo/collation.ts";
+import { trier, avertirEtiquette } from "../typo/collation.ts";
 
 export type Nature = "free" | "thesaurus";
 
@@ -367,7 +367,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
     fin();
   } else if (lister) {
-    const noeuds = tous(db, arg("langue") ?? "fr");
+    const triLangue = arg("langue") || "fr";
+    const plainte = avertirEtiquette(triLangue);
+    if (plainte) console.error(`${plainte}\n`);
+    const noeuds = tous(db, triLangue);
     if (!noeuds.length) { console.log("Aucun tag. En poser un : classer --tag \"métaphore\" --trouve \"…\""); fin(); }
     // L'arbre se dessine par la profondeur, mais l'ordre alphabétique reste celui du
     // noyau : un ORDER BY placerait « étude » après « zèbre ».
