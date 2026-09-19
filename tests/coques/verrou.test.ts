@@ -1,7 +1,7 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { writeFileSync, existsSync, readFileSync } from "node:fs";
+import { writeFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { demarrer } from "../../coques/web/service.ts";
 import { verrouiller, occupant, DejaOuverte } from "../../coques/web/verrou.ts";
@@ -78,6 +78,46 @@ describe("un seul écrivain", () => {
     const rendre = verrouiller(base, 9999);
     ctx.after(rendre);
     assert.equal(JSON.parse(readFileSync(`${base}.verrou`, "utf8")).pid, process.pid);
+  });
+
+  test("un verrou d'avant le démarrage de la machine ne tient personne", (ctx) => {
+    const base = uneBase();
+    // Le cas se produit tout seul, et c'est le pire : une coupure de courant laisse le
+    // verrou ; au redémarrage les pid repartent bas ; le numéro écrit dedans appartient
+    // maintenant à un processus du système, bien vivant. La base devenait inouvrable POUR
+    // TOUJOURS, avec un refus nommant `init` et renvoyant vers un port où personne
+    // n'écoute. Le pid 1 est le cas réel, pas une commodité d'essai.
+    writeFileSync(`${base}.verrou`, JSON.stringify(
+      { pid: 1, port: 4123, depuis: "2020-01-01T00:00:00.000Z" }));
+    assert.equal(occupant(base), null, "un processus vivant ne suffit pas à tenir un verrou");
+
+    const rendre = verrouiller(base, 9999);
+    ctx.after(rendre);
+    assert.equal(JSON.parse(readFileSync(`${base}.verrou`, "utf8")).pid, process.pid);
+  });
+
+  test("un verrou posé depuis le démarrage tient, lui", (ctx) => {
+    const base = uneBase();
+    // L'autre moitié : la garde ne doit pas rendre le verrou inopérant. Ce processus-ci
+    // est vivant et sa date est d'aujourd'hui — il tient.
+    writeFileSync(`${base}.verrou`, JSON.stringify(
+      { pid: process.pid, port: 4123, depuis: new Date().toISOString() }));
+    assert.equal(occupant(base)?.pid, process.pid);
+    assert.throws(() => verrouiller(base, 9999), DejaOuverte);
+    ctx.after(() => { try { unlinkSync(`${base}.verrou`); } catch { /* déjà parti */ } });
+  });
+
+  test("le refus dit quel fichier effacer", async (ctx) => {
+    const base = uneBase();
+    await servir(ctx, base);
+    const db = ouvrir(base);
+    ctx.after(() => db.close());
+    let e: unknown;
+    try { await demarrer(db, { base }); } catch (x) { e = x; }
+    // Sans le chemin, un refus qu'on juge injustifié n'a aucune issue : personne ne
+    // devine qu'un fichier tient la base, ni lequel.
+    assert.ok(e instanceof DejaOuverte);
+    assert.ok(e.message.includes(`${base}.verrou`), e.message);
   });
 
   test("un verrou illisible ne tient personne", (ctx) => {

@@ -15,6 +15,7 @@
 // ouvert ».
 
 import { openSync, closeSync, writeSync, readFileSync, unlinkSync } from "node:fs";
+import { uptime } from "node:os";
 
 export type Occupant = { pid: number; port: number; depuis: string };
 
@@ -42,6 +43,36 @@ function vivant(pid: number): boolean {
     // EPERM : le processus existe, il appartient à quelqu'un d'autre. Il est vivant.
     return (e as NodeJS.ErrnoException).code === "EPERM";
   }
+}
+
+/** Le verrou est-il antérieur au démarrage de la machine ?
+ *
+ *  C'est la garde qui manquait, et le cas se produit tout seul : une coupure de courant
+ *  laisse le fichier de verrou en place ; au redémarrage, les pid repartent bas ; celui
+ *  qui est écrit dedans appartient alors à un processus du système, bien vivant. La base
+ *  devenait inouvrable POUR TOUJOURS, avec un refus qui nomme `init` et renvoie vers un
+ *  port où personne n'écoute.
+ *
+ *  Un verrou posé avant ce démarrage-ci ne tient donc personne, quoi qu'en dise son pid :
+ *  le processus qui l'a posé n'a pas survécu à l'extinction.
+ *
+ *  Le prix, et il est assumé : si l'horloge recule de plus que l'uptime — une correction
+ *  brutale, pas une dérive — un verrou vivant passerait pour ancien et serait repris. On
+ *  échange un refus définitif contre une reprise indue et rarissime, dans ce sens-là et
+ *  pas dans l'autre. Une marge de deux secondes couvre l'imprécision de la mesure.
+ *
+ *  Sans date — un verrou d'avant ce champ — on s'en remet au pid seul, comme avant. */
+function posePendantCeDemarrage(depuis: string): boolean {
+  if (!depuis) return true;
+  const pose = Date.parse(depuis);
+  if (Number.isNaN(pose)) return true;
+  return pose >= Date.now() - uptime() * 1000 - 2000;
+}
+
+/** Quelqu'un tient-il vraiment ce verrou ? Les deux questions, et dans cet ordre : le
+ *  fichier date-t-il de ce démarrage, et le processus qu'il nomme existe-t-il encore. */
+function tenu(o: Occupant): boolean {
+  return posePendantCeDemarrage(o.depuis) && vivant(o.pid);
 }
 
 function lire(fichier: string): Occupant | null {
@@ -75,16 +106,23 @@ export function verrouiller(base: string, port: number): () => void {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
       const occupant = lire(fichier);
-      if (occupant && vivant(occupant.pid))
+      if (occupant && tenu(occupant))
         throw new DejaOuverte(
           `Cette base est déjà ouverte par le processus ${occupant.pid}, ` +
           `sur http://127.0.0.1:${occupant.port}.\n` +
           "Un seul service écrit dans une base à la fois : c'est ce qui fait tenir les\n" +
-          "garanties du noyau, que le fichier ne porte pas tout seul.",
+          "garanties du noyau, que le fichier ne porte pas tout seul.\n" +
+          // Sans ce chemin, un refus qu'on juge injustifié n'a aucune issue : personne ne
+          // devine qu'un fichier tient la base, ni lequel.
+          `Si ce n'est pas le cas, le verrou est à effacer : ${fichier}`,
           occupant);
-      // Verrou abandonné — le processus est mort, ou le fichier est illisible. On le
-      // reprend, en le disant : une fin brutale mérite d'être sue.
-      unlinkSync(fichier);
+      // Verrou abandonné — le processus est mort, le fichier est d'avant le démarrage, ou
+      // il est illisible. On le reprend.
+      //
+      // Le `catch` n'est pas de la prudence en trop : deux services qui démarrent ensemble
+      // reprennent le même verrou mort, et le second trouve le fichier déjà parti. Sans
+      // lui, celui-là échouait sur une erreur brute au lieu de reprendre sa boucle.
+      try { unlinkSync(fichier); } catch { /* un autre l'a repris avant nous */ }
       continue;
     }
 
@@ -106,5 +144,5 @@ export function verrouiller(base: string, port: number): () => void {
 export function occupant(base: string): Occupant | null {
   if (base === ":memory:" || base === "") return null;
   const o = lire(chemin(base));
-  return o && vivant(o.pid) ? o : null;
+  return o && tenu(o) ? o : null;
 }
