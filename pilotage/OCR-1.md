@@ -1,31 +1,36 @@
 ---
 chantier: OCR-1
-statut: à venir
+statut: interrompu
 ---
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Point de départ** — cadrage du 19 septembre 2026. Un contrat, pas un moteur : le noyau
-décrit ce qu'il envoie et ce qu'il attend, plusieurs exécutants le satisfont. Ce qui en
-revient est un `text_raw` marqué à vérifier. L'image ne se garde pas. Rien n'est écrit.
+**Arrêté sur** — le contrat, l'atelier et l'invocation. Commit `4ed040f`. Le noyau écrit un
+travail, invoque une commande avec ce seul argument, lit le résultat qu'elle a écrit ; un
+binaire local, un conteneur sur un serveur à soi et l'océrisation d'un téléphone satisfont la
+même description. Rien n'est encore branché sur la base : le schéma attend deux arbitrages —
+comment se lève la marque « à vérifier », et ce qu'on fait d'une confiance basse. Trois défauts
+de ma propre écriture ont été attrapés par leurs essais : deux pages prises dans deux dossiers
+s'appellent pareil et s'écrasaient, un nom de chemin était nettoyé au lieu d'être refusé, et
+`langues` se déclarait dans les codes du moteur au lieu des étiquettes de la base.
 
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher la forme exacte du contrat : ce qui part, ce qui revient, sous quelle forme
-- [ ] Trancher où vit l'image le temps du geste, et qui la retire si le geste échoue
+- [x] Trancher la forme exacte du contrat : ce qui part, ce qui revient, sous quelle forme
+- [x] Trancher où vit l'image le temps du geste, et qui la retire si le geste échoue
 - [ ] Trancher ce qu'on fait des citations d'un moteur reconnu fautif, puisqu'on ne peut plus les refaire
 - [ ] Trancher comment se lève la marque « à vérifier », et par quel geste
 - [ ] Trancher ce qu'on fait d'une page dont le moteur rend une confiance basse
-- [ ] Trancher si un exécutant distant est proposé, et sous quelles conditions
+- [x] Trancher si un exécutant distant est proposé, et sous quelles conditions
 
 ### Le contrat
-- [ ] Le noyau n'appelle aucun moteur en propre : il décrit ce qu'il attend et invoque
-- [ ] Un exécutant absent se dit, et nomme la manœuvre à faire — jamais une trace d'exception
+- [x] Le noyau n'appelle aucun moteur en propre : il décrit ce qu'il attend et invoque
+- [x] Un exécutant absent se dit, et nomme la manœuvre à faire — jamais une trace d'exception
 - [ ] Le moteur qui a océrisé est enregistré avec sa version, à côté du texte qu'il a rendu
-- [ ] La langue attendue est transmise, parce qu'aucun moteur ne devine le grec polytonique
+- [x] La langue attendue est transmise, parce qu'aucun moteur ne devine le grec polytonique
 - [ ] Un traitement par lots reprend là où il s'est arrêté
-- [ ] Le noyau reste le seul écrivain : l'exécutant rend un fichier, il n'écrit pas en base
+- [x] Le noyau reste le seul écrivain : l'exécutant rend un fichier, il n'écrit pas en base
 
 ### Ce qui en revient
 - [ ] Un texte océrisé entre comme `text_raw`, marqué à vérifier
@@ -41,11 +46,11 @@ revient est un `text_raw` marqué à vérifier. L'image ne se garde pas. Rien n'
 - [ ] L'image est retirée une fois la citation enregistrée
 
 ### Ce que l'océrisation n'a pas le droit de faire
-- [ ] Aucune image, aucune page, rien ne part hors de la machine sans un geste qui le dit
-- [ ] L'image est retirée AUSSI quand l'océrisation échoue, quand on renonce, et quand le processus meurt
-- [ ] Le fichier d'origine n'est jamais modifié
+- [x] Aucune image, aucune page, rien ne part hors de la machine sans un geste qui le dit
+- [x] L'image est retirée AUSSI quand l'océrisation échoue, quand on renonce, et quand le processus meurt
+- [x] Le fichier d'origine n'est jamais modifié
 - [ ] Aucune correction typographique n'est appliquée au passage — invariant 1
-- [ ] Une océrisation ratée ne laisse pas une version vide qui passerait pour une citation
+- [x] Une océrisation ratée ne laisse pas une version vide qui passerait pour une citation
 
 ### Ce qu'il faut mesurer avant de choisir
 - [ ] Ce que rendent deux moteurs sur une même page de grec polytonique, comparé au vrai texte
@@ -175,3 +180,48 @@ réussite. C'est la même exigence que celle qui a fait écrire le fichier provi
 sauvegarde, et pour la même raison : une garantie qui ne vaut que dans le cas nominal n'en
 est pas une. Ce qui reste à trancher est le comment — où l'image vit le temps du geste, et
 qui la retire —, pas le si.
+
+## Ce que le contrat dit, précisément
+
+**Ce qui part** — un fichier `travail.json` :
+
+```json
+{ "format": 1, "langue": "grc",
+  "pages": [{ "id": "p1", "image": "/…/001-page.png" }],
+  "resultat": "/…/resultat.json" }
+```
+
+**Ce qui revient** — le fichier que le travail a nommé :
+
+```json
+{ "format": 1, "moteur": { "nom": "tesseract", "version": "5.3.4" },
+  "pages": [{ "id": "p1", "texte": "…", "confiance": 0.9 },
+            { "id": "p2", "echec": "page trop floue" }] }
+```
+
+**Un exécutant** se déclare dans son propre fichier JSON, comme un profil de rendu :
+
+```json
+{ "nom": "tesseract-local", "commande": ["ocr-sitacion"],
+  "langues": ["grc", "la", "fr"], "distant": false }
+```
+
+`langues` est en **étiquettes BCP 47**, comme le reste de la base — pas dans les codes du
+moteur. `tesseract` dit « fra », une citation dit « fr » : c'est à l'exécutant de traduire
+vers son vocabulaire, le noyau n'en tient qu'un et n'a pas de table de conversion à
+entretenir. Que `grc` soit le même des deux côtés entretient l'illusion contraire, et c'est
+le piège qui attend tout le monde ; le refus le dit.
+
+**Ce que le contrat exige, et refuse.** Le moteur se nomme avec sa version, ou le résultat
+est refusé — sans l'image, retrouver les citations d'un moteur suspect est le seul recours
+qui reste, et sans le nom du moteur on n'a même pas la liste. Le recollement se fait par
+identifiant et jamais par position. Une page rendue qu'on n'avait pas demandée, une page
+demandée sans réponse, la même page deux fois, une confiance en pourcentage, une clé
+inconnue : tout est refusé plutôt qu'interprété. Un texte blanc devient un échec nommé, et
+n'entre jamais comme citation.
+
+**L'atelier.** `deposer` crée, donc retire. `emprunter` désigne, donc ne touche à rien.
+`copier` travaille sur une copie numérotée et laisse l'original intact. Le ménage tient
+dans les quatre cas — réussite, échec, exception, processus tué —, le dernier par un
+balayage à l'âge, jamais par le pid : après un redémarrage le système redistribue les
+numéros, et un dossier abandonné se ferait passer pour vivant.
