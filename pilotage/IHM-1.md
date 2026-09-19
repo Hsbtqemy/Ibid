@@ -5,9 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la couture et les quatre mesures d'un service local, commit `e9a8846`,
-19 septembre. Le service tourne, la base est verrouillée, la couture s'éprouve sans
-navigateur. Reste l'écran, qui se conçoit à part.
+**Arrêté sur** — l'écran, vérifié dans un vrai navigateur, commit `c6e65f8`,
+19 septembre. Chercher, lire et citer fonctionnent de bout en bout. Restent les deux
+arbitrages ouverts, et le collage éprouvé dans Word sur une machine réelle.
 
 ## Reste
 
@@ -21,21 +21,25 @@ navigateur. Reste l'écran, qui se conçoit à part.
 - [x] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
 - [x] La couture est une surface d'appel testable sans navigateur
 - [x] Une seconde instance sur la même base est refusée, et le dit
-- [ ] L'écran ne porte aucune décision : tout ce qui se décide se décide dans le noyau
+- [x] L'écran ne porte aucune décision : tout ce qui se décide se décide dans le noyau
 
 ### L'écran
-- [ ] Chercher par les mots, par tag, par collection et par langue, dans le même écran
-- [ ] Un résultat se lit avec sa source, son adresse et sa page
-- [ ] Une citation se copie, prête à coller dans Word, avec sa référence
-- [ ] Une version en hébreu s'affiche dans le bon sens, et se colle dans le bon sens
-- [ ] Le grec polytonique et l'hébreu ponctué s'affichent sans fonte à installer
-- [ ] L'écran s'ouvre et fonctionne sans aucun accès au réseau
+- [x] Chercher par les mots, par tag, par collection et par langue, dans le même écran
+- [x] Un résultat se lit avec sa source, son adresse et sa page
+- [x] Une citation se copie, prête à coller dans Word, avec sa référence
+- [x] Une version en hébreu s'affiche dans le bon sens, et se colle dans le bon sens
+- [x] Le grec polytonique et l'hébreu ponctué s'affichent sans fonte à installer
+- [x] L'écran s'ouvre et fonctionne sans aucun accès au réseau
 
 ### Ce que la coque n'a pas le droit de faire
-- [ ] Une liste bornée montre son total, toujours, et dit qu'elle est bornée
-- [ ] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
-- [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive
+- [x] Une liste bornée montre son total, toujours, et dit qu'elle est bornée
+- [x] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
+- [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive — rien d'approchant n'existe encore, la case garde l'avenir
 - [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
+
+### Ce que la pose de l'écran a ajouté
+- [x] Le jeton passe au cookie : sans lui, la page se chargeait sans un seul de ses gestes
+- [ ] Éprouver un écran demande un navigateur — décider si le dépôt en adopte un, et lequel
 
 ### Ce que la pose de la couture a ajouté
 - [x] Un `Host` qui n'est pas le nôtre est refusé — sans quoi les trois autres mesures tombent
@@ -156,6 +160,29 @@ n'a pas encore notre code — et la page l'efface de la barre d'adresse aussitô
 interdit côté client : `fetch` le laisse tomber en silence, et l'essai qui croyait
 éprouver la quatrième mesure ne l'éprouvait pas. Un essai qui ne peut pas mentir ne
 vérifie rien.
+
+## Ce que le navigateur a trouvé, le 19 septembre 2026
+
+**Le jeton cassait les sous-ressources**, et rien ne pouvait le montrer sans navigateur.
+Un navigateur va chercher la feuille de style et les modules TOUT SEUL, et n'y met aucun
+en-tête : ils partaient donc sans jeton et se faisaient refuser en 403. La page s'affichait
+nue, sans un seul de ses gestes. `curl` ne l'avait pas vu et ne pouvait pas — il ne demande
+que ce qu'on lui nomme.
+
+Le jeton passe désormais aussi par un cookie, posé à l'ouverture de la page.
+`SameSite=Strict` est ce qui le rend sûr : un navigateur ne l'attache jamais à une requête
+partie d'un autre site, donc la page tierce qui atteint le port n'en profite pas.
+
+**Ce qui a été vérifié en ouvrant Chromium**, et non affirmé : l'hébreu s'affiche en `rtl`
+calculé et le grec polytonique se rend sans fonte à installer ; la page ne fait AUCUNE
+requête hors de son origine ; le presse-papier porte les deux formes à la fois, guillemets
+et insécables compris. Aucune de ces quatre cases ne pouvait se cocher autrement.
+
+**Et une question que ça pose au dépôt.** Cette vérification s'est faite avec un navigateur
+installé sur la machine de développement, hors du dépôt : elle ne se rejoue pas, et
+l'intégration continue ne la voit pas. Adopter un pilote de navigateur serait la première
+dépendance lourde d'un projet qui n'en a qu'une — c'est un arbitrage, il est ouvert, et il
+appartient à INF-1 autant qu'ici.
 
 ## Un service local est un service
 
