@@ -159,6 +159,29 @@ describe("ce que la base garantit elle-même", () => {
     db.close();
   });
 
+  test("une notice Zotero ne désigne qu'une édition, et le schéma le tient", () => {
+    const db = neuve("edition-unique.db");
+    const pose = (o: Record<string, unknown> = {}) =>
+      db.prepare("INSERT INTO edition (id, label, zotero_library_id, zotero_item_key) VALUES (?,?,?,?)")
+        .run(ulid(), String(o.label ?? "Les Belles Lettres, 1932"),
+             (o.b ?? null) as string | null, (o.cle ?? null) as string | null);
+
+    pose({ b: "2979700", cle: "ABCD" });
+    // Deux éditions pour une notice : les citations se répartiraient entre elles, et
+    // « mes citations de ce livre » en montrerait la moitié sans que rien ne le dise.
+    assert.throws(() => pose({ b: "2979700", cle: "ABCD", label: "une seconde entrée" }),
+                  /UNIQUE/i);
+    // La même clé dans une autre bibliothèque reste licite : une clé Zotero n'est
+    // unique que chez elle, et c'est déjà le couple qui fait l'identité ici.
+    pose({ b: "5551234", cle: "ABCD" });
+    // Et les éditions SANS notice — saisies à la main, PDF déposé seul — coexistent en
+    // nombre : dans un index unique SQLite, NULL n'est égal à rien, pas même à un autre
+    // NULL, et la clause partielle le dit plutôt que de le subir.
+    pose(); pose(); pose();
+    assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 5);
+    db.close();
+  });
+
   test("supprimer une édition laisse les passages en place et marque les versions orphelines", () => {
     const db = neuve("orphelin.db"); const { p } = poser(db);
     const e = ulid();
