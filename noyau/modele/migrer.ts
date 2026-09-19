@@ -25,8 +25,25 @@ export function lireMigrations(dossier: string = DOSSIER): Migration[] {
     .map((f) => ({ id: f.replace(/\.sql$/, ""), sql: readFileSync(join(dossier, f), "utf8") }));
 }
 
+export class BaseIllisible extends Error {}
+
+/** Ouvre la base, ou dit pourquoi elle ne s'ouvre pas.
+ *
+ *  `node:sqlite` rend « unable to open database file » et rien d'autre : ni le chemin,
+ *  ni la raison. Or c'est la faute la plus banale de tout l'outil — seize commandes
+ *  prennent `--base`, et un chemin mal tapé, un dossier au lieu d'un fichier ou un
+ *  dossier parent absent donnent tous la même phrase muette. */
 export function ouvrir(chemin: string): DatabaseSync {
-  const db = new DatabaseSync(chemin);
+  let db: DatabaseSync;
+  try {
+    db = new DatabaseSync(chemin);
+  } catch (e) {
+    throw new BaseIllisible(
+      `${chemin} ne s'ouvre pas comme une base.\n` +
+      "Vérifier le chemin : un dossier au lieu d'un fichier, un dossier parent absent, " +
+      "ou un fichier\nqui n'est pas une base SQLite donnent tous cette erreur.\n" +
+      `(${(e as Error).message})`);
+  }
   // SQLite les laisse inactives par défaut ; sans ça, la moitié des garanties du
   // schéma ne s'appliquerait qu'en théorie.
   db.exec("PRAGMA foreign_keys = ON");

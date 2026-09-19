@@ -38,6 +38,8 @@ export type Citation = {
 
 export type Saisie = { passage: string; version: string; locus: string | null };
 
+export class SystemeInconnu extends Error {}
+
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (!c.texte.trim()) throw new Error("une citation sans texte n'est pas une citation");
   if (c.locator && !c.typeLocator) throw new Error("un locator sans son type n'est pas lisible");
@@ -56,7 +58,12 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
     if (c.adresse) {
       const forme = db.prepare("SELECT form FROM locus_system WHERE id = ?").get(c.adresse.systeme) as
         { form?: string } | undefined;
-      if (!forme?.form) throw new Error(`système de référence inconnu : ${c.adresse.systeme}`);
+      if (!forme?.form)
+        throw new SystemeInconnu(
+          `système de référence inconnu : ${c.adresse.systeme}\n` +
+          "Ceux que la base connaît : " +
+          db.prepare("SELECT id FROM locus_system ORDER BY id").all()
+            .map((l) => String((l as { id: unknown }).id)).join(", "));
       const bornes = encoderIntervalle(c.adresse.debut, c.adresse.fin ?? c.adresse.debut);
       locus = ulid();
       db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred)
@@ -242,6 +249,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // déjà ce qu'il faut faire, et le noyer sous une pile d'appels le rendrait invisible.
   const { passage, version } = ((): { passage: string; version: string } => {
     try { return poser(); } catch (e) {
+      if (e instanceof SystemeInconnu) { console.error(e.message); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme
       // une fonction ne sert à rien devant un terminal.
@@ -254,7 +262,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   function poser() { return saisir(db, {
     edition, texte, langue: arg("langue") ?? "fr",
-    locator: arg("page"), typeLocator: arg("page") ? "page" : undefined,
+    // `|| undefined` et non `arg("page")` : une option vide rend la chaîne vide, qui
+    // n'est pas `undefined`. La version partait alors avec un locator vide et un type
+    // absent, et la base refusait la ligne sur un CHECK — une erreur SQL brute pour une
+    // option qu'on a laissée vide.
+    locator: arg("page") || undefined, typeLocator: arg("page") ? "page" : undefined,
     adresse: systeme && composantes.length
       ? {
           systeme,

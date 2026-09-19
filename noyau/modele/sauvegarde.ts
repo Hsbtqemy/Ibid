@@ -130,6 +130,7 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
 }
 
 export class SourceEstUneBase extends Error {}
+export class SourceIntrouvable extends Error {}
 export { CibleEstUneBase };
 
 /** Écrit la sauvegarde dans un fichier. Le refus d'écrire sur une base et l'écriture en
@@ -153,7 +154,22 @@ export function lire(chemin: string): Sauvegarde {
     throw new SourceEstUneBase(
       `${chemin} est une base SQLite, pas une sauvegarde. Pour en tirer une : ` +
       `sauvegarder --base ${chemin} --vers une-sauvegarde.json`);
-  return JSON.parse(readFileSync(chemin, "utf8")) as Sauvegarde;
+  let texte: string;
+  try {
+    texte = readFileSync(chemin, "utf8");
+  } catch (e) {
+    // Un chemin mal tapé rendait la pile de `node:fs`. C'est la même leçon que celle
+    // écrite dans `entree.ts` : un outil qui jette ses entrailles n'apprend rien.
+    throw new SourceIntrouvable(
+      (e as NodeJS.ErrnoException).code === "ENOENT"
+        ? `aucune sauvegarde à ${chemin}.`
+        : `${chemin} ne se lit pas : ${(e as Error).message}`);
+  }
+  try {
+    return JSON.parse(texte) as Sauvegarde;
+  } catch (e) {
+    throw new SourceIntrouvable(`${chemin} n'est pas du JSON lisible — ${(e as Error).message}`);
+  }
 }
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
@@ -206,7 +222,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (e instanceof BaseNonVide)
       console.error(`${(e as Error).message}.\nRestaurer dans une base vide : --base une-base-neuve.db`);
     else if (e instanceof FormatInconnu || e instanceof MigrationsManquantes
-             || e instanceof SourceEstUneBase)
+             || e instanceof SourceEstUneBase || e instanceof SourceIntrouvable)
       console.error((e as Error).message);
     else throw e;
     db.close();

@@ -197,7 +197,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   const ecrire = args.includes("--ecrire");
-  const c = supprimer(db, cible, { ecrire, raison: arg("raison") });
+  // `Introuvable` portait déjà la bonne phrase ; personne ne l'attrapait, et elle
+  // sortait sous une pile d'appels. Un identifiant mal recopié est la faute la plus
+  // courante de cette commande.
+  let c;
+  try {
+    c = supprimer(db, cible, { ecrire, raison: arg("raison") });
+  } catch (e) {
+    if (!(e instanceof Introuvable)) throw e;
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
+  }
 
   // Chaque ligne n'apparaît que si elle est vraie de CETTE citation. Annoncer « ce que
   // Zotero disait de son annotation » sous une citation saisie à la main, ou « restent

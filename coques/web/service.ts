@@ -248,9 +248,23 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const db = ouvrir(base);
   migrer(db);
 
+  // `Number("abc")` rend NaN, et `listen(NaN)` sort en ERR_SOCKET_BAD_PORT sous une pile
+  // d'appels. Un port se tape à la main : la faute de frappe est le cas normal.
+  const portDemande = arg("port");
+  let port: number | undefined;
+  if (portDemande !== undefined) {
+    port = Number(portDemande);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      console.error(`« ${portDemande} » n'est pas un port : un entier de 0 à 65535, ` +
+                    "et 0 pour en laisser choisir un.");
+      db.close();
+      process.exit(2);
+    }
+  }
+
   let service;
   try {
-    service = await demarrer(db, { base, port: arg("port") ? Number(arg("port")) : undefined });
+    service = await demarrer(db, { base, port });
   } catch (e) {
     if (!(e instanceof DejaOuverte)) throw e;
     console.error(e.message);
