@@ -124,3 +124,50 @@ describe("pliage — ce qu'il ne fait pas", () => {
     assert.deepEqual([...source], avant);
   });
 });
+
+describe("les caractères sans largeur", () => {
+  // Ni la normalisation ni `\p{M}` ni `\s` ne les touchent : ils traversaient la règle
+  // intacts, et un mot qui en porte un au milieu ne se retrouvait pas. Le défaut se
+  // trouvait à l'endroit le plus difficile à voir — on ne voit pas ce qui n'a pas de
+  // largeur, et le texte paraît juste à l'écran comme dans un rendu.
+  test("un mot coupé par un invisible se retrouve quand même", () => {
+    for (const [nom, c] of [
+      ["espace nulle", "\u200B"], ["liant nul", "\u200C"], ["liant", "\u200D"],
+      ["marque gauche-droite", "\u200E"], ["marque droite-gauche", "\u200F"],
+      ["joint de mots", "\u2060"], ["indicateur d'ordre des octets", "\uFEFF"],
+    ] as const)
+      assert.ok(seReplient(`exem${c}ple`, "exemple"), nom);
+  });
+
+  test("les isolants que notre propre rendu pose ne cachent pas la citation", () => {
+    // `isoler()` encadre une version droite-à-gauche par U+2068 et U+2069. Une citation
+    // hébraïque recopiée depuis notre sortie les rapporte avec elle — et redeviendrait
+    // introuvable dans notre propre base.
+    assert.ok(seReplient("\u2068שלום עולם\u2069", "שלום עולם"));
+    assert.equal(plier("\u2066abc\u2069"), "abc");
+  });
+
+  test("un indicateur d'ordre des octets en tête ne change rien", () => {
+    // Le cas le plus banal de tous : un texte collé depuis un éditeur commence par lui.
+    assert.ok(seReplient("\uFEFFΜῆνιν ἄειδε", "μηνιν αειδε"));
+  });
+
+  test("une espace nulle n'empêche plus la césure de se reconnaître", () => {
+    // `\s` ne voit pas l'espace nulle : glissée entre le tiret et le saut de ligne, elle
+    // aurait fait échouer le recollage. D'où le retrait des invisibles EN PREMIER.
+    assert.equal(plier("posi-\u200B\ntif"), "positif");
+  });
+
+  test("les séparateurs de ligne restent des espaces", () => {
+    // U+2028 et U+2029 ne sont PAS des invisibles à retirer : `\s` les prend déjà, et
+    // les retirer collerait deux mots que la mise en page séparait.
+    assert.equal(plier("un\u2028mot"), "un mot");
+    assert.equal(plier("un\u2029mot"), "un mot");
+  });
+
+  test("le numéro de règle a suivi", () => {
+    // « Une modification de ce fichier qui change une clé DOIT l'incrémenter » : c'est ce
+    // numéro qui rend les lignes périmées repérables, et l'écran qui les annonce.
+    assert.ok(REGLE_VERSION >= 3);
+  });
+});

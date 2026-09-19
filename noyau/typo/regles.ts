@@ -26,7 +26,7 @@
 /** Numéro de la règle. Il est écrit à côté de chaque clé produite : c'est ce qui rend
  *  les lignes périmées repérables le jour où la règle s'améliore. Une modification de
  *  ce fichier qui change une clé DOIT l'incrémenter. */
-export const REGLE_VERSION = 2;
+export const REGLE_VERSION = 3;
 
 /** Ce que ni la normalisation ni la mise en minuscules ne font. */
 const REPLIS: ReadonlyArray<readonly [string, string]> = [
@@ -84,6 +84,30 @@ const ESPACES = /\s+/gu;
 // Ce qu'on ne fait PAS : décider si « porte-\nparole » gardait son tiret. Ça demande un
 // dictionnaire, et le rendu — lui — devra poser la question plutôt que d'y répondre.
 // Ici la question ne se pose pas : les deux formes donnent la même clé.
+
+// ── Les caractères sans largeur, arrivés en version 3 ────────────────────────
+//
+// Ni la normalisation ni `\p{M}` ni `\s` ne les touchent : ce ne sont pas des marques,
+// ce ne sont pas des espaces, et ils traversaient la règle intacts. Un mot qui en porte
+// un au milieu — « exem⟨ZWSP⟩ple » — ne se retrouve donc PAS en tapant « exemple ».
+// C'est le défaut que ce chantier existe pour interdire, et il se trouvait à un endroit
+// où rien ne le montre : on ne voit pas ce qui n'a pas de largeur.
+//
+// Ils arrivent par les chemins que ce produit emprunte tous les jours. L'indicateur
+// d'ordre des octets ouvre un texte collé depuis un éditeur. L'extraction d'un PDF et
+// la copie depuis une page web sèment des espaces nulles aux coupures de ligne. Et les
+// isolants directionnels U+2066–2069 sont posés par NOTRE PROPRE rendu : une citation
+// hébraïque recopiée depuis notre sortie les rapporterait avec elle.
+//
+// Les retirer est du sur-rapprochement, donc le sens autorisé. Le prix est écrit plus
+// bas avec les autres : le persan et l'arabe emploient le liant nul U+200C pour séparer
+// deux mots que l'absence de liant colle, et la clé les rejoint. Du bruit, jamais du
+// silence — c'est l'arbitrage déjà rendu pour le i turc et le rond en chef suédois.
+//
+// U+2028 et U+2029 n'y sont PAS : ce sont des séparateurs de ligne, `\s` les prend
+// déjà, et les retirer collerait deux mots que la mise en page séparait.
+const INVISIBLES = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/gu;
+
 const CESURE = /(\p{L})[-\u00AD\u2010\u2011]\s*[\r\n]\s*(\p{L})/gu;
 const TIRETS = /[-\u00AD\u2010\u2011\u2012\u2013\u2014]/gu;
 
@@ -91,6 +115,9 @@ const TIRETS = /[-\u00AD\u2010\u2011\u2012\u2013\u2014]/gu;
  *  deux côtés doivent passer par la même règle, sinon la comparaison est un hasard. */
 export function plier(texte: string): string {
   let s = texte
+    // Les invisibles d'abord : une espace nulle glissée entre le tiret et le saut de
+    // ligne empêcherait la césure de se reconnaître, `\s` ne la voyant pas.
+    .replace(INVISIBLES, "")
     // Recoller AVANT toute normalisation : le saut de ligne est la preuve de la
     // coupure, et l'écrasement des espaces le ferait disparaître.
     .replace(CESURE, "$1$2")
@@ -109,7 +136,7 @@ export function plier(texte: string): string {
 /** Vrai si les deux textes se rapprochent sous la règle courante. */
 export const seReplient = (a: string, b: string): boolean => plier(a) === plier(b);
 
-// Ce que la version 2 ne couvre pas, écrit ici plutôt que découvert :
+// Ce que la règle ne couvre pas, écrit ici plutôt que découvert :
 //
 //   · Un mot coupé sans tiret — certains PDF les perdent à l'extraction — ne se
 //     recolle pas. Il n'y a rien à quoi se raccrocher : « posi tif » est
@@ -118,6 +145,9 @@ export const seReplient = (a: string, b: string): boolean => plier(a) === plier(
 //     choix inverse aurait rapproché toutes les paires de mots voisins.
 //
 //
+//   · Le persan et l'arabe perdent le liant nul, qui y sépare deux mots que l'absence
+//     de liant collerait. Même arbitrage que les deux lignes qui suivent : un mot de
+//     trop se voit, un mot manquant ne se voit pas.
 //   · Le turc perd la distinction du i pointé. Assumé : du bruit, jamais du silence.
 //   · Les langues où le rond en chef ou le tréma est une lettre à part entière —
 //     suédois, danois, allemand — voient « å » et « a » se rejoindre. Sans effet sur
