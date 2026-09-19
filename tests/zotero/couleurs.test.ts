@@ -118,6 +118,21 @@ describe("la couleur d'une annotation devient un tag", () => {
     assert.equal(origineDe(db, passage, jaune.id), "manual");
   });
 
+  test("retirer la couleur dans Zotero retire le tag, et rien d'autre", (ctx) => {
+    const db = monter(ctx);
+    const passage = unPassage(db);
+    appliquer(db, { passage, couleur: "#ffd400" });
+    const mien = creer(db, "mimèsis");
+    affecter(db, passage, mien.id);
+
+    // Le cas se produit d'un clic dans Zotero, et il n'était éprouvé nulle part : on
+    // vérifiait le changement de couleur, jamais son retrait.
+    const effet = appliquer(db, { passage, couleur: null, ancienne: "#ffd400" });
+    assert.equal(effet.retire, conceptDeCouleur(db, "#ffd400").id);
+    assert.equal(effet.pose, null);
+    assert.deepEqual(conceptsDe(db, passage).map((c) => c.label), ["mimèsis"]);
+  });
+
   test("une annotation sans couleur ne déclasse rien", (ctx) => {
     const db = monter(ctx);
     const passage = unPassage(db);
