@@ -5,9 +5,9 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — l'identité d'une citation importée, qui porte enfin sa bibliothèque,
-commit `d7eac50`, 19 septembre. Restent la localisation EPUB et le retour au PDF à la
-bonne page.
+**Arrêté sur** — le registre des annotations écartées, qui porte lui aussi sa
+bibliothèque, commit `ee85d63`, 19 septembre. Restent la localisation EPUB et le retour au
+PDF à la bonne page.
 
 ## Reste
 
@@ -34,6 +34,7 @@ bonne page.
 - [x] Une annotation modifiée des deux côtés est signalée à chaque import, et tranchée par personne d'autre que l'utilisateur
 - [x] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
+- [x] Une annotation écartée dans une bibliothèque reste importable dans une autre
 - [x] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Une lecture qui ne rend rien ne fait marquer personne
 - [x] Une notice restaurée dans Zotero cesse d'être marquée, même sans être redemandée
@@ -190,6 +191,37 @@ quelqu'un qui désigne une bibliothèque et dit qu'elle n'aurait jamais dû exis
 
 **Une leçon de méthode.** Corriger un défaut rare peut retirer une manœuvre courante, et
 rien dans le défaut ne le dit : ce sont les essais du voisin qui l'ont montré, en tombant.
+
+## Le même défaut, une table plus loin
+
+La passe suivante est allée voir si `text_version` était bien le seul endroit à identifier
+une annotation par sa clé nue. Elle ne l'était pas : `zotero_annotation_ecartee`, le
+registre de ce qu'on refuse d'importer, retenait la clé seule.
+
+**Et il se manifestait par la réparation qu'on venait d'écrire.** `oublier
+--avec-citations` supprime les citations du mauvais numéro, donc écarte leurs annotations
+— c'est ce qui empêche l'import suivant de les ramener. Mais les mêmes clés désignent
+aussi les annotations de la BONNE bibliothèque : on réparait une chose en en cassant une
+autre, et l'import cessait de rafraîchir des citations parfaitement valables sans qu'aucun
+message ne le dise. Le geste nommé, écrit pour rendre une manœuvre à son auteur, en
+sabotait une seconde.
+
+**La table est refaite** — SQLite ne change pas une clé primaire par `ALTER` — avec
+`PRIMARY KEY (origin_scope, origin_key)`. La portée des décisions déjà prises se retrouve
+par la version qui porte encore la clé ; à défaut, elle reste vide, et une portée vide est
+ACCEPTÉE à la lecture, comme en 013 : ces décisions valaient pour la seule bibliothèque
+connue à l'époque, et les perdre reviendrait à réimporter ce qu'on avait refusé — soit
+exactement ce que ce registre existe pour empêcher.
+
+**`reprendre` reste sur la clé seule**, toutes bibliothèques confondues, et c'est
+délibéré : qui tape « reprends A1 » désigne une annotation qu'il a sous les yeux, pas un
+couple — et les décisions d'avant la migration n'ont de toute façon pas de bibliothèque à
+nommer.
+
+**Ce que la passe apprend.** Un défaut d'identité ne se corrige pas à l'endroit où on l'a
+vu : il se corrige partout où la même clé sert de nom. Deux tables portaient la clé Zotero
+et une seule avait été regardée ; il reste `file_import`, qui n'existe pas encore et qui
+prendra sa portée à la naissance.
 
 
 ## Contexte
