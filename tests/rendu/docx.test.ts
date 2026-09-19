@@ -1,20 +1,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
+import { lisible, listerArchive, lireEntree } from "../archive.ts";
 import { docx, documentXml, footnotesXml, fragments, decoder } from "../../noyau/rendu/docx.ts";
 import { zipper, crc32 } from "../../noyau/rendu/zip.ts";
 
-// `unzip` peut manquer sur une machine de passage : on le dit plutôt que de faire
-// croire que le contrôle est passé.
-const aUnzip = (() => {
-  try { execFileSync("unzip", ["-v"], { stdio: "pipe" }); return true; } catch { return false; }
-})();
-
 describe("l'archive", () => {
-  test("elle se relit avec un outil qui n'est pas le nôtre", { skip: !aUnzip && "unzip absent" }, () => {
+  test("elle se relit avec un outil qui n'est pas le nôtre",
+       { skip: !lisible && "aucun lecteur ZIP indépendant ici" }, () => {
     // Le seul contrôle qui vaille pour un format : qu'un autre programme le lise. Une
     // archive que seul son auteur sait ouvrir n'est pas une archive.
     const d = dossierTemporaire("sitacion-zip-");
@@ -23,9 +18,8 @@ describe("l'archive", () => {
       { chemin: "accents.txt", contenu: "é à ù — insécable\u00A0: oui" },
       { chemin: "dossier/gros.txt", contenu: "x".repeat(5000) },
     ]));
-    execFileSync("unzip", ["-t", f], { stdio: "pipe" });
-    assert.equal(execFileSync("unzip", ["-p", f, "accents.txt"], { encoding: "utf8" }),
-                 "é à ù — insécable\u00A0: oui");
+    assert.deepEqual(listerArchive(f).sort(), ["accents.txt", "dossier/gros.txt"]);
+    assert.equal(lireEntree(f, "accents.txt"), "é à ù — insécable\u00A0: oui");
   });
 
   test("les mêmes entrées donnent les mêmes octets", () => {
@@ -121,15 +115,17 @@ describe("le document", () => {
     assert.ok(lire(avec).includes("footnotes.xml"));
   });
 
-  test("le document entier se relit avec unzip", { skip: !aUnzip && "unzip absent" }, () => {
+  test("le document entier se relit avec un lecteur indépendant",
+       { skip: !lisible && "aucun lecteur ZIP indépendant ici" }, () => {
     const d = dossierTemporaire("sitacion-docx-");
     const f = join(d, "a.docx");
     writeFileSync(f, docx([{ ...CITATION, note: "Bréan, <i>Revue</i>, p.&#160;76." }]));
-    execFileSync("unzip", ["-t", f], { stdio: "pipe" });
-    const liste = execFileSync("unzip", ["-l", f], { encoding: "utf8" });
+    const liste = listerArchive(f);
     for (const part of ["[Content_Types].xml", "_rels/.rels",
                         "word/_rels/document.xml.rels", "word/document.xml",
                         "word/footnotes.xml"])
-      assert.ok(liste.includes(part), `${part} manque`);
+      assert.ok(liste.includes(part), `${part} manque parmi ${liste.join(", ")}`);
+    // Et l'italique du titre a bien traversé jusque dans la note.
+    assert.match(lireEntree(f, "word/footnotes.xml"), /<w:i\/>/);
   });
 });
