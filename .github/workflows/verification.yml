@@ -37,13 +37,13 @@ jobs:
             node: "24"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # Le contrôleur du journal lit l'historique pour dater les chantiers. Sur un
           # dépôt tronqué au dernier commit, il ne date rien et ne dément rien.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
