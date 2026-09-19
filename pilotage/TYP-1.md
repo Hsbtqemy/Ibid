@@ -7,10 +7,14 @@ statut: interrompu
 
 **Arrêté sur** — règle de pliage, collation, calcul des clés, et une relecture qui a fermé
 trois sous-correspondances silencieuses, commit `4f9ec20` ; puis la césure, qui rendait
-introuvable par ses propres mots toute citation tirée d'un PDF. Ne reste que l'arbitrage sur
-le repli optionnel des accents grecs.
+introuvable par ses propres mots toute citation tirée d'un PDF ; puis la comparaison des
+étiquettes de langue, réunie en un seul endroit, commit `0823816`, 19 septembre. Ne reste
+que l'arbitrage sur le repli optionnel des accents grecs.
 
 ## Reste
+
+### Ce que la passe adverse a ajouté
+- [x] L'étiquette de langue se compare à un seul endroit, et non à six
 
 ### Arbitrages
 - [x] Trancher si la clé de recherche est une colonne stockée ou un index calculé

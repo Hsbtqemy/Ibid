@@ -6,7 +6,8 @@ statut: interrompu
 # ZOT-2 — les annotations deviennent des citations
 
 **Arrêté sur** — les couleurs devenues des tags libres, MOD-2 étant là pour les
-accueillir, commit `4fbe13f`, 19 septembre. Restent l'orphelinat d'un item supprimé côté
+accueillir, commit `4fbe13f`, et le retrait d'une couleur enfin éprouvé, commit `4c0f4fa`,
+19 septembre. Restent l'orphelinat d'un item supprimé côté
 Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 
 ## Reste

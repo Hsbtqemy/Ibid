@@ -5,8 +5,7 @@ statut: interrompu
 
 # RCH-1 — recherche et filtrage
 
-**Arrêté sur** — la recherche et les recherches sauvegardées, commit `e365d74`,
-19 septembre. Reste la seule case que ce chantier ne peut pas cocher seul : FTS5 dans les
+**Arrêté sur** — la passe adverse sur la recherche, commit `6393c6d`, 19 septembre. Reste la seule case que ce chantier ne peut pas cocher seul : FTS5 dans les
 trois cibles.
 
 ## Reste
@@ -21,6 +20,11 @@ trois cibles.
 - [x] Une requête restreinte à une langue ignore les autres versions du même passage
 - [x] Une expression entre guillemets cherche la locution exacte
 - [ ] FTS5 est disponible dans les trois cibles, ou l'index inversé maison est décidé et son coût accepté
+
+### Ce que la passe adverse a ajouté
+- [x] Un texte qui se replie sur rien est refusé, au lieu d'élargir la liste en silence
+- [x] Une borne qui n'est pas un nombre ne ressort pas en message de moteur de base
+- [x] La pagination avance : la suite annoncée n'est pas la page qu'on vient de lire
 
 ### Ce que la pose a ajouté
 - [x] Une recherche qui désigne un tag supprimé le dit, au lieu de rendre une liste plus courte
@@ -98,6 +102,27 @@ remède n'est pas un index, c'est une page bornée — d'où la forme du module.
 Ce qui fait la recherche d'expression exacte, au passage, c'est que la clé de repli est
 cherchée telle quelle : une locution est une sous-chaîne, et elle ne coûte rien de plus
 que le mot seul. Un index inversé, lui, l'aurait rendue plus chère, pas moins.
+
+## La passe adverse du 19 septembre
+
+Quatre défauts, dont un de la famille qu'on redoute le plus ici : **un critère qui
+s'évapore**.
+
+La règle de repli retire les tirets, les marques et les espaces. « — » se replie donc sur
+rien, le critère de texte disparaissait, les autres axes restaient — et chercher « — » en
+français rendait toutes les citations françaises. Plus long que demandé, et plausible.
+Seul, le même texte sortait en erreur de syntaxe SQL.
+
+Il n'y a pas de bonne réponse à cette question. Rendre tout est faux ; rendre rien l'est
+aussi, puisqu'une citation dont le texte est « — » a bien une clé vide. Il y a un refus
+qui dit pourquoi, et il vit dans le prédicat — donc la recherche et l'enregistrement le
+partagent, sans quoi on pouvait enregistrer une question qui élargirait la liste à chaque
+rejeu.
+
+Les trois autres sont d'affichage et de bornes, et c'est le même thème : `--page abc`
+descendait jusqu'à SQLite, la pagination proposait de repartir de là où elle venait de
+commencer, et une page au-delà de la fin affichait un total sans lignes — l'écran qui ment
+alors que la requête disait vrai.
 
 ## Décisions du cadrage
 

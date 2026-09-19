@@ -5,8 +5,9 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — les collections et l'usage, commit `d347879`, 19 septembre. Les quatre
-axes existent, et deux commandes les exercent : `classer` et `ranger`.
+**Arrêté sur** — la passe adverse, qui a trouvé qu'un usage sans version nommée ne
+protégeait pas la citation qu'il emploie, commit `dd3640d`, 19 septembre. Les quatre axes
+existent, et deux commandes les exercent : `classer` et `ranger`.
 
 ## Reste
 
@@ -26,6 +27,9 @@ axes existent, et deux commandes les exercent : `classer` et `ranger`.
 - [x] La même citation portée par deux collections y porte deux `claim` distincts
 - [x] Supprimer une collection ne supprime aucune citation
 - [x] Une citation sans aucun usage déclaré reste retrouvable
+
+### Ce que la passe adverse a ajouté
+- [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
 
 ### Ce que la seconde pose a ajouté
 - [x] Un usage ne rend que des versions du passage qu'il cite
@@ -118,6 +122,18 @@ question qu'on se pose devant sa base — « qu'est-ce que j'ai tagué, et sous 
 serait restée sans réponse. Ce qu'elles partagent — refuser l'ambiguïté plutôt que de
 prendre « la première qui répond », annoncer un index périmé (invariant 7) — vit dans
 `noyau/modele/designer.ts` plutôt que dans chacune.
+
+**Un usage qui ne nomme aucune version protège la citation**, corrigé le 19 septembre.
+« Une citation employée dans un travail ne s'efface pas sous le travail qui l'emploie » ne
+tenait que pour l'une des deux formes du même fait : `supprimer` comptait les usages dans
+`passage_use_version`, alors que citer sans nommer de version est la forme ORDINAIRE d'un
+usage — le schéma le dit, « liste vide : on retombe sur le texte de base ». Ces usages-là
+ne laissaient aucune trace, donc ne bloquaient rien, et le `claim` survivait en pointant
+un passage devenu muet.
+
+Un essai affirmait le défaut — « la version peut partir, le passage non ». Il sonnait juste
+et c'est lui qui l'a fait passer. À retenir : une case cochée par un essai qui raisonne
+faux est plus dangereuse qu'une case restée ouverte.
 
 **Pas de mécanisme de facettes pour l'instant.** Une seule facette est imposée par les
 invariants et par RCH-1 : la **langue**, portée par la version, sans laquelle « une requête
