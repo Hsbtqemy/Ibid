@@ -7,7 +7,7 @@ import { importer, lienZotero, langueDe, autresBibliotheques } from "../../noyau
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
-import { ecarter, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
+import { ecarter, ecartees, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
 
 const item = (data: Record<string, unknown>) => ({ key: data.key, version: 1, data });
 
@@ -425,11 +425,29 @@ describe("une annotation écartée ne revient pas", () => {
     const db = ouvrir(":memory:");
     migrer(db);
     ctx.after(() => db.close());
-    ecarter(db, "A1", "le motif qu'on a pris la peine d'écrire");
-    ecarter(db, "A1", "un second jet");
+    ecarter(db, "1", "A1", "le motif qu'on a pris la peine d'écrire");
+    ecarter(db, "1", "A1", "un second jet");
     const e = listerEcartees(db);
     assert.equal(e.length, 1);
     assert.equal(e[0].raison, "le motif qu'on a pris la peine d'écrire");
+  });
+
+  test("la décision ne déborde pas sur la même clé d'une autre bibliothèque", (ctx) => {
+    // Une clé Zotero n'est unique que dans sa bibliothèque. Le registre l'identifiait
+    // par la clé seule : refuser une annotation chez soi refusait, en silence, celle
+    // que quelqu'un d'autre porte sous le même nom.
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    ecarter(db, "2979700", "A1", "surlignage d'un titre courant");
+    assert.ok(ecartees(db, "2979700").has("A1"));
+    assert.equal(ecartees(db, "5551234").has("A1"), false,
+                 "l'autre bibliothèque n'a rien décidé, rien ne doit y être fermé");
+    // Et deux bibliothèques peuvent écarter la même clé, chacune avec son motif.
+    ecarter(db, "5551234", "A1", "une note de séminaire");
+    assert.deepEqual(listerEcartees(db).map((e) => [e.origin_scope, e.raison]),
+                     [["2979700", "surlignage d'un titre courant"],
+                      ["5551234", "une note de séminaire"]]);
   });
 });
 

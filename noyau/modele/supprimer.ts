@@ -52,6 +52,7 @@ export function supprimer(
 ): Consequence {
   const l = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw, v.locator, v.is_base, v.origin, v.origin_key,
+           v.origin_scope,
            e.label AS source
       FROM text_version v
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -112,7 +113,12 @@ export function supprimer(
     // supprimer par le code effaçait une citation que l'import suivant recréait. La
     // garantie appartient au geste, pas à l'une de ses façades — une coque, un script,
     // un autre appelant en auraient hérité sans rien y pouvoir.
-    if (c.origine) { ecarter(db, c.origine, options.raison); c.ecarte = true; }
+    // Avec la BIBLIOTHÈQUE : une clé Zotero n'est unique que là, et écarter sans la
+    // nommer écartait la même clé dans toutes les autres.
+    if (c.origine) {
+      ecarter(db, String(l.origin_scope ?? ""), c.origine, options.raison);
+      c.ecarte = true;
+    }
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");

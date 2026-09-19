@@ -30,7 +30,7 @@ describe("sauvegarder et restaurer", () => {
       data: { key: "ZHZ33PLC", itemType: "journalArticle", title: "Le sexe, le désir, le texte" },
       csljson: JSON.stringify([{ id: "urn:x", type: "article-journal", title: "Le sexe, le désir, le texte" }]),
     });
-    ecarter(source, "A1", "surlignage d'un titre courant");
+    ecarter(source, "2979700", "A1", "surlignage d'un titre courant");
     // Et un thésaurus, dont l'oubli ne se verrait qu'à la restauration.
     const { creer, promouvoir, affecter } = await import("../../noyau/modele/concepts.ts");
     const parent = promouvoir(source, creer(source, "rhétorique").id);

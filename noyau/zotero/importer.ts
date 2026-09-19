@@ -110,7 +110,7 @@ export async function importer(
   };
   const formes = new Set<string>();
   // Chargé une fois : une requête par annotation coûterait plus que la table entière.
-  const refusees = ecartees(db);
+  const refusees = ecartees(db, bibliotheque);
   const notices = new Set<string>();         // les notices qui SERAIENT sollicitées
   const sources = new Map<string, string>(); // clé de notice → identifiant d'édition
 

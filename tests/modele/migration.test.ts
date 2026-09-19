@@ -385,3 +385,49 @@ describe("le rattrapage d'une base déjà peuplée", () => {
     db.close();
   });
 });
+
+describe("le rattrapage d'une base importée avant la portée", () => {
+  test("une citation prend la bibliothèque de son édition, et l'écartée suit", () => {
+    // Le cas réel : une base déjà remplie par un import, à qui les migrations 013 et 014
+    // ajoutent la portée. Ce qui peut se retrouver se retrouve ; le reste attend le
+    // prochain import, qui l'adoptera.
+    const toutes = lireMigrations();
+    const avant = toutes.filter((m) => m.id < "013");
+    assert.ok(avant.length < toutes.length, "il y a bien des migrations après 012");
+
+    const db = ouvrir(join(dossier, "portee.db"));
+    migrer(db, avant);
+
+    const oeuvre = ulid(), edition = ulid();
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
+      .run(oeuvre, "La République", "republique");
+    db.prepare(`INSERT INTO edition (id, work_id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?,?)`).run(edition, oeuvre, "La République (1932)", "2979700", "ABCD");
+
+    const avecSource = ulid(), sansSource = ulid(), p1 = ulid(), p2 = ulid();
+    for (const [v, p, e, cle] of [[avecSource, p1, edition, "A1"], [sansSource, p2, null, "A2"]] as const) {
+      db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(p, e ? oeuvre : null);
+      db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority,
+                    origin, origin_key, edition_id, is_base)
+                  VALUES (?,?,'original','fr',?, 'published', 'zotero_annotation', ?, ?, 1)`)
+        .run(v, p, `citation ${cle}`, cle, e);
+    }
+    db.prepare("INSERT INTO zotero_annotation_ecartee (origin_key, raison) VALUES ('A1', 'un motif')")
+      .run();
+
+    migrer(db);
+
+    // Ce qui a une édition prend sa bibliothèque : c'est un fait, pas une supposition.
+    assert.equal(db.prepare("SELECT origin_scope s FROM text_version WHERE id = ?")
+      .get(avecSource)!.s, "2979700");
+    // Un PDF déposé seul n'a pas d'édition d'où la tirer : portée vide, et le prochain
+    // import l'adopte. La perdre serait pire que l'attendre.
+    assert.equal(db.prepare("SELECT origin_scope s FROM text_version WHERE id = ?")
+      .get(sansSource)!.s, "");
+    // L'écartée retrouve la sienne par la citation qui porte la même clé.
+    const e = db.prepare("SELECT origin_scope s, raison r FROM zotero_annotation_ecartee").get()!;
+    assert.equal(e.s, "2979700");
+    assert.equal(e.r, "un motif", "et la décision garde son motif");
+    db.close();
+  });
+});

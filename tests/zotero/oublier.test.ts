@@ -5,6 +5,7 @@ import { retrouver } from "../../noyau/modele/saisie.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
 import { ecrireCitation } from "../../noyau/zotero/importer.ts";
 import { oublier } from "../../noyau/zotero/oublier.ts";
+import { ecartees, listerEcartees } from "../../noyau/zotero/ecarter.ts";
 import type { Interpretation } from "../../noyau/zotero/annotations.ts";
 
 const notice = (cle: string, titre: string) =>
@@ -114,6 +115,27 @@ describe("retirer une bibliothèque entrée sous un mauvais nom", () => {
     // Celle du bon numéro reste, avec son passage accroché à la bonne œuvre.
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
     assert.equal(db.prepare("SELECT work_id w FROM passage").get()!.w, vrai.work);
+  });
+
+  test("réparer un mauvais numéro ne ferme pas les annotations du bon", (ctx) => {
+    // `--avec-citations` supprime, donc ÉCARTE : c'est ce qui empêche l'import suivant de
+    // ramener ce qu'on vient de retirer. Tant que le registre ne retenait que la clé, le
+    // même geste fermait la porte aux annotations de la BONNE bibliothèque — on réparait
+    // une chose en en cassant une autre, et l'import cessait de rafraîchir des citations
+    // parfaitement valables sans qu'aucune erreur ne se produise.
+    const db = monter(ctx);
+    const faux = rapatrier(db, "29797", "local", notice("ABCD", "La République"));
+    const vrai = rapatrier(db, "2979700", "local", notice("ABCD", "La République"));
+    ecrireCitation(db, "29797", "A1", citation, faux.edition);
+    ecrireCitation(db, "2979700", "A1", citation, vrai.edition);
+
+    assert.equal(oublier(db, "29797", { ecrire: true, avecCitations: true }).ecrit, true);
+
+    assert.ok(ecartees(db, "29797").has("A1"),
+              "la citation du mauvais numéro ne doit pas revenir au prochain import");
+    assert.equal(ecartees(db, "2979700").has("A1"), false,
+                 "celle du bon numéro n'a rien à voir avec cette réparation");
+    assert.deepEqual(listerEcartees(db).map((e) => e.origin_scope), ["29797"]);
   });
 
   test("une œuvre encore utilisée par un passage ne part pas", (ctx) => {
