@@ -5,7 +5,7 @@ statut: interrompu
 
 # MEM-1 — mémoriser une citation
 
-**Arrêté sur** — l'ordonnanceur, le schéma des cartes, puis leur présentation. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent). Quatre arbitrages tranchés, voir la section du bas. Le piège du dernier commit mérite d'être retenu : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Ne restent que cinq cases, dont trois demandent une base réelle ou une décision d'usage.
+**Arrêté sur** — l'ordonnanceur, le schéma des cartes, leur présentation, puis la commande. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent), `cb10b11` (`reviser`, et le paramétrage dans la base). Quatre arbitrages tranchés, voir la section du bas. Le piège à retenir : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Quatre cases restent : deux arbitrages d'usage, et deux mesures qui demandent une base réelle.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
@@ -31,7 +31,7 @@ n'est écrit.
 ### L'ordonnancement
 - [x] L'état FSRS d'une carte vit dans la base, et nulle part ailleurs
 - [x] Une révision met à jour l'état de la carte révisée, et d'elle seule
-- [ ] Le paramétrage de FSRS est lisible et modifiable sans toucher au code
+- [x] Le paramétrage de FSRS est lisible et modifiable sans toucher au code
 - [x] Une séance interrompue ne perd aucune des réponses déjà données
 - [x] Ce qui est dû aujourd'hui se calcule sans parcourir toute la base
 
@@ -184,3 +184,11 @@ suppression voulue ici. Le journal, lui, reste : `card_id` y est une clé de reg
 et non une référence, et la suite de réponses d'une carte supprimée reste une suite
 d'apprentissage parfaitement valable pour réoptimiser les paramètres. L'effacer
 amputerait des années d'historique pour honorer une intégrité dont personne n'a besoin.
+
+**Le paramétrage vit dans la base, pas dans un fichier.** Un profil typographique se prête,
+se reçoit, s'applique à n'importe quelle base : il appartient au document qu'on écrit. Les
+vingt-et-un paramètres de FSRS, non — ils se réentraînent sur l'historique de CE corpus, et
+appliqués à celui d'un autre ils ne veulent rien dire. Ils voyagent donc avec lui, sauvegarde
+comprise. Les changer ne réécrit aucune carte : la stabilité et la difficulté déjà calculées
+restent, seules les révisions à venir suivent le nouveau réglage — recalculer tout
+l'historique serait lourd, irréversible, et déplacerait des échéances déjà annoncées.
