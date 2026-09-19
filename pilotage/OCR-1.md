@@ -5,38 +5,39 @@ statut: interrompu
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — le contrat, l'atelier et l'invocation. Commit `4ed040f`. Le noyau écrit un
-travail, invoque une commande avec ce seul argument, lit le résultat qu'elle a écrit ; un
-binaire local, un conteneur sur un serveur à soi et l'océrisation d'un téléphone satisfont la
-même description. Rien n'est encore branché sur la base : le schéma attend deux arbitrages —
-comment se lève la marque « à vérifier », et ce qu'on fait d'une confiance basse. Trois défauts
-de ma propre écriture ont été attrapés par leurs essais : deux pages prises dans deux dossiers
-s'appellent pareil et s'écrasaient, un nom de chemin était nettoyé au lieu d'être refusé, et
-`langues` se déclarait dans les codes du moteur au lieu des étiquettes de la base.
+**Arrêté sur** — le contrat, l'atelier, l'invocation, puis la marque. Commits `4ed040f` et
+`b4f0e8a`. Le noyau écrit un travail, invoque une commande avec ce seul argument, lit le
+résultat qu'elle a écrit ; un binaire local, un conteneur sur un serveur à soi et
+l'océrisation d'un téléphone satisfont la même description. Ce qui en revient naît marqué
+« à vérifier », dans la même transaction que le texte — entre deux appels il y aurait un
+intervalle où un texte de machine passe pour un texte d'humain. Reste le geste d'un seul
+tenant, la visibilité de la marque dans les sorties, la reprise d'un lot, et les quatre
+mesures qui demandent des moteurs et des pages réelles.
 
 ## Reste
 
 ### Arbitrages
 - [x] Trancher la forme exacte du contrat : ce qui part, ce qui revient, sous quelle forme
 - [x] Trancher où vit l'image le temps du geste, et qui la retire si le geste échoue
-- [ ] Trancher ce qu'on fait des citations d'un moteur reconnu fautif, puisqu'on ne peut plus les refaire
-- [ ] Trancher comment se lève la marque « à vérifier », et par quel geste
-- [ ] Trancher ce qu'on fait d'une page dont le moteur rend une confiance basse
+- [x] Trancher ce qu'on fait des citations d'un moteur reconnu fautif, puisqu'on ne peut plus les refaire
+- [x] Trancher comment se lève la marque « à vérifier », et par quel geste
+- [x] Trancher ce qu'on fait d'une page dont le moteur rend une confiance basse
 - [x] Trancher si un exécutant distant est proposé, et sous quelles conditions
 
 ### Le contrat
 - [x] Le noyau n'appelle aucun moteur en propre : il décrit ce qu'il attend et invoque
 - [x] Un exécutant absent se dit, et nomme la manœuvre à faire — jamais une trace d'exception
-- [ ] Le moteur qui a océrisé est enregistré avec sa version, à côté du texte qu'il a rendu
+- [x] Le moteur qui a océrisé est enregistré avec sa version, à côté du texte qu'il a rendu
 - [x] La langue attendue est transmise, parce qu'aucun moteur ne devine le grec polytonique
 - [ ] Un traitement par lots reprend là où il s'est arrêté
+- [ ] `text_version.origin` connaît « ocr » — le jour où la table se reconstruit
 - [x] Le noyau reste le seul écrivain : l'exécutant rend un fichier, il n'écrit pas en base
 
 ### Ce qui en revient
-- [ ] Un texte océrisé entre comme `text_raw`, marqué à vérifier
+- [x] Un texte océrisé entre comme `text_raw`, marqué à vérifier
 - [ ] La marque se voit partout où le texte s'affiche, se cherche et se rend
 - [ ] Un texte non vérifié ne se colle pas dans un travail sans que la marque soit dite
-- [ ] La relecture lève la marque, et c'est le geste de `corriger` qui sert
+- [x] La relecture lève la marque, et c'est le geste de `corriger` qui sert
 - [ ] Une océrisation refaite ne détruit pas une relecture humaine déjà faite
 
 ### Le geste, d'un seul tenant
@@ -225,3 +226,37 @@ n'entre jamais comme citation.
 dans les quatre cas — réussite, échec, exception, processus tué —, le dernier par un
 balayage à l'âge, jamais par le pid : après un redémarrage le système redistribue les
 numéros, et un dossier abandonné se ferait passer pour vivant.
+
+## La marque, et comment elle se lève
+
+Une table `ocr_reading` à côté de `text_version`, et non des colonnes sur celle-ci : la
+présence de la ligne EST la provenance, l'écrasante majorité des versions n'est pas
+océrisée, et la cascade fait le ménage dans le seul sens qui a du sens.
+
+`reviewed_at IS NULL` veut dire « à vérifier ». Pas de booléen : la date répond à
+« quand », que « oui » ne sait pas dire.
+
+**Deux chemins pour la lever, et pas un.** `corrected` — le texte a été touché, donc lu ;
+on ne corrige pas un texte qu'on n'a pas lu. Posé par un **déclencheur de la base**, non
+par la commande `corriger`, de sorte qu'aucun chemin d'écriture n'y échappe, y compris ceux
+qu'on n'a pas encore écrits. `accepted` — accepté tel quel, par un geste qui le dit ; sans
+ce second chemin un texte parfaitement océrisé garderait sa marque pour toujours, et la
+marque finirait par ne plus rien vouloir dire.
+
+Les deux ne se valent pas à la relecture, et c'est pour ça qu'ils sont distincts :
+« accepté sans y toucher » est ce qu'on rouvrira en premier le jour où un moteur se révèle
+suspect. Une relecture déjà faite ne se réécrit pas non plus — la première date est la
+vraie.
+
+**La confiance s'enregistre, aucun seuil ne vit dans le code.** C'est l'humain qui avait la
+page sous les yeux. Bornée à [0, 1] par la base : deux moteurs qui rendent l'un 0,87 et
+l'autre 87 se mélangeraient sans que rien ne le dise. Nulle quand le moteur n'en rend pas —
+zéro voudrait dire « sûr de s'être trompé », ce qui n'est pas la même chose que « il n'en
+dit rien ».
+
+**`text_version.origin` devrait connaître « ocr », et ne le connaît pas.** C'est un CHECK,
+que SQLite ne sait pas modifier : il faudrait reconstruire `text_version`, dont vingt-trois
+clés, index et déclencheurs dépendent. Le prix est sans rapport avec le gain — `origin`
+n'est lu nulle part dans le code, et la présence d'une ligne dans `ocr_reading` répond mieux
+à la même question. La case est ouverte pour le jour où la table se reconstruira pour une
+autre raison.
