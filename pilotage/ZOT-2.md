@@ -5,9 +5,8 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — l'orphelinat d'un item disparu de Zotero, commit `9ef3be6`,
-19 septembre. Restent la localisation EPUB, le retour au PDF à la bonne page, et le
-commentaire d'annotation, qui attend une décision sur l'endroit.
+**Arrêté sur** — le commentaire d'annotation, enfin conservé, commit `5f34470`,
+19 septembre. Restent la localisation EPUB et le retour au PDF à la bonne page.
 Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 
 ## Reste
@@ -22,7 +21,8 @@ Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 - [x] La position d'une annotation est conservée, page et coordonnées comprises
 - [x] Chaque version importée porte le libellé de page fourni par Zotero
 - [x] Le commentaire d'une annotation n'entre jamais dans le texte de la citation
-- [ ] Le commentaire d'une annotation est conservé, et pas seulement compté
+- [x] Le commentaire d'une annotation est conservé, et pas seulement compté
+- [x] Une note de lecture ne part jamais dans un rendu, ni dans le texte cité
 - [x] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
 - [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
@@ -109,31 +109,35 @@ il marque les versions quand une ÉDITION est supprimée CHEZ NOUS. Deux faits d
 deux colonnes.
 
 
-## Trouvé le 19 septembre en posant le contrôle de types, non corrigé
+## Le commentaire, tranché le 19 septembre 2026
 
-**Le commentaire d'une annotation est lu, puis jeté.** L'interprétation le calcule —
-`Interpretation` porte `commentaire` sur la variante « citation » —, et `ecrireCitation`
-ne le lit jamais. Rien ne l'écrit nulle part. L'import le COMPTE, l'écran de
-reconnaissance annonce « va dans la note, jamais dans le texte », et la seconde moitié de
-cette phrase est la seule qui soit vraie.
+Trois endroits se discutaient, et deux se refusent pour des raisons déjà écrites dans ce
+dépôt.
 
-La case qui l'affirmait est donc coupée en deux. Ce qu'elle garantissait réellement — les
-mots du lecteur n'entrent pas dans le texte cité — tient, et tient par la forme des
-données : la variante « commentaire » d'une interprétation ne porte aucun champ de texte,
-donc la règle ne peut pas s'enfreindre par inattention. Ce qu'elle promettait en plus n'a
-jamais été écrit.
+**`passage.note` : non.** Un commentaire porte sur l'ANNOTATION, pas sur le lieu textuel
+dans l'œuvre. Deux surlignages du même passage peuvent porter deux remarques, et
+l'invariant 2 dit que le passage est indépendant de qui l'a lu — l'y mettre écraserait
+l'une par l'autre au prochain import.
 
-Ce n'est pas une ligne à ajouter à la hâte, parce que l'endroit se discute. `passage.note`
-existe, mais un commentaire porte sur l'annotation et non sur le lieu textuel dans
-l'œuvre — deux surlignages du même passage peuvent porter deux remarques, et l'invariant 2
-dit que le passage est indépendant de qui l'a lu. `zotero_annotation` est le candidat
-cohérent : on y garde déjà ce que Zotero dit d'une annotation, sans prétendre que c'est à
-nous. Mais un commentaire de lecteur n'est pas une observation sur la façon de lire : c'est
-le début d'un `claim`, et MOD-2 lui a construit une place.
+**`passage_use.claim` : non, pas tout seul.** Un commentaire EST souvent le début d'un
+claim, et MOD-2 lui a construit une place ; mais promouvoir une note de marge en « ce que
+cette citation sert à établir » dirait quelque chose de plus fort que ce que l'utilisateur
+a écrit. C'est le genre d'inférence que ce projet refuse partout ailleurs. Le geste
+existera, et il sera délibéré.
 
-Trouvé parce qu'une interprétation d'essai n'avait pas la forme qu'elle annonçait, et que
-le contrôle de types l'a vu. Aucun essai ne pouvait le voir : il n'y a rien à observer
-quand une donnée est simplement oubliée.
+**`zotero_annotation` : oui.** Cette table dit ce qu'elle garde — « ce que Zotero dit d'une
+annotation », conservé sans prétendre que c'est à nous. Un commentaire est exactement cela,
+et il y rejoint la forme, la couleur, la position et l'ordre de lecture. Il suit donc ce
+que Zotero en fait : récrit, il se rafraîchit ; effacé, il s'efface.
+
+**Il ne franchit jamais deux frontières, et ce sont les mêmes.** Il n'entre pas dans
+`text_raw` — les mots du lecteur dans la bouche du texte cité sont ce que l'invariant 1
+interdit dans son esprit — et il ne part pas dans un rendu : on colle la citation et sa
+référence, pas ce qu'on avait griffonné en marge. La forme des données l'interdit, et une
+case le vérifie plutôt que de s'y fier.
+
+L'écran le montre à côté de la citation, en italique et derrière un filet. Rien ne doit
+permettre de confondre les mots du lecteur avec ceux de l'auteur en parcourant une liste.
 
 ## Trouvé à la relecture du 18 septembre, non corrigé
 
