@@ -1,0 +1,17 @@
+-- ZOT-1 — la date de la dernière lecture INTÉGRALE, à côté du compteur de version.
+--
+-- La table portait de quoi reprendre une lecture là où elle s'était arrêtée, et rien
+-- pour dire depuis quand on n'avait pas tout relu. La distinction n'est pas une finesse :
+-- une lecture incrémentale ne rapporte que ce qui a changé, donc elle ne peut RIEN
+-- conclure sur ce qui a disparu. Comparer la base à ce qu'elle rapporte marquerait
+-- disparue toute la bibliothèque inchangée.
+--
+-- Autrement dit, le jour où l'import devient incrémental, la détection des disparitions
+-- cesse de tourner — et si personne ne date la dernière lecture complète, elle cesse de
+-- tourner EN SILENCE. C'est ce que cette colonne empêche : l'import peut dire « les
+-- disparitions n'ont pas été comparées depuis le 12 septembre », ce qui est une phrase
+-- actionnable, là où « la lecture n'était pas intégrale » n'en est pas une.
+--
+-- Nullable, et c'est un fait et non un défaut : une bibliothèque dont on n'a jamais
+-- terminé une lecture complète n'a pas de date à porter.
+ALTER TABLE zotero_sync_state ADD COLUMN integral_at TEXT;

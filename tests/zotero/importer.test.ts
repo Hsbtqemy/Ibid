@@ -698,6 +698,7 @@ describe("ce qu'une lecture permet de conclure sur ce qui manque", () => {
    *  pas l'écouter qui serait le défaut. */
   const incrementale = (integral: boolean) => ({
     inchangee: false,
+    source: async () => "local",
     async *items() {
       yield {
         items: [
@@ -746,12 +747,14 @@ describe("ce qu'une lecture permet de conclure sur ce qui manque", () => {
     const db = avecCache(ctx);
     // Zéro page dans les deux cas, et deux sens opposés. Sans la distinction, la seconde
     // exécution d'un import incrémental crierait à la disparition générale.
-    const rien = { inchangee: true, async *items() { /* 304 : rien n'est servi */ } };
+    const rien = { inchangee: true, source: async () => "local",
+                   async *items() { /* 304 : rien n'est servi */ } };
     const r = await importer(db, rien as never, "1", { ecrire: true });
     assert.deepEqual(r.disparues, []);
     assert.match(r.disparitionsNonComparees ?? "", /rien n'a changé/);
 
-    const vide = { inchangee: false, async *items() { /* lecture qui ne rend rien */ } };
+    const vide = { inchangee: false, source: async () => "local",
+                   async *items() { /* lecture qui ne rend rien */ } };
     const v = await importer(db, vide as never, "1", { ecrire: true });
     assert.deepEqual(v.disparues, []);
     assert.match(v.disparitionsNonComparees ?? "", /aucun item/);

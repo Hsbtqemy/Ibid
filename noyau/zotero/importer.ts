@@ -16,6 +16,7 @@ import type { ClientZotero } from "./client.ts";
 import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
+import { etat, noter, joursDepuisIntegral, type Etat } from "./etat.ts";
 import { appliquer } from "./couleurs.ts";
 import { comparer, marquer, LectureVide, type Disparition } from "./disparition.ts";
 import { ulid } from "../modele/id.ts";
@@ -63,13 +64,39 @@ export type Rapport = {
 
 type Filiation = { type: string; parent: string | null };
 
+/** Ce qu'il faut ajouter pour qu'« elles n'ont pas été comparées » soit actionnable.
+ *
+ *  Sans date, la phrase s'use : on la lit trois fois, on cesse de la voir, et la
+ *  détection des disparitions a cessé de tourner sans que personne l'ait décidé. Avec
+ *  elle, la perte se chiffre — et le geste qui la répare est nommé. */
+function rappelIntegral(connu: Etat | null): string {
+  const jours = joursDepuisIntegral(connu);
+  const depuis = jours === null
+    ? "Aucune lecture complète de cette bibliothèque n'a encore été menée à son terme"
+    : jours === 0
+      ? "La dernière lecture complète date d'aujourd'hui"
+      : `La dernière lecture complète remonte à ${jours} jour(s)`;
+  return `${depuis} : un import sans --rapide les compare.`;
+}
+
 /** Lit la bibliothèque et rend ce qu'on y trouverait, sans rien écrire par défaut :
  *  un import doit pouvoir annoncer sa répartition avant d'agir. */
 export async function importer(
   db: DatabaseSync, client: ClientZotero, bibliotheque: string,
-  options: { ecrire?: boolean } = {},
+  options: { ecrire?: boolean; rapide?: boolean } = {},
 ): Promise<Rapport> {
   const ecrire = options.ecrire ?? false;
+  // Le compteur de la dernière lecture, qui fait toute la synchronisation incrémentale.
+  // La source est DEMANDÉE au client et non devinée : les compteurs de l'API locale et de
+  // l'API web n'ont aucun rapport, et les mélanger fait sauter des items en silence.
+  const source = await client.source();
+  const connu = etat(db, bibliotheque, source);
+  // Le défaut est la lecture INTÉGRALE, et ce n'est pas une frilosité. Une lecture
+  // incrémentale ne rapporte que ce qui a changé, donc elle ne peut rien conclure sur ce
+  // qui a DISPARU de Zotero : prendre l'incrémental par défaut éteindrait cette détection
+  // pour tout le monde, au profit d'une vitesse que personne n'a demandée. Le compteur
+  // est là, éprouvé et noté ; c'est `--rapide` qui s'en sert.
+  const depuis = options.rapide ? connu?.version : undefined;
   const filiation = new Map<string, Filiation>();
   let annotations: Array<Record<string, unknown>> = [];
   // Ce que la lecture permet de conclure sur ce qui MANQUE. Une lecture incrémentale ne
@@ -78,9 +105,15 @@ export async function importer(
   // suffit de le lire — et c'est ce qu'on ne faisait pas.
   let integrale = true;
   let pages = 0;
+  // La version que cette lecture a établie. Notée à la toute fin, et seulement si l'on
+  // écrit : une version notée avant que les items soient en base enregistre une lecture
+  // qu'on n'a pas faite, et l'exécution suivante ne redemande jamais ce qui n'a jamais
+  // été importé. Une reprise l'écrase, puisqu'elle porte sur un état plus récent.
+  let atteinte: number | null = null;
 
-  for await (const page of client.items()) {
+  for await (const page of client.items(depuis)) {
     pages++;
+    atteinte = page.version;
     if (!page.integral) integrale = false;
     // Une reprise repart de zéro : la passe abandonnée portait sur un état de la
     // bibliothèque qui n'existe plus.
@@ -179,12 +212,13 @@ export async function importer(
     // L'API a répondu « rien n'a bougé » : le cas NOMINAL d'une seconde exécution. Zéro
     // page, mais pas une bibliothèque vide — et surtout pas une alerte.
     rapport.disparitionsNonComparees =
-      "rien n'a changé depuis la dernière lecture : les disparitions n'ont pas été comparées.";
+      "rien n'a changé depuis la dernière lecture : les disparitions n'ont pas été " +
+      `comparées.\n${rappelIntegral(connu)}`;
   } else if (!integrale) {
     rapport.disparitionsNonComparees =
       "la lecture n'était pas intégrale — elle n'a rapporté que ce qui a changé.\n" +
       "Les disparitions ne se comparent que sur une lecture complète : sinon toute la\n" +
-      "bibliothèque inchangée passerait pour disparue.";
+      `bibliothèque inchangée passerait pour disparue.\n${rappelIntegral(connu)}`;
   } else {
     try {
       const bilan = ecrire
@@ -199,6 +233,11 @@ export async function importer(
       rapport.disparitionsNonComparees = e.message;
     }
   }
+
+  // Après tout le reste, et seulement si l'on écrit. Une annonce qui noterait la version
+  // ferait sauter à l'import suivant tout ce qu'elle s'est contentée de décrire.
+  if (ecrire && atteinte !== null)
+    noter(db, bibliotheque, source, atteinte, { integral: integrale });
 
   rapport.formesAConfirmer = [...formes];
   // Le nombre de sources vaut dans les deux modes : l'annonce doit dire combien
@@ -423,11 +462,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (!bibliotheque) {
     console.error(
-      "usage : importer --bibliotheque ID [--ecrire] [--base FICHIER]\n" +
+      "usage : importer --bibliotheque ID [--ecrire] [--rapide] [--base FICHIER]\n" +
       "        importer --disparues      ce qui n'est plus dans sa bibliothèque\n\n" +
       "  Sans --ecrire, rien n'est enregistré : la commande annonce seulement ce\n" +
       "  qu'elle ferait. C'est le mode par défaut, et c'est voulu — un import qui\n" +
       "  écrit avant d'avoir dit ce qu'il fait ne se relit pas.\n\n" +
+      "  --rapide reprend au compteur de la dernière lecture au lieu de relire la\n" +
+      "  bibliothèque entière : la seconde exécution d'affilée ne coûte qu'un aller-\n" +
+      "  retour. En échange, elle ne peut RIEN dire de ce qui a disparu de Zotero — une\n" +
+      "  lecture qui ne rapporte que ce qui a changé ne sait pas ce qui manque.\n\n" +
       "  Aucune écriture n'est jamais faite dans Zotero.");
     process.exit(2);
   }
@@ -457,7 +500,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
   // pile d'appels qui n'apprend rien.
-  const r = await importer(db, client, bibliotheque, { ecrire: args.includes("--ecrire") })
+  const r = await importer(db, client, bibliotheque,
+                           { ecrire: args.includes("--ecrire"), rapide: args.includes("--rapide") })
     .catch((e: unknown) => {
       if (!(e instanceof CleAbsente)) throw e;
       console.error(e.message);

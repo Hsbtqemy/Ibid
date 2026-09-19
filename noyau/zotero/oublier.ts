@@ -31,6 +31,7 @@
 // désigne une bibliothèque et dit qu'elle n'aurait jamais dû exister.
 
 import type { DatabaseSync } from "node:sqlite";
+import { oublierEtat } from "./etat.ts";
 import { supprimer } from "../modele/supprimer.ts";
 
 export type Bilan = {
@@ -123,7 +124,7 @@ export function oublier(
     db.prepare("DELETE FROM edition WHERE zotero_library_id = ?").run(bibliotheque);
     for (const w of oeuvres) db.prepare("DELETE FROM work WHERE id = ?").run(w);
     db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_id = ?").run(bibliotheque);
-    db.prepare("DELETE FROM zotero_sync_state WHERE zotero_library_id = ?").run(bibliotheque);
+    oublierEtat(db, bibliotheque);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
