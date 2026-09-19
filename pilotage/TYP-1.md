@@ -10,8 +10,8 @@ trois sous-correspondances silencieuses, commit `4f9ec20` ; puis la césure, qui
 introuvable par ses propres mots toute citation tirée d'un PDF ; puis la comparaison des
 étiquettes de langue, réunie en un seul endroit, commit `0823816` ; puis les caractères
 sans largeur, qui cachaient le mot qui les portait, et les citations qu'aucun mot ne
-retrouve, commit `1e7b62a`, 19 septembre. Ne reste que l'arbitrage sur le repli optionnel
-des accents grecs.
+retrouve, et l'étiquette de langue mal formée qui faisait tomber la liste, commit
+`a941d7c`, 19 septembre. Ne reste que l'arbitrage sur le repli optionnel des accents grecs.
 
 ## Reste
 
@@ -33,6 +33,7 @@ des accents grecs.
 - [x] Un caractère sans largeur ne cache plus le mot qui le porte
 - [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
 - [x] Une citation qu'aucun mot ne peut retrouver se signale, à la saisie comme au comptage
+- [x] Une étiquette de langue mal formée ne fait pas tomber la liste, et se signale à qui l'a tapée
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -259,3 +260,44 @@ comme par la couture, l'écran devant le porter aussi visiblement que la console
 **Deux phrases et non une.** Une clé périmée se répare par une commande ; une clé vide ne se
 répare qu'en recoupant le texte. Les confondre ferait croire qu'un `npm run indexer` suffit,
 et la citation resterait introuvable après l'avoir lancé.
+
+## La collation était juste, son entrée ne l'était pas
+
+Troisième fois de suite que la passe trouve la même forme : le module tient, c'est ce qui y
+entre qui manque de garde.
+
+La collation ordonne correctement — le suédois place « å » après « z », le français le range
+avec « a », et c'est toute la raison d'être de ce module séparé du pliage. Mais
+`Intl.Collator` **lève** sur une étiquette mal formée : « français », « fr_FR », et la chaîne
+vide.
+
+Or l'étiquette n'est pas une donnée du domaine. C'est une préférence d'affichage, qui arrive
+par une option de ligne de commande ou par un paramètre d'URL. L'exception traversait donc la
+couture, qui ne traite que ses refus nommés :
+
+    /api/concepts?langue=     →  erreur non traitée, sans liste et sans explication
+
+**Un paramètre vide suffisait**, ce qui est la frappe la plus banale qui soit :
+`p.get()` rend la chaîne vide, qui n'est pas `null`, donc le `?? "fr"` ne s'appliquait pas.
+
+**Le comparateur retombe maintenant sur l'ordre par défaut de la machine.** Ce n'est pas la
+tolérance silencieuse que ce dépôt refuse ailleurs, et la distinction vaut d'être écrite : là
+où une donnée fausse se tait et fausse un RÉSULTAT, ici le résultat est complet et seul son
+ORDRE change. Un ordre inattendu se voit ; une liste absente n'apprend rien.
+
+**Mais celui qui a tapé l'étiquette se le fait dire.** `classer --langue français` signale la
+faute là où elle peut se corriger. Le tri se tait parce qu'il affiche, la ligne de commande
+parle parce que quelqu'un vient d'écrire — taire les deux laisserait croire que le tri est
+celui qu'on demandait.
+
+Une étiquette inconnue mais bien formée, « zz », n'a jamais posé ce problème : `Intl`
+l'accepte et retombe tout seul.
+
+## Ce que la passe a vérifié sans rien trouver
+
+Deux zones tiennent, et le noter évite d'y revenir. **Le thésaurus refuse les cycles** — le
+court par un contrôle d'identité, le long en vérifiant que le futur parent ne descend pas du
+nœud —, et il refuse de supprimer un nœud dont d'autres pendent. **Une recherche sauvegardée
+dont le tag a été supprimé s'annonce amputée à chaque rejeu**, exactement comme la migration
+011 le promettait : « la vérification se fait à l'exécution, et c'est le seul moment où elle
+est juste ». La promesse était tenue.
