@@ -1,0 +1,49 @@
+# Journal des changements
+
+Ce que chaque version apporte, en français et pour un lecteur qui n'a pas suivi les
+commits. Les décisions et leurs raisons vivent dans `pilotage/` ; ici on dit **ce qui a
+changé pour qui s'en sert**.
+
+Le numéro suit [semver](https://semver.org/lang/fr/), avec la réserve que `0.x` autorise :
+tant que la version majeure est zéro, une version mineure peut casser ce qui précède. Une
+migration de schéma n'est jamais un changement cassant en soi — les migrations
+s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans geste.
+
+## 0.1.0 — 19 septembre 2026
+
+Première version numérotée. Le dépôt existe depuis le 15 septembre ; ces quatre jours ont
+posé le modèle, les deux chemins d'entrée, la recherche, le rendu et un premier écran.
+
+**Citer, de bout en bout.** On importe ses annotations Zotero, on cherche par les mots,
+par tag, par collection, par langue ou par édition, et on sort une citation avec sa
+référence dans le style CSL de son choix — dans le presse-papier, ou dans un `.docx` où la
+référence descend en note de bas de page.
+
+**Le modèle.** Une citation pend d'un *passage*, pas d'une édition ; les versions —
+original, traductions, translittération — pendent du passage ; la page appartient à la
+version. Un locus porte une clé de tri qui ordonne selon l'ordre du texte, quelle que soit
+la façon dont il s'écrit.
+
+**Zotero.** API locale quand Zotero est ouvert, API web sinon, sans que personne ait à le
+dire. Un cache local, daté, en lecture seule : la base parle même Zotero fermé. Rien n'est
+jamais écrit chez lui. Un item supprimé laisse ses citations orphelines et signalées,
+jamais détruites.
+
+**Ce qui n'entre jamais dans le texte cité.** Les mots du lecteur — notes, commentaires —
+sont conservés à part. C'est la forme du geste qui décide de qui sont les mots, pas la
+présence d'un champ.
+
+**Une coque web locale.** Un service sur la boucle locale, un jeton par session, quatre
+gardes qui empêchent une page quelconque de lui parler. Chercher, lire, copier.
+
+**Seize commandes.** Tout ce que le noyau fait s'exerce en ligne de commande, et c'est ce
+qui a permis d'éprouver le modèle avant qu'aucun écran n'existe.
+
+**462 essais**, un contrôle de types, et trois contrôles à chaque poussée sur deux versions
+de Node et deux systèmes.
+
+### Ce qui n'y est pas
+
+La mémorisation — FSRS, cartes, révision — est cadrée et pas écrite. L'import depuis une
+liseuse, l'océrisation et la fusion de passages le sont aussi. Rien ne s'installe encore
+sur une machine qui n'a pas le dépôt.

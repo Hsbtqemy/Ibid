@@ -17,8 +17,8 @@ README qui n'existe pas.
 
 ### Arbitrages
 - [x] Trancher si le dépôt se dote d'un contrôle de types, et à quel prix
-- [ ] Trancher si le dépôt porte un README, et à qui il s'adresse
-- [ ] Trancher si une version se publie, et sous quelle forme
+- [x] Trancher si le dépôt porte un README, et à qui il s'adresse
+- [x] Trancher si une version se publie, et sous quelle forme
 
 ### Vérification
 - [x] Le contrôle de types refuse ce que le retrait de types de Node ne sait pas faire
@@ -36,7 +36,7 @@ README qui n'existe pas.
 
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
-- [ ] Une version publiée porte un numéro et la liste de ce qui a changé
+- [x] Une version publiée porte un numéro et la liste de ce qui a changé
 - [x] Les licences des tiers sont vérifiables sans lire `node_modules`
 
 ### Ce que la première passe a trouvé

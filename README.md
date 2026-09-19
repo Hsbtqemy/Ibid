@@ -1,0 +1,160 @@
+# Sitacion
+
+Une base de citations pour les humanités. L'unité première est la **citation**, pas le
+document — c'est ce qui la distingue de Zotero, qui gère les sources, et de Readwise, qui
+garde des surlignages sans appareil critique.
+
+> Ce fichier est opératoire. Il dit **comment on s'en sert**, pour le jour où l'on rouvre
+> le dépôt après trois semaines. Le *pourquoi* vit ailleurs : les décisions dans
+> `pilotage/`, les raisonnements longs dans `docs/`, les règles du dépôt dans `CLAUDE.md`.
+
+## Ce qu'il faut avoir
+
+Node 22.18 ou plus récent, et rien d'autre à installer que les dépendances :
+
+```
+npm install
+```
+
+Le noyau tourne en TypeScript **sans compilation** — Node retire les annotations
+lui-même. Il n'y a donc pas d'étape de construction, et `npm run typecheck` est un
+contrôle, pas un préalable.
+
+## La base
+
+Toutes les commandes prennent `--base FICHIER`, et retombent sur `sitacion.db` dans le
+dossier courant. Elle se crée toute seule au premier usage : chaque commande applique les
+migrations qui manquent avant de travailler.
+
+```
+npm run migrer -- ma-base.db          # créer ou mettre à jour, sans rien d'autre
+npm run sauvegarder -- --vers s.json  # tout sortir dans un JSON lisible
+npm run sauvegarder -- --depuis s.json --base neuve.db
+```
+
+La sauvegarde refuse d'écrire sur une base, et la relecture exige une base vide :
+restaurer, c'est retrouver un état, pas en mélanger deux.
+
+## Saisir et retrouver
+
+```
+npm run citer -- --sans-source --langue grc --texte "Μῆνιν ἄειδε, θεά"
+npm run citer -- --sans-source --systeme book-line --composantes "1 1" --jusqu-a "1 7" \
+                 --libelle "Il. I, 1–7" --texte "…"
+npm run trouver -- "ἄειδε"
+npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
+```
+
+Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le
+troisième est le bon pour une longue phrase accentuée, que `cmd` rend pénible à passer en
+argument.
+
+**Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
+intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
+le refuse et dit pourquoi.
+
+## Corriger, classer, ranger, supprimer
+
+```
+npm run corriger -- --trouve "un morceau du texte" --texte "le texte recoupé"
+npm run classer -- --tag "mimèsis" --trouve "…"        # poser un tag
+npm run classer -- --promouvoir "mimèsis" --sous "rhétorique"
+npm run ranger -- --dans "chapitre II" --trouve "…"    # un usage dans une collection
+npm run supprimer -- --trouve "…"                      # annonce
+npm run supprimer -- --trouve "…" --ecrire             # et fait
+```
+
+Les commandes qui détruisent annoncent d'abord et n'agissent qu'avec `--ecrire`. Celles
+qui ne touchent qu'à des données dérivées — `indexer` — agissent tout de suite.
+
+## Zotero
+
+```
+export SITACION_ZOTERO_KEY=…                    # seulement pour l'API web
+npm run reconnaitre -- --bibliotheque 2979700   # lire et rendre compte, sans rien écrire
+npm run importer -- --bibliotheque 2979700              # annonce
+npm run importer -- --bibliotheque 2979700 --ecrire     # et écrit
+npm run importer -- --bibliotheque 2979700 --ecrire --rapide
+npm run importer -- --disparues                 # ce qui n'est plus dans sa bibliothèque
+```
+
+Zotero ouvert, l'API locale répond et la clé est inutile ; fermé, le client bascule sur
+l'API web et la réclame. **Rien n'est jamais écrit dans Zotero.**
+
+`--rapide` reprend au compteur de la dernière lecture : la seconde exécution ne coûte
+qu'un aller-retour. En échange elle ne peut rien dire de ce qui a **disparu** — d'où le
+défaut inverse, et le rappel daté qu'affiche l'import.
+
+Un numéro de bibliothèque entré de travers se répare avec `npm run oublier`.
+
+## Citer pour de bon
+
+```
+npm run styles -- --liste                       # les styles installés dans Zotero
+npm run rendre -- "mimèsis" --style "chicago-note-bibliography"
+npm run rendre -- "mimèsis" --docx citations.docx
+npm run rendre -- "mimèsis" --profil francais-insecables
+```
+
+Un profil règle ce qui s'applique **au rendu** : espaces avant les signes doubles et pour
+quelles langues, seuil de bloc, isolants bidi, place de l'appel de note. Jamais au texte —
+`text_raw` ne bouge pas.
+
+## L'écran
+
+```
+npm run coque -- --base ma-base.db
+```
+
+Un service sur la boucle locale, qui imprime une adresse portant le jeton de la session.
+Elle ne vaut que pour elle et s'éteint avec le service. Une seule coque par base à la
+fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
+
+## Quand quelque chose cloche
+
+**« N citations ont une clé périmée »** — la règle de rapprochement a changé et les listes
+sont incomplètes. `npm run indexer` les recalcule.
+
+**« N citations ne se retrouvent par aucun mot »** — leur texte ne porte que des signes que
+la règle retire, un tiret ou un ornement. Elles restent citables ; les recouper sur un
+fragment qui porte des mots les rendrait trouvables.
+
+**« Cette base est déjà ouverte par le processus N »** — une autre coque la tient. Si c'est
+faux, le message nomme le fichier de verrou à effacer.
+
+**« X ne s'ouvre pas comme une base »** — un chemin de `--base` mal tapé : un dossier au
+lieu d'un fichier, ou un dossier parent absent.
+
+## Le journal de bord
+
+```
+npm run journal        # localhost:4123, l'état des chantiers
+npm run verifier       # avant de clore une session
+npm run arreter
+```
+
+## Éprouver
+
+```
+npm test               # 462 essais, dont les commandes lancées pour de bon
+npm run typecheck
+```
+
+## Où est quoi
+
+```
+noyau/      le noyau portable, sans dépendance d'interface
+  modele/     schéma, migrations, saisie, suppression, sauvegarde
+  typo/       normalisation et collation
+  zotero/     client, import, cache
+  recherche/  prédicats, recherches sauvegardées
+  rendu/      profils, CSL, docx
+coques/web/ l'écran, servi sur la boucle locale
+tests/
+docs/       notes de conception
+pilotage/   les chantiers et leur état
+```
+
+**Rien dans `noyau/` n'importe quoi que ce soit de `coques/`, et tout dans `noyau/`
+s'exerce en ligne de commande.** Ce n'est pas une élégance : c'est ce qui a permis
+d'éprouver le modèle entier avant qu'aucun écran n'existe.
