@@ -5,9 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran, vérifié dans un vrai navigateur, commit `c6e65f8`,
-19 septembre. Chercher, lire et citer fonctionnent de bout en bout. Restent les deux
-arbitrages ouverts, et le collage éprouvé dans Word sur une machine réelle.
+**Arrêté sur** — la passe adverse sur la coque, commit `2ccecaa`, 19 septembre. Chercher,
+lire et citer fonctionnent de bout en bout, et deux bases s'ouvrent côte à côte sans se
+gêner. Restent les deux arbitrages ouverts, et le collage éprouvé dans Word.
 
 ## Reste
 
@@ -36,6 +36,11 @@ arbitrages ouverts, et le collage éprouvé dans Word sur une machine réelle.
 - [x] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
 - [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive — rien d'approchant n'existe encore, la case garde l'avenir
 - [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
+
+### Ce que la passe adverse a ajouté
+- [x] Rendre une citation ne dépend plus de l'index de recherche
+- [x] Deux bases ouvertes en même temps ne se chassent plus l'une l'autre
+- [x] Le compte parle de ce qui est affiché, et non de la dernière page reçue
 
 ### Ce que la pose de l'écran a ajouté
 - [x] Le jeton passe au cookie : sans lui, la page se chargeait sans un seul de ses gestes
@@ -183,6 +188,33 @@ installé sur la machine de développement, hors du dépôt : elle ne se rejoue 
 l'intégration continue ne la voit pas. Adopter un pilote de navigateur serait la première
 dépendance lourde d'un projet qui n'en a qu'une — c'est un arbitrage, il est ouvert, et il
 appartient à INF-1 autant qu'ici.
+
+## Ce que la passe adverse a trouvé, le 19 septembre 2026
+
+Quatre défauts, et les deux premiers ne se voient qu'en SE SERVANT de l'écran — pas en le
+relisant.
+
+**L'écran pouvait lister une citation qu'il refusait ensuite de copier.** Le rendu lisait
+la citation à travers l'index de repli, alors qu'une recherche par tag ou par collection ne
+le touche pas. Index périmé : la citation s'affiche, et « Copier » répond « pas indexée ».
+Rendre une citation n'a aucune raison de dépendre de l'index de RECHERCHE — deux choses
+différentes que le chemin d'accès avait liées sans qu'on le décide.
+
+**Deux bases ouvertes en même temps se cassaient l'une l'autre.** Un cookie ignore le
+port : la seconde écrasait le cookie de la première, et y revenir donnait un 403. Or le
+verrou autorise expressément deux bases distinctes — il n'interdit que deux services sur la
+MÊME base. Une thèse et un cours côte à côte, c'est-à-dire l'usage ordinaire. Le nom du
+cookie porte désormais le port ; ça ne le rend pas moins partagé, rien ne le peut en HTTP,
+mais ça l'empêche d'être écrasé.
+
+**La phrase du compte parlait de la dernière page à qui regardait la liste entière.**
+L'écran empile les pages : vingt-six lignes affichées, et « celles-ci vont de la 21e à la
+26e » écrit dessous. L'invariant 7 ne se joue pas seulement sur le total — il se joue sur
+l'accord entre ce qu'on montre et ce qu'on en dit.
+
+**Et une garde renforcée**, sans défaut atteignable aujourd'hui : la vérification du
+dossier public comparait un préfixe sans séparateur.
+
 
 ## Un service local est un service
 
