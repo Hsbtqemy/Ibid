@@ -5,22 +5,22 @@ statut: interrompu
 
 # MEM-1 — mémoriser une citation
 
-**Arrêté sur** — l'ordonnanceur, et lui seul. Commit `4ecc3b8` : FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original, pas contre ma lecture de ses formules. La mesure que la fiche réclamait est faite — FSRS demande six champs par carte et ne lit jamais l'historique des réponses, ce qui décharge le schéma d'avoir à le rendre interrogeable pour lui. Le module ne connaît ni la base ni une citation, exprès : le premier arbitrage — de quoi pend une carte — reste entier, et c'est lui qui vient ensuite, avec la migration qui en découle.
+**Arrêté sur** — l'ordonnanceur, puis le schéma des cartes et les gestes qui l'écrivent. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance). Quatre arbitrages tranchés, voir la section du bas. Ce qui reste est d'un autre ordre : monter un recto et un verso, proposer un masque, rendre les paramètres FSRS réglables, et mesurer une séance sur une base réelle.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher de quoi pend une carte, sachant que l'ancrage change avec le mode
-- [ ] Trancher comment un texte à trous survit à une correction du texte qu'il masque
-- [ ] Trancher qui choisit le masque d'un texte à trous, et selon quelle règle
+- [x] Trancher de quoi pend une carte, sachant que l'ancrage change avec le mode
+- [x] Trancher comment un texte à trous survit à une correction du texte qu'il masque
+- [x] Trancher qui choisit le masque d'un texte à trous, et selon quelle règle
 - [ ] Trancher si une carte se crée par un geste, par lot, ou les deux
-- [ ] Trancher ce que devient une carte dont la citation est supprimée
+- [x] Trancher ce que devient une carte dont la citation est supprimée
 - [ ] Trancher le sort de l'export `.apkg`, mis de côté et non abandonné
 
 ### Les modes
-- [ ] Une même citation porte plusieurs modes de révision, chacun avec son état propre
+- [x] Une même citation porte plusieurs modes de révision, chacun avec son état propre
 - [ ] Le texte à trous restitue la formulation exacte, mot pour mot
 - [ ] Le thème au recto donne la citation au verso, quand un `claim` existe
 - [ ] La citation au recto donne sa source au verso
@@ -29,16 +29,16 @@ n'est écrit.
 - [ ] Un mode qui ne s'applique pas à une citation ne lui est jamais proposé
 
 ### L'ordonnancement
-- [ ] L'état FSRS d'une carte vit dans la base, et nulle part ailleurs
-- [ ] Une révision met à jour l'état de la carte révisée, et d'elle seule
+- [x] L'état FSRS d'une carte vit dans la base, et nulle part ailleurs
+- [x] Une révision met à jour l'état de la carte révisée, et d'elle seule
 - [ ] Le paramétrage de FSRS est lisible et modifiable sans toucher au code
-- [ ] Une séance interrompue ne perd aucune des réponses déjà données
-- [ ] Ce qui est dû aujourd'hui se calcule sans parcourir toute la base
+- [x] Une séance interrompue ne perd aucune des réponses déjà données
+- [x] Ce qui est dû aujourd'hui se calcule sans parcourir toute la base
 
 ### Ce que la révision n'a pas le droit de faire
-- [ ] Aucun masque, aucune carte, aucune révision ne modifie `text_raw`
-- [ ] Un texte corrigé ne laisse jamais un masque porter sur les mauvais mots en silence
-- [ ] Une citation supprimée ne laisse pas une carte qui interroge le vide
+- [x] Aucun masque, aucune carte, aucune révision ne modifie `text_raw`
+- [x] Un texte corrigé ne laisse jamais un masque porter sur les mauvais mots en silence
+- [x] Une citation supprimée ne laisse pas une carte qui interroge le vide
 - [ ] Une carte affiche le texte avec la typographie du rendu, jamais une forme à elle
 
 ### Ce qu'il faut mesurer avant de choisir
@@ -135,3 +135,52 @@ sur téléphone viderait MEM de son sens pour la moitié du public ». Réviser 
 est le cas d'usage de ce chantier, pas un bonus. Le jour où une coque mobile existera, MEM
 sera le chantier qui écrit depuis deux appareils — et la question différée reviendra par
 cette porte-là.
+
+## Arbitrages tranchés le 19 septembre 2026
+
+**De quoi pend une carte.** D'un objet qui CHANGE avec le mode, et il n'y a pas moyen d'y
+couper : un texte à trous pend d'une version, parce que la formulation exacte est ce qu'on
+restitue — un trou dans la traduction n'est pas un trou dans le grec ; un thème au recto
+pend d'un usage, seul porteur du `claim`, et le même passage peut être cité pour deux
+thèmes ; une confrontation pend de deux versions, et il n'y a pas de « la » version à
+désigner.
+
+Trois formes étaient possibles. Une table par mode, chacune avec son état FSRS : clés
+étrangères parfaites, mais l'état recopié cinq fois, donc cinq endroits à tenir d'accord,
+et « ce qui est dû aujourd'hui » devenu une union de cinq requêtes. Une seule table à
+colonnes nullables : rien à joindre, mais une carte « thème » sans usage devient
+représentable, et la cohérence retombe entièrement sur le code. **Retenue : une carte qui
+porte l'état, une liaison par mode qui porte l'ancrage.** C'est la seule où la base peut
+encore exiger quelque chose — le couple `UNIQUE (id, mode)` et des clés étrangères
+composées font qu'une ligne de `card_claim` ne peut pendre que d'une carte dont le mode
+*est* `claim_to_quote`.
+
+**La limite est nommée dans la migration** plutôt que tue : SQLite ne sait pas exiger
+l'inverse, qu'une carte de mode `cloze` ait sa ligne de `card_cloze`. Un sous-type
+obligatoire ne s'exprime pas par une clé étrangère. La création passe donc par un seul
+chemin, et `cartesSansAncrage()` existe pour le démentir si un chemin futur oubliait la
+moitié du geste.
+
+**Le masque ne survit pas à une correction, et il le dit.** Un masque qui se replacerait
+tout seul se tromperait en silence, ce que l'invariant 1 rend inacceptable : le texte est
+fidèle, c'est ce qui pointe dessus qui doit se déclarer périmé. Deux mécanismes, et ce
+n'est pas de la redondance — un déclencheur sur `text_version` suspend la carte à
+l'écriture, donc aucun chemin d'écriture n'y échappe, pas même un import futur qui ne
+passerait pas par `corriger` ; et une empreinte du texte, recalculée à la lecture, dément
+si le déclencheur a été contourné.
+
+**Le masque se propose, il ne s'impose pas.** L'automatique sans confirmation permettrait
+la création par lot sur une collection entière, et c'est justement ce qui le disqualifie :
+un trou qui tombe sur « et » ou sur « τὸ » ne s'apprend pas, et rien ne le signalerait.
+Le tout-à-la-main coûte un geste par carte, ce qui est tenable pour une dissertation et
+pas pour un corpus de dix ans. **Retenu : proposer, puis confirmer.** Reste à écrire la
+règle de proposition, qui doit tenir en grec, en latin et en français — c'est une case
+ouverte, et elle mérite d'être éprouvée sur du texte réel avant d'être arrêtée.
+
+**Une citation supprimée emporte sa carte, pas son journal.** La carte n'a plus rien à
+demander ; la garder reviendrait à interroger le vide. Ce n'est pas la cascade que
+l'invariant 5 interdit — celui-là protège d'une disparition venue de Zotero, pas d'une
+suppression voulue ici. Le journal, lui, reste : `card_id` y est une clé de regroupement
+et non une référence, et la suite de réponses d'une carte supprimée reste une suite
+d'apprentissage parfaitement valable pour réoptimiser les paramètres. L'effacer
+amputerait des années d'historique pour honorer une intégrité dont personne n'a besoin.
