@@ -22,7 +22,7 @@ import {
   repondre, suspendre, reprendre, masque, verifierMasque, empreinte, cartesSansAncrage,
   MasqueInvalide, Introuvable, CarteSansAncrage,
 } from "../../noyau/memo/cartes.ts";
-import { ENCORE, BIEN, FACILE } from "../../noyau/memo/fsrs.ts";
+import { ENCORE, BIEN, FACILE, NoteInconnue, type Note } from "../../noyau/memo/fsrs.ts";
 import { sauvegarder, restaurer } from "../../noyau/modele/sauvegarde.ts";
 
 const T0 = new Date("2026-09-19T09:00:00.000Z");
@@ -470,5 +470,35 @@ describe("ce que la révision n'a pas le droit de faire", () => {
     dues(db, plus(400), 50);
 
     assert.deepEqual(textes(), avant);
+  });
+});
+
+describe("une séance interrompue", () => {
+  test("ne perd aucune des réponses déjà données, et n'en écrit aucune à moitié", (ctx) => {
+    // Chaque réponse est sa propre transaction : c'est ce qui fait qu'une séance
+    // s'interrompt sans rien coûter. L'essai prend l'interruption la plus méchante —
+    // celle qui survient PENDANT une réponse — et vérifie les deux sens : ce qui était
+    // écrit reste, ce qui échouait n'a rien laissé.
+    const db = neuve(ctx);
+    const { version, autre } = passageNu(db);
+    const a = creerSource(db, version, "quote_to_source", T0);
+    const b = creerSource(db, autre, "quote_to_source", T0);
+    const c = creerCloze(db, version, [{ debut: 0, fin: 3 }], T0);
+
+    repondre(db, a, BIEN, T0);
+    repondre(db, b, FACILE, T0);
+    assert.throws(() => repondre(db, c, 7 as Note, T0), NoteInconnue);
+
+    assert.equal(
+      Number((db.prepare("SELECT count(*) AS n FROM card_review").get() as { n: number }).n), 2);
+    assert.notEqual(lire(db, a).etat.reviewed_at, null);
+    assert.notEqual(lire(db, b).etat.reviewed_at, null);
+    // La carte qui a échoué est EXACTEMENT comme avant : ni état, ni échéance déplacée.
+    const neuve_ = lire(db, c);
+    assert.equal(neuve_.etat.reviewed_at, null);
+    assert.equal(neuve_.etat.stability, null);
+    assert.equal(neuve_.etat.due_at.toISOString(), T0.toISOString());
+    // Et la base n'est pas restée dans une transaction ouverte.
+    assert.doesNotThrow(() => db.exec("BEGIN; COMMIT"));
   });
 });
