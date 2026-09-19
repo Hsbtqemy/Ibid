@@ -37,9 +37,9 @@ et les sorties de fichier, docx et LaTeX.
 - [x] Le presse-papier porte simultanément une représentation HTML et une représentation texte
 - [ ] Un collage dans Word conserve les italiques et les insécables
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
-- [ ] Un export docx de 500 citations s'exécute en moins de 100 ms
+- [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
-- [ ] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
+- [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 
 ## Contexte
 
@@ -155,10 +155,24 @@ suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org
 adresse citée. Le deux-points d'une URL est suivi d'une barre, celui d'une heure d'un
 chiffre — la distinction ne demande aucun dictionnaire.
 
-**Les mesures docx de cette fiche sont périmées.** Elles portaient sur des bibliothèques
-d'un autre runtime. Le chiffre qui survit est celui de l'OOXML assemblé à la main — 1,6 ms
-sur 500 citations —, et c'est de toute façon le chemin portable : du XML dans un zip. Le
-banc est à refaire avant de choisir, pas après.
+**Les mesures docx du cadrage étaient périmées, et le banc a été refait le 19 septembre
+2026.** Elles portaient sur des bibliothèques d'un autre runtime : `python-docx` 171 ms,
+`docxtpl` 35 ms, OOXML brut 1,6 ms. Deux de ces chiffres sont morts avec le choix du
+TypeScript ; le troisième a survécu parce qu'il ne mesurait aucune bibliothèque — du XML
+dans un zip, c'est la même chose partout.
+
+Refait ici, sur 500 citations et leurs 500 références, soit mille paragraphes et 658 Ko de
+texte : **26 ms de médiane**, min 25, max 40. Le seuil de 100 ms tient avec une marge de
+quatre.
+
+Le texte du banc VARIE, et ce n'est pas un détail : la première version répétait la même
+phrase, se comprimait à un taux qu'aucune bibliothèque réelle n'atteint, et donnait 9,8 ms.
+Un banc qui mesure un cas qui n'existe pas ne mesure rien.
+
+Où passe le temps, mesuré séparément : 4,8 ms pour le XML, 18 ms pour le zip. C'est donc la
+COMPRESSION qui domine, et c'est elle qu'il faudrait régler le jour où la marge ne
+suffirait plus — `deflateRawSync` prend un niveau. Le XML n'est pas le sujet, contrairement
+à ce que le cadrage laissait supposer.
 
 **Le choix de la première coque ne se prend plus ici.** Cette fiche le portait sans le
 dire, puisque déléguer le rendu à Zotero revenait à choisir le greffon. Il est pris, avec

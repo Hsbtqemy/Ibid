@@ -1,0 +1,201 @@
+// REN-1 — l'export docx, en OOXML assemblé à la main.
+//
+// Le cadrage avait mesuré trois chemins sur 500 citations, dans un autre runtime :
+// `python-docx` 171 ms, `docxtpl` 35 ms, OOXML brut 1,6 ms. Deux de ces chiffres sont
+// morts avec le choix du TypeScript ; le troisième a survécu parce qu'il ne mesurait
+// aucune bibliothèque — du XML dans un zip, c'est la même chose partout.
+//
+// C'est donc ce chemin-là qu'on refait, comme la fiche l'exige : le banc AVANT le
+// choix, et non après.
+//
+// Ce que ce module ne fait pas : styliser. Pas de `styles.xml`, pas de thème, pas de
+// police imposée. Un document qui arrive avec sa propre mise en forme se bat avec celle
+// du document où on le colle — et c'est celle du chercheur qui doit gagner. Le retrait
+// d'un bloc est la seule chose posée, parce qu'elle porte du sens : elle dit que c'est
+// une citation.
+
+import { zipper } from "./zip.ts";
+
+export type Paragraphe = {
+  /** Le contenu, en HTML restreint : `<i>` et `<b>`, le reste est retiré. C'est ce que
+   *  `citeproc` produit, et c'est tout ce qu'une référence a besoin de porter. */
+  html: string;
+  langue: string;
+  /** Un bloc de citation : en retrait, et sans guillemets — ceux-ci ont déjà été
+   *  retirés par le rendu, qui est seul à connaître le seuil. */
+  retrait?: boolean;
+  /** La référence, en NOTE DE BAS DE PAGE, dans le même HTML restreint.
+   *
+   *  C'est ce que le docx peut et que le presse-papier ne peut pas. Un style à notes —
+   *  celui de la première installation réelle — veut sa référence au bas de la page, et
+   *  on ne colle pas une note : Word ne lit pas « ceci est une note » dans un collage
+   *  HTML. Ici, le format porte la chose elle-même. */
+  note?: string;
+};
+
+const ECHAPPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const echapper = (s: string): string => s.replace(/[&<>"]/g, (c) => ECHAPPE[c]!);
+
+const ENTITES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00A0",
+};
+
+/** Décode les entités d'un HTML restreint. Numériques comprises : `citeproc` en produit
+ *  — et nous aussi, pour les insécables des guillemets. */
+export function decoder(s: string): string {
+  return s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (tout, corps: string) => {
+    if (corps[0] === "#") {
+      const n = corps[1] === "x" || corps[1] === "X"
+        ? parseInt(corps.slice(2), 16) : parseInt(corps.slice(1), 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : tout;
+    }
+    return ENTITES[corps.toLowerCase()] ?? tout;
+  });
+}
+
+type Fragment = { texte: string; italique: boolean; gras: boolean };
+
+/** Découpe un HTML restreint en fragments portant leur mise en forme.
+ *
+ *  Une balise inconnue est RETIRÉE, et son contenu gardé. C'est le bon sens de la
+ *  perte : `citeproc` produit des `<span>` pour des petites capitales qu'on ne sait
+ *  pas encore rendre, et perdre la casse d'un nom vaut mieux que perdre le nom. */
+export function fragments(html: string): Fragment[] {
+  const sortie: Fragment[] = [];
+  let italique = 0;
+  let gras = 0;
+  let i = 0;
+  const pousser = (brut: string) => {
+    if (!brut) return;
+    const texte = decoder(brut);
+    if (texte) sortie.push({ texte, italique: italique > 0, gras: gras > 0 });
+  };
+  for (;;) {
+    const ouvre = html.indexOf("<", i);
+    if (ouvre < 0) { pousser(html.slice(i)); break; }
+    pousser(html.slice(i, ouvre));
+    const ferme = html.indexOf(">", ouvre);
+    if (ferme < 0) { pousser(html.slice(ouvre)); break; }
+    const balise = html.slice(ouvre + 1, ferme).trim().toLowerCase();
+    const nom = balise.replace(/^\//, "").split(/[\s>]/)[0];
+    const fermante = balise.startsWith("/");
+    if (nom === "i" || nom === "em") italique += fermante ? -1 : 1;
+    if (nom === "b" || nom === "strong") gras += fermante ? -1 : 1;
+    italique = Math.max(0, italique);
+    gras = Math.max(0, gras);
+    i = ferme + 1;
+  }
+  return sortie;
+}
+
+const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
+const estRtl = (langue: string) => DROITE_A_GAUCHE.has(langue.toLowerCase().split("-")[0] ?? "");
+
+/** Les runs d'un HTML restreint, dans une langue donnée. */
+function runs(html: string, langue: string, rtl: boolean, avant = ""): string {
+  return avant + fragments(html).map((f) => {
+    const rpr = [
+      f.italique ? "<w:i/>" : "",
+      f.gras ? "<w:b/>" : "",
+      // La langue voyage avec le texte : c'est elle qui décide du correcteur
+      // orthographique de Word, et de la coupure des mots.
+      `<w:lang w:val="${echapper(langue)}"/>`,
+      rtl ? "<w:rtl/>" : "",
+    ].join("");
+    // `xml:space="preserve"` sans condition : sans lui, Word mange les espaces de
+    // bordure — dont l'insécable qui précède un guillemet fermant.
+    return `<w:r><w:rPr>${rpr}</w:rPr><w:t xml:space="preserve">${echapper(f.texte)}</w:t></w:r>`;
+  }).join("");
+}
+
+// L'appel de note, en exposant. Posé à la main plutôt que par un style : sans
+// `styles.xml`, un `w:rStyle` désignerait un style absent, et Word rendrait le numéro
+// dans le corps du texte.
+const EXPOSANT = "<w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>";
+
+function paragraphe(p: Paragraphe, numeroNote: number | null): string {
+  const rtl = estRtl(p.langue);
+  const proprietes = [
+    p.retrait ? '<w:ind w:left="567"/>' : "",
+    rtl ? "<w:bidi/>" : "",
+  ].join("");
+  const corps = runs(p.html, p.langue, rtl);
+  const appel = numeroNote === null ? ""
+    : `<w:r>${EXPOSANT}<w:footnoteReference w:id="${numeroNote}"/></w:r>`;
+  return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}${corps}${appel}</w:p>`;
+}
+
+const ENTETE = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+
+/** Les numéros de note attribués, dans l'ordre des paragraphes. `null` quand il n'y en
+ *  a pas. Les identifiants commencent à 1 : -1 et 0 sont pris par les séparateurs, que
+ *  Word exige même quand on ne les voit jamais. */
+function numeroter(paragraphes: readonly Paragraphe[]): Array<number | null> {
+  let n = 0;
+  return paragraphes.map((p) => (p.note ? ++n : null));
+}
+
+export function documentXml(paragraphes: readonly Paragraphe[]): string {
+  const numeros = numeroter(paragraphes);
+  return ENTETE + `<w:document ${NS}><w:body>` +
+    paragraphes.map((p, i) => paragraphe(p, numeros[i]!)).join("") +
+    "<w:sectPr/></w:body></w:document>";
+}
+
+export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
+  const numeros = numeroter(paragraphes);
+  const separateur = (type: string, id: number, balise: string) =>
+    `<w:footnote w:type="${type}" w:id="${id}"><w:p><w:r><w:${balise}/></w:r></w:p></w:footnote>`;
+  const notes = paragraphes.map((p, i) => {
+    if (!p.note) return "";
+    const rtl = estRtl(p.langue);
+    // Le numéro dans la note elle-même, puis une espace, puis la référence.
+    const tete = `<w:r>${EXPOSANT}<w:footnoteRef/></w:r>` +
+                 `<w:r><w:t xml:space="preserve"> </w:t></w:r>`;
+    return `<w:footnote w:id="${numeros[i]}"><w:p>${tete}` +
+           `${runs(p.note, p.langue, rtl)}</w:p></w:footnote>`;
+  }).join("");
+  return ENTETE + `<w:footnotes ${NS}>` +
+    separateur("separator", -1, "separator") +
+    separateur("continuationSeparator", 0, "continuationSeparator") +
+    notes + "</w:footnotes>";
+}
+
+const OFFICE = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+
+const types = (avecNotes: boolean) => ENTETE +
+  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+  '<Default Extension="xml" ContentType="application/xml"/>' +
+  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+  `<Override PartName="/word/document.xml" ContentType="${OFFICE}.document.main+xml"/>` +
+  (avecNotes ? `<Override PartName="/word/footnotes.xml" ContentType="${OFFICE}.footnotes+xml"/>` : "") +
+  "</Types>";
+
+// Les notes ne sont référencées qu'en présence de notes : un document qui déclare une
+// partie absente est refusé par Word, et un document qui n'en déclare aucune reste
+// aussi simple qu'avant.
+const relsDocument = (avecNotes: boolean) => ENTETE +
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  (avecNotes
+    ? '<Relationship Id="rId1" Target="footnotes.xml" ' +
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"/>'
+    : "") +
+  "</Relationships>";
+
+const RELS = ENTETE +
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+  "</Relationships>";
+
+/** Le document entier, prêt à écrire sur le disque. */
+export function docx(paragraphes: readonly Paragraphe[]): Uint8Array {
+  const avecNotes = paragraphes.some((p) => Boolean(p.note));
+  return zipper([
+    { chemin: "[Content_Types].xml", contenu: types(avecNotes) },
+    { chemin: "_rels/.rels", contenu: RELS },
+    { chemin: "word/_rels/document.xml.rels", contenu: relsDocument(avecNotes) },
+    { chemin: "word/document.xml", contenu: documentXml(paragraphes) },
+    ...(avecNotes ? [{ chemin: "word/footnotes.xml", contenu: footnotesXml(paragraphes) }] : []),
+  ]);
+}

@@ -102,12 +102,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // qui sortirait « il dit: » par défaut demanderait un réglage pour être correct.
   // `--profil aucun` rend le comportement d'avant, et l'aide le dit.
   let nomProfil = "francais";
+  let docxVers: string | null = null;
   const mots: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") { base = args[++i] ?? base; continue; }
     if (args[i] === "--style") { nomStyle = args[++i] ?? null; continue; }
     if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
     if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
+    if (args[i] === "--docx") { docxVers = args[++i] ?? null; continue; }
     if (args[i].startsWith("--")) continue;
     mots.push(args[i]);
   }
@@ -126,6 +128,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --html          la forme que Word et LibreOffice consomment en gardant la\n" +
       "                  mise en forme\n" +
       "  --brut          le texte seul, sans guillemets ni référence, et sans profil\n" +
+      "  --docx FICHIER  écrit un document Word au lieu d'afficher. La référence y\n" +
+      "                  descend en NOTE DE BAS DE PAGE — ce que le presse-papier ne\n" +
+      "                  sait pas porter, et que ton style à notes demande.\n" +
       "  --profil NOM    règles typographiques appliquées au RENDU : espaces avant les\n" +
       "                  signes doubles, seuil de bloc, isolants bidi. Défaut :\n" +
       "                  « francais ». « aucun » ne touche à rien. Un profil reçu\n" +
@@ -190,6 +195,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     : { referenceCsl: null, StyleIllisible: null };
 
   const sorties: string[] = [];
+  const pages: Array<{ html: string; langue: string; retrait?: boolean; note?: string }> = [];
   // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
   // qui écrit. Affiner la requête est son geste, pas le nôtre.
   for (const t of trouvees) {
@@ -231,6 +237,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const texte = isoler(espacer(t.texte, regles, t.langue), t.langue, regles);
     const vu = { ...t, texte };
 
+    if (docxVers) {
+      // En bloc, pas de guillemets — c'est la même règle que partout ailleurs, et
+      // c'est le retrait qui dit que c'est une citation.
+      const corps = bloc ? echapper(texte)
+                         : `&#171;&#160;${echapper(texte)}&#160;&#187;`;
+      const note = ref ? ref.noteHtml + dehors : echapper(reference(t));
+      pages.push({ html: corps, langue: t.langue, retrait: bloc, note: note || undefined });
+      continue;
+    }
+
     if (bloc) {
       // La forme minimale vaut pour les DEUX sorties. Elle ne valait que pour le
       // texte : en HTML, un bloc sans style perdait sa référence en silence — dans
@@ -245,6 +261,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         ? (enXml ? enNoteHtml(vu, ref.noteHtml + dehors) : enNote(vu, ref.note + dehors))
         : (enXml ? enHtml(vu) : enTexte(vu)));
   }
-  console.log(sorties.join("\n\n"));
+  if (docxVers) {
+    const { docx } = await import("./docx.ts");
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(docxVers, docx(pages));
+    const avecNotes = pages.filter((p) => p.note).length;
+    console.log(`${docxVers}\n  ${pages.length} citation(s), ${avecNotes} en note de bas de page`);
+  } else {
+    console.log(sorties.join("\n\n"));
+  }
   db.close();
 }
