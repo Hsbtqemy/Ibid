@@ -8,7 +8,8 @@ statut: interrompu
 **Arrêté sur** — règle de pliage, collation, calcul des clés, et une relecture qui a fermé
 trois sous-correspondances silencieuses, commit `4f9ec20` ; puis la césure, qui rendait
 introuvable par ses propres mots toute citation tirée d'un PDF ; puis la comparaison des
-étiquettes de langue, réunie en un seul endroit, commit `0823816`, 19 septembre. Ne reste
+étiquettes de langue, réunie en un seul endroit, commit `0823816` ; puis les caractères
+sans largeur, qui cachaient le mot qui les portait, commit `60dc082`, 19 septembre. Ne reste
 que l'arbitrage sur le repli optionnel des accents grecs.
 
 ## Reste
@@ -28,6 +29,8 @@ que l'arbitrage sur le repli optionnel des accents grecs.
 - [x] Une requête en hébreu non ponctué remonte la forme ponctuée
 - [x] Les cinq finales hébraïques se replient sur leur forme médiane
 - [x] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
+- [x] Un caractère sans largeur ne cache plus le mot qui le porte
+- [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -180,3 +183,44 @@ rejouée, donc retoucher son fichier ne change rien à une base existante. C'est
 conséquence tant qu'aucune base n'existe — ce qui justifie les retouches à `001` pendant le
 cadrage — et ça cesse de l'être au premier utilisateur. Noté dans l'applicateur, où on le
 lira.
+
+## Ce qui n'a pas de largeur ne se voit pas, le 19 septembre 2026
+
+La règle traitait déjà la famille : le trait conditionnel est retiré avec les autres tirets,
+les marques combinantes sautent, les espaces insécables deviennent des espaces. **Les
+caractères de formatage, eux, passaient intacts.** Ni la normalisation, ni `\p{M}`, ni `\s`
+ne les touchent — ce ne sont ni des marques ni des espaces.
+
+Un mot qui en porte un au milieu ne se retrouvait donc pas. Et le défaut se trouvait à
+l'endroit le plus difficile à voir de tout le projet : **on ne voit pas ce qui n'a pas de
+largeur.** Le texte paraît juste à l'écran, juste dans un rendu, juste dans un collage — et
+la recherche rend zéro résultat sans que rien n'explique pourquoi. C'est exactement la
+sous-correspondance silencieuse que ce chantier existe pour interdire, sous sa forme la plus
+pure.
+
+Les chemins d'arrivée sont ceux qu'on emprunte tous les jours : l'indicateur d'ordre des
+octets ouvre un texte collé depuis un éditeur ; l'extraction d'un PDF et la copie depuis une
+page web sèment des espaces nulles aux coupures de ligne.
+
+**Et un cas que la lecture n'a pas trouvé — c'est l'essai qui l'a trouvé.** Les isolants
+directionnels U+2066–2069 sont posés par NOTRE PROPRE rendu, par `isoler()`, pour qu'une
+citation hébraïque garde sa ponctuation du bon côté. Une citation recopiée depuis notre
+sortie les rapporte donc avec elle — et redevient introuvable dans notre propre base. Mon
+premier jet de la garde couvrait U+2060 à U+2064 puis reprenait à U+206A : il sautait
+précisément les quatre caractères que nous écrivons nous-mêmes. C'est l'essai qui a rendu
+`false` là où j'attendais `true`.
+
+**Ce que ça coûte est écrit avec le reste.** Le persan et l'arabe emploient le liant nul
+pour séparer deux mots que l'absence de liant collerait ; la clé les rejoint désormais. Du
+bruit, jamais du silence — le même arbitrage que pour le i turc et le rond en chef suédois.
+U+2028 et U+2029 sont exclus de la garde : ce sont des séparateurs de ligne, `\s` les prend
+déjà, et les retirer collerait deux mots que la mise en page séparait.
+
+**L'ordre des opérations compte, et il a changé.** Le retrait passe en premier, avant le
+recollage des césures : `\s` ne voyant pas l'espace nulle, une espace nulle glissée entre le
+tiret et le saut de ligne aurait fait échouer le recollage — un second défaut caché derrière
+le premier.
+
+La règle passe en version 3, comme le fichier l'exige de lui-même. Les clés existantes
+deviennent périmées, l'écran l'annonce déjà, et `npm run indexer` les recalcule : la
+machinerie prévue pour ce jour-là fonctionne, et c'est la première fois qu'elle sert.
