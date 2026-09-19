@@ -443,3 +443,32 @@ describe("une sauvegarde emporte les cartes", () => {
     assert.deepEqual(masque(cible, cloze), masque(db, cloze));
   });
 });
+
+describe("ce que la révision n'a pas le droit de faire", () => {
+  test("aucun geste de mémorisation ne touche à `text_raw`", (ctx) => {
+    // L'invariant 1 tenu du côté de MEM. Le contrôle est GÉNÉRIQUE — on relève tous les
+    // textes avant, on joue toute la vie d'une carte, on les relève après — parce que
+    // c'est la forme qui survit à l'ajout d'un geste qu'on n'a pas encore écrit.
+    const db = neuve(ctx);
+    const { version, autre, passage } = passageNu(db);
+    const col = creerCollection(db, "essai");
+    const u = citer(db, { collection: col.id, passage, claim: "un thème" });
+    const textes = () => db.prepare("SELECT id, text_raw FROM text_version ORDER BY id")
+      .all().map((l) => `${(l as { id: string }).id}=${(l as { text_raw: string }).text_raw}`);
+    const avant = textes();
+
+    const cloze = creerCloze(db, version, [{ debut: 4, fin: 9 }], T0);
+    creerClaim(db, u.id, T0);
+    const src = creerSource(db, autre, "source_to_quote", T0);
+    creerConfrontation(db, version, autre, T0);
+    repondre(db, cloze, ENCORE, T0);
+    repondre(db, cloze, BIEN, plus(1));
+    repondre(db, src, FACILE, T0);
+    suspendre(db, src);
+    reprendre(db, src);
+    masque(db, cloze);
+    dues(db, plus(400), 50);
+
+    assert.deepEqual(textes(), avant);
+  });
+});
