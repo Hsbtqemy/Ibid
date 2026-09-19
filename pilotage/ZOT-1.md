@@ -5,8 +5,9 @@ statut: interrompu
 
 # ZOT-1 — client de lecture Zotero
 
-**Arrêté sur** — transport, détection, temporisation et lots posés et éprouvés contre un
-Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
+**Arrêté sur** — le compteur de synchronisation, écrit pour la première fois, commit
+`d371221`, 19 septembre. Avant lui : transport, détection, temporisation et lots posés et
+éprouvés contre un Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
 commande de reconnaissance, commit `2f9ccce`. L'épreuve contre un Zotero réel a eu lieu
 depuis, et elle a rapporté ce qu'aucun essai n'aurait donné : les deux API n'appellent
 pas la bibliothèque personnelle par le même nom.
@@ -26,6 +27,8 @@ pas la bibliothèque personnelle par le même nom.
 
 ### Synchronisation
 - [x] Une seconde exécution consécutive n'importe aucun item et reçoit un 304
+- [x] Le compteur de version est écrit, et seulement après que ce qui a été lu est enregistré
+- [x] La lecture intégrale reste le défaut : la vitesse se demande, la détection des disparitions ne s'éteint pas toute seule
 - [x] Les versions issues de l'API locale et de l'API web sont stockées dans des partitions distinctes
 - [x] Un 429 déclenche une temporisation et la synchronisation reprend où elle s'était arrêtée
 - [x] Le client ne dépasse jamais quatre requêtes concurrentes
@@ -172,3 +175,53 @@ ce n'est plus une anomalie mais un événement de la vie de tout utilisateur, et
 obligeait chacun à une manœuvre après chaque mise à jour. Le client abandonne donc le
 curseur et relit : l'import étant idempotent, la seule dépense est du temps, là où
 s'arrêter coûterait des citations. Commit `aa6585a`.
+
+## Le compteur que personne n'écrivait, le 19 septembre 2026
+
+`zotero_sync_state` existe depuis le premier jour de ce chantier. Le client sait s'en
+servir depuis aussi longtemps : `?since=`, le 304, le compteur qui recule et qu'on
+abandonne, le drapeau `integral` page par page. **Et personne ne l'écrivait jamais.**
+`importer` appelait `client.items()` sans argument ; chaque exécution relisait donc la
+bibliothèque entière, et la table restait vide — `oublier` comptait et effaçait des lignes
+qui n'existaient pas.
+
+**La case était pourtant cochée**, et c'est le point à retenir. « Une seconde exécution
+consécutive n'importe aucun item et reçoit un 304 » : l'essai qui la prouve passe la
+version à la main, `c.items(premiere[0].version)`. Vrai du client, faux de l'outil. C'est
+la troisième fois cette semaine qu'une case cochée par un raisonnement d'un autre niveau se
+révèle plus dangereuse qu'une case ouverte — et celle-ci était la plus difficile à voir,
+puisque l'essai est juste : c'est la phrase qui promettait davantage que lui.
+
+**L'ordre d'écriture est tout.** Le compteur se note APRÈS que ce qui a été lu est en base,
+et seulement en écriture. Noter la version avant enregistre une lecture qu'on n'a pas
+faite : l'exécution suivante repart de ce point et ne redemande jamais ce qui n'a jamais été
+importé. Une sous-correspondance sans date de péremption, que rien ne signale et que seule
+une relecture intégrale rattrape. Dans l'autre sens l'échec est bénin — on relit ce qui
+était déjà là, l'import étant idempotent. On paie du temps, jamais des citations. Une
+annonce sans `--ecrire` ne note donc rien, et l'essai le tient.
+
+**La source est demandée au client, jamais déduite.** Les compteurs de l'API locale et de
+l'API web n'ont aucun rapport depuis Zotero 10 : repasser l'un à l'autre fait sauter des
+items en silence. La migration 002 le disait déjà ; il fallait que le code le fasse.
+
+## Ce que la vitesse coûtait, et pourquoi elle n'est pas le défaut
+
+Le premier jet prenait l'incrémental par défaut : c'est ce que la case promet, et c'est ce
+qui rend la seconde exécution gratuite. **Trois essais voisins sont tombés d'un coup**, tous
+sur la détection des disparitions.
+
+Ils avaient raison. Une lecture incrémentale ne rapporte que ce qui a changé, donc elle ne
+peut RIEN conclure sur ce qui a disparu — l'import le disait déjà, très bien, dans son
+rapport. Mais prendre l'incrémental par défaut revenait à éteindre cette détection pour
+tout le monde, au profit d'une vitesse que personne n'avait demandée. **Un import qui ne
+regarde plus ce qui manque ne le dit qu'à qui lit le rapport en entier.**
+
+D'où le défaut inverse : la lecture intégrale, et `--rapide` pour demander l'autre. Et d'où
+la migration 016 : `integral_at` date la dernière lecture complète, pour qu'un import rapide
+puisse dire « la dernière lecture complète remonte à douze jours » plutôt que de laisser la
+phrase s'user jusqu'à ce qu'on ne la voie plus. Une perte qui se chiffre est une perte qu'on
+décide ; une perte qui se répète à l'identique est une perte qu'on subit.
+
+C'est un arbitrage, pas une vérité : si la vitesse devient le vrai besoin — une
+bibliothèque de plusieurs milliers d'items relue à chaque annotation — le défaut se
+renverse en une ligne, et la date est là pour rendre le renversement tenable.
