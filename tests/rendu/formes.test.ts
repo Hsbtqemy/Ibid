@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { enTexte, enHtml, enNote, enNoteHtml, enBlocTexte, enBlocHtml, reference, annoncerLocator } from "../../noyau/rendu/rendre.ts";
+import { enTexte, enHtml, enNote, enNoteHtml, enBlocTexte, enBlocHtml, reference, annoncerLocator } from "../../noyau/rendu/formes.ts";
 import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({

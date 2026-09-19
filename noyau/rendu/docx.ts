@@ -38,7 +38,10 @@ export type Paragraphe = {
 };
 
 const ECHAPPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const echapper = (s: string): string => s.replace(/[&<>"]/g, (c) => ECHAPPE[c]!);
+/** Exporté parce que le montage d'un paragraphe se fait ailleurs : c'est CE
+ *  échappement-là que `Paragraphe.html` attend, et en recopier un second ferait deux
+ *  règles pour une. */
+export const echapper = (s: string): string => s.replace(/[&<>"]/g, (c) => ECHAPPE[c]!);
 
 const ENTITES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00A0",

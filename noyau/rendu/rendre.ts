@@ -4,92 +4,16 @@
 // Le `## Contexte` de REN-1 le dit — il ne passe pas par un fichier, il passe par le
 // presse-papier, et c'est l'essentiel de l'usage réel.
 //
-// Ce que ce module ne fait PAS, et qui n'est pas un oubli : appliquer un profil
-// typographique. Les trois options d'espace avant les signes doubles, leur défaut et
-// la forme des profils sont des arbitrages ouverts de REN-1. Le texte sort donc tel
-// qu'il est entré — ce que l'invariant 1 exige de toute façon —, et la typographie
-// viendra quand elle sera tranchée.
+// Une FAÇADE, et rien d'autre : elle lit des arguments, appelle `sortie.ts`, et
+// imprime. Elle a longtemps porté tout le montage, et l'en-tête qu'elle portait encore
+// annonçait qu'aucun profil typographique n'était appliqué — ce qui avait cessé d'être
+// vrai le jour où les profils sont arrivés. Un commentaire faux se lit comme un vrai,
+// et il vieillit là où personne ne le relit.
 
 import { ouvrir, migrer } from "../modele/migrer.ts";
 import { retrouver } from "../modele/saisie.ts";
-import type { Trouvee } from "../modele/saisie.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
-import type { Paragraphe } from "./docx.ts";
-
-/** Comment s'annonce un locator, selon ce qu'il EST.
- *
- *  Écrire « p. » devant n'importe quoi faisait sortir une position EPUB en fausse page —
- *  une référence qu'aucun lecteur ne pourrait suivre, et qui ne se distingue pas d'une
- *  vraie à la lecture. Un type inconnu ou absent se rend nu : mieux vaut un locator sans
- *  étiquette qu'une étiquette qui ment. */
-export function annoncerLocator(locator: string, type: string | null): string {
-  switch (type) {
-    case "page": return `p. ${locator}`;
-    // « emplacement » est le mot que Kindle emploie en français, abrégé comme il l'est
-    // dans l'usage savant.
-    case "kindle_location": return `empl. ${locator}`;
-    // Un CFI est une adresse de machine, illisible et non abrégeable : on le donne tel
-    // quel, en disant seulement de quoi il s'agit.
-    case "epub_cfi": return `EPUB ${locator}`;
-    default: return locator;
-  }
-}
-
-/** La référence, dans l'ordre où on la lit : la source, puis le lieu dans le texte,
- *  puis la page — qui appartient à la version et non au passage. */
-export function reference(t: Trouvee): string {
-  return [t.source, t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
-    .filter(Boolean).join(", ");
-}
-
-export function enTexte(t: Trouvee, ref = reference(t)): string {
-  return ref ? `« ${t.texte} » (${ref})` : `« ${t.texte} »`;
-}
-
-/** La forme d'un style à NOTES : le texte d'abord, la référence en dessous, comme elle
- *  se lirait au bas de la page. Les guillemets restent — c'est la note qui se détache,
- *  pas la citation. */
-export function enNote(t: Trouvee, note: string): string {
-  return `« ${t.texte} »\n\n${note}`;
-}
-
-const echapper = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** La même chose en HTML : c'est la représentation que Word, LibreOffice et Google
- *  Docs consomment tous en préservant la mise en forme. */
-export function enHtml(t: Trouvee, ref = reference(t), refEstDuHtml = false): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;` +
-         (ref ? ` <span class="reference">(${refEstDuHtml ? ref : echapper(ref)})</span>` : "") +
-         "</p>";
-}
-
-/** La citation en BLOC : au-delà du seuil du profil, l'usage français retire les
- *  guillemets et détache le passage. Ce n'est pas le même rendu avec une marge — les
- *  guillemets disparaissent, et c'est la règle, pas une variante décorative.
- *
- *  La référence suit, quelle que soit sa forme : une note d'un style CSL, ou la forme
- *  minimale. Le bloc ne décide pas de la référence, il décide de la citation. */
-export function enBlocTexte(texte: string, ref: string): string {
-  return ref ? `${texte}\n\n${ref}` : texte;
-}
-
-export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuHtml = false): string {
-  return `<blockquote lang="${echapper(langue)}"><p>${echapper(texte)}</p></blockquote>` +
-         (ref ? `\n<p class="reference">${refEstDuHtml ? ref : echapper(ref)}</p>` : "");
-}
-
-/** La même chose pour un style à notes : la référence descend dans son propre bloc.
- *
- *  Le HTML de `citeproc` traverse tel quel — il porte les italiques des titres, qui
- *  sont exactement ce qu'un collage dans Word doit conserver. L'échapper le
- *  détruirait ; c'est pour ça qu'il arrive par un chemin séparé du texte de la
- *  citation, qui, lui, est toujours échappé. */
-export function enNoteHtml(t: Trouvee, noteHtml: string): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;</p>\n` +
-         `<p class="reference">${noteHtml}</p>`;
-}
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
@@ -157,7 +81,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const enXml = args.includes("--html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
-  const { espacer, isoler, enBloc } = await import("./typographie.ts");
   let regles;
   try {
     regles = profil(nomProfil);
@@ -191,94 +114,42 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
 
-  const { referenceCsl, StyleIllisible } = styleXml
+  // Le montage vit dans `sortie.ts` : cette commande n'est plus qu'une façade. Une
+  // coque appellera le même montage, donc rendra exactement la même chose — ce que
+  // deux assemblages parallèles n'auraient jamais garanti bien longtemps.
+  const { monter } = await import("./sortie.ts");
+  const { StyleIllisible } = styleXml
     ? await import("./reference.ts")
-    : { referenceCsl: null, StyleIllisible: null };
+    : { StyleIllisible: null };
 
-  const sorties: string[] = [];
-  // Le type du docx, et non une forme recopiée : la copie avait déjà dérivé — elle
-  // ignorait `appelAvantPonctuation`, donc le contrôle de types ne voyait plus que
-  // cette sortie-ci le passait. Une forme tenue à la main à deux endroits diverge.
-  const pages: Paragraphe[] = [];
-  // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
-  // qui écrit. Affiner la requête est son geste, pas le nôtre.
-  for (const t of trouvees) {
-    if (enBrut) { sorties.push(t.texte); continue; }
-
-    let ref: { note: string; noteHtml: string } | null = null;
-    if (styleXml && referenceCsl && t.bibliotheque && t.cleItem) {
-      const { csl } = await import("../zotero/cache.ts");
-      const item = csl(db, t.bibliotheque, t.cleItem);
-      if (item) {
-        try {
-          const r = await referenceCsl(item, styleXml,
-                                       { locator: t.locator, typeLocator: t.typeLocator });
-          ref = { note: r.note, noteHtml: r.noteHtml };
-        } catch (e) {
-          if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
-          console.error((e as Error).message);
-          db.close();
-          process.exit(1);
-        }
-      } else {
-        // Dire ce qui manque plutôt que de rendre une référence appauvrie sans le
-        // signaler : une référence incomplète ne se distingue pas d'une complète.
-        console.error(
-          `${t.source ?? "cette source"} n'a pas sa forme CSL en cache — référence minimale.\n` +
-          "La rapatrier : npm run importer -- --bibliotheque ID --ecrire");
-      }
-    }
-
-    // Un locator que CSL ne sait pas nommer reste à notre charge : le moteur l'a
-    // laissé dehors, il faut donc le dire ici ou il disparaîtrait.
-    const dehors = ref && t.locator && t.typeLocator !== "page"
-      ? ` (${annoncerLocator(t.locator, t.typeLocator)})` : "";
-
-    // Le seuil se mesure sur le texte SOURCE : une règle d'espacement ne doit pas
-    // pouvoir faire basculer une citation en bloc en ajoutant trois caractères
-    // invisibles.
-    const bloc = enBloc(t.texte, regles);
-    // Une version figée ne passe pas par la règle d'espacement : son espacement EST
-    // son texte. Les isolants directionnels, eux, restent — ils ne modifient pas le
-    // texte, ils le protègent de ce qui l'entoure, ce qui est précisément ce qu'une
-    // version figée demande.
-    const espace = t.figee ? t.texte : espacer(t.texte, regles, t.langue);
-    const texte = isoler(espace, t.langue, regles);
-    const vu = { ...t, texte };
-
-    if (docxVers) {
-      // En bloc, pas de guillemets — c'est la même règle que partout ailleurs, et
-      // c'est le retrait qui dit que c'est une citation.
-      const corps = bloc ? echapper(texte)
-                         : `&#171;&#160;${echapper(texte)}&#160;&#187;`;
-      const note = ref ? ref.noteHtml + dehors : echapper(reference(t));
-      pages.push({ html: corps, langue: t.langue, retrait: bloc, note: note || undefined,
-                   appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation" });
-      continue;
-    }
-
-    if (bloc) {
-      // La forme minimale vaut pour les DEUX sorties. Elle ne valait que pour le
-      // texte : en HTML, un bloc sans style perdait sa référence en silence — dans
-      // la sortie même qui part vers Word, et sans rien qui le signale.
-      const r = ref ? (enXml ? ref.noteHtml : ref.note) + dehors : reference(t);
-      sorties.push(enXml ? enBlocHtml(texte, t.langue, r, Boolean(ref))
-                         : enBlocTexte(texte, r));
-      continue;
-    }
-    sorties.push(
-      ref
-        ? (enXml ? enNoteHtml(vu, ref.noteHtml + dehors) : enNote(vu, ref.note + dehors))
-        : (enXml ? enHtml(vu) : enTexte(vu)));
+  let sortie;
+  try {
+    sortie = await monter(db, trouvees, { profil: regles, styleXml });
+  } catch (e) {
+    if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
   }
-  if (docxVers) {
+
+  // Les avis sont rendus par le montage, et imprimés ici : une référence appauvrie ne
+  // se distingue pas d'une complète à la lecture.
+  for (const a of sortie!.avis) console.error(a.message);
+
+  if (enBrut) {
+    console.log(trouvees.map((t) => t.texte).join("\n\n"));
+  } else if (docxVers) {
     const { docx } = await import("./docx.ts");
     const { writeFileSync } = await import("node:fs");
+    const pages = sortie!.rendus.map((r) => r.paragraphe);
     writeFileSync(docxVers, docx(pages));
     const avecNotes = pages.filter((p) => p.note).length;
     console.log(`${docxVers}\n  ${pages.length} citation(s), ${avecNotes} en note de bas de page`);
   } else {
-    console.log(sorties.join("\n\n"));
+    // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
+    // qui écrit. Affiner la requête est son geste, pas le nôtre.
+    console.log(sortie!.rendus.map((r) => (enXml ? r.html : r.plat)).join("\n\n"));
   }
+
   db.close();
 }

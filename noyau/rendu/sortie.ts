@@ -1,0 +1,144 @@
+// REN-1 — le montage d'une citation rendue.
+//
+// Ce module décide ; il n'affiche rien, n'écrit aucun fichier et n'arrête aucun
+// processus. C'est ce qui manquait pour qu'une coque existe : IHM-1 pose que « l'écran
+// ne porte aucune décision », et ce montage vivait tout entier dans la ligne de commande
+// de `rendre`. Une interface aurait dû le refaire — donc, un jour, le refaire autrement.
+//
+// Ce qui se décide ici, et qui ne doit se décider nulle part ailleurs :
+//
+//   · quelle référence on retient — celle d'un style CSL, ou la forme minimale ;
+//   · ce que CSL a laissé dehors et qu'il faut dire quand même : un locator qu'il ne
+//     sait pas nommer disparaîtrait sans ça ;
+//   · le seuil de bloc, mesuré sur le texte SOURCE ;
+//   · l'espacement et les isolants, et la version figée qui échappe au premier mais pas
+//     aux seconds.
+//
+// Ce qui n'est PAS décidé ici : quoi faire du résultat. Les avis sont rendus, pas
+// imprimés — une coque les montrera à l'écran, la ligne de commande sur l'erreur
+// standard, et une référence appauvrie doit se signaler dans les deux cas.
+
+import type { DatabaseSync } from "node:sqlite";
+import type { Trouvee } from "../modele/saisie.ts";
+import type { Profil } from "./profils.ts";
+import { echapper, type Paragraphe } from "./docx.ts";
+import { espacer, isoler, enBloc } from "./typographie.ts";
+import {
+  annoncerLocator, reference, enTexte, enNote, enHtml, enBlocTexte, enBlocHtml, enNoteHtml,
+} from "./formes.ts";
+
+/** Ce qu'il faut dire de CE rendu, et qui n'est pas une erreur.
+ *
+ *  Une référence appauvrie ne se distingue pas d'une complète à la lecture : c'est
+ *  exactement pourquoi il faut l'annoncer, et pourquoi l'avis voyage avec le rendu
+ *  plutôt que d'être imprimé au passage. */
+export type Avis = { version: string; message: string };
+
+export type Rendu = {
+  version: string;
+  langue: string;
+  /** Le texte SOURCE, intouché — invariant 1. Rendu à part pour qu'une coque puisse
+   *  montrer ce qui est enregistré à côté de ce qui sera collé. */
+  source: string;
+  /** Le texte après profil : espacement et isolants directionnels. */
+  texte: string;
+  /** Au-delà du seuil : en retrait, et sans guillemets. */
+  bloc: boolean;
+  reference: string;
+  /** La même, en HTML — elle porte les italiques des titres quand elle vient d'un style. */
+  referenceHtml: string;
+  /** La référence vient d'un style CSL, et non de la forme minimale. */
+  parStyle: boolean;
+  /** Prêt à coller : texte plat, et HTML que Word et LibreOffice consomment. */
+  plat: string;
+  html: string;
+  /** Ce que le docx consomme, où la référence descend en note de bas de page. */
+  paragraphe: Paragraphe;
+};
+
+export type Sortie = { rendus: Rendu[]; avis: Avis[] };
+
+/** Monte les citations trouvées, selon un profil et, s'il y en a un, un style CSL. */
+export async function monter(
+  db: DatabaseSync,
+  trouvees: readonly Trouvee[],
+  o: { profil: Profil; styleXml?: string | null },
+): Promise<Sortie> {
+  const rendus: Rendu[] = [];
+  const avis: Avis[] = [];
+  const regles = o.profil;
+
+  // Chargés seulement si un style est demandé : une sortie sans style ne doit pas payer
+  // le méga-octet de `citeproc`.
+  const { referenceCsl } = o.styleXml
+    ? await import("./reference.ts")
+    : { referenceCsl: null };
+
+  for (const t of trouvees) {
+    let ref: { note: string; noteHtml: string } | null = null;
+    if (o.styleXml && referenceCsl && t.bibliotheque && t.cleItem) {
+      const { csl } = await import("../zotero/cache.ts");
+      const item = csl(db, t.bibliotheque, t.cleItem);
+      if (item) {
+        // `StyleIllisible` remonte à l'appelant : un style cassé est une manœuvre à
+        // faire, pas un rendu à dégrader en silence.
+        const r = await referenceCsl(item, o.styleXml,
+                                     { locator: t.locator, typeLocator: t.typeLocator });
+        ref = { note: r.note, noteHtml: r.noteHtml };
+      } else {
+        avis.push({
+          version: t.version,
+          message: `${t.source ?? "cette source"} n'a pas sa forme CSL en cache — ` +
+            "référence minimale.\nLa rapatrier : npm run importer -- --bibliotheque ID --ecrire",
+        });
+      }
+    }
+
+    // Un locator que CSL ne sait pas nommer reste à notre charge : le moteur l'a laissé
+    // dehors, il faut donc le dire ici ou il disparaîtrait.
+    const dehors = ref && t.locator && t.typeLocator !== "page"
+      ? ` (${annoncerLocator(t.locator, t.typeLocator)})` : "";
+
+    // Le seuil se mesure sur le texte SOURCE : une règle d'espacement ne doit pas
+    // pouvoir faire basculer une citation en bloc en ajoutant trois caractères
+    // invisibles.
+    const bloc = enBloc(t.texte, regles);
+    // Une version figée ne passe pas par la règle d'espacement : son espacement EST son
+    // texte. Les isolants, eux, restent — ils ne modifient pas le texte, ils le
+    // protègent de ce qui l'entoure, ce qu'une version figée demande précisément.
+    const espace = t.figee ? t.texte : espacer(t.texte, regles, t.langue);
+    const texte = isoler(espace, t.langue, regles);
+    const vu = { ...t, texte };
+
+    const minimale = reference(t);
+    const refTexte = ref ? ref.note + dehors : minimale;
+    const refHtml = ref ? ref.noteHtml + dehors : minimale;
+
+    rendus.push({
+      version: t.version,
+      langue: t.langue,
+      source: t.texte,
+      texte,
+      bloc,
+      reference: refTexte,
+      referenceHtml: refHtml,
+      parStyle: Boolean(ref),
+      plat: bloc ? enBlocTexte(texte, refTexte)
+                 : ref ? enNote(vu, refTexte) : enTexte(vu),
+      // La forme minimale vaut pour les DEUX sorties : en HTML, un bloc sans style
+      // perdait sa référence en silence — dans la sortie même qui part vers Word.
+      html: bloc ? enBlocHtml(texte, t.langue, refHtml, Boolean(ref))
+                 : ref ? enNoteHtml(vu, refHtml) : enHtml(vu),
+      paragraphe: {
+        // En bloc, pas de guillemets : c'est le retrait qui dit que c'est une citation.
+        html: bloc ? echapper(texte) : `&#171;&#160;${echapper(texte)}&#160;&#187;`,
+        langue: t.langue,
+        retrait: bloc,
+        note: (ref ? ref.noteHtml + dehors : echapper(minimale)) || undefined,
+        appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation",
+      },
+    });
+  }
+
+  return { rendus, avis };
+}
