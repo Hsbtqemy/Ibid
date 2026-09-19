@@ -500,3 +500,110 @@ describe("les couleurs deviennent des tags", () => {
                      ["mimèsis", "zotero:rouge"]);
   });
 });
+
+describe("un item disparu de Zotero", () => {
+  /** Deux notices, dont une qu'on peut retirer : il faut qu'il en RESTE une, sans quoi
+   *  c'est la garde de lecture vide qui parle, et non la disparition. */
+  const mouvante = () => [
+    item({ key: "LIVRE", itemType: "book", title: "La République", date: "1932" }),
+    item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+    item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+           annotationText: "un passage surligné", annotationPageLabel: "76" }),
+    item({ key: "AUTRE", itemType: "book", title: "Le Banquet", date: "1929" }),
+    item({ key: "PDF2", itemType: "attachment", contentType: "application/pdf", parentItem: "AUTRE" }),
+    item({ key: "A2", itemType: "annotation", parentItem: "PDF2", annotationType: "highlight",
+           annotationText: "une autre citation", annotationPageLabel: "12" }),
+  ];
+  /** Supprimer une notice dans Zotero emporte ses enfants : la pièce jointe et
+   *  l'annotation sont à elle. */
+  const retirerLivre = <T,>(bib: T[]): T[] => bib.splice(0, 3);
+
+  test("il laisse ses citations en place, et se marque", async (ctx) => {
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    assert.equal(retrouver(db, "un passage surligné").length, 1);
+
+    retirerLivre(bib);
+    const r = await importer(db, client, "1", { ecrire: true });
+
+    // Invariant 5 : rien ne se supprime en cascade depuis une source externe.
+    assert.equal(retrouver(db, "un passage surligné").length, 1, "la citation est intacte");
+    assert.equal(r.disparues.length, 1);
+    assert.equal(r.disparues[0]!.cle, "LIVRE");
+    assert.equal(r.disparues[0]!.citations, 1, "et on dit ce que ça coûte");
+    // Ni le cache ni l'édition ne sont effacés : sans eux, la citation ne pourrait plus
+    // dire d'où elle vient, ce que l'invariant 4 refuse.
+    assert.equal(db.prepare("SELECT count(*) n FROM edition WHERE zotero_item_key = 'LIVRE'").get()!.n, 1);
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1").map((d) => d.cle), ["LIVRE"]);
+  });
+
+  test("une lecture vide ne veut pas dire que tout a disparu", async (ctx) => {
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+
+    // Le cas qu'on redoute : l'API répond, mais ne rend rien — coupure en route, clé
+    // sans droits. Marquer toute la base disparue ne se rattrape pas en confiance :
+    // l'utilisateur verrait toutes ses sources signalées perdues, sans raison de croire
+    // que c'est l'outil qui se trompe.
+    bib.length = 0;
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(r.disparues, [], "rien n'est marqué");
+    assert.match(r.disparitionsNonComparees ?? "", /aucun item/);
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1"), []);
+    // Et le refus se raconte au lieu de faire échouer l'import : ce qui a été lu reste
+    // bon, c'est la comparaison qui ne l'est pas.
+    assert.equal(retrouver(db, "un passage surligné").length, 1);
+  });
+
+  test("une notice revenue cesse d'être marquée, même sans être redemandée", async (ctx) => {
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    const garde = retirerLivre(bib);
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(disparus(db, "1").map((d) => d.cle), ["LIVRE"]);
+
+    // La notice revient, mais SANS son annotation — l'utilisateur a restauré le livre et
+    // pas le surlignage. On ne redemande que les notices dont on a besoin : celle-ci ne
+    // repasse donc pas par le cache, et sa marque ne se lèverait pas toute seule. C'est
+    // exactement le cas pour lequel la levée est écrite ici.
+    bib.unshift(...garde.slice(0, 2));
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(r.revenues, ["LIVRE"]);
+    assert.deepEqual(disparus(db, "1"), []);
+  });
+
+  test("une notice revenue avec son annotation se lève par le cache", async (ctx) => {
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    const garde = retirerLivre(bib);
+    await importer(db, client, "1", { ecrire: true });
+
+    // Ici la notice est redemandée, donc le rapatriement lève la marque avant même la
+    // comparaison. Ce qui compte est le RÉSULTAT, pas lequel des deux chemins l'a fait —
+    // et les deux existent parce qu'aucun ne couvre l'autre.
+    bib.unshift(...garde);
+    await importer(db, client, "1", { ecrire: true });
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1"), []);
+    assert.equal(retrouver(db, "un passage surligné").length, 1);
+  });
+
+  test("elle s'annonce avant d'être écrite", async (ctx) => {
+    const bib = mouvante();
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+    retirerLivre(bib);
+
+    const annonce = await importer(db, client, "1");
+    assert.equal(annonce.disparues.length, 1);
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1"), [], "annoncé, pas écrit");
+  });
+});

@@ -17,6 +17,7 @@ import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
 import { appliquer } from "./couleurs.ts";
+import { comparer, marquer, LectureVide, type Disparition } from "./disparition.ts";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 
@@ -44,6 +45,15 @@ export type Rapport = {
    *  modes : un import qui poserait des tags sans les annoncer d'abord écrirait dans le
    *  classement de l'utilisateur sans le lui dire. */
   couleurs: Record<string, number>;
+  /** Les notices que la bibliothèque ne contient plus. Marquées, jamais supprimées —
+   *  invariant 5. Leurs citations restent, et gardent de quoi dire d'où elles viennent. */
+  disparues: Disparition[];
+  /** Celles qui étaient marquées et qu'on vient de revoir : la corbeille de Zotero se
+   *  vide et se restaure, et une marque qui ne se lève pas est un mensonge de plus. */
+  revenues: string[];
+  /** La comparaison n'a pas pu se faire — une lecture vide ne veut pas dire que tout a
+   *  disparu. Dit, plutôt que tu dans un `catch`. */
+  disparitionsNonComparees: string | null;
   ecrit: boolean;
 };
 
@@ -84,7 +94,7 @@ export async function importer(
     citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
-    ecrit: ecrire,
+    disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
   };
   const formes = new Set<string>();
   // Chargé une fois : une requête par annotation coûterait plus que la table entière.
@@ -146,6 +156,23 @@ export async function importer(
       rapport.citations.preservees++;
       if (issue === "divergente") rapport.divergentes.push(cle);
     }
+  }
+
+  // ─── ce que la bibliothèque ne contient plus ───
+  // La lecture a rencontré TOUS les items : `filiation` les porte tous, et une reprise
+  // la vide avant de la reconstruire. C'est donc ici, et seulement ici, que la
+  // comparaison est juste.
+  try {
+    const bilan = ecrire
+      ? marquer(db, bibliotheque, new Set(filiation.keys()))
+      : comparer(db, bibliotheque, new Set(filiation.keys()));
+    rapport.disparues = bilan.disparus;
+    rapport.revenues = bilan.revenus;
+  } catch (e) {
+    if (!(e instanceof LectureVide)) throw e;
+    // Le refus se raconte au lieu de faire échouer tout l'import : ce qui a été lu reste
+    // bon, c'est la comparaison qui ne l'est pas.
+    rapport.disparitionsNonComparees = e.message;
   }
 
   rapport.formesAConfirmer = [...formes];
@@ -329,9 +356,32 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
   const bibliotheque = arg("bibliotheque");
+
+  // Sans bibliothèque : on ne lit rien, on dit seulement ce qui est déjà marqué. Un
+  // registre qu'on ne peut consulter qu'en relançant un import n'est pas consultable.
+  if (args.includes("--disparues") && !bibliotheque) {
+    const { ouvrir, migrer } = await import("../modele/migrer.ts");
+    const { disparus } = await import("./disparition.ts");
+    const db = ouvrir(arg("base") ?? "sitacion.db");
+    migrer(db);
+    const d = disparus(db);
+    if (!d.length) console.log("Aucune notice marquée disparue.");
+    else {
+      console.log(`${d.length} notice(s) ne sont plus dans leur bibliothèque :`);
+      for (const x of d)
+        console.log(`  ${x.cle}  ${x.libelle ?? "sans libellé"}  — ${x.citations} citation(s)`);
+      console.log("\nLeurs citations sont intactes : rien ne se supprime en cascade depuis");
+      console.log("une source externe. Une notice restaurée dans Zotero se démarque au");
+      console.log("prochain import.");
+    }
+    db.close();
+    process.exit(0);
+  }
+
   if (!bibliotheque) {
     console.error(
-      "usage : importer --bibliotheque ID [--ecrire] [--base FICHIER]\n\n" +
+      "usage : importer --bibliotheque ID [--ecrire] [--base FICHIER]\n" +
+      "        importer --disparues      ce qui n'est plus dans sa bibliothèque\n\n" +
       "  Sans --ecrire, rien n'est enregistré : la commande annonce seulement ce\n" +
       "  qu'elle ferait. C'est le mode par défaut, et c'est voulu — un import qui\n" +
       "  écrit avant d'avoir dit ce qu'il fait ne se relit pas.\n\n" +
@@ -394,6 +444,23 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     r.ecrit ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.",
   ].join("\n"));
+
+  if (r.disparitionsNonComparees) console.error(`\n${r.disparitionsNonComparees}`);
+  if (r.disparues.length) {
+    const citations = r.disparues.reduce((n, d) => n + d.citations, 0);
+    console.log([
+      "",
+      `${r.disparues.length} notice(s) ne sont plus dans la bibliothèque` +
+        (r.ecrit ? ", et sont marquées disparues." : " — elles seraient marquées disparues."),
+      "Rien n'est supprimé : leurs citations restent, et gardent de quoi dire d'où elles",
+      `viennent (invariant 5). ${citations} citation(s) concernée(s).`,
+      ...r.disparues.slice(0, 10).map(
+        (d) => `  ${d.cle}  ${d.libelle ?? "sans libellé"}  — ${d.citations} citation(s)`),
+      ...(r.disparues.length > 10 ? [`  … et ${r.disparues.length - 10} autre(s).`] : []),
+    ].join("\n"));
+  }
+  if (r.revenues.length)
+    console.log(`\n${r.revenues.length} notice(s) marquée(s) disparue(s) sont revenues.`);
 
   // Les couleurs, annoncées avant d'écrire comme le reste : elles entrent dans le
   // classement de l'utilisateur, ce qui est plus intime qu'une citation de plus.
