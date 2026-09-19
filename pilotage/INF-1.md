@@ -5,8 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — les commandes éprouvées comme des commandes, commit `f63a355`,
-19 septembre. Avant elles, le point d'entrée partagé et les deux défauts d'affichage
+**Arrêté sur** — `noUncheckedIndexedAccess`, activé et ses soixante-quatre sites repris,
+commit `c1a3e8a`, 19 septembre. Avant lui, les commandes éprouvées comme des commandes,
+commit `f63a355`. Avant elles, le point d'entrée partagé et les deux défauts d'affichage
 trouvés en vérifiant son chemin heureux, commit `9992bc2`. Avant lui, le balayage de la
 surface d'entrée, six commandes sur seize jetant leur pile d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et
 l'intégration continue, commit `7ec55ec`. Restent l'index non vérifié, l'empaquetage, et un
@@ -23,7 +24,7 @@ README qui n'existe pas.
 - [x] Le contrôle de types refuse ce que le retrait de types de Node ne sait pas faire
 - [x] Trois contrôles tournent à chaque poussée : journal, types, essais
 - [x] Les deux versions de Node que le dépôt annonce sont vérifiées, et Windows aussi
-- [ ] `noUncheckedIndexedAccess` est activé et ses soixante-quatre sites repris
+- [x] `noUncheckedIndexedAccess` est activé et ses soixante-quatre sites repris
 - [ ] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
 - [ ] Le contrôle de types couvre `coques/` le jour où il y en aura une
 
@@ -196,3 +197,36 @@ des deux n'a été vue. Il a fallu en corriger une pour que l'autre devienne vis
 C'est un argument pour la forme de ces essais autant que pour leur existence : le pendant de
 cette suite, dans `jeu-essai.test.ts`, épingle la forme STOCKÉE. Les deux ensemble sont
 décisifs ; aucun ne l'est seul, et c'est vrai de toute paire de fautes qui se compensent.
+
+## Le drapeau qui ne répare rien, et qu'il fallait quand même activer
+
+`noUncheckedIndexedAccess` était la dernière dette systématique de cette fiche, avec son
+compte : soixante-quatre. Le compte était juste.
+
+**Aucun des soixante-quatre ne cachait de défaut.** C'est le résultat, et il faut le dire
+tel quel plutôt que de faire semblant d'avoir trouvé quelque chose : le drapeau ne répare
+pas le présent, il interdit pour l'avenir une famille entière — celle qui a mordu le plus
+souvent cette semaine.
+
+**Dix-sept étaient dans le code**, et la plupart se prouvaient par une garde trois lignes
+plus haut. Un seul demandait à réfléchir, et il m'a d'abord trompé. Dans la temporisation du
+client Zotero, `attentes[Math.min(essai, len - 1)]` sur une liste vide donne `attentes[-1]`,
+donc NaN, donc un `setTimeout` immédiat — une rafale contre l'API qu'on cherche justement à
+ménager. J'ai cru tenir un vrai défaut. **La ligne SUIVANTE renonçait avant de dormir.** La
+sûreté venait d'après ; elle vient maintenant d'avant, et la preuve est locale — ce qui est
+la vraie correction, puisque personne ne devrait avoir à lire la ligne d'après pour se
+rassurer.
+
+**Les quarante-sept autres étaient dans les essais**, et c'est là que le drapeau a rendu
+autre chose qu'un coût. Dix faisaient `const [t] = retrouver(…)` : prendre le premier d'une
+liste sans jamais dire qu'on en attendait un seul. Un point d'exclamation aurait fait taire
+le compilateur sans rien apprendre. `tests/seul.ts` fait taire le compilateur **et renforce
+l'essai** — une liste de deux résultats devient un échec au lieu de passer sur le premier
+venu. Les 459 essais passent, ce qui démontre au passage que chacune de ces requêtes rendait
+bien exactement une ligne.
+
+**Une tentative abandonnée**, notée pour ne pas la refaire : typer les clés du jeu d'essai
+par son tableau littéral, pour que `jeu.surlignaje` cesse de compiler. `satisfies` sans
+`as const` ne garde pas les clés littérales, `as const` casse le reste du fichier, et le
+gain était de sept sites. Revenu en arrière plutôt que de déstabiliser la donnée de
+référence du dépôt.
