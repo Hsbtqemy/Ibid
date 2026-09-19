@@ -5,7 +5,7 @@ statut: interrompu
 
 # MEM-1 — mémoriser une citation
 
-**Arrêté sur** — l'ordonnanceur, le schéma des cartes, leur présentation, puis la commande. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent), `cb10b11` (`reviser`, et le paramétrage dans la base). Quatre arbitrages tranchés, voir la section du bas. Le piège à retenir : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Quatre cases restent : deux arbitrages d'usage, et deux mesures qui demandent une base réelle.
+**Arrêté sur** — l'ordonnanceur, le schéma des cartes, leur présentation, la commande, et la création. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent), `cb10b11` (`reviser`, et le paramétrage dans la base), `e526fae` (poser des cartes, par lot ou par un geste). Six arbitrages tranchés, tous écrits en bas de fiche. Le piège à retenir : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Ne restent que les deux mesures, qui demandent une base réelle et une correction réelle : rien qui s'écrive d'ici.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
@@ -15,9 +15,9 @@ n'est écrit.
 - [x] Trancher de quoi pend une carte, sachant que l'ancrage change avec le mode
 - [x] Trancher comment un texte à trous survit à une correction du texte qu'il masque
 - [x] Trancher qui choisit le masque d'un texte à trous, et selon quelle règle
-- [ ] Trancher si une carte se crée par un geste, par lot, ou les deux
+- [x] Trancher si une carte se crée par un geste, par lot, ou les deux
 - [x] Trancher ce que devient une carte dont la citation est supprimée
-- [ ] Trancher le sort de l'export `.apkg`, mis de côté et non abandonné
+- [x] Trancher le sort de l'export `.apkg`, mis de côté et non abandonné
 
 ### Les modes
 - [x] Une même citation porte plusieurs modes de révision, chacun avec son état propre
@@ -192,3 +192,32 @@ appliqués à celui d'un autre ils ne veulent rien dire. Ils voyagent donc avec 
 comprise. Les changer ne réécrit aucune carte : la stabilité et la difficulté déjà calculées
 restent, seules les révisions à venir suivent le nouveau réglage — recalculer tout
 l'historique serait lourd, irréversible, et déplacerait des échéances déjà annoncées.
+
+**Une carte se crée par les deux, et c'est le mode qui décide.** Trois modes se déduisent
+entièrement de la citation — si elle a une source, on peut demander sa source ; si un usage
+formule un thème, on peut le demander. Rien à choisir, donc rien à confirmer, donc le lot,
+sur une collection. Les deux autres se décident : le texte à trous, parce que l'arbitrage
+sur le masque avait déjà dit qu'on ne confirme pas deux mille masques à la chaîne ; la
+confrontation, parce qu'un passage à trois versions donne trois couples et que rien ne dit
+lequel on veut réviser. Un lot qui choisirait à notre place poserait des cartes qu'il
+faudrait défaire.
+
+Un lot **annonce avant d'écrire**, comme `importer` et `supprimer`, et compte à part ce qui
+en avait déjà une et ce à quoi le mode ne s'applique pas — un lot qui pose deux cartes là
+où on en attendait trois doit dire pourquoi, ou on le croit cassé.
+
+**La règle de proposition du masque** : les mots longs, un sur cinq au plus, jamais deux de
+suite. Pas de dictionnaire ni de liste de mots vides — une liste par langue serait à tenir
+pour le français, le latin, le grec, l'hébreu et l'allemand, elle vieillirait, et elle
+serait fausse pour un corpus particulier. La longueur marche partout où le domaine va :
+« le », « τὸ », « γὰρ », « καὶ », « in », « ad » sont courts, ce qui porte le sens est long.
+C'est une régularité et non une loi, et c'est assez pour une proposition, puisqu'elle se
+confirme toujours. Elle reste à éprouver sur du texte réel — c'est une des deux mesures
+encore ouvertes.
+
+**L'export `.apkg` est différé, pas abandonné.** Le déclencheur est nommé : quelqu'un qui
+tient déjà son paquet Anki et ne veut pas en changer. Tant que personne ne le demande, il
+ne se fait pas — et la porte de sortie que ce projet doit à ses utilisateurs est ailleurs,
+dans la sauvegarde JSON, qui emporte déjà les cartes, leur ancrage et l'historique entier
+des révisions. Un `.apkg` ne survivrait pas mieux ; il perdrait l'appareil critique, qui
+est tout l'intérêt.
