@@ -79,3 +79,19 @@ export function alerteDIndex(etat) {
     "résultat de recherche par le texte. Les listes ci-dessous sont donc incomplètes.\n" +
     "Les recalculer : npm run indexer";
 }
+
+/** Les citations qu'aucun mot ne retrouve, s'il y en a.
+ *
+ *  Ce n'est PAS l'alerte d'index, et les confondre serait fâcheux : une clé périmée se
+ *  répare en une commande, une clé vide ne se répare qu'en recoupant le texte. L'une dit
+ *  que la liste est incomplète aujourd'hui, l'autre qu'une citation précise ne remontera
+ *  jamais. D'où deux phrases, et deux tons.
+ *
+ *  Sans compte — une couture plus ancienne que cet écran —, on ne dit rien plutôt que
+ *  d'annoncer zéro : ne pas savoir n'est pas la même chose que savoir qu'il n'y en a pas. */
+export function phraseDesMuettes(etat) {
+  if (typeof etat.muettes !== "number" || !etat.muettes) return null;
+  return `${etat.muettes} citation(s) ne se retrouvent par aucun mot : leur texte ne porte ` +
+    "que des signes que la règle de rapprochement retire. Elles restent citables et " +
+    "rangeables, mais aucune recherche par le texte ne les remontera.";
+}

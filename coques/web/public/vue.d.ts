@@ -18,7 +18,7 @@ export type Reponse = {
   trouvailles: readonly unknown[];
 };
 
-export type Etat = { concepts: number; collections: number; perimees: number };
+export type Etat = { concepts: number; collections: number; perimees: number; muettes?: number };
 
 export function phraseDuCompte(total: number, montrees: number): string;
 export function suivante(reponse: Reponse, depuis?: number): number | null;
@@ -26,3 +26,4 @@ export function margeDe(t: Trouvaille): string;
 export function presseCitation(rendu: { html: string; plat: string }): Record<string, string>;
 export function phraseDeLEtat(etat: Pick<Etat, "concepts" | "collections">): string;
 export function alerteDIndex(etat: Pick<Etat, "perimees">): string | null;
+export function phraseDesMuettes(etat: Pick<Etat, "muettes">): string | null;

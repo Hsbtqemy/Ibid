@@ -12,6 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { encoderIntervalle, type Composante } from "./locus.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { AVIS_MUETTE } from "./indexer.ts";
 
 export type Adresse = {
   systeme: string;
@@ -290,7 +291,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `passage  ${passage}`,
     `version  ${version}`,
     "",
-    `retrouvable par : ${plier(texte).slice(0, 60)}${plier(texte).length > 60 ? "…" : ""}`,
+    // La clé de repli est montrée parce qu'elle est ce qui rend la citation trouvable.
+    // Vide, elle ne le dit pas assez : c'est un avis qu'il faut, au seul moment où
+    // l'auteur a encore le texte sous les yeux et peut le recouper.
+    ...(plier(texte) === ""
+      ? ["", AVIS_MUETTE]
+      : [`retrouvable par : ${plier(texte).slice(0, 60)}${plier(texte).length > 60 ? "…" : ""}`]),
   ];
   console.log(lignes.join("\n"));
   db.close();

@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 // compile pas. Ce que l'écran FORMULE s'éprouve quand même ici, sans navigateur — c'est
 // toute la raison de l'avoir séparé de son DOM.
 import {
-  phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex,
-} from "../../coques/web/public/vue.js";
+  phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes } from "../../coques/web/public/vue.js";
 
 const reponse = (total: number, combien: number, tronquee: boolean) => ({
   total, tronquee, trouvailles: Array.from({ length: combien }, (_, i) => ({ version: `V${i}` })),
@@ -74,5 +73,23 @@ describe("ce que l'écran dit de la base", () => {
     assert.match(a!, /incomplètes/);
     assert.match(a!, /npm run indexer/, "un avertissement sans manœuvre ne s'actionne pas");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 collection(s)");
+  });
+});
+
+describe("les citations qu'aucun mot ne retrouve", () => {
+  test("elles se disent à part de l'alerte d'index", () => {
+    // Deux faits différents, donc deux phrases. Une clé périmée se répare en une
+    // commande ; une clé vide ne se répare qu'en recoupant le texte. Les confondre
+    // ferait croire qu'un `npm run indexer` suffit.
+    assert.equal(phraseDesMuettes({ muettes: 0 }), null);
+    assert.match(String(phraseDesMuettes({ muettes: 3 })), /3 citation\(s\)/);
+    assert.match(String(phraseDesMuettes({ muettes: 1 })), /aucune recherche par le texte/);
+    assert.equal(alerteDIndex({ perimees: 0 }), null);
+  });
+
+  test("sans compte, on ne dit rien plutôt que d'annoncer zéro", () => {
+    // Une couture plus ancienne que cet écran ne rend pas le champ. Ne pas savoir n'est
+    // pas la même chose que savoir qu'il n'y en a pas.
+    assert.equal(phraseDesMuettes({}), null);
   });
 });

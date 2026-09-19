@@ -17,7 +17,7 @@ import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import { collections, contenu } from "../../noyau/modele/collections.ts";
-import { perimees } from "../../noyau/modele/indexer.ts";
+import { perimees, muettes } from "../../noyau/modele/indexer.ts";
 import { parVersion, type Trouvee } from "../../noyau/modele/saisie.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
@@ -110,6 +110,10 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
           // Le nombre de clés périmées est un fait d'invariant 7, pas une statistique :
           // tant qu'il n'est pas nul, aucune liste de cette base n'est entière.
           perimees: perimees(db),
+          // Une clé vide n'est pas un index en retard : elle est à jour et muette. Le
+          // compte est ici parce que l'écran doit le porter aussi visiblement que la
+          // console, et parce qu'il ne se déduit d'aucun autre chiffre.
+          muettes: muettes(db),
           concepts: tousLesConcepts(db).length,
           collections: collections(db).length,
         },

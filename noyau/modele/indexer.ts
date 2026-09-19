@@ -70,6 +70,42 @@ export function avertirIndex(db: DatabaseSync): string | null {
       "Cette liste est donc incomplète. La compléter : npm run indexer";
 }
 
+/** Les citations dont la clé de rapprochement est VIDE : aucun mot ne les retrouvera.
+ *
+ *  Ce n'est pas un index en retard, et c'est ce qui le rend plus sournois. La clé est à
+ *  jour, elle est simplement vide — parce que le texte ne contient que des signes que la
+ *  règle de pliage retire : un tiret, une suite de tirets, une ligne de caractères sans
+ *  largeur. Un surlignage de Zotero qui n'attrape qu'un cadratin, un clipping qui ne
+ *  garde qu'un ornement.
+ *
+ *  La citation existe, elle s'affiche, elle se cite, elle se range dans une collection —
+ *  et elle ne remontera JAMAIS d'une recherche par les mots. Aucun avertissement ne
+ *  couvrait ce cas : `avertirIndex` parle de ce qui est périmé, or rien ici ne l'est.
+ *
+ *  On ne refuse pas pour autant. L'invariant 1 dit que `text_raw` est ce que la source
+ *  portait, et un surlignage d'un seul tiret est un geste réel, maladroit mais réel : le
+ *  perdre serait pire que le garder muet. Ce qui manquait n'est pas un refus, c'est que
+ *  ça se SACHE — au moment où on l'écrit, et partout où l'on compte ce que la base
+ *  contient. */
+export function muettes(db: DatabaseSync): number {
+  return db.prepare(
+    "SELECT count(*) AS n FROM text_version_fold WHERE rule_version = ? AND fold_key = ''")
+    .get(REGLE_VERSION)!.n as number;
+}
+
+/** Vrai si CETTE citation ne se retrouvera par aucun mot. Sert à le dire au moment de
+ *  l'écrire, qui est le seul moment où l'auteur peut encore la recouper. */
+export function estMuette(db: DatabaseSync, version: string): boolean {
+  const l = db.prepare("SELECT fold_key k FROM text_version_fold WHERE version_id = ?")
+    .get(version) as { k?: string } | undefined;
+  return l !== undefined && l.k === "";
+}
+
+export const AVIS_MUETTE =
+  "Cette citation ne se retrouvera par AUCUN mot : son texte ne contient que des signes\n" +
+  "que la règle de rapprochement retire. Elle reste citable et rangeable ; la recouper\n" +
+  "sur un fragment qui porte des mots la rendrait trouvable.";
+
 // `%` et `_` sont les jokers de LIKE. Les laisser passer rendait « % » égal à toute la
 // base et faisait de « a_b » un motif qui attrape « axb ».
 const ECHAPPE_LIKE = /[\\%_]/g;
@@ -130,5 +166,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`${avant} clé(s) à recalculer — ${faites} écrite(s)` +
                 (reste ? `, ${reste} encore en retard` : ", aucune en retard"));
   }
+  // Après le compte, et quel que soit le travail fait : une clé vide n'est pas en
+  // retard, elle est à jour et muette. Personne ne la verrait sans cette ligne.
+  const sansMots = muettes(db);
+  if (sansMots)
+    console.log(`\n${sansMots} citation(s) ne se retrouvent par aucun mot : leur texte ne ` +
+                "porte que des signes\nque la règle de rapprochement retire.");
   db.close();
 }

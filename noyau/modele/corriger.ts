@@ -16,6 +16,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { AVIS_MUETTE } from "./indexer.ts";
 
 export type Correction = { avant: string; apres: string; importe: string | null };
 
@@ -191,6 +192,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
            "Gardé tel quel. La réimportation laissera ta version, et signalera si",
            "l'annotation change de son côté.",
            "Revenir à celui de Zotero : rejouer avec --depuis-zotero."]),
+      // Recouper peut rendre muette une citation qui ne l'était pas : c'est le geste
+      // même de ce module, et il coupe parfois trop court.
+      ...(plier(apres) === "" ? ["", AVIS_MUETTE] : []),
     ].join("\n"));
   } catch (e) {
     console.error((e as Error).message);

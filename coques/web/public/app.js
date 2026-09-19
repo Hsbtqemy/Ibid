@@ -7,6 +7,7 @@
 
 import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex,
+  phraseDesMuettes,
 } from "/vue.js";
 
 // Le jeton arrive par l'adresse, une seule fois, et n'y reste pas : il passe ensuite par
@@ -46,6 +47,7 @@ async function poserLesFacettes() {
   // Visible à l'écran, et pas seulement en console : une liste incomplète donnée pour
   // entière est ce que l'invariant 7 interdit.
   dire("index", alerteDIndex(etat));
+  dire("muettes", phraseDesMuettes(etat));
 
   for (const c of concepts) {
     const o = new Option(`${c.label} (${c.citations})`, c.id);

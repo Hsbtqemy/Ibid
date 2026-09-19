@@ -1,10 +1,12 @@
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { dossierTemporaire } from "../temporaire.ts";
 import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
-import { indexer, perimees, chercher, avertirIndex } from "../../noyau/modele/indexer.ts";
+import { indexer, perimees, chercher, avertirIndex, muettes, estMuette } from "../../noyau/modele/indexer.ts";
+import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
+import { corriger } from "../../noyau/modele/corriger.ts";
 import { REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 
@@ -164,5 +166,61 @@ describe("une liste incomplète ne se donne jamais pour entière", () => {
     // Et une clé posée par une règle ancienne rouvre l'avertissement.
     db.prepare("UPDATE text_version_fold SET rule_version = ?").run(REGLE_VERSION - 1);
     assert.match(avertirIndex(db)!, /clé périmée/);
+  });
+});
+
+describe("les citations qu'aucun mot ne retrouve", () => {
+  // Une base par essai, en mémoire : ceux-ci comptent des lignes et ne doivent pas voir
+  // ce que les autres ont chargé.
+  const neuve = (ctx: TestContext) => {
+    const d = ouvrir(":memory:");
+    migrer(d);
+    ctx.after(() => d.close());
+    return d;
+  };
+
+  test("une clé vide se compte, et ne se confond pas avec une clé périmée", (ctx) => {
+    const db = neuve(ctx);
+    // Un surlignage qui n'attrape qu'un cadratin, un clipping qui ne garde qu'un
+    // ornement : le texte ne porte que des signes que la règle de pliage retire.
+    const muette = saisir(db, { texte: "—", langue: "fr" });
+    saisir(db, { texte: "une citation qui porte des mots", langue: "fr" });
+
+    // La clé est À JOUR, elle est simplement vide. C'est ce qui rend le cas sournois :
+    // aucun avertissement d'index ne le couvre, puisque rien n'est périmé.
+    assert.equal(perimees(db), 0);
+    assert.equal(avertirIndex(db), null);
+    assert.equal(muettes(db), 1);
+    assert.equal(estMuette(db, muette.version), true);
+  });
+
+  test("elle existe, elle se cite, et elle ne remonte d'aucune recherche par les mots", (ctx) => {
+    const db = neuve(ctx);
+    const { version } = saisir(db, { texte: "– – –", langue: "fr" });
+    // On ne la refuse pas : l'invariant 1 dit que `text_raw` est ce que la source
+    // portait, et perdre le geste serait pire que le garder muet.
+    assert.ok(db.prepare("SELECT 1 x FROM text_version WHERE id = ?").get(version));
+    assert.equal(retrouver(db, "—").length, 0);
+    assert.equal(retrouver(db, "").length, 0);
+  });
+
+  test("recouper une citation peut la rendre muette, et le compte le voit", (ctx) => {
+    const db = neuve(ctx);
+    const { version } = saisir(db, { texte: "une citation qui porte des mots", langue: "fr" });
+    assert.equal(muettes(db), 0);
+    corriger(db, version, "– – –");
+    assert.equal(muettes(db), 1, "le geste de recouper coupe parfois trop court");
+    corriger(db, version, "un fragment qui porte des mots");
+    assert.equal(muettes(db), 0, "et se rattrape en recoupant de nouveau");
+  });
+
+  test("un réindexage ne fabrique ni ne perd de muettes", (ctx) => {
+    const db = neuve(ctx);
+    saisir(db, { texte: "—", langue: "fr" });
+    saisir(db, { texte: "des mots", langue: "fr" });
+    db.exec("UPDATE text_version_fold SET rule_version = 0");
+    assert.equal(muettes(db), 0, "périmées, elles ne comptent plus : elles ne sont plus à jour");
+    indexer(db);
+    assert.equal(muettes(db), 1);
   });
 });
