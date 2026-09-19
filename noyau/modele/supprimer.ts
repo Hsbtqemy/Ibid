@@ -31,7 +31,8 @@ export type Consequence = {
   passage: boolean;
   /** Les adresses qui partiraient avec ce passage. */
   loci: number;
-  /** Ce qui bloque : des usages citent cette version, ou son passage. */
+  /** Ce qui bloque : des usages citent cette version — nommément, ou en retombant sur
+   *  le texte de base du passage, ce qui est la forme ordinaire d'un usage. */
   usages: number;
   /** La clé de l'annotation Zotero d'où elle vient, s'il y en a une. */
   origine: string | null;
@@ -61,10 +62,24 @@ export function supprimer(
   const restantes = un(db,
     "SELECT count(*) AS n FROM text_version WHERE passage_id = ? AND id <> ?", passage, version);
 
-  // Deux verrous, et il faut les compter tous les deux : un usage peut citer CETTE
-  // version, ou seulement le passage par une autre. Le premier interdit la suppression
-  // de la version, le second celle du passage.
-  const usages = un(db, "SELECT count(*) AS n FROM passage_use_version WHERE version_id = ?", version);
+  // Trois verrous, et il a fallu les trois. Un usage peut citer CETTE version ; il peut
+  // ne citer que le passage par une autre ; et — c'est celui qui manquait — il peut ne
+  // nommer AUCUNE version, auquel cas il rend le texte de base du passage.
+  //
+  // Ce troisième cas est le plus fréquent : `citer` sans liste de versions est la forme
+  // ordinaire d'un usage, et la fiche l'annonce comme telle. Il ne laissait pourtant
+  // aucune trace dans `passage_use_version`, donc il ne bloquait rien : supprimer la
+  // citation effaçait le texte sous le raisonnement qui l'employait, et le `claim`
+  // survivait en pointant un passage devenu muet. La garantie « une citation employée
+  // dans un travail ne s'efface pas » ne tenait que pour l'une des deux formes du même
+  // fait.
+  const citantes = un(db, "SELECT count(*) AS n FROM passage_use_version WHERE version_id = ?", version);
+  const retombantes = l.is_base === 1
+    ? un(db, `SELECT count(*) AS n FROM passage_use u
+               WHERE u.passage_id = ?
+                 AND NOT EXISTS (SELECT 1 FROM passage_use_version WHERE use_id = u.id)`, passage)
+    : 0;
+  const usages = citantes + retombantes;
   const usagesDuPassage = un(db, "SELECT count(*) AS n FROM passage_use WHERE passage_id = ?", passage);
 
   const videLePassage = restantes === 0 && usagesDuPassage === 0;
@@ -198,7 +213,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (c.usages > 0) {
     console.error([
       "",
-      `${c.usages} usage(s) citent cette version : rien n'a été supprimé.`,
+      `${c.usages} usage(s) citent cette version, nommément ou par le texte de base :`,
+      "rien n'a été supprimé.",
       "Une citation employée dans un travail ne s'efface pas sous le travail qui",
       "l'emploie. Retirer l'usage d'abord.",
     ].join("\n"));

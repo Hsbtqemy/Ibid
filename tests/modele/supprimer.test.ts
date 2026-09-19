@@ -18,6 +18,31 @@ const uneCitation = (db: ReturnType<typeof ouvrir>) => saisir(db, {
 });
 
 describe("supprimer une citation", () => {
+  test("un usage qui ne nomme aucune version la protège quand même", async (ctx) => {
+    const db = monter(ctx);
+    const { passage, version } = uneCitation(db);
+    const { citer } = await import("../../noyau/modele/collections.ts");
+    // La forme ORDINAIRE d'un usage : un claim, et pas de liste de versions — on
+    // retombe sur le texte de base. Elle ne laisse aucune trace dans
+    // `passage_use_version`, donc elle ne bloquait rien : la citation s'effaçait sous
+    // le raisonnement qui l'employait, et le claim survivait en pointant un passage
+    // devenu muet.
+    citer(db, { passage, claim: "ce qu'elle sert à établir" });
+
+    const c = supprimer(db, version, { ecrire: true });
+    assert.equal(c.usages, 1);
+    assert.equal(c.ecrit, false, "rien n'a été écrit");
+    assert.equal(retrouver(db, "saisie par erreur").length, 1, "la citation est intacte");
+
+    // Et une version qui n'est PAS le texte de base ne pose pas la question : un usage
+    // qui retombe sur la base ne dépend pas d'elle.
+    const autre = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                VALUES (?,?,'translation','fr',?,'published','manual')`)
+      .run(autre, passage, "une traduction");
+    assert.equal(supprimer(db, autre).usages, 0);
+  });
+
   test("elle annonce ce qui partirait, et ne touche à rien", (ctx) => {
     const db = monter(ctx);
     const { version } = uneCitation(db);
@@ -74,19 +99,29 @@ describe("supprimer une citation", () => {
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
-  test("un usage sur le passage empêche le passage de partir, pas la version", (ctx) => {
+  test("un usage sur le passage empêche le passage de partir", (ctx) => {
     const db = monter(ctx);
     const { passage, version } = uneCitation(db);
-    // Un acte de citation qui vise le passage sans nommer cette version-ci : la
-    // version peut partir, le passage non — il est ce que l'usage désigne.
+    // Ce que cet essai affirmait jusqu'ici — « la version peut partir, le passage
+    // non » — était faux, et c'est lui qui a fait passer le défaut : un usage qui ne
+    // nomme aucune version rend le TEXTE DE BASE, le schéma le dit en toutes lettres.
+    // Le laisser partir vidait la citation sous le raisonnement qui l'employait.
     db.prepare("INSERT INTO passage_use (id, passage_id) VALUES (?,?)").run(ulid(), passage);
 
-    const c = supprimer(db, version, { ecrire: true });
+    // Une AUTRE version, elle, part : l'usage retombe sur la base, qui reste.
+    const traduction = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                VALUES (?,?,'translation','fr',?,'published','manual')`)
+      .run(traduction, passage, "une traduction");
+
+    const c = supprimer(db, traduction, { ecrire: true });
     assert.equal(c.usages, 0);
-    assert.equal(c.passage, false);
+    assert.equal(c.passage, false, "le passage reste : il est ce que l'usage désigne");
     assert.equal(c.ecrit, true);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
     assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    // Et la base, elle, ne part pas.
+    assert.equal(supprimer(db, version, { ecrire: true }).ecrit, false);
   });
 
   test("une citation qui n'existe pas se dit", (ctx) => {
