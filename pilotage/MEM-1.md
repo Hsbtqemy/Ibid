@@ -5,7 +5,7 @@ statut: interrompu
 
 # MEM-1 — mémoriser une citation
 
-**Arrêté sur** — l'ordonnanceur, le schéma des cartes, leur présentation, la commande, et la création. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent), `cb10b11` (`reviser`, et le paramétrage dans la base), `e526fae` (poser des cartes, par lot ou par un geste). Six arbitrages tranchés, tous écrits en bas de fiche. Le piège à retenir : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Ne restent que les deux mesures, qui demandent une base réelle et une correction réelle : rien qui s'écrive d'ici.
+**Arrêté sur** — l'ordonnanceur, le schéma des cartes, leur présentation, la commande, la création, puis une passe adverse. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent), `cb10b11` (`reviser`, et le paramétrage dans la base), `e526fae` (poser des cartes, par lot ou par un geste), `c20defb` (sept défauts, tous silencieux, aucun trouvé en relisant). Six arbitrages tranchés, tous écrits en bas de fiche. Le piège à retenir : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Ne restent que les deux mesures, qui demandent une base réelle et une correction réelle : rien qui s'écrive d'ici.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
@@ -221,3 +221,30 @@ ne se fait pas — et la porte de sortie que ce projet doit à ses utilisateurs 
 dans la sauvegarde JSON, qui emporte déjà les cartes, leur ancrage et l'historique entier
 des révisions. Un `.apkg` ne survivrait pas mieux ; il perdrait l'appareil critique, qui
 est tout l'intérêt.
+
+## Ce que la passe du 19 septembre a appris
+
+Sept défauts, aucun trouvé en relisant le code, tous en tapant la commande ou en conduisant
+les fonctions. Six sur sept relèvent d'une seule famille : **une entrée fausse ou un état
+cassé qui ne produit pas une erreur mais un silence.** `--mode cloz` rendait « rien n'est
+dû », qui ressemble à une bonne nouvelle. Une carte de thème cassée éteignait la séance
+entière en rendant inatteignables toutes les cartes saines derrière elle. `--retention 0.85`
+gravait au passage les vingt-et-un paramètres du jour, de sorte qu'une future version de
+FSRS n'atteindrait plus jamais cette base.
+
+**Le plus instructif est le troisième.** Le module annonçait dans son en-tête une seconde
+ligne de défense — « le déclencheur suspend à l'écriture, l'empreinte dément à la lecture »
+— et la présentation calculait cette empreinte puis l'ignorait. La garantie était écrite,
+commentée, testée par ailleurs, et ne défendait rien à l'endroit où elle comptait. Un
+commentaire qui décrit une protection n'est pas la protection.
+
+**Le deuxième défaut a été créé par la correction du premier**, et c'est l'essai qui l'a
+attrapé : `fixer`, réparé pour ne plus graver ce qu'on ne lui demandait pas, préservait
+désormais jusqu'aux colonnes qu'il ne savait plus lire — donc écrivait une ligne qu'il
+refuserait de relire, laissant la base bloquée par le geste même que le message d'erreur
+recommande. La règle qui en sort : ce que l'appelant DEMANDE se refuse, ce que la base
+GARDE se répare. On ne corrige pas en silence ce qu'on vient de taper.
+
+Et une garantie déplacée de la façade vers l'opération, pour la quinzième fois de la
+semaine : les paliers se vérifient dans `verifierReglage` et non dans `reglage.ts`. Une
+garantie qui vit dans la façade ne vaut que pour ceux qui passent par la façade.
