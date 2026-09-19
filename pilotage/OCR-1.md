@@ -5,15 +5,14 @@ statut: interrompu
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — le contrat, l'atelier, l'invocation, la marque, et sa visibilité. Commits
-`4ed040f`, `b4f0e8a` et `584120d`. Le noyau écrit un travail, invoque une commande avec ce
-seul argument, lit le résultat qu'elle a écrit. Ce qui en revient naît marqué « à
-vérifier », dans la même transaction que le texte, et la marque voyage AVEC la citation —
-une marque qu'il faut penser à aller chercher est une marque qu'un écran sur deux
-oubliera. Elle se lève en corrigeant le texte, ce que la base pose elle-même, ou par
-`corriger --relu` pour ce qu'on accepte tel quel. Reste le geste d'un seul tenant, qui
-demande une coque, la reprise d'un lot, et les quatre mesures qui demandent des moteurs et
-des pages réelles.
+**Arrêté sur** — le geste entier. Commits `4ed040f` (le contrat et l'atelier), `b4f0e8a`
+(la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un seul tenant). `oceriser`
+lit la page, affiche le texte numéroté, ouvre le passage dans `$EDITOR` si on le demande,
+et enregistre ce qu'on y a laissé — marqué « à vérifier ». Écrire exige de choisir : une
+page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant. Le point
+qui a décidé de la forme : la page doit rester sous les yeux PENDANT qu'on corrige, sans
+quoi on ne corrige pas, on devine. Restent la reprise d'un lot, la dette sur `origin`, et
+les quatre mesures qui demandent des moteurs et des pages réelles.
 
 ## Reste
 
@@ -42,10 +41,10 @@ des pages réelles.
 - [x] Une océrisation refaite ne détruit pas une relecture humaine déjà faite
 
 ### Le geste, d'un seul tenant
-- [ ] Photographier, océriser, prendre la citation et l'enregistrer se fait sans quitter l'écran
-- [ ] Le texte proposé se corrige avant d'être enregistré, et cette correction EST la relecture
-- [ ] Ce qu'on garde est le passage choisi, pas la page entière
-- [ ] L'image est retirée une fois la citation enregistrée
+- [x] Photographier, océriser, prendre la citation et l'enregistrer se fait sans quitter l'écran
+- [x] Le texte proposé se corrige avant d'être enregistré, et cette correction EST la relecture
+- [x] Ce qu'on garde est le passage choisi, pas la page entière
+- [x] L'image est retirée une fois la citation enregistrée
 
 ### Ce que l'océrisation n'a pas le droit de faire
 - [x] Aucune image, aucune page, rien ne part hors de la machine sans un geste qui le dit
@@ -261,3 +260,30 @@ clés, index et déclencheurs dépendent. Le prix est sans rapport avec le gain 
 n'est lu nulle part dans le code, et la présence d'une ligne dans `ocr_reading` répond mieux
 à la même question. La case est ouverte pour le jour où la table se reconstruira pour une
 autre raison.
+
+## Le geste, tel qu'il se tape
+
+```
+oceriser --executant tesseract.json --langue grc --image page514.jpg
+oceriser … --lignes 3-5 --ecrire
+oceriser … --rediger --ecrire --page 514
+```
+
+L'annonce affiche le texte numéroté, avec le moteur et la confiance ; rien n'est écrit.
+`--rediger` ouvre le texte proposé dans `$VISUAL` ou `$EDITOR` : on y coupe le passage, on
+y corrige ce que la machine a mal lu, et **cette correction est la relecture**. Le fichier
+qu'on édite vit dans l'atelier, donc il s'en va avec l'image.
+
+**Écrire exige de choisir**, et c'est la seule contrainte que la commande impose. Une page
+océrisée porte son en-tête courant, sa pagination, ses appels de note et souvent la fin du
+paragraphe précédent. `--tout` existe pour le cas où la page est le passage, en le disant.
+
+**La page reste sous les yeux pendant qu'on choisit.** L'océrisation ouvrait et refermait
+son propre atelier ; l'image partait donc avant le choix, et l'on aurait corrigé un texte
+grec sans plus rien pour le comparer. `oceriser` prend maintenant un atelier déjà ouvert,
+et celui qui ouvre ferme.
+
+**La confiance retenue est la plus basse des pages**, jamais leur moyenne : une moyenne
+cacherait la page douteuse derrière trois pages sûres, et c'est celle-là qu'on veut relire
+en premier. Une page illisible parmi d'autres est dite plutôt que tue — une page manquante
+au milieu d'un passage en change le sens.
