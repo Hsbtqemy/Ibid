@@ -1,13 +1,13 @@
 ---
 chantier: IHM-1
-statut: à venir
+statut: interrompu
 ---
 
 # IHM-1 — la première coque
 
-**Point de départ** — cadré le 19 septembre 2026, après MOD-2, RCH-1 et l'essentiel de
-REN-1. Rien n'est écrit. Une coque web locale, servie sur la boucle locale, pour le verbe
-du chercheur : chercher, lire, citer.
+**Arrêté sur** — la couture et les quatre mesures d'un service local, commit `e9a8846`,
+19 septembre. Le service tourne, la base est verrouillée, la couture s'éprouve sans
+navigateur. Reste l'écran, qui se conçoit à part.
 
 ## Reste
 
@@ -18,9 +18,9 @@ du chercheur : chercher, lire, citer.
 - [ ] Trancher ce qui se passe quand la base est ailleurs que dans le dossier courant
 
 ### La couture
-- [ ] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
-- [ ] La couture est une surface d'appel testable sans navigateur
-- [ ] Une seconde instance sur la même base est refusée, et le dit
+- [x] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
+- [x] La couture est une surface d'appel testable sans navigateur
+- [x] Une seconde instance sur la même base est refusée, et le dit
 - [ ] L'écran ne porte aucune décision : tout ce qui se décide se décide dans le noyau
 
 ### L'écran
@@ -37,10 +37,43 @@ du chercheur : chercher, lire, citer.
 - [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive
 - [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
 
-### Un service local est un service
-- [ ] Le service n'écoute que sur la boucle locale
-- [ ] Une page web quelconque ne peut pas parler au service
-- [ ] Le service ne démarre pas sans que l'utilisateur l'ait lancé, et s'arrête avec lui
+### Ce que la pose de la couture a ajouté
+- [x] Un `Host` qui n'est pas le nôtre est refusé — sans quoi les trois autres mesures tombent
+- [x] Un verrou abandonné par un processus mort se reprend, au lieu de condamner la base
+- [x] Le chemin d'un fichier servi ne sort pas du dossier public
+
+### Ce que la pose a appris, le 19 septembre 2026
+
+**Le cadrage avait nommé trois mesures ; il en fallait une quatrième.** Rien n'empêche un
+attaquant de faire pointer `mechant.example` vers 127.0.0.1. Le navigateur envoie alors
+nos requêtes avec `Host: mechant.example`, et considère la réponse comme venant de
+`mechant.example` — donc la page de l'attaquant peut la LIRE, origine identique à la
+sienne. Ni le jeton ni la vérification d'origine n'y font quoi que ce soit : c'est le
+réattachement de nom de domaine, et la seule parade est de refuser un `Host` qu'on ne
+reconnaît pas. Elle défait les trois autres si on l'oublie.
+
+**Le port ne suffisait pas comme verrou.** Il attrape « le même service relancé deux
+fois » et laisse passer « le même service lancé deux fois sur des ports différents », qui
+est exactement ce que fait quelqu'un qui a oublié la première fenêtre. D'où un fichier de
+verrou à côté de la base, qui porte le pid et le port — un refus actionnable nomme
+l'autre service. Et un verrou abandonné par un processus mort se reprend : sans ça, une
+coupure de courant rendrait la base inouvrable jusqu'à ce que quelqu'un devine qu'il faut
+effacer un fichier.
+
+**Le jeton passe par un en-tête, pas par l'adresse.** Un en-tête rend la requête non
+simple, donc soumise à une vérification préalable qu'aucune page tierce ne franchira.
+L'adresse ne le porte que pour l'ouverture de la page — le seul moment où le navigateur
+n'a pas encore notre code — et la page l'efface de la barre d'adresse aussitôt.
+
+**Les essais passent par des requêtes brutes et non par `fetch`.** `Host` est un en-tête
+interdit côté client : `fetch` le laisse tomber en silence, et l'essai qui croyait
+éprouver la quatrième mesure ne l'éprouvait pas. Un essai qui ne peut pas mentir ne
+vérifie rien.
+
+## Un service local est un service
+- [x] Le service n'écoute que sur la boucle locale
+- [x] Une page web quelconque ne peut pas parler au service
+- [x] Le service ne démarre pas sans que l'utilisateur l'ait lancé, et s'arrête avec lui
 
 ## Contexte
 
@@ -123,6 +156,34 @@ fonte distante dit à un tiers quand et combien on travaille.
 navigateur écrit simultanément du HTML et du texte brut — ce que REN-1 exige, et ce qu'une
 coque de terminal ne peut pas faire. Elle demande un contexte sécurisé, et `127.0.0.1` en
 est un.
+
+## Ce que la pose a appris, le 19 septembre 2026
+
+**Le cadrage avait nommé trois mesures ; il en fallait une quatrième.** Rien n'empêche un
+attaquant de faire pointer `mechant.example` vers 127.0.0.1. Le navigateur envoie alors
+nos requêtes avec `Host: mechant.example`, et considère la réponse comme venant de
+`mechant.example` — donc la page de l'attaquant peut la LIRE, origine identique à la
+sienne. Ni le jeton ni la vérification d'origine n'y font quoi que ce soit : c'est le
+réattachement de nom de domaine, et la seule parade est de refuser un `Host` qu'on ne
+reconnaît pas. Elle défait les trois autres si on l'oublie.
+
+**Le port ne suffisait pas comme verrou.** Il attrape « le même service relancé deux
+fois » et laisse passer « le même service lancé deux fois sur des ports différents », qui
+est exactement ce que fait quelqu'un qui a oublié la première fenêtre. D'où un fichier de
+verrou à côté de la base, qui porte le pid et le port — un refus actionnable nomme
+l'autre service. Et un verrou abandonné par un processus mort se reprend : sans ça, une
+coupure de courant rendrait la base inouvrable jusqu'à ce que quelqu'un devine qu'il faut
+effacer un fichier.
+
+**Le jeton passe par un en-tête, pas par l'adresse.** Un en-tête rend la requête non
+simple, donc soumise à une vérification préalable qu'aucune page tierce ne franchira.
+L'adresse ne le porte que pour l'ouverture de la page — le seul moment où le navigateur
+n'a pas encore notre code — et la page l'efface de la barre d'adresse aussitôt.
+
+**Les essais passent par des requêtes brutes et non par `fetch`.** `Host` est un en-tête
+interdit côté client : `fetch` le laisse tomber en silence, et l'essai qui croyait
+éprouver la quatrième mesure ne l'éprouvait pas. Un essai qui ne peut pas mentir ne
+vérifie rien.
 
 ## Un service local est un service
 
