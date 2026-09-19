@@ -1,11 +1,13 @@
 ---
 chantier: RCH-1
-statut: à venir
+statut: interrompu
 ---
 
 # RCH-1 — recherche et filtrage
 
-**Point de départ** — dépend de MOD-2 et de TYP-1.
+**Arrêté sur** — la recherche et les recherches sauvegardées, commit `e365d74`,
+19 septembre. Reste la seule case que ce chantier ne peut pas cocher seul : FTS5 dans les
+trois cibles.
 
 ## Reste
 
@@ -13,17 +15,22 @@ statut: à venir
 - [x] Trancher si la recherche sémantique entre dans le périmètre du noyau
 
 ### Recherche
-- [ ] Une requête sans accents remonte les formes accentuées
-- [ ] Les quatre axes se combinent dans une même requête
-- [ ] Une requête sur une base de 10 000 citations répond en moins de 100 ms
-- [ ] Une requête restreinte à une langue ignore les autres versions du même passage
-- [ ] Une expression entre guillemets cherche la locution exacte
+- [x] Une requête sans accents remonte les formes accentuées
+- [x] Les quatre axes se combinent dans une même requête
+- [x] Une requête sur une base de 10 000 citations répond en moins de 100 ms
+- [x] Une requête restreinte à une langue ignore les autres versions du même passage
+- [x] Une expression entre guillemets cherche la locution exacte
 - [ ] FTS5 est disponible dans les trois cibles, ou l'index inversé maison est décidé et son coût accepté
 
+### Ce que la pose a ajouté
+- [x] Une recherche qui désigne un tag supprimé le dit, au lieu de rendre une liste plus courte
+- [x] Une recherche sans aucun critère est refusée, et non exécutée sur toute la base
+- [x] Le total est exact quand la page est bornée, et la troncature s'annonce
+
 ### Recherches sauvegardées
-- [ ] Une recherche sauvegardée rejouée intègre les citations ajoutées depuis
-- [ ] Une recherche sauvegardée survit au renommage d'un tag qu'elle utilise
-- [ ] Une recherche sauvegardée est un prédicat structuré qui référence des identifiants, jamais du texte
+- [x] Une recherche sauvegardée rejouée intègre les citations ajoutées depuis
+- [x] Une recherche sauvegardée survit au renommage d'un tag qu'elle utilise
+- [x] Une recherche sauvegardée est un prédicat structuré qui référence des identifiants, jamais du texte
 
 ## Contexte
 
@@ -34,6 +41,63 @@ listes. La recherche est la fonction que l'utilisateur exercera le plus souvent.
 Attention au piège multilingue : une requête en français ne doit pas remonter deux fois
 le même passage sous prétexte qu'il existe en grec et en traduction. L'unité de résultat
 est le passage, pas la version.
+
+## Ce que la pose a tranché, le 19 septembre 2026
+
+**Deux étages, et c'est la clé de tout.** Certains axes qualifient le PASSAGE — les
+concepts, les collections ; d'autres qualifient une VERSION — le texte, la langue,
+l'édition. Les seconds doivent être satisfaits par UNE MÊME version, et c'est le piège
+multilingue que le cadrage nommait. Les évaluer séparément — « ce passage a une version
+française » ET « ce passage a une version qui porte ces mots » — ferait répondre « en
+français » à un passage dont seul l'original grec porte les mots cherchés. Aucune erreur
+ne se produirait ; la réponse serait simplement fausse.
+
+**À l'intérieur d'un axe, OU ; entre les axes, ET.** Cocher deux cases d'une même liste
+élargit, ajouter un axe restreint. C'est le comportement des facettes partout, et le seul
+qui ne surprenne pas.
+
+**Le total est exact même quand la page ne l'est pas.** On ne peut pas rendre cent mille
+lignes — la mesure ci-dessous le dit —, mais on peut toujours dire combien il y en a. Ce
+que l'invariant 7 interdit, ce n'est pas de borner l'affichage : c'est de montrer
+cinquante lignes en laissant croire qu'il n'y en a que cinquante.
+
+**Une recherche qui désigne ce qui n'existe plus le dit.** Un tag supprimé, une collection
+close : le prédicat continue de s'exécuter et rend une liste plus courte, sans que rien ne
+le signale. C'est l'invariant 7 pris par l'autre bout — la liste n'est pas incomplète par
+accident d'index, elle répond à une question amputée. Vérifié à l'exécution et non à
+l'enregistrement : un contrôle posé à l'écriture ne verrait pas la suppression qui vient
+après.
+
+**Pas de table de liaison entre une recherche et les tags qu'elle utilise.** Elle
+permettrait de refuser la suppression d'un tag qu'une recherche référence. Mais MOD-2 a
+tranché l'inverse pour les affectations, et une recherche sauvegardée n'a pas à être plus
+contraignante qu'une citation.
+
+**Une recherche sans aucun critère est refusée**, à l'exécution comme à l'enregistrement.
+Rendre la base entière sous couleur de sélection est le même mensonge qu'une liste
+tronquée donnée pour entière.
+
+## Mesure du 19 septembre 2026 — et ce qu'elle change
+
+Sur des citations d'environ 300 signes, base sur disque, médiane de sept tirs :
+
+| | requête sélective | un mot présent partout |
+|---|---|---|
+| 10 000 citations · 3 Mio | **4 ms** | 50 ms |
+| 100 000 citations · 29 Mio | **43 ms** | 1 100 ms |
+
+Le seuil de 100 ms est donc tenu par un simple balayage de la clé de repli, **sans index
+inversé**, jusqu'à environ deux cent mille citations. FTS5 n'est pas nécessaire
+aujourd'hui, et la construction n'en dépend plus : la case ci-dessus reste ouverte parce
+que deux cibles sur trois n'ont pas été vérifiées, non parce qu'elle bloque quelque chose.
+
+Et la colonne de droite dit ce qu'aucun index ne réglerait : le temps d'un mot présent
+partout est celui de la FABRICATION des cent mille lignes, pas celui de la recherche. Le
+remède n'est pas un index, c'est une page bornée — d'où la forme du module.
+
+Ce qui fait la recherche d'expression exacte, au passage, c'est que la clé de repli est
+cherchée telle quelle : une locution est une sous-chaîne, et elle ne coûte rien de plus
+que le mot seul. Un index inversé, lui, l'aurait rendue plus chère, pas moins.
 
 ## Décisions du cadrage
 
