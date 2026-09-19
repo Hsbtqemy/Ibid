@@ -5,8 +5,10 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le contrôle de types et l'intégration continue, commit `7ec55ec`,
-19 septembre. Restent l'index non vérifié, l'empaquetage, et un README qui n'existe pas.
+**Arrêté sur** — le balayage de la surface d'entrée, six commandes sur seize jetant leur
+pile d'appels à l'écran, commit `cbcb2a3`, 19 septembre. Avant lui, le contrôle de types et
+l'intégration continue, commit `7ec55ec`. Restent l'index non vérifié, l'empaquetage, et un
+README qui n'existe pas.
 
 ## Reste
 
@@ -22,6 +24,11 @@ statut: interrompu
 - [ ] `noUncheckedIndexedAccess` est activé et ses soixante-quatre sites repris
 - [ ] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
 - [ ] Le contrôle de types couvre `coques/` le jour où il y en aura une
+
+### La surface d'entrée
+- [x] Une option fautive rend un message lisible, et non une pile d'appels
+- [x] Une base qui ne s'ouvre pas dit son chemin et la cause probable
+- [ ] Un point d'entrée partagé ferme la dernière pile : `--base` sur un chemin qui n'ouvre pas
 
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
@@ -105,3 +112,34 @@ installerait.
 **Pas de README.** Il en faudra un, et la question ouverte est à qui il parle — à un
 contributeur, ou à quelqu'un qui veut se servir de l'outil. Les deux textes ne se
 ressemblent pas, et en écrire un avant d'avoir une coque le condamnerait à être réécrit.
+
+## Le balayage du 19 septembre, et pourquoi il a remplacé une passe
+
+Trois passes de suite avaient trouvé la même forme — le locus, la collation, les fichiers :
+**le module tient, c'est ce qui y entre qui manque de garde.** À la quatrième, chercher
+encore au hasard aurait été moins utile que de regarder toute la surface d'un coup. J'ai
+donc passé les seize commandes avec un argument hostile et noté ce qui sortait.
+
+Six piles d'appels à l'écran. Le dépôt portait pourtant la leçon depuis le début, en tête
+d'`entree.ts` et pour le seul cas du fichier d'entrée : « un outil qui jette ses entrailles
+n'apprend rien à qui s'en sert, et le corriger à un seul endroit vaut mieux qu'à deux ».
+
+**Un vrai défaut parmi les six.** `citer --page ""` faisait échouer l'écriture sur un CHECK
+de la base : la chaîne vide n'est pas `undefined`, donc la version partait avec un locator
+vide et un type de locator absent. C'est exactement la famille du `?? "fr"` de la langue,
+corrigé une heure plus tôt — **une option laissée vide n'est pas une option absente**, et
+`??` ne le voit pas.
+
+Les cinq autres avaient déjà la bonne phrase et pas le bon chemin. `supprimer` ne
+rattrapait pas son propre `Introuvable`, pourtant nommé et bien rédigé. `citer --systeme`
+levait une erreur anonyme — elle nomme maintenant les systèmes que la base connaît, un refus
+qui laisse chercher la bonne valeur se payant en allers-retours. `sauvegarder --depuis`
+rendait ENOENT brut. `service --port abc` laissait NaN arriver jusqu'à `listen`. Et `ouvrir`
+laissait passer « unable to open database file » sans le chemin ni la cause, pour les seize
+commandes qui prennent `--base` — la faute la plus banale de tout l'outil.
+
+**Quinze sur seize, et la seizième est notée plutôt que bâclée.** `--base` sur un chemin qui
+n'ouvre pas porte maintenant la bonne phrase en première ligne, et garde sa pile derrière.
+La fermer demande le même `catch` dans seize lignes de commande : une substitution mécanique
+de cette taille a déjà fait des dégâts dans cette session, et le vrai remède est un point
+d'entrée partagé — une case, pas un patch.
