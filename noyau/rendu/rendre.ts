@@ -234,7 +234,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // pouvoir faire basculer une citation en bloc en ajoutant trois caractères
     // invisibles.
     const bloc = enBloc(t.texte, regles);
-    const texte = isoler(espacer(t.texte, regles, t.langue), t.langue, regles);
+    // Une version figée ne passe pas par la règle d'espacement : son espacement EST
+    // son texte. Les isolants directionnels, eux, restent — ils ne modifient pas le
+    // texte, ils le protègent de ce qui l'entoure, ce qui est précisément ce qu'une
+    // version figée demande.
+    const espace = t.figee ? t.texte : espacer(t.texte, regles, t.langue);
+    const texte = isoler(espace, t.langue, regles);
     const vu = { ...t, texte };
 
     if (docxVers) {

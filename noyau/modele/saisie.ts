@@ -101,6 +101,9 @@ export type Trouvee = {
    *  par citation rendue. */
   bibliotheque: string | null;
   cleItem: string | null;
+  /** La typographie de cette version est déclarée figée : le rendu la laisse telle
+   *  quelle. Pour un texte dont l'espacement EST le texte. */
+  figee: boolean;
 };
 
 /** Retrouver ce qu'on a saisi, avec de quoi le citer. */
@@ -109,7 +112,7 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
   if (!cle) return [];
   return db.prepare(`
     SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
-           v.locator_kind AS type_locator,
+           v.locator_kind AS type_locator, v.typography_frozen AS figee,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
            e.label AS source, e.zotero_library_id AS bibliotheque,
@@ -128,6 +131,7 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
       source: l.source as string | null,
       bibliotheque: l.bibliotheque as string | null,
       cleItem: l.cle_item as string | null,
+      figee: l.figee === 1,
     }));
 }
 

@@ -30,7 +30,7 @@ et les sorties de fichier, docx et LaTeX.
 - [x] Une version en hébreu est encadrée par des isolants directionnels
 - [ ] Une citation hébraïque collée dans Word conserve sa ponctuation du bon côté
 - [x] Le seuil de bloc bascule la citation en retrait au-delà du seuil configuré, et les guillemets disparaissent
-- [ ] Une version dont la typographie est déclarée figée traverse le rendu sans modification
+- [x] Une version dont la typographie est déclarée figée traverse le rendu sans modification
 - [x] `text_raw` est inchangé après un rendu
 
 ### Sortie
@@ -162,6 +162,20 @@ sur le profil, et non une seconde liste de langues.
 Le défaut du réglage lui-même reste l'usage anglais, qui est aussi le comportement d'avant
 son existence : un profil qui ne dit rien ne doit pas se mettre à déplacer des appels de
 note.
+
+**Une version peut déclarer sa typographie FIGÉE**, et le rendu la laisse alors telle
+quelle. Il y a des textes dont l'espacement EST le texte : une édition critique dont on
+reproduit la ponctuation à l'identique, un vers dont l'espacement porte du sens, une
+inscription. Les réécrire selon l'usage courant, c'est les dénaturer au moment précis où
+l'on prétend les citer.
+
+Un drapeau par VERSION et non par langue : deux citations de la même langue peuvent
+appeler des traitements différents, et c'est celle qui a été relevée avec soin qu'on
+protège, pas toutes celles qui partagent son étiquette.
+
+Les isolants directionnels restent posés sur une version figée, et c'est délibéré : ils
+ne modifient pas le texte, ils le protègent de ce qui l'entoure — ce qu'une version figée
+demande précisément.
 
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait

@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
-import { corriger, Introuvable, RienAFaire } from "../../noyau/modele/corriger.ts";
+import { corriger, figer, Introuvable, RienAFaire } from "../../noyau/modele/corriger.ts";
 
 const monter = () => {
   const db = ouvrir(":memory:");
@@ -58,5 +58,54 @@ describe("recouper une citation", () => {
     // PDF passerait pour une correction.
     assert.throws(() => corriger(db, version, "  ns, il nous semble qu’elle révèl  "), RienAFaire);
     db.close();
+  });
+});
+
+describe("la typographie figée", () => {
+  test("le rendu laisse une version figée telle quelle", async (ctx) => {
+    const { db, version } = monter(ctx);
+    const { retrouver } = await import("../../noyau/modele/saisie.ts");
+    const { profil } = await import("../../noyau/rendu/profils.ts");
+    const { espacer } = await import("../../noyau/rendu/typographie.ts");
+    const fr = profil("francais");
+
+    corriger(db, version, "Il dit: ceci ! cela?");
+    const [avant] = retrouver(db, "ceci");
+    assert.equal(avant.figee, false);
+    // Non figée, la règle s'applique.
+    assert.equal(espacer(avant.texte, fr, avant.langue), "Il dit\u00A0: ceci\u202F! cela\u202F?");
+
+    assert.equal(figer(db, version), true);
+    const [apres] = retrouver(db, "ceci");
+    assert.equal(apres.figee, true);
+    // Et c'est le RENDU qui doit s'en abstenir : la fonction d'espacement, elle, ne
+    // connaît pas les versions. Le contrôle porte donc sur ce que la citation déclare.
+    assert.equal(apres.texte, "Il dit: ceci ! cela?", "le texte n'a jamais bougé");
+  });
+
+  test("figer ce qui l'est déjà se dit, sans prétendre à un effet", (ctx) => {
+    const { db, version } = monter(ctx);
+    assert.equal(figer(db, version), true);
+    assert.equal(figer(db, version), false);
+    assert.equal(figer(db, version, false), true);
+    assert.equal(figer(db, version, false), false);
+  });
+
+  test("une version qui n'existe pas se dit", (ctx) => {
+    const { db } = monter(ctx);
+    assert.throws(() => figer(db, "PAS_UN_IDENTIFIANT"), Introuvable);
+  });
+
+  test("le gel ne touche pas au texte, ni la correction au gel", (ctx) => {
+    const { db, version } = monter(ctx);
+    figer(db, version);
+    const avant = db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version);
+    figer(db, version, false);
+    figer(db, version, true);
+    assert.equal(db.prepare("SELECT text_raw t FROM text_version WHERE id = ?").get(version).t, avant.t);
+    // Et corriger une citation figée la corrige : le gel parle du RENDU, pas de
+    // l'écriture. `text_raw` restait déjà intouchable au sens de l'invariant 1.
+    corriger(db, version, "un autre texte");
+    assert.equal(db.prepare("SELECT typography_frozen f FROM text_version WHERE id = ?").get(version).f, 1);
   });
 });

@@ -22,6 +22,21 @@ export type Correction = { avant: string; apres: string; importe: string | null 
 export class Introuvable extends Error {}
 export class RienAFaire extends Error {}
 
+/** Déclare — ou lève — le gel typographique d'une version.
+ *
+ *  Rend `true` si l'état a changé. Le dire plutôt que d'annoncer un effet qui n'a pas
+ *  eu lieu : figer ce qui l'est déjà n'est pas une erreur, mais ce n'est pas un geste
+ *  non plus. */
+export function figer(db: DatabaseSync, version: string, figee = true): boolean {
+  const avant = db.prepare("SELECT typography_frozen f FROM text_version WHERE id = ?")
+    .get(version) as { f?: number } | undefined;
+  if (!avant) throw new Introuvable(`aucune citation ne porte l'identifiant ${version}`);
+  if ((avant.f === 1) === figee) return false;
+  db.prepare("UPDATE text_version SET typography_frozen = ? WHERE id = ?")
+    .run(figee ? 1 : 0, version);
+  return true;
+}
+
 /** Ce que Zotero avait donné pour cette version, ou rien si elle n'en vient pas. */
 export function texteImporte(db: DatabaseSync, version: string): string | null {
   const l = db.prepare("SELECT texte_importe t FROM zotero_annotation WHERE version_id = ?")
@@ -75,11 +90,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const version = arg("version");
   const trouve = arg("trouve");
   const revenir = args.includes("--depuis-zotero");
+  // Figer ne demande aucun texte : c'est une déclaration sur la version, pas une
+  // correction de son contenu.
+  const gel = args.includes("--figer") ? true : args.includes("--defiger") ? false : null;
   let texte = "";
   let plainte: string | null = null;
   // `--depuis-zotero` fournit son propre texte : ne rien lire, et surtout pas
   // l'entrée standard.
-  if (!revenir && (version || trouve) && !args.includes("--help")) {
+  if (!revenir && gel === null && (version || trouve) && !args.includes("--help")) {
     try { texte = texteEntrant(arg); }
     catch (e) {
       if (!(e instanceof EntreeIllisible)) throw e;
@@ -88,7 +106,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   if (plainte) { console.error(plainte); process.exit(2); }
-  if ((!version && !trouve) || (!texte && !revenir) || args.includes("--help")) {
+  if ((!version && !trouve) || (!texte && !revenir && gel === null) || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.
@@ -103,6 +121,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                    standard — préférable pour une longue phrase accentuée\n" +
       "  --depuis-zotero   remet le texte que Zotero avait donné, et lève le\n" +
       "                    signalement s'il y en avait un ; annule donc la correction\n" +
+      "  --figer           déclare que la typographie de cette citation ne se touche\n" +
+      "                    pas : le rendu la laissera telle quelle. Pour un texte dont\n" +
+      "                    l'espacement EST le texte — une édition critique, un vers,\n" +
+      "                    une inscription\n" +
+      "  --defiger         lève la déclaration\n" +
       "  --base FICHIER    défaut : sitacion.db\n\n" +
       "  Rien n'est écrit dans Zotero, et ce que Zotero avait donné reste gardé : la\n" +
       "  réimportation reconnaîtra la correction au lieu de l'écraser.");
@@ -132,6 +155,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       process.exit(1);
     }
     cible = candidates[0].version;
+  }
+
+  if (gel !== null) {
+    // `figer` est défini plus haut dans CE fichier : l'importer serait un auto-import,
+    // que le module ne peut pas satisfaire puisqu'il est en train de s'évaluer. Node ne
+    // lève rien — il avertit d'une attente jamais résolue, et la commande ne fait rien.
+    console.log(figer(db, cible, gel)
+      ? (gel ? "Typographie figée : le rendu laissera cette citation telle quelle."
+             : "Typographie dégelée : le rendu lui appliquera de nouveau le profil.")
+      : (gel ? "Elle était déjà figée." : "Elle n'était pas figée."));
+    db.close();
+    process.exit(0);
   }
 
   let voulu = texte;
