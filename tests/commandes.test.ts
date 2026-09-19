@@ -293,3 +293,87 @@ describe("poser des cartes : par lot ou par un geste", () => {
     assert.doesNotMatch(lot.texte, PILE);
   });
 });
+
+describe("réviser refuse lisiblement ce qu'on tape de travers", () => {
+  // Quatre refus, tous trouvés en TAPANT la commande, aucun par relecture. Trois sont de
+  // la même famille : une entrée fausse qui ne produit pas une erreur mais un silence.
+  test("un mode mal tapé n'est pas une séance vide", () => {
+    // Le pire des silences : « rien n'est dû » ressemble à une bonne nouvelle. Avant, un
+    // `--mode cloz` rendait la répartition entière comme si tout allait bien.
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin, "--mode", "cloz");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /mode inconnu : cloz/);
+    assert.match(r.texte, /version_confrontation/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("une collection inconnue se dit, et ne jette pas sa pile", () => {
+    // `collections.ts` a SA propre classe `Introuvable`, homonyme et distincte de celle
+    // de `cartes.ts` : la liste des erreurs dicibles n'en connaissait qu'une des deux.
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                       "--creer", "quote_to_source", "--collection", "PASNEXISTEPAS");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /aucune collection PASNEXISTEPAS/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("une note prise dans la chaîne de prototypes n'en est pas une", () => {
+    // `NOTES["constructor"]` rendait une FONCTION, la garde `if (!n)` la laissait passer,
+    // et l'utilisateur recevait une erreur interne au lieu de la liste des notes. Le même
+    // piège s'était déjà refermé sur le recensement des provenances d'annotation.
+    for (const note of ["constructor", "toString", "__proto__"]) {
+      const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                         "--carte", carte.id, "--note", note);
+      assert.notEqual(r.code, 0, note);
+      assert.match(r.texte, /note inconnue/, note);
+      assert.doesNotMatch(r.texte, PILE, note);
+    }
+  });
+
+  test("un mode de création pris dans la chaîne de prototypes non plus", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                       "--creer", "toString", "--collection", carte.collection);
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /mode inconnu : toString/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+});
+
+describe("un masque périmé se refait par la commande", () => {
+  test("la carte refuse de se présenter, puis repart une fois le masque refait", () => {
+    const chemin = join(dossierTemporaire("sitacion-masque-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
+                       "--langue", "fr", "--texte", "Qui suis-je? Un homme: rien de plus.");
+    const version = /version\s+([0-9A-Z]{26})/.exec(r.texte)?.[1];
+    assert.ok(version, r.texte);
+    const db = ouvrir(chemin);
+    migrer(db);
+    const id = creerCloze(db, version!, [{ debut: 23, fin: 27 }]);
+    db.close();
+
+    const corrige = commande("noyau/modele/corriger.ts", "--base", chemin,
+                             "--version", version!, "--texte", "Je suis un homme, rien de plus.");
+    assert.equal(corrige.code, 0, corrige.texte);
+
+    const perimee = commande("noyau/memo/reviser.ts", "--base", chemin, "--carte", id);
+    assert.notEqual(perimee.code, 0);
+    assert.match(perimee.texte, /masque/);
+    assert.doesNotMatch(perimee.texte, PILE);
+
+    // Reprendre ne suffit pas : les mots ont bougé, le masque ne se replace pas seul.
+    const reprise = commande("noyau/memo/reviser.ts", "--base", chemin,
+                             "--carte", id, "--reprendre");
+    assert.notEqual(reprise.code, 0);
+    assert.match(reprise.texte, /ne peut pas se replacer tout seul/);
+
+    const refait = commande("noyau/memo/reviser.ts", "--base", chemin,
+                            "--carte", id, "--trous", "18-22");
+    assert.equal(refait.code, 0, refait.texte);
+    assert.match(refait.texte, /Masque refait/);
+    assert.match(refait.texte, /Je suis un homme, \[…\] de plus\./);
+
+    const revue = commande("noyau/memo/reviser.ts", "--base", chemin);
+    assert.equal(revue.code, 0, revue.texte);
+    assert.match(revue.texte, /1 carte\(s\) due\(s\)/);
+  });
+});

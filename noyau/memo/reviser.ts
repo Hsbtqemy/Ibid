@@ -15,25 +15,37 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dues, compterDues, repondre, Introuvable, CarteSansAncrage, MasqueInvalide, type Mode }
-  from "./cartes.ts";
+import { compterDues, repondre, refaireMasque, reprendre, Introuvable, CarteSansAncrage,
+         MasqueInvalide, MasqueAReprendre, type Mode } from "./cartes.ts";
 import { LotImpossible } from "./creation.ts";
-import { presenter, Perimee, type Bloc } from "./seance.ts";
-import { reglage, fixer, oublierReglage, regleeALaMain, ReglageIllisible } from "./reglage.ts";
+// `collections.ts` a SA propre classe `Introuvable`, homonyme et distincte de celle de
+// `cartes.ts` : un identifiant de collection mal tapé jetait donc sa pile d'appels, parce
+// que la liste des erreurs dicibles n'en connaissait qu'une des deux.
+import { Introuvable as CollectionIntrouvable } from "../modele/collections.ts";
+import { presenter, prochaine, Perimee, type Bloc } from "./seance.ts";
+import { reglage, fixer, fixees, oublierReglage, regleeALaMain, ReglageIllisible,
+         type Consigne } from "./reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, ReglageInvalide, type Note } from "./fsrs.ts";
 import type { Profil } from "../rendu/profils.ts";
 
-const NOTES: Record<string, Note> = {
+// `Object.create(null)` et `Object.hasOwn` : sans eux, `--note constructor` trouvait une
+// FONCTION dans la chaîne de prototypes, la garde `if (!n)` la laissait passer, et
+// l'utilisateur recevait une erreur interne au lieu de la liste des notes. Le même piège
+// s'était déjà refermé sur le recensement des provenances d'annotation, en septembre.
+const NOTES: Record<string, Note> = Object.assign(Object.create(null), {
   encore: ENCORE, difficile: DIFFICILE, bien: BIEN, facile: FACILE,
-};
+});
 
-const LIBELLE: Record<Mode, string> = {
+const LIBELLE: Record<Mode, string> = Object.assign(Object.create(null), {
   cloze: "texte à trous",
   claim_to_quote: "thème → citation",
   quote_to_source: "citation → source",
   source_to_quote: "source → citation",
   version_confrontation: "version contre version",
-};
+});
+
+const MODES = Object.keys(LIBELLE) as Mode[];
+const estUnMode = (x: string): x is Mode => Object.hasOwn(LIBELLE, x);
 
 /** Une face, mise en page pour un terminal. Les blocs y gardent leur nature : c'est ce
  *  que `seance.ts` rend, et une commande n'a pas à réinventer un ordre. */
@@ -47,17 +59,26 @@ export function afficher(face: Bloc[]): string {
   }).join("\n");
 }
 
+/** L'état du réglage, en distinguant ce que la base CHOISIT de ce qu'elle hérite.
+ *
+ *  La distinction n'est pas cosmétique : « rétention 0,9 » n'a pas le même sens selon
+ *  qu'on l'a voulue ou qu'on la reçoit. Une valeur héritée suivra le code le jour où
+ *  celui-ci changera de version de FSRS ; une valeur choisie, non. */
 export function etatDuReglage(db: DatabaseSync): string {
   const r = reglage(db);
+  const choisies = fixees(db);
+  const dit = (nom: keyof Consigne, libelle: string, valeur: string) =>
+    `  ${libelle.padEnd(22)} ${valeur}${choisies.has(nom) ? "" : "   (hérité)"}`;
   return [
     regleeALaMain(db)
-      ? "Réglage de cette base."
+      ? "Réglage de cette base. Ce qui est hérité suivra le code s'il change."
       : "Réglage d'origine — cette base ne fixe rien, et suivra le code s'il change.",
-    `  rétention visée        ${r.retention}`,
-    `  paliers                ${r.paliers.join(", ")} min`,
-    `  réapprentissage        ${r.paliersReapprentissage.join(", ") || "aucun"} min`,
-    `  intervalle maximum     ${r.intervalleMax} jours`,
-    `  paramètres             ${JSON.stringify(r.parametres)}`,
+    dit("retention", "rétention visée", String(r.retention)),
+    dit("paliers", "paliers", `${r.paliers.join(", ")} min`),
+    dit("paliersReapprentissage", "réapprentissage",
+        `${r.paliersReapprentissage.join(", ") || "aucun"} min`),
+    dit("intervalleMax", "intervalle maximum", `${r.intervalleMax} jours`),
+    dit("parametres", "paramètres", JSON.stringify(r.parametres)),
   ].join("\n");
 }
 
@@ -71,7 +92,7 @@ const nombres = (brut: string, quoi: string): number[] => {
 export function repartition(db: DatabaseSync, maintenant: Date): string {
   const total = compterDues(db, maintenant);
   if (!total) return "Rien n'est dû.";
-  const lignes = (Object.keys(LIBELLE) as Mode[])
+  const lignes = MODES
     .map((m) => [m, compterDues(db, maintenant, m)] as const)
     .filter(([, n]) => n > 0)
     .map(([m, n]) => `  ${LIBELLE[m].padEnd(24)} ${n}`);
@@ -98,6 +119,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --mode NOM        borne la séance à un mode : cloze, claim_to_quote,\n" +
       "                    quote_to_source, source_to_quote, version_confrontation\n" +
       "  --note NOM        encore · difficile · bien · facile\n" +
+      "  --trous \"23-27\"   refait le masque d'une carte périmée, et la remet en jeu\n" +
+      "  --reprendre       lève une mise de côté faite à la main\n" +
       "  --profil NOM      la typographie du rendu ; défaut : francais\n" +
       "  --base FICHIER    défaut : sitacion.db\n\n" +
       "  Le paramétrage, qui appartient à la base parce qu'il se réentraîne sur SON\n" +
@@ -149,22 +172,33 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       dire((change ? "Réglage oublié.\n" : "Cette base ne fixait rien.\n") + etatDuReglage(db));
     }
     if (Object.keys(consigne).length) {
-      fixer(db, consigne);
-      dire(etatDuReglage(db));
+      const { repare } = fixer(db, consigne);
+      dire([
+        ...(repare.length
+          ? [`Ce que la base gardait d'illisible a été jeté : ${repare.join(", ")}.`,
+             "Ces réglages suivent de nouveau le code.", ""]
+          : []),
+        etatDuReglage(db),
+      ].join("\n"));
     }
     if (args.includes("--reglage")) dire(etatDuReglage(db));
 
     const maintenant = new Date();
     const regles: Profil = profil(arg("profil") ?? "francais");
-    const mode = arg("mode") as Mode | undefined;
+    // Un mode mal tapé rendait une séance VIDE, donc « rien n'est dû » — le silence le
+    // plus trompeur qui soit, puisqu'il ressemble à une bonne nouvelle.
+    const modeBrut = arg("mode");
+    if (modeBrut !== undefined && !estUnMode(modeBrut))
+      plaindre(`mode inconnu : ${modeBrut}. Attendu : ${MODES.join(" · ")}`);
+    const mode = modeBrut as Mode | undefined;
 
     // ─── poser des cartes ───────────────────────────────────────────────────
     const creer = arg("creer") as Mode | undefined;
     if (creer) {
       const { parLot, proposerMasque, lireTrous } = await import("./creation.ts");
       const { creerCloze, creerConfrontation } = await import("./cartes.ts");
-      if (!(creer in LIBELLE))
-        plaindre(`mode inconnu : ${creer}. Attendu : ${Object.keys(LIBELLE).join(" · ")}`);
+      if (!estUnMode(creer))
+        plaindre(`mode inconnu : ${creer}. Attendu : ${MODES.join(" · ")}`);
 
       const version = arg("version");
       if (creer === "cloze") {
@@ -222,9 +256,23 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
     const cible = arg("carte");
     if (cible) {
+      // Refaire le masque : le geste que la péremption appelle. Les mots ont bougé, on
+      // les redésigne sur le texte d'aujourd'hui — l'état FSRS, lui, ne bouge pas, parce
+      // que redécouper un trou n'est pas recommencer à apprendre.
+      if (arg("trous") && !arg("creer")) {
+        const { lireTrous } = await import("./creation.ts");
+        refaireMasque(db, cible, lireTrous(arg("trous")!));
+        dire([`Masque refait sur ${cible}.`, "", afficher(presenter(db, cible, regles).recto)]
+          .join("\n"));
+      }
+      if (args.includes("--reprendre")) {
+        const repris = reprendre(db, cible);
+        dire(repris ? `Carte ${cible} reprise.` : `La carte ${cible} n'était pas en attente.`);
+      }
       const note = arg("note");
       if (note !== undefined) {
-        const n = NOTES[note.toLowerCase()];
+        const n = Object.hasOwn(NOTES, note.toLowerCase())
+          ? NOTES[note.toLowerCase()] : undefined;
         if (!n) plaindre(`note inconnue : ${note}. Attendu : ${Object.keys(NOTES).join(" · ")}`);
         const apres = repondre(db, cible, n!, maintenant, reglage(db));
         dire([
@@ -245,21 +293,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
               : `Retourner : reviser --carte ${cible} --verso`].join("\n"));
     }
 
-    const liste = dues(db, maintenant, 1, mode);
-    const premiere = liste[0];
-    if (!premiere) dire(repartition(db, maintenant));
-    const p = presenter(db, premiere!.id, regles);
-    dire([repartition(db, maintenant), "",
-          `${LIBELLE[p.mode]} — recto`, "", afficher(p.recto), "",
-          `Retourner : reviser --carte ${premiere!.id} --verso`].join("\n"));
+    const { presentation, ecartees } = prochaine(db, maintenant, regles, { mode });
+    const mises = ecartees.length
+      ? ["", `${ecartees.length} carte(s) enjambée(s), qui demandent un geste :`,
+         ...ecartees.map((e) => `  ${e.carte}  ${LIBELLE[e.mode]}\n    ${e.pourquoi.split("\n")[0]}`)]
+      : [];
+    if (!presentation) dire([repartition(db, maintenant), ...mises].join("\n"));
+    // `dire` sort du processus ; le `!` est une affirmation, pas un contournement.
+    dire([repartition(db, maintenant), ...mises, "",
+          `${LIBELLE[presentation!.mode]} — recto`, "", afficher(presentation!.recto), "",
+          `Retourner : reviser --carte ${presentation!.carte} --verso`].join("\n"));
   } catch (e) {
     // Tout ce qu'un utilisateur peut provoquer se DIT, et ne jette pas sa pile. La liste
     // est explicite plutôt qu'un `catch` attrape-tout : une erreur qu'on n'avait pas
     // prévue doit remonter entière, parce qu'elle signale un défaut et non une faute de
     // frappe. L'essai de commande a montré qu'il y manquait `ReglageInvalide`.
     for (const classe of [Perimee, ReglageIllisible, ReglageInvalide, ProfilIllisible,
-                          Introuvable, CarteSansAncrage, EntreeIllisible, MasqueInvalide,
-                          LotImpossible])
+                          Introuvable, CollectionIntrouvable, CarteSansAncrage,
+                          EntreeIllisible, MasqueInvalide, MasqueAReprendre, LotImpossible])
       if (e instanceof classe) plaindre((e as Error).message);
     throw e;
   }

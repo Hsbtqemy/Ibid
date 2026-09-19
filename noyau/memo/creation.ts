@@ -102,6 +102,10 @@ export function parLot(db: DatabaseSync, mode: Mode, collectionId: string,
     }
   }
 
+  // Un lot n'est pas UNE transaction, et ne peut pas l'être : chaque création en ouvre
+  // déjà une, et SQLite n'imbrique pas les `BEGIN`. Le prix est réel — un lot interrompu
+  // laisse ce qu'il avait posé — mais il est borné par l'idempotence : relancer reprend
+  // exactement ce qui manque, et le dit dans son compte.
   if (options.ecrire)
     for (const cible of aPoser)
       if (mode === "claim_to_quote") creerClaim(db, cible, maintenant);

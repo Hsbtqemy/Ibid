@@ -32,7 +32,7 @@ import { parVersion, type Trouvee } from "../modele/saisie.ts";
 import { reference } from "../rendu/formes.ts";
 import { espacer, isoler, enBloc } from "../rendu/typographie.ts";
 import type { Profil } from "../rendu/profils.ts";
-import { lire, masque, Introuvable, CarteSansAncrage, type Mode } from "./cartes.ts";
+import { lire, dues, masque, Introuvable, CarteSansAncrage, type Mode } from "./cartes.ts";
 
 export class Perimee extends Error {}
 
@@ -106,6 +106,16 @@ export function presenter(db: DatabaseSync, carte: string, profil: Profil): Pres
   switch (fiche.mode) {
     case "cloze": {
       const m = masque(db, carte);
+      // L'empreinte, ENFIN branchée là où elle sert. Elle était calculée et laissée de
+      // côté : le module annonçait une seconde ligne de défense qui ne défendait rien, et
+      // la seule chose qui empêchait vraiment de présenter un masque périmé était le
+      // déclencheur — donc rien, dès qu'on le contournait. C'est le contrôle qui
+      // attrape tout : la carte se présente si et seulement si son masque pointe encore
+      // sur le texte qu'on a masqué.
+      if (m.perime)
+        throw new Perimee(
+          `la carte ${carte} porte un masque posé sur un texte qui a changé depuis : ` +
+          "elle ne se présente pas tant que le masque n'a pas été revu");
       const t = laVersion(db, m.version);
       const { troue, reponses } = trouer(m.texte, m.trous);
       // La référence est AU RECTO : elle situe sans rien donner de ce qu'on demande, et
@@ -204,4 +214,34 @@ export function modesPossibles(db: DatabaseSync, version: string): Mode[] {
              passage.passage_id) > 0)
     modes.push("claim_to_quote");
   return modes;
+}
+
+/** Une carte qu'on a dû mettre de côté pour continuer, et pourquoi. */
+export type Ecartee = { carte: string; mode: Mode; pourquoi: string };
+
+/** La première carte due qui se PRÉSENTE, et celles qu'il a fallu enjamber.
+ *
+ *  Trouvé en tapant la commande : une carte de thème dont l'usage avait perdu son `claim`
+ *  refusait de se présenter — correctement — et la séance s'arrêtait là. À chaque appel,
+ *  la même carte revenait la première, et les cartes saines derrière elle étaient
+ *  inatteignables. Une citation corrigée pouvait donc éteindre toute la révision, sans
+ *  qu'aucune erreur ne dise que c'était UNE carte et non la base.
+ *
+ *  Rien n'est écrit au passage : on ne met pas une carte de côté à la place de
+ *  l'utilisateur. On la nomme, avec ce qui lui manque, et on continue. */
+export function prochaine(db: DatabaseSync, maintenant: Date, profil: Profil,
+                          options: { mode?: Mode; fenetre?: number } = {}):
+    { presentation: Presentation | null; ecartees: Ecartee[] } {
+  const ecartees: Ecartee[] = [];
+  for (const fiche of dues(db, maintenant, options.fenetre ?? 50, options.mode)) {
+    try {
+      return { presentation: presenter(db, fiche.id, profil), ecartees };
+    } catch (e) {
+      // Seuls les refus qui portent sur CETTE carte sont enjambés. Un profil illisible ou
+      // une base cassée doivent arrêter la séance, pas la faire boiter en silence.
+      if (!(e instanceof Perimee || e instanceof CarteSansAncrage)) throw e;
+      ecartees.push({ carte: fiche.id, mode: fiche.mode, pourquoi: (e as Error).message });
+    }
+  }
+  return { presentation: null, ecartees };
 }

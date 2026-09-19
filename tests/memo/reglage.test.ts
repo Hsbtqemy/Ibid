@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { creerSource, repondre, lire } from "../../noyau/memo/cartes.ts";
-import { reglage, fixer, oublierReglage, regleeALaMain, ReglageIllisible }
+import { reglage, fixer, fixees, oublierReglage, regleeALaMain, ReglageIllisible }
   from "../../noyau/memo/reglage.ts";
 import { REGLAGE_DEFAUT, PARAMETRES_DEFAUT, ReglageInvalide, FACILE }
   from "../../noyau/memo/fsrs.ts";
@@ -51,6 +51,50 @@ describe("le paramétrage vit dans la base", () => {
     assert.deepEqual(r.parametres, REGLAGE_DEFAUT.parametres);
     assert.deepEqual(r.paliers, REGLAGE_DEFAUT.paliers);
     assert.equal(regleeALaMain(db), true);
+  });
+
+  test("et il reste NULL en base, ce qui n'est pas la même chose", (ctx) => {
+    // LE défaut de la passe du 19 septembre, et il ne se voyait pas : `fixer` écrivait
+    // les cinq colonnes à chaque appel, donc `--retention 0.85` gravait du même geste les
+    // vingt-et-un paramètres du jour. L'utilisateur croyait n'avoir touché qu'un réglage,
+    // et le jour où le code passerait à FSRS-7 il n'aurait rien reçu — sans que rien ne
+    // le lui dise. Le schéma disait déjà que NULL vaut « suis le code » ; encore
+    // fallait-il que quelque chose le laisse NULL.
+    const db = neuve(ctx);
+    fixer(db, { retention: 0.85 });
+    const ligne = db.prepare("SELECT * FROM memo_setting").get() as Record<string, unknown>;
+    assert.equal(ligne.desired_retention, 0.85);
+    for (const colonne of ["parameters", "learning_steps", "relearning_steps", "maximum_interval"])
+      assert.equal(ligne[colonne], null, `${colonne} ne devait pas être gravée`);
+    assert.deepEqual([...fixees(db)], ["retention"]);
+  });
+
+  test("un réglage qui n'est plus lisible est RÉPARÉ, et la réparation se dit", (ctx) => {
+    // La correction du défaut ci-dessus en a créé un autre : `fixer` préservait si bien
+    // les colonnes qu'il conservait aussi celles qu'il ne savait plus lire, et écrivait
+    // donc une ligne qu'il refuserait ensuite de relire. La base restait bloquée par le
+    // geste que le message d'erreur recommande.
+    const db = neuve(ctx);
+    db.prepare("INSERT INTO memo_setting (id, parameters) VALUES ('unique', ?)")
+      .run(JSON.stringify([1, 2, 3]));
+    assert.throws(() => reglage(db), ReglageIllisible);
+
+    const { repare } = fixer(db, { retention: 0.9 });
+
+    assert.deepEqual(repare, ["parametres"]);
+    assert.doesNotThrow(() => reglage(db));
+    assert.deepEqual(reglage(db).parametres, REGLAGE_DEFAUT.parametres);
+    assert.equal(
+      (db.prepare("SELECT parameters FROM memo_setting").get() as { parameters: unknown })
+        .parameters, null, "la colonne illisible est retournée à NULL, pas recopiée");
+  });
+
+  test("ce que l'appelant DEMANDE est refusé, jamais réparé", (ctx) => {
+    // On ne corrige pas en silence ce qu'on vient de taper : une consigne fausse est une
+    // erreur à dire, alors qu'une colonne illisible est un dégât à réparer.
+    const db = neuve(ctx);
+    assert.throws(() => fixer(db, { paliers: [0, 10] }), ReglageInvalide);
+    assert.equal(regleeALaMain(db), false, "rien n'a été écrit");
   });
 
   test("une rétention plus haute rapproche l'échéance — et c'est ÇA, le contrôle", (ctx) => {
@@ -146,17 +190,14 @@ describe("un réglage qui ne tient pas debout est refusé", () => {
       /CHECK constraint failed/);
   });
 
-  test("un réglage cassé se répare quand même par la commande", (ctx) => {
-    // Le moment où l'on a besoin de `fixer`, c'est justement celui où la lecture échoue.
-    // S'il partait du réglage courant sans garde, il échouerait aussi, et la base
-    // resterait bloquée.
+  test("un palier illisible gardé en base se répare aussi", (ctx) => {
     const db = neuve(ctx);
-    db.prepare("INSERT INTO memo_setting (id, parameters) VALUES ('unique', ?)")
-      .run(JSON.stringify([1, 2, 3]));
+    db.prepare("INSERT INTO memo_setting (id, learning_steps) VALUES ('unique', ?)")
+      .run(JSON.stringify([1, 0, 10]));
     assert.throws(() => reglage(db), ReglageIllisible);
-    fixer(db, { retention: 0.9 });
-    assert.doesNotThrow(() => reglage(db));
-    assert.deepEqual(reglage(db).parametres, REGLAGE_DEFAUT.parametres);
+    const { repare } = fixer(db, { retention: 0.9 });
+    assert.deepEqual(repare, ["paliers"]);
+    assert.deepEqual(reglage(db).paliers, REGLAGE_DEFAUT.paliers);
   });
 });
 

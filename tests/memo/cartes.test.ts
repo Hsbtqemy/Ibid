@@ -19,8 +19,8 @@ import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import {
   creerCloze, creerClaim, creerSource, creerConfrontation, lire, dues, compterDues,
-  repondre, suspendre, reprendre, masque, verifierMasque, empreinte, cartesSansAncrage,
-  MasqueInvalide, Introuvable, CarteSansAncrage,
+  repondre, suspendre, reprendre, refaireMasque, masque, verifierMasque, empreinte,
+  cartesSansAncrage, MasqueInvalide, MasqueAReprendre, Introuvable, CarteSansAncrage,
 } from "../../noyau/memo/cartes.ts";
 import { ENCORE, BIEN, FACILE, NoteInconnue, type Note } from "../../noyau/memo/fsrs.ts";
 import { sauvegarder, restaurer } from "../../noyau/modele/sauvegarde.ts";
@@ -165,29 +165,78 @@ describe("le masque et sa péremption", () => {
     assert.equal(masque(db, carte).perime, true);
   });
 
-  test("reprendre une carte périmée repose l'empreinte sur le texte courant", (ctx) => {
+  test("un masque périmé ne se REPREND pas : il se refait", (ctx) => {
+    // La première version reposait l'empreinte au passage, et c'était le défaut exact que
+    // toute cette mécanique existe pour empêcher. Un masque dont le texte a changé tient
+    // encore dans le texte neuf la plupart du temps — il est simplement posé ailleurs.
+    // Reposer l'empreinte rendait donc la carte active avec un masque qui ne masque plus
+    // rien de voulu, par la fonction chargée de l'en empêcher.
     const db = neuve(ctx);
     const { version } = passageNu(db);
     const carte = creerCloze(db, version, [{ debut: 0, fin: 3 }], T0);
-    corriger(db, version, "τὸ γὰρ αὐτὸ νοεῖν");
+    corriger(db, version, "ἄλλο τι λέγει· τὸ γὰρ αὐτὸ νοεῖν");
     assert.equal(masque(db, carte).perime, true);
 
-    assert.equal(reprendre(db, carte), true);
-    assert.equal(lire(db, carte).suspendue, null);
-    assert.equal(masque(db, carte).perime, false);
-    assert.equal(reprendre(db, carte), false, "reprendre deux fois n'est pas une erreur");
+    assert.throws(() => reprendre(db, carte), MasqueAReprendre);
+    assert.equal(lire(db, carte).suspendue?.raison, "mask_stale", "elle reste en attente");
+    assert.equal(masque(db, carte).perime, true, "et son empreinte n'a pas été retouchée");
   });
 
-  test("reprendre échoue si le masque ne tient plus dans le texte corrigé", (ctx) => {
-    // Le cas qui compte : le texte a rétréci sous le masque. Reprendre tel quel poserait
-    // une empreinte fraîche sur un masque faux — exactement l'invalidation silencieuse
-    // que l'arbitrage refusait.
+  test("refaire le masque remet la carte en jeu, sans toucher à son histoire", (ctx) => {
+    const db = neuve(ctx);
+    const { version } = passageNu(db);
+    const carte = creerCloze(db, version, [{ debut: 0, fin: 3 }], T0);
+    repondre(db, carte, BIEN, T0);
+    const histoire = lire(db, carte).etat;
+    corriger(db, version, "ἄλλο τι λέγει· τὸ γὰρ αὐτὸ νοεῖν");
+
+    refaireMasque(db, carte, [{ debut: 14, fin: 17 }]);
+
+    assert.equal(lire(db, carte).suspendue, null);
+    assert.equal(masque(db, carte).perime, false);
+    assert.deepEqual(masque(db, carte).trous, [{ debut: 14, fin: 17 }]);
+    // Redécouper un trou n'est pas recommencer à apprendre.
+    assert.deepEqual(lire(db, carte).etat, histoire);
+  });
+
+  test("un masque refait de travers est refusé, et la carte reste en attente", (ctx) => {
     const db = neuve(ctx);
     const { version } = passageNu(db);
     const carte = creerCloze(db, version, [{ debut: 20, fin: 30 }], T0);
     corriger(db, version, "court");
-    assert.throws(() => reprendre(db, carte), MasqueInvalide);
-    assert.equal(lire(db, carte).suspendue?.raison, "mask_stale", "elle reste en attente");
+    assert.throws(() => refaireMasque(db, carte, [{ debut: 0, fin: 40 }]), MasqueInvalide);
+    assert.equal(lire(db, carte).suspendue?.raison, "mask_stale");
+  });
+
+  test("une carte mise de côté À LA MAIN dont le texte change périme quand même", (ctx) => {
+    // LE défaut de la passe du 19 septembre, et il demandait trois conditions pour se
+    // montrer : une mise de côté à la main, une correction, une reprise. Le déclencheur
+    // ne marquait que les cartes actives, et `reprendre` regardait la RAISON de la mise à
+    // l'écart plutôt que l'ancrage. La carte revenait en séance avec un masque posé sur
+    // un texte qui n'existait plus — sans erreur, sans avis.
+    const db = neuve(ctx);
+    const { version } = passageNu(db);
+    const carte = creerCloze(db, version, [{ debut: 0, fin: 3 }], T0);
+    assert.equal(suspendre(db, carte), true);
+    const miseDeCote = lire(db, carte).suspendue!.le;
+
+    corriger(db, version, "ἄλλο τι λέγει· τὸ γὰρ αὐτὸ νοεῖν");
+
+    const fiche = lire(db, carte);
+    assert.equal(fiche.suspendue?.raison, "mask_stale",
+                 "la péremption est plus grave que la mise de côté, et prend le dessus");
+    assert.equal(fiche.suspendue?.le, miseDeCote, "la date est celle de la PREMIÈRE mise à l'écart");
+    assert.throws(() => reprendre(db, carte), MasqueAReprendre);
+  });
+
+  test("reprendre une carte qui n'est pas à trous ne demande rien de plus", (ctx) => {
+    const db = neuve(ctx);
+    const { version } = passageNu(db);
+    const carte = creerSource(db, version, "quote_to_source", T0);
+    suspendre(db, carte);
+    assert.equal(reprendre(db, carte), true);
+    assert.equal(lire(db, carte).suspendue, null);
+    assert.equal(reprendre(db, carte), false, "reprendre deux fois n'est pas une erreur");
   });
 
   test("un masque de travers est refusé à la pose", (ctx) => {

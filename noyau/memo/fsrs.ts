@@ -123,13 +123,32 @@ export function verifierReglage(r: Reglage): void {
     throw new ReglageInvalide(`la rétention visée doit être strictement entre 0 et 1, reçu ${r.retention}`);
   if (r.intervalleMax < 1)
     throw new ReglageInvalide(`l'intervalle maximum doit valoir au moins un jour, reçu ${r.intervalleMax}`);
+  // Les paliers se vérifient ICI et non chez l'appelant, et la leçon est chère : une
+  // garantie qui vit dans une façade ne vaut que pour ceux qui passent par la façade.
+  // Un palier de zéro minute rend une carte due à l'instant même où on y répond — une
+  // séance qui ne finit jamais, sans erreur, sans rien qui le dise.
+  for (const [nom, v] of [["paliers", r.paliers],
+                          ["paliersReapprentissage", r.paliersReapprentissage]] as const) {
+    if (!Array.isArray(v))
+      throw new ReglageInvalide(`${nom} : attendu une liste de minutes`);
+    const fautif = v.find((m) => !(Number.isFinite(m) && m > 0));
+    if (fautif !== undefined)
+      throw new ReglageInvalide(
+        `${nom} : un palier se compte en minutes et vaut plus de zéro, reçu ${fautif}`);
+  }
 }
 
 const MINUTE = 60_000, JOUR = 86_400_000;
 
 /** Le nombre de jours ENTIERS écoulés, jamais négatif — la troncature est celle de
- *  l'original, et elle décide de la branche « même jour ». */
-const joursEcoules = (de: Date, a: Date) => Math.max(0, Math.floor((a.getTime() - de.getTime()) / JOUR));
+ *  l'original, et elle décide de la branche « même jour ».
+ *
+ *  Exporté parce que le journal des révisions doit enregistrer le MÊME nombre que celui
+ *  qui a servi au calcul. Deux copies de cette ligne divergeraient un jour, et le journal
+ *  raconterait alors une autre histoire que l'ordonnanceur — ce qui rend une
+ *  réoptimisation fausse sans que rien ne le signale. */
+export const joursEcoules = (de: Date, a: Date) =>
+  Math.max(0, Math.floor((a.getTime() - de.getTime()) / JOUR));
 
 type Machine = {
   decalage: number; facteur: number; p: readonly number[]; r: Reglage;

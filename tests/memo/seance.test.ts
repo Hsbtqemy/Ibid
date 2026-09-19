@@ -18,10 +18,10 @@ import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { profil } from "../../noyau/rendu/profils.ts";
 import {
-  creerCloze, creerClaim, creerSource, creerConfrontation, suspendre,
+  creerCloze, creerClaim, creerSource, creerConfrontation, suspendre, lire,
 } from "../../noyau/memo/cartes.ts";
 import {
-  presenter, modesPossibles, trouer, Perimee, TROU, type Bloc,
+  presenter, prochaine, modesPossibles, trouer, Perimee, TROU, type Bloc,
 } from "../../noyau/memo/seance.ts";
 
 const T0 = new Date("2026-09-19T09:00:00.000Z");
@@ -218,6 +218,25 @@ describe("ce qui ne se présente pas", () => {
                   (e: unknown) => e instanceof Perimee && /masque/.test(String(e)));
   });
 
+  test("l'empreinte refuse la présentation, même déclencheur contourné", (ctx) => {
+    // Le contrôle qui attrape TOUT. L'empreinte était calculée et laissée de côté : le
+    // module annonçait une seconde ligne de défense qui ne défendait rien, et la seule
+    // chose qui empêchait vraiment de présenter un masque périmé était le déclencheur —
+    // donc rien, dès qu'on le contournait, par une main sur `sqlite3` ou par un chemin
+    // d'écriture futur.
+    const db = neuve(ctx);
+    const { version } = saisir(db, { texte: "Qui suis-je? Un homme.", langue: "fr" });
+    const carte = creerCloze(db, version, [{ debut: 13, fin: 15 }], T0);
+    assert.doesNotThrow(() => presenter(db, carte, FRANCAIS));
+
+    db.exec("DROP TRIGGER card_cloze_perime");
+    db.prepare("UPDATE text_version SET text_raw = ? WHERE id = ?")
+      .run("Je suis un homme, rien de plus.", version);
+
+    assert.equal(lire(db, carte).suspendue, null, "le déclencheur est bien hors jeu");
+    assert.throws(() => presenter(db, carte, FRANCAIS), Perimee);
+  });
+
   test("une carte mise de côté à la main refuse aussi", (ctx) => {
     const db = neuve(ctx);
     const { version } = saisir(db, { texte: "une phrase", langue: "fr" });
@@ -294,5 +313,56 @@ describe("un mode qui ne s'applique pas n'est jamais proposé", () => {
       const p = presenter(db, carte, FRANCAIS);
       assert.ok(p.recto.length > 0 && p.verso.length > 0, `${mode} : une face est vide`);
     }
+  });
+});
+
+describe("une carte cassée n'éteint pas la séance", () => {
+  test("la séance enjambe ce qui ne se présente pas, et le nomme", (ctx) => {
+    // Trouvé en tapant la commande, pas en relisant le code : une carte de thème dont
+    // l'usage avait perdu son `claim` refusait de se présenter — correctement — et la
+    // séance s'arrêtait là. À chaque appel la même carte revenait la première, et les
+    // cartes saines derrière elle étaient inatteignables. UNE citation corrigée pouvait
+    // éteindre toute la révision.
+    const db = neuve(ctx);
+    const { passage, version } = saisir(db, {
+      texte: "la première citation", langue: "fr", ...SITUEE,
+    });
+    const col = creerCollection(db, "essai");
+    const u = citer(db, { collection: col.id, passage, claim: "un thème" });
+    const cassee = creerClaim(db, u.id, T0);
+    const saine = creerSource(db, version, "quote_to_source", T0);
+    db.prepare("UPDATE passage_use SET claim = NULL WHERE id = ?").run(u.id);
+
+    const { presentation, ecartees } = prochaine(db, T0, FRANCAIS);
+
+    assert.equal(presentation?.carte, saine, "la carte saine est atteinte");
+    assert.equal(ecartees.length, 1);
+    assert.equal(ecartees[0]!.carte, cassee);
+    assert.match(ecartees[0]!.pourquoi, /plus de thème/);
+    // Et rien n'a été écrit : on ne met pas une carte de côté à la place de l'utilisateur.
+    assert.equal(lire(db, cassee).suspendue, null);
+  });
+
+  test("toutes cassées : la séance le dit au lieu de faire semblant", (ctx) => {
+    const db = neuve(ctx);
+    const { passage } = saisir(db, { texte: "une citation", langue: "fr" });
+    const col = creerCollection(db, "essai");
+    const u = citer(db, { collection: col.id, passage, claim: "un thème" });
+    creerClaim(db, u.id, T0);
+    db.prepare("UPDATE passage_use SET claim = NULL WHERE id = ?").run(u.id);
+    const { presentation, ecartees } = prochaine(db, T0, FRANCAIS);
+    assert.equal(presentation, null);
+    assert.equal(ecartees.length, 1);
+  });
+
+  test("une base cassée arrête la séance, elle ne la fait pas boiter", (ctx) => {
+    // Seuls les refus qui portent sur UNE carte s'enjambent. Un profil illisible, une
+    // table disparue, doivent remonter — sinon la séance avancerait en silence sur une
+    // base qui ne tient plus.
+    const db = neuve(ctx);
+    const { version } = saisir(db, { texte: "une citation", langue: "fr", ...SITUEE });
+    creerSource(db, version, "quote_to_source", T0);
+    db.exec("DROP TABLE card_source");
+    assert.throws(() => prochaine(db, T0, FRANCAIS), /no such table/);
   });
 });

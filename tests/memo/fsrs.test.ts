@@ -169,6 +169,21 @@ describe("ce que l'ordonnanceur refuse", () => {
       assert.throws(() => verifierReglage({ ...REGLAGE_DEFAUT, retention: r }), ReglageInvalide);
   });
 
+  test("un palier de zéro minute est refusé, et ici plutôt qu'à côté", () => {
+    // La garde vivait dans `reglage.ts`, donc dans la façade : elle ne valait que pour
+    // ceux qui passaient par la base. Un palier de zéro rend une carte due à l'instant
+    // même où l'on y répond — une séance qui ne finit jamais, sans erreur, sans rien qui
+    // le dise. La leçon du dépôt, pour la quinzième fois : la garantie appartient à
+    // l'opération, pas à la façade.
+    for (const paliers of [[0], [1, 0, 10], [-5], [Number.NaN], [Infinity]])
+      assert.throws(() => verifierReglage({ ...REGLAGE_DEFAUT, paliers }), ReglageInvalide,
+                    `paliers acceptés à tort : ${JSON.stringify(paliers)}`);
+    assert.throws(() => verifierReglage({ ...REGLAGE_DEFAUT, paliersReapprentissage: [0] }),
+                  ReglageInvalide);
+    // Et la liste VIDE reste légitime : elle veut dire « pas de palier du tout ».
+    assert.doesNotThrow(() => verifierReglage({ ...REGLAGE_DEFAUT, paliers: [] }));
+  });
+
   test("une note inconnue est refusée au lieu d'être interprétée", () => {
     // Un zéro ou un cinq venu d'une coque ne doit pas donner un intervalle : `note - 3`
     // accepterait n'importe quel nombre et rendrait quelque chose.

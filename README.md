@@ -134,6 +134,14 @@ npm run reviser -- --creer cloze --version ID --trous "23-27" --ecrire
 npm run reviser -- --creer version_confrontation --version ID --contre ID --ecrire
 ```
 
+Un masque ne survit pas à une correction, et il ne se replace pas tout seul : les mots ont
+bougé. La carte se déclare périmée, refuse de se présenter, et attend qu'on la redécoupe —
+`--trous` sur une carte existante refait le masque et la remet en jeu, sans toucher à son
+histoire de révision. `--reprendre` lève une mise de côté faite à la main.
+
+Une carte qui ne peut pas se présenter n'éteint pas la séance : elle est enjambée, nommée,
+et la suivante s'affiche.
+
 Le masque se propose — les mots longs, un sur cinq au plus, jamais deux de suite — et se
 confirme. Pas de dictionnaire ni de liste de mots vides : la longueur suffit là où le
 domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant courts et ce qui porte le sens

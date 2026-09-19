@@ -66,25 +66,84 @@ export function reglage(db: DatabaseSync): Reglage {
       `le réglage de cette base ne tient pas debout :\n${e.message}\n` +
       "Le remettre d'aplomb : reviser --reglage-defaut, ou reviser --retention 0.9");
   }
-  for (const [nom, v] of [["paliers", r.paliers],
-                          ["paliersReapprentissage", r.paliersReapprentissage]] as const)
-    if (v.some((m) => !(m > 0)))
-      throw new ReglageIllisible(`${nom} : un palier se compte en minutes, et vaut plus de zéro`);
   return r;
 }
 
-/** Fixe ce qu'on lui donne, laisse le reste. Vérifie AVANT d'écrire : une base ne doit
- *  jamais contenir un réglage qu'elle refusera de relire. */
-export function fixer(db: DatabaseSync, c: Consigne): Reglage {
-  const avant = reglageSansControle(db);
-  const apres: Reglage = {
-    parametres: c.parametres ?? avant.parametres,
-    retention: c.retention ?? avant.retention,
-    paliers: c.paliers ?? avant.paliers,
-    paliersReapprentissage: c.paliersReapprentissage ?? avant.paliersReapprentissage,
-    intervalleMax: c.intervalleMax ?? avant.intervalleMax,
-  };
-  verifierReglage(apres);
+/** Le résultat d'un `fixer` : ce que la base dira désormais, et ce qu'il a fallu jeter
+ *  pour y arriver. */
+export type Fixation = { reglage: Reglage; repare: Array<keyof Consigne> };
+
+type Champ = {
+  nom: keyof Consigne; colonne: string;
+  lire: (brut: unknown) => unknown;
+  ecrire: (v: unknown) => unknown;
+};
+
+const CHAMPS: readonly Champ[] = [
+  { nom: "parametres", colonne: "parameters",
+    lire: (b) => listeDeNombres(b, "parameters"), ecrire: (v) => JSON.stringify(v) },
+  { nom: "retention", colonne: "desired_retention",
+    lire: Number, ecrire: (v) => v },
+  { nom: "paliers", colonne: "learning_steps",
+    lire: (b) => listeDeNombres(b, "learning_steps"), ecrire: (v) => JSON.stringify(v) },
+  { nom: "paliersReapprentissage", colonne: "relearning_steps",
+    lire: (b) => listeDeNombres(b, "relearning_steps"), ecrire: (v) => JSON.stringify(v) },
+  { nom: "intervalleMax", colonne: "maximum_interval",
+    lire: Number, ecrire: (v) => v },
+];
+
+/** Fixe ce qu'on lui donne, laisse le reste, et répare ce qui l'empêche.
+ *
+ *  « Laisse le reste » veut dire : ce qui n'était pas fixé RESTE non fixé, donc NULL en
+ *  base, donc « ce que le code propose ». La première version écrivait les cinq colonnes
+ *  à chaque appel, et le prix ne se voyait pas : `--retention 0.85` gravait du même geste
+ *  les vingt-et-un paramètres du jour dans la base. L'utilisateur croyait n'avoir touché
+ *  qu'un réglage, et le jour où le code passerait à FSRS-7 il ne recevrait rien, sans que
+ *  rien ne le lui dise. Le schéma disait déjà que NULL vaut « suis le code » ; encore
+ *  fallait-il que quelque chose le laisse NULL.
+ *
+ *  La deuxième version préservait trop bien : une colonne illisible était CONSERVÉE, et
+ *  `fixer` écrivait donc une ligne qu'il refuserait ensuite de relire — la base restait
+ *  bloquée par le geste censé la débloquer, alors que ce geste est précisément celui que
+ *  le message d'erreur recommande. D'où la réparation : une colonne que la base ne sait
+ *  plus relire retourne à NULL, la fiche le dit, et ce que l'appelant DEMANDE, lui, est
+ *  refusé plutôt que réparé — on ne corrige pas en silence ce qu'on vient de taper.
+ *
+ *  Chaque champ se vérifie posé sur les précédents, et non à part : les bornes de FSRS
+ *  portent sur le jeu entier. */
+export function fixer(db: DatabaseSync, c: Consigne): Fixation {
+  const brut = db.prepare(`SELECT parameters, desired_retention, learning_steps,
+                                  relearning_steps, maximum_interval
+                             FROM memo_setting WHERE id = 'unique'`)
+    .get() as Record<string, unknown> | undefined;
+
+  const courant: Reglage = { ...REGLAGE_DEFAUT };
+  const lignes: Record<string, unknown> = {};
+  const repare: Array<keyof Consigne> = [];
+
+  for (const champ of CHAMPS) {
+    const demande = c[champ.nom];
+    const garde = brut?.[champ.colonne];
+    let valeur: unknown;
+    if (demande !== undefined) valeur = demande;
+    else if (garde === undefined || garde === null) { lignes[champ.colonne] = null; continue; }
+    else {
+      try { valeur = champ.lire(garde); }
+      catch { lignes[champ.colonne] = null; repare.push(champ.nom); continue; }
+    }
+    try {
+      verifierReglage({ ...courant, [champ.nom]: valeur } as Reglage);
+    } catch (e) {
+      // Ce que l'appelant demande est refusé ; ce que la base gardait est jeté.
+      if (demande !== undefined) throw e;
+      lignes[champ.colonne] = null;
+      repare.push(champ.nom);
+      continue;
+    }
+    (courant as Record<string, unknown>)[champ.nom] = valeur;
+    lignes[champ.colonne] = champ.ecrire(valeur);
+  }
+
   db.prepare(`INSERT INTO memo_setting
                 (id, parameters, desired_retention, learning_steps, relearning_steps,
                  maximum_interval)
@@ -96,9 +155,28 @@ export function fixer(db: DatabaseSync, c: Consigne): Reglage {
                 relearning_steps = excluded.relearning_steps,
                 maximum_interval = excluded.maximum_interval,
                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
-    .run(JSON.stringify(apres.parametres), apres.retention, JSON.stringify(apres.paliers),
-         JSON.stringify(apres.paliersReapprentissage), apres.intervalleMax);
-  return apres;
+    .run(lignes.parameters as never, lignes.desired_retention as never,
+         lignes.learning_steps as never, lignes.relearning_steps as never,
+         lignes.maximum_interval as never);
+  return { reglage: courant, repare };
+}
+
+/** Ce que la base fixe explicitement, colonne par colonne. Le reste suit le code, et
+ *  l'écran doit pouvoir le dire — « rétention 0,9 » n'a pas le même sens selon qu'elle
+ *  est choisie ou héritée. */
+export function fixees(db: DatabaseSync): Set<keyof Consigne> {
+  const l = db.prepare(`SELECT parameters, desired_retention, learning_steps,
+                               relearning_steps, maximum_interval
+                          FROM memo_setting WHERE id = 'unique'`)
+    .get() as Record<string, unknown> | undefined;
+  const vues = new Set<keyof Consigne>();
+  if (!l) return vues;
+  for (const [colonne, nom] of [
+    ["parameters", "parametres"], ["desired_retention", "retention"],
+    ["learning_steps", "paliers"], ["relearning_steps", "paliersReapprentissage"],
+    ["maximum_interval", "intervalleMax"],
+  ] as const) if (l[colonne] !== null) vues.add(nom);
+  return vues;
 }
 
 /** Revient à ce que le code propose. La ligne part : une base sans réglage n'est pas une
@@ -111,10 +189,3 @@ export function oublierReglage(db: DatabaseSync): boolean {
 /** Vrai si la base fixe quelque chose, faux si elle suit le code. */
 export const regleeALaMain = (db: DatabaseSync): boolean =>
   Number((db.prepare("SELECT count(*) AS n FROM memo_setting").get() as { n: number }).n) > 0;
-
-// `fixer` doit pouvoir partir d'un réglage même si celui de la base est cassé — sinon on
-// ne pourrait plus le réparer par la commande, ce qui est exactement le moment où l'on
-// en a besoin.
-function reglageSansControle(db: DatabaseSync): Reglage {
-  try { return reglage(db); } catch { return REGLAGE_DEFAUT; }
-}

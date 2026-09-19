@@ -13,8 +13,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { ulid } from "../modele/id.ts";
-import { reviser, carteNeuve, REGLAGE_DEFAUT, type Carte, type Note, type Reglage }
-  from "./fsrs.ts";
+import { reviser, carteNeuve, joursEcoules, REGLAGE_DEFAUT,
+         type Carte, type Note, type Reglage } from "./fsrs.ts";
 
 export type Mode = "cloze" | "claim_to_quote" | "quote_to_source" | "source_to_quote"
                  | "version_confrontation";
@@ -22,6 +22,7 @@ export type Mode = "cloze" | "claim_to_quote" | "quote_to_source" | "source_to_q
 export class Introuvable extends Error {}
 export class MasqueInvalide extends Error {}
 export class CarteSansAncrage extends Error {}
+export class MasqueAReprendre extends Error {}
 
 /** L'empreinte d'un `text_raw`. Sa seule fonction est de DÉMENTIR : un masque dont
  *  l'empreinte ne correspond plus au texte ne pointe plus sur les mots qu'il masquait. */
@@ -212,8 +213,11 @@ export function repondre(db: DatabaseSync, carte: string, note: Note, maintenant
     throw new Introuvable(
       `la carte ${carte} est en attente (${avant.suspendue.raison}) : elle ne se révise pas`);
   const apres = reviser(avant.etat, note, maintenant, reglage);
-  const ecoules = avant.etat.reviewed_at === null ? null : Math.max(0, Math.floor(
-    (maintenant.getTime() - avant.etat.reviewed_at.getTime()) / 86_400_000));
+  // Le MÊME compte que celui qui a servi au calcul, et non une seconde copie de la
+  // formule : le journal doit raconter la même histoire que l'ordonnanceur, sans quoi
+  // une réoptimisation future serait fausse sans que rien ne le signale.
+  const ecoules = avant.etat.reviewed_at === null
+    ? null : joursEcoules(avant.etat.reviewed_at, maintenant);
 
   return enTransaction(db, () => {
     db.prepare(`UPDATE card SET state = ?, step = ?, stability = ?, difficulty = ?,
@@ -246,20 +250,56 @@ export function reprendre(db: DatabaseSync, carte: string): boolean {
   return enTransaction(db, () => {
     const fiche = lire(db, carte);
     if (!fiche.suspendue) return false;
-    if (fiche.suspendue.raison === "mask_stale") {
-      const l = db.prepare(`SELECT c.mask, v.text_raw FROM card_cloze c
-                              JOIN text_version v ON v.id = c.version_id
-                             WHERE c.card_id = ?`).get(carte) as
-        { mask?: string; text_raw?: string } | undefined;
-      if (!l?.mask || l.text_raw === undefined)
+    // Le contrôle porte sur l'ANCRAGE, pas sur la raison de la mise à l'écart. Il a
+    // d'abord été écrit à l'envers — « si la raison est mask_stale » — et une carte mise
+    // de côté à la main, dont le texte changeait pendant ce temps, revenait en séance
+    // avec un masque posé sur un texte qui n'existait plus. Une carte à trous se
+    // revérifie toujours ; les autres n'ont rien à revérifier.
+    const l = db.prepare(`SELECT c.mask, c.text_fingerprint, v.text_raw FROM card_cloze c
+                            JOIN text_version v ON v.id = c.version_id
+                           WHERE c.card_id = ?`).get(carte) as
+      { mask?: string; text_fingerprint?: string; text_raw?: string } | undefined;
+    if (l) {
+      if (!l.mask || l.text_raw === undefined)
         throw new CarteSansAncrage(`la carte ${carte} n'a pas de masque à reprendre`);
+      // Et l'on ne repose PAS l'empreinte au passage, ce qui était la première version et
+      // qui était faux. Un masque dont le texte a changé tient encore dans le texte neuf
+      // huit fois sur dix — il est simplement posé ailleurs. Reposer l'empreinte aurait
+      // donc rendu la carte active avec un masque qui ne masque plus rien de voulu :
+      // l'invalidation silencieuse, obtenue par la fonction chargée de l'empêcher.
+      // Un masque périmé se REFAIT ; il ne se reprend pas.
+      if (empreinte(l.text_raw) !== l.text_fingerprint)
+        throw new MasqueAReprendre(
+          `le texte de la carte ${carte} a changé depuis que son masque a été posé.\n` +
+          "Le masque ne peut pas se replacer tout seul : les mots ont bougé. Le refaire " +
+          "sur le\ntexte d'aujourd'hui, et la carte repart avec.");
       verifierMasque(JSON.parse(l.mask) as Trou[], l.text_raw);
-      db.prepare("UPDATE card_cloze SET text_fingerprint = ? WHERE card_id = ?")
-        .run(empreinte(l.text_raw), carte);
     }
     db.prepare("UPDATE card SET suspended_at = NULL, suspended_reason = NULL WHERE id = ?")
       .run(carte);
     return true;
+  });
+}
+
+/** Refaire le masque d'une carte, et la remettre en jeu.
+ *
+ *  C'est le geste que la péremption appelle : les mots ont bougé, on les redésigne sur le
+ *  texte d'aujourd'hui. L'état FSRS ne bouge PAS — la carte a déjà une histoire, et ce
+ *  n'est pas la même chose de redécouper un trou que de recommencer à apprendre. */
+export function refaireMasque(db: DatabaseSync, carte: string,
+                              trous: readonly Trou[]): void {
+  return enTransaction(db, () => {
+    const l = db.prepare(`SELECT v.id AS version, v.text_raw FROM card_cloze c
+                            JOIN text_version v ON v.id = c.version_id
+                           WHERE c.card_id = ?`).get(carte) as
+      { version?: string; text_raw?: string } | undefined;
+    if (!l?.version || l.text_raw === undefined)
+      throw new CarteSansAncrage(`la carte ${carte} n'est pas un texte à trous`);
+    verifierMasque(trous, l.text_raw);
+    db.prepare("UPDATE card_cloze SET mask = ?, text_fingerprint = ? WHERE card_id = ?")
+      .run(JSON.stringify(trous), empreinte(l.text_raw), carte);
+    db.prepare(`UPDATE card SET suspended_at = NULL, suspended_reason = NULL
+                 WHERE id = ? AND suspended_reason = 'mask_stale'`).run(carte);
   });
 }
 
