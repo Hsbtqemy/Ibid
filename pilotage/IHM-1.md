@@ -5,9 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la passe adverse sur la coque, commit `2ccecaa`, 19 septembre. Chercher,
-lire et citer fonctionnent de bout en bout, et deux bases s'ouvrent côte à côte sans se
-gêner. Restent les deux arbitrages ouverts, et le collage éprouvé dans Word.
+**Arrêté sur** — le verrou, qui pouvait tenir la base en otage après une coupure de
+courant, commit `677c156`, 19 septembre. Avant lui : la passe adverse sur la coque, après
+laquelle chercher, lire et citer fonctionnent de bout en bout et deux bases s'ouvrent côte
+à côte sans se gêner. Restent trois arbitrages ouverts, et le collage éprouvé dans Word.
 
 ## Reste
 
@@ -16,6 +17,7 @@ gêner. Restent les deux arbitrages ouverts, et le collage éprouvé dans Word.
 - [x] Trancher quel geste le premier écran sert
 - [ ] Trancher si la coque sait importer, ou si l'import reste en ligne de commande
 - [ ] Trancher ce qui se passe quand la base est ailleurs que dans le dossier courant
+- [ ] Trancher si « un seul écrivain » vaut aussi contre les commandes du noyau, ou seulement contre une seconde coque
 
 ### La couture
 - [x] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
@@ -49,6 +51,7 @@ gêner. Restent les deux arbitrages ouverts, et le collage éprouvé dans Word.
 ### Ce que la pose de la couture a ajouté
 - [x] Un `Host` qui n'est pas le nôtre est refusé — sans quoi les trois autres mesures tombent
 - [x] Un verrou abandonné par un processus mort se reprend, au lieu de condamner la base
+- [x] Un verrou d'avant le démarrage de la machine ne tient personne, et le refus dit quel fichier effacer
 - [x] Le chemin d'un fichier servi ne sort pas du dossier public
 
 ### Un service local est un service
@@ -248,3 +251,43 @@ demandent FSRS, des cartes et un ordonnancement qui n'existent pas. Les cadrer i
 
 **Pas de synchronisation.** Une seule machine, un seul fichier. Le jour où le mobile
 arrivera, ce sera le vrai sujet, et il ne se règle pas dans une coque.
+
+## Le verrou, repris le 19 septembre 2026
+
+Il distinguait un processus vivant d'un processus mort par son pid, et c'était déjà la
+bonne question — mais il en manquait une, celle qui compte après une coupure de courant :
+**le processus qui a posé ce verrou a-t-il seulement survécu à l'extinction ?**
+
+Le cas se produit tout seul, sans que personne s'y prenne mal. Une coupure laisse le
+fichier de verrou en place ; au redémarrage, les pid repartent bas ; le numéro écrit dedans
+appartient alors à un processus du système, bien vivant. Vérifié avec le pid 1 : la base
+devient inouvrable **pour toujours**, et le refus nomme `init` en renvoyant l'utilisateur
+vers un port où personne n'écoute.
+
+Un verrou antérieur au démarrage de la machine ne tient donc personne, quoi qu'en dise son
+pid. **Le prix est assumé et écrit dans le code** : une horloge qui recule de plus que
+l'uptime — une correction brutale, pas une dérive — ferait reprendre un verrou vivant. On
+échange un refus définitif contre une reprise indue et rarissime, dans ce sens-là et pas
+dans l'autre.
+
+Deux corrections de moindre portée dans la foulée. Le refus **nomme le fichier à effacer** :
+sans lui, un refus qu'on juge injustifié n'a aucune issue, personne ne devinant qu'un
+fichier tient la base ni lequel. Et la reprise d'un verrou abandonné tolère qu'il ait déjà
+disparu — deux services démarrant ensemble reprennent le même verrou mort, et le second
+échouait sur une erreur brute au lieu de reprendre sa boucle.
+
+**Ce qui reste ouvert, et qui est un arbitrage, pas un défaut.** Seule la coque prend le
+verrou. Aucune commande du noyau ne le consulte : `citer`, `importer --ecrire`, `corriger`,
+`supprimer`, `classer`, `indexer`, `oublier --ecrire`, `sauvegarder --depuis` écrivent dans
+la base pendant que la coque est ouverte. Le module s'appelle « un seul écrivain » et
+n'exclut en fait qu'une seconde coque. Ou bien la promesse est trop large, ou bien le
+mécanisme est trop étroit — et trancher engage l'usage réel, puisque garder la coque
+ouverte en important depuis un terminal est exactement ce qu'on fait. Chaque processus étant
+du noyau, les invariants tiennent dans chacun ; ce qui n'est pas sérialisé, ce sont les
+gestes qui lisent puis écrivent à deux temps.
+
+**Une fenêtre connue, laissée telle quelle.** Entre la création du fichier de verrou et
+l'écriture de son contenu, un second service le lirait vide et le prendrait pour abandonné.
+Elle dure quelques microsecondes, dans le même tour de boucle ; la refermer demanderait de
+faire tenir un verrou illisible pendant un délai, c'est-à-dire d'introduire une heuristique
+de temps plus difficile à tenir que le risque qu'elle retire.
