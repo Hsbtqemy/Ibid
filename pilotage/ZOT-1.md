@@ -5,8 +5,8 @@ statut: interrompu
 
 # ZOT-1 — client de lecture Zotero
 
-**Arrêté sur** — le compteur de synchronisation, écrit pour la première fois, commit
-`d371221`, 19 septembre. Avant lui : transport, détection, temporisation et lots posés et
+**Arrêté sur** — l'invariant 4 éprouvé plutôt que relu, commit `3ea61c8`, 19 septembre.
+Avant lui, le compteur de synchronisation, écrit pour la première fois, commit `d371221`. Avant lui : transport, détection, temporisation et lots posés et
 éprouvés contre un Zotero d'essai, puis une relecture qui a fermé cinq fuites et une
 commande de reconnaissance, commit `2f9ccce`. L'épreuve contre un Zotero réel a eu lieu
 depuis, et elle a rapporté ce qu'aucun essai n'aurait donné : les deux API n'appellent
@@ -45,6 +45,9 @@ pas la bibliothèque personnelle par le même nom.
 - [x] Une bibliothèque entrée sous un mauvais nom se retire sans qu'aucune citation disparaisse
 - [x] Une règle d'affichage corrigée se propage depuis le cache, sans rouvrir Zotero
 - [x] Le cache porte la forme CSL-JSON d'une notice, telle que Zotero la produit
+- [x] Une citation nomme sa source et compose sa référence CSL sans que Zotero soit ouvert
+- [x] Un import entier ne fait que des GET, et c'est le serveur d'essai qui le dit
+- [x] Un rapatriement écrit le cache, l'œuvre et l'édition ensemble, ou rien
 
 ## Contexte
 
@@ -225,3 +228,40 @@ décide ; une perte qui se répète à l'identique est une perte qu'on subit.
 C'est un arbitrage, pas une vérité : si la vitesse devient le vrai besoin — une
 bibliothèque de plusieurs milliers d'items relue à chaque annotation — le défaut se
 renverse en une ligne, et la date est là pour rendre le renversement tenable.
+
+## L'invariant 4 était relu, pas éprouvé
+
+La passe cherchait si le cache pouvait être promu en source de vérité quelque part. **Il ne
+peut pas** : `csl` le lit pour composer une référence, ce qui est exactement ce pour quoi
+l'invariant le garde, et rien n'écrit dedans depuis la base. Ce module fait ce qu'il dit.
+
+Ce qui manquait était l'épreuve. L'invariant énonce deux choses parfaitement vérifiables, et
+ni l'une ni l'autre ne l'était.
+
+**Que la base parle sans Zotero.** « Sans lui, une citation orpheline n'aurait plus de source
+à afficher, et la base serait muette chaque fois que Zotero est fermé hors ligne. » C'est
+désormais un essai : une citation nomme sa source, et sa référence CSL se compose depuis le
+seul cache — auteur, titre, année, page — sans client et sans réseau. Sans quoi **citer
+serait un geste qui dépend d'un logiciel ouvert**, ce qui n'est pas ce qu'on construit. Et
+quand la forme CSL manque, la référence minimale le dit : appauvrie, elle ne se distingue
+pas d'une complète à la lecture.
+
+**Que rien ne remonte vers Zotero.** La case était cochée sur la foi d'une lecture du code —
+le client ne spécifie aucune méthode HTTP, donc tout part en GET. Elle l'est maintenant sur
+la foi de ce qu'un serveur d'essai a réellement vu passer pendant un import entier. C'est cet
+essai-là qui tombera le jour où quelqu'un ajoutera un `POST` pour une bonne raison — écrire
+un tag en retour, par exemple — sans voir qu'il touche à l'invariant 4.
+
+## Trois écritures qui ne valaient rien séparément
+
+Le rapatriement posait le cache, l'œuvre et l'édition hors de toute transaction. Une coupure
+entre les deux dernières laissait **une œuvre que rien ne désigne** : sans édition pour la
+retrouver, elle est invisible à `oublier`, qui passe par les éditions, et indiscernable d'une
+œuvre saisie à la main. Les trois tiennent maintenant ensemble ou pas du tout.
+
+**Et ce que les essais ne prouvent pas est écrit dans l'essai lui-même.** Celui du refus —
+un item sans clé — tombe avant la première écriture : il passerait donc aussi sans la
+transaction. Ce que la transaction protège demande que le processus meure au milieu, et aucun
+essai de ce dépôt n'y atteint ; la garantie est structurelle et se vérifie à la lecture. Le
+dire vaut mieux qu'une case qui affirmerait qu'on a posé la question. C'est la leçon de la
+semaine, appliquée cette fois à un essai que je venais d'écrire.
