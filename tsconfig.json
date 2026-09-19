@@ -51,5 +51,11 @@
     // Les types des dépendances ne sont pas notre affaire, et `@types/node` est gros.
     "skipLibCheck": true
   },
-  "include": ["noyau/**/*.ts", "coques/**/*.ts", "tests/**/*.ts"]
+  // `outils/` y est entré le 19 septembre avec le premier fichier d'OCR-1, et il n'y
+  // était pas : le dossier existait dans le vocabulaire du dépôt — « une aire = un
+  // paquet, sauf OCR, qui invoque un outil externe » — et pas dans ce qui se vérifie.
+  // Un fichier hors de cette liste n'est pas vérifié EN SILENCE : `npm run typecheck`
+  // sort vert sur du code qu'il n'a jamais lu, ce qui est exactement pire que pas de
+  // contrôle du tout.
+  "include": ["noyau/**/*.ts", "coques/**/*.ts", "outils/**/*.ts", "tests/**/*.ts"]
 }
