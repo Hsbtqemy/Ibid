@@ -79,9 +79,24 @@ export function libelle(d: Record<string, unknown>): string {
 }
 
 /** Crée l'édition et son cache, ou les met à jour. Idempotent : le même item Zotero
- *  rapatrié deux fois ne produit pas deux éditions. */
+ *  rapatrié deux fois ne produit pas deux éditions.
+ *
+ *  Les trois écritures — le cache, l'œuvre, l'édition — tiennent dans une transaction,
+ *  parce qu'aucune ne veut rien dire sans les deux autres. Sans elle, une coupure entre
+ *  l'œuvre et l'édition laissait une œuvre que RIEN ne désigne : pas d'édition pour la
+ *  retrouver, donc invisible à `oublier`, qui passe par les éditions, et impossible à
+ *  distinguer d'une œuvre saisie à la main.
+ *
+ *  À appeler hors de toute transaction ouverte : SQLite ne les imbrique pas, et les deux
+ *  appelants — l'import et la saisie — le font entre deux écritures, jamais pendant. */
 export function rapatrier(
-  db: DatabaseSync, bibliotheque: string, source: "local" | "web", item: unknown,
+  // Pris et non stocké, comme le souligne le tiret bas — convention déjà employée par le
+  // client. Une notice servie par l'API locale et la même servie par l'API web sont la
+  // même notice : c'est le COMPTEUR DE VERSION qui diffère d'une source à l'autre, et il
+  // vit dans `zotero_sync_state`, pas ici. L'argument reste dans la signature parce que
+  // l'appelant l'a sous la main et que le jour où une divergence se mesurerait, c'est ici
+  // qu'on voudrait la noter.
+  db: DatabaseSync, bibliotheque: string, _source: "local" | "web", item: unknown,
 ): Source {
   const brut = item as { key?: string; version?: number; data?: Record<string, unknown> };
   const cle = brut.key ?? String(brut.data?.key ?? "");
@@ -89,6 +104,21 @@ export function rapatrier(
   const d = brut.data ?? {};
   const etiquette = libelle(d);
 
+  db.exec("BEGIN");
+  try {
+    const posee = poser(db, bibliotheque, cle, brut, d, etiquette, item);
+    db.exec("COMMIT");
+    return posee;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+function poser(
+  db: DatabaseSync, bibliotheque: string, cle: string,
+  brut: { version?: number }, d: Record<string, unknown>, etiquette: string, item: unknown,
+): Source {
   db.prepare(`
     INSERT INTO zotero_item_cache
       (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, csljson, fetched_at)
