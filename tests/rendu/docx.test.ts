@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
-import { lisible, listerArchive, lireEntree } from "../archive.ts";
+import { lisible, lecteur, listerArchive, lireEntree } from "../archive.ts";
 import { docx, documentXml, footnotesXml, fragments, decoder } from "../../noyau/rendu/docx.ts";
 import { zipper, crc32 } from "../../noyau/rendu/zip.ts";
 
 describe("l'archive", () => {
   test("elle se relit avec un outil qui n'est pas le nôtre",
-       { skip: !lisible && "aucun lecteur ZIP indépendant ici" }, () => {
+       { skip: !lisible && `aucun lecteur ZIP ne s’est prouvé ici (${lecteur})` }, () => {
     // Le seul contrôle qui vaille pour un format : qu'un autre programme le lise. Une
     // archive que seul son auteur sait ouvrir n'est pas une archive.
     const d = dossierTemporaire("sitacion-zip-");
@@ -156,7 +156,7 @@ describe("le document", () => {
   });
 
   test("le document entier se relit avec un lecteur indépendant",
-       { skip: !lisible && "aucun lecteur ZIP indépendant ici" }, () => {
+       { skip: !lisible && `aucun lecteur ZIP ne s’est prouvé ici (${lecteur})` }, () => {
     const d = dossierTemporaire("sitacion-docx-");
     const f = join(d, "a.docx");
     writeFileSync(f, docx([{ ...CITATION, note: "Bréan, <i>Revue</i>, p.&#160;76." }]));
