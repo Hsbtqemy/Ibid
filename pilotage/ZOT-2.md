@@ -20,7 +20,8 @@ Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 - [x] Une annotation « note » ou « texte », dont le contenu est de la main du lecteur, ne devient jamais un `text_raw`
 - [x] La position d'une annotation est conservée, page et coordonnées comprises
 - [x] Chaque version importée porte le libellé de page fourni par Zotero
-- [x] Le commentaire d'une annotation arrive dans la note et jamais dans le texte de la citation
+- [x] Le commentaire d'une annotation n'entre jamais dans le texte de la citation
+- [ ] Le commentaire d'une annotation est conservé, et pas seulement compté
 - [x] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
 - [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
@@ -77,6 +78,32 @@ sont ceux du lecteur, elle ne devient pas une citation, donc elle n'a rien à cl
 `npm run couleurs` répond à « où sont passées mes couleurs ? » : le tag d'aujourd'hui,
 renommages et promotions compris, et ce que l'utilisateur y a ajouté lui-même — donner le
 seul total ferait passer son travail pour celui de la machine.
+
+## Trouvé le 19 septembre en posant le contrôle de types, non corrigé
+
+**Le commentaire d'une annotation est lu, puis jeté.** L'interprétation le calcule —
+`Interpretation` porte `commentaire` sur la variante « citation » —, et `ecrireCitation`
+ne le lit jamais. Rien ne l'écrit nulle part. L'import le COMPTE, l'écran de
+reconnaissance annonce « va dans la note, jamais dans le texte », et la seconde moitié de
+cette phrase est la seule qui soit vraie.
+
+La case qui l'affirmait est donc coupée en deux. Ce qu'elle garantissait réellement — les
+mots du lecteur n'entrent pas dans le texte cité — tient, et tient par la forme des
+données : la variante « commentaire » d'une interprétation ne porte aucun champ de texte,
+donc la règle ne peut pas s'enfreindre par inattention. Ce qu'elle promettait en plus n'a
+jamais été écrit.
+
+Ce n'est pas une ligne à ajouter à la hâte, parce que l'endroit se discute. `passage.note`
+existe, mais un commentaire porte sur l'annotation et non sur le lieu textuel dans
+l'œuvre — deux surlignages du même passage peuvent porter deux remarques, et l'invariant 2
+dit que le passage est indépendant de qui l'a lu. `zotero_annotation` est le candidat
+cohérent : on y garde déjà ce que Zotero dit d'une annotation, sans prétendre que c'est à
+nous. Mais un commentaire de lecteur n'est pas une observation sur la façon de lire : c'est
+le début d'un `claim`, et MOD-2 lui a construit une place.
+
+Trouvé parce qu'une interprétation d'essai n'avait pas la forme qu'elle annonçait, et que
+le contrôle de types l'a vu. Aucun essai ne pouvait le voir : il n'y a rien à observer
+quand une donnée est simplement oubliée.
 
 ## Trouvé à la relecture du 18 septembre, non corrigé
 
