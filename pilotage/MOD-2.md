@@ -1,13 +1,12 @@
 ---
 chantier: MOD-2
-statut: interrompu
+statut: livré
 ---
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — le thésaurus et les tags libres, qui sont la même table : promouvoir est
-un changement de colonne, et aucune affectation ne bouge. Restent les collections et
-l'usage.
+**Arrêté sur** — les collections et l'usage, commit `d347879`, 19 septembre. Les quatre
+axes existent, et deux commandes les exercent : `classer` et `ranger`.
 
 ## Reste
 
@@ -17,16 +16,22 @@ l'usage.
 
 ### Axes
 - [x] Une recherche sur un tag parent remonte les citations portant ses descendants
-- [ ] Une citation appartient à plusieurs collections sans être dupliquée
+- [x] Une citation appartient à plusieurs collections sans être dupliquée
 - [x] Promouvoir un tag libre dans le thésaurus conserve toutes ses affectations
 - [x] Renommer un nœud du thésaurus ne casse aucune affectation existante
-- [ ] Les facettes se filtrent sans passer par le nuage de tags
+- [x] Les facettes se filtrent sans passer par le nuage de tags
 - [x] Une affectation survit au renommage parce qu'elle pointe un identifiant et jamais un libellé
 
 ### Usage
-- [ ] La même citation portée par deux collections y porte deux `claim` distincts
-- [ ] Supprimer une collection ne supprime aucune citation
-- [ ] Une citation sans aucun usage déclaré reste retrouvable
+- [x] La même citation portée par deux collections y porte deux `claim` distincts
+- [x] Supprimer une collection ne supprime aucune citation
+- [x] Une citation sans aucun usage déclaré reste retrouvable
+
+### Ce que la seconde pose a ajouté
+- [x] Un usage ne rend que des versions du passage qu'il cite
+- [x] Un passage cité deux fois dans la même collection n'y figure qu'une fois
+- [x] Le noyau s'exerce en ligne de commande, thésaurus et collections compris
+- [x] Une citation désignée par ses mots ne se tranche pas toute seule quand plusieurs répondent
 
 ### Ce que la première pose a ajouté
 - [x] Une boucle dans le thésaurus est refusée, y compris celle qu'une contrainte de table ne voit pas
@@ -85,6 +90,34 @@ cases d'un coup : le renommage d'un nœud ne casse rien, promouvoir un tag libre
 changement de nature du nœud et non un déplacement de données, et la recherche sauvegardée
 de RCH-1 survit au renommage — à condition d'être elle aussi un prédicat structuré qui
 référence des identifiants, et non une chaîne de requête.
+
+**Une collection contient des USAGES, pas des citations**, posé le 19 septembre 2026.
+C'est ce qui rend la case « deux `claim` distincts » réalisable sans dupliquer quoi que
+ce soit : ce qui appartient à un chapitre est l'acte de citer, avec ce qu'il sert à
+établir ; le texte cité n'appartient à personne. Si la collection tenait la citation, les
+deux raisonnements devraient cohabiter sur une seule ligne — ou l'un des deux se perdrait.
+
+`passage_use` existait depuis MOD-1 et portait déjà son `claim`. Il ne lui manquait qu'une
+colonne : dans quel travail il s'inscrit. Elle est en `ON DELETE SET NULL` et non
+`CASCADE` — supprimer une collection ne supprime aucune citation, la case l'exige, mais ne
+doit pas non plus emporter les usages. Un `claim` est du travail de chercheur ; il survit
+au chapitre qui l'a fait naître et se rattache ailleurs. C'est le raisonnement de
+l'invariant 5, appliqué entre nos propres tables : ce qui contient ne détruit pas ce
+qu'il contenait.
+
+**La langue est la facette, et elle n'est pas un tag.** Elle vit dans une colonne de la
+version, et se filtre sans thésaurus, sans affectation, sans qu'un tag ait jamais été
+posé. Les deux ne se confondent pas : l'affectation porte sur le PASSAGE — le thème
+qualifie ce que le passage dit, pas la traduction par laquelle on le lit —, la langue
+porte sur la VERSION, puisque le même passage est grec et français à la fois. Les
+mélanger rendrait « mes citations grecques sur l'éthos » indécidable.
+
+**Deux commandes, parce que le noyau s'exerce en ligne de commande.** `classer` et
+`ranger`. Sans elles, le thésaurus n'aurait existé que pour les tests, et la première
+question qu'on se pose devant sa base — « qu'est-ce que j'ai tagué, et sous quoi ? » —
+serait restée sans réponse. Ce qu'elles partagent — refuser l'ambiguïté plutôt que de
+prendre « la première qui répond », annoncer un index périmé (invariant 7) — vit dans
+`noyau/modele/designer.ts` plutôt que dans chacune.
 
 **Pas de mécanisme de facettes pour l'instant.** Une seule facette est imposée par les
 invariants et par RCH-1 : la **langue**, portée par la version, sans laquelle « une requête
