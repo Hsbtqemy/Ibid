@@ -5,7 +5,7 @@ statut: interrompu
 
 # MEM-1 — mémoriser une citation
 
-**Arrêté sur** — l'ordonnanceur, puis le schéma des cartes et les gestes qui l'écrivent. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance). Quatre arbitrages tranchés, voir la section du bas. Ce qui reste est d'un autre ordre : monter un recto et un verso, proposer un masque, rendre les paramètres FSRS réglables, et mesurer une séance sur une base réelle.
+**Arrêté sur** — l'ordonnanceur, le schéma des cartes, puis leur présentation. Commits `4ecc3b8` (FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original), `8535ad8` (la table `card`, ses quatre liaisons, le journal des révisions), `ca0340a` et `90438ca` (l'invariant 1 et l'interruption d'une séance), `41ba5e9` (les cinq modes se présentent). Quatre arbitrages tranchés, voir la section du bas. Le piège du dernier commit mérite d'être retenu : le masque indexe `text_raw`, donc il s'applique AVANT la typographie — dans l'autre ordre les trous glissent d'autant de caractères invisibles que la règle en insère, et le texte troué garde une allure parfaitement normale. Ne restent que cinq cases, dont trois demandent une base réelle ou une décision d'usage.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
@@ -21,12 +21,12 @@ n'est écrit.
 
 ### Les modes
 - [x] Une même citation porte plusieurs modes de révision, chacun avec son état propre
-- [ ] Le texte à trous restitue la formulation exacte, mot pour mot
-- [ ] Le thème au recto donne la citation au verso, quand un `claim` existe
-- [ ] La citation au recto donne sa source au verso
-- [ ] La source au recto donne la citation au verso, et c'est une autre carte que la précédente
-- [ ] Une version contre une autre se révise sans qu'aucun `claim` soit formulé
-- [ ] Un mode qui ne s'applique pas à une citation ne lui est jamais proposé
+- [x] Le texte à trous restitue la formulation exacte, mot pour mot
+- [x] Le thème au recto donne la citation au verso, quand un `claim` existe
+- [x] La citation au recto donne sa source au verso
+- [x] La source au recto donne la citation au verso, et c'est une autre carte que la précédente
+- [x] Une version contre une autre se révise sans qu'aucun `claim` soit formulé
+- [x] Un mode qui ne s'applique pas à une citation ne lui est jamais proposé
 
 ### L'ordonnancement
 - [x] L'état FSRS d'une carte vit dans la base, et nulle part ailleurs
@@ -39,7 +39,7 @@ n'est écrit.
 - [x] Aucun masque, aucune carte, aucune révision ne modifie `text_raw`
 - [x] Un texte corrigé ne laisse jamais un masque porter sur les mauvais mots en silence
 - [x] Une citation supprimée ne laisse pas une carte qui interroge le vide
-- [ ] Une carte affiche le texte avec la typographie du rendu, jamais une forme à elle
+- [x] Une carte affiche le texte avec la typographie du rendu, jamais une forme à elle
 
 ### Ce qu'il faut mesurer avant de choisir
 - [ ] Le coût d'une séance sur une base réelle : combien de cartes dues, en combien de temps
