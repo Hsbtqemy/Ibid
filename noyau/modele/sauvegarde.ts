@@ -35,6 +35,8 @@ export const TABLES = [
   "zotero_item_cache",
   "edition",
   "passage",
+  "concept",
+  "passage_concept",
   "locus",
   "text_version",
   "text_version_fold",

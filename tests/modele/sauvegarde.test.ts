@@ -31,6 +31,12 @@ describe("sauvegarder et restaurer", () => {
       csljson: JSON.stringify([{ id: "urn:x", type: "article-journal", title: "Le sexe, le désir, le texte" }]),
     });
     ecarter(source, "A1", "surlignage d'un titre courant");
+    // Et un thésaurus, dont l'oubli ne se verrait qu'à la restauration.
+    const { creer, promouvoir, affecter } = await import("../../noyau/modele/concepts.ts");
+    const parent = promouvoir(source, creer(source, "rhétorique").id);
+    const enfant = promouvoir(source, creer(source, "métaphore").id, parent.id);
+    affecter(source, source.prepare("SELECT id FROM passage LIMIT 1").get().id as string,
+             enfant.id);
     saisir(source, {
       texte: "une citation saisie à la main", langue: "fr", locator: "76",
       typeLocator: "page", adresse: { systeme: "book-line", libelle: "VII, 514", debut: [7, 514] },
@@ -57,6 +63,10 @@ describe("sauvegarder et restaurer", () => {
     const { listerEcartees } = await import("../../noyau/zotero/ecarter.ts");
     assert.deepEqual(listerEcartees(cible).map((e) => [e.origin_key, e.raison]),
                      [["A1", "surlignage d'un titre courant"]]);
+    // Le thésaurus et ses affectations aussi — la hiérarchie comprise.
+    const { passages, ancetres } = await import("../../noyau/modele/concepts.ts");
+    assert.equal(passages(cible, parent.id).length, 1, "l'héritage a voyagé");
+    assert.deepEqual(ancetres(cible, enfant.id), [parent.id]);
   });
 
   test("elle refuse une base qui contient déjà quelque chose", (ctx) => {
