@@ -5,8 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — `noUncheckedIndexedAccess`, activé et ses soixante-quatre sites repris,
-commit `c1a3e8a`, 19 septembre. Avant lui, les commandes éprouvées comme des commandes,
+**Arrêté sur** — le README, la version 0.1.0 et son journal des changements, commit
+`2f0efef`, 19 septembre. Avant eux, `noUncheckedIndexedAccess` activé et ses
+soixante-quatre sites repris, commit `c1a3e8a`. Avant lui, les commandes éprouvées comme des commandes,
 commit `f63a355`. Avant elles, le point d'entrée partagé et les deux défauts d'affichage
 trouvés en vérifiant son chemin heureux, commit `9992bc2`. Avant lui, le balayage de la
 surface d'entrée, six commandes sur seize jetant leur pile d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et
@@ -230,3 +231,33 @@ par son tableau littéral, pour que `jeu.surlignaje` cesse de compiler. `satisfi
 `as const` ne garde pas les clés littérales, `as const` casse le reste du fichier, et le
 gain était de sept sites. Revenu en arrière plutôt que de déstabiliser la donnée de
 référence du dépôt.
+
+## Les deux derniers arbitrages, le 19 septembre 2026
+
+Ils posaient la même question sous deux formes : **pour qui ce dépôt existe-t-il en dehors
+de son auteur ?**
+
+**Le README s'adresse à l'auteur dans six mois**, et il est opératoire. Comment lancer les
+seize commandes, où vit la base, ce que veut dire chacun des quatre messages qu'on peut
+rencontrer quand quelque chose cloche. Le *pourquoi* vit déjà dans `pilotage/`, dans `docs/`
+et dans CLAUDE.md : le répéter là l'aurait fait vieillir en double, et c'est toujours la
+copie qu'on oublie de corriger.
+
+Il ne décrit donc **pas** le produit à un chercheur qui le découvrirait. Ce document-là
+suppose quelque chose d'installable, et rien ne s'installe encore : l'écrire maintenant
+serait promettre une porte qui n'existe pas.
+
+**Version 0.1.0, avec un journal des changements** — la discipline sans la distribution. Un
+numéro rend les migrations datables et ne promet rien à personne ; le paquet attendra un
+premier utilisateur qui ne soit pas l'auteur, et il faudra d'abord régler la dépendance
+`git+` vers `pilote`, que TIERS.md note désormais.
+
+Le journal dit aussi **ce qui n'y est pas**, ce qui est la moitié utile d'un premier
+numéro : la mémorisation, l'import depuis une liseuse, l'océrisation et la fusion de
+passages sont cadrés et pas écrits.
+
+**Une limite de l'environnement, notée pour ne pas la reprendre pour un défaut.**
+L'étiquette `v0.1.0` est posée en local et n'a pas pu être poussée : le mandataire qui sert
+cet environnement rend 403 sur `refs/tags`, alors qu'il accepte la poussée d'une branche.
+Le commit qu'elle désigne est sur `dev` ; l'étiquette se pousse depuis une machine
+ordinaire.

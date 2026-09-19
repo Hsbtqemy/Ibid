@@ -11,6 +11,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## 0.1.0 — 19 septembre 2026
 
+> L'étiquette `v0.1.0` existe **en local seulement** : l'environnement où ce numéro a été
+> posé refuse la poussée d'une étiquette (403 sur `refs/tags`), alors qu'il accepte celle
+> d'une branche. Le commit qu'elle désigne est sur `dev`. À pousser depuis une machine
+> ordinaire : `git push origin v0.1.0`.
+
 Première version numérotée. Le dépôt existe depuis le 15 septembre ; ces quatre jours ont
 posé le modèle, les deux chemins d'entrée, la recherche, le rendu et un premier écran.
 
