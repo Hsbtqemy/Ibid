@@ -471,6 +471,22 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
     assert.doesNotMatch(r.texte, PILE);
   });
 
+  test("deux façons de choisir données ensemble : refus, pas de préséance muette", () => {
+    // L'une l'emportait en silence — trois instructions contradictoires, une retenue
+    // sans un mot, et le passage enregistré n'était pas celui qu'on croyait demander.
+    const r = oceriser("--lignes", "1", "--rediger", "--tout", "--ecrire");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /--lignes et --rediger et --tout/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("rédiger sans écrire jetterait le travail : refusé, et le dit", () => {
+    const r = oceriser("--rediger");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /jetterait ce que vous venez de couper/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
   test("un éditeur qui n'attend pas n'enregistre PAS la page entière", () => {
     // Le piège de tous les outils qui ouvrent un éditeur, et le plus discret : `code`
     // sans `--wait` rend la main aussitôt, le fichier est intact, et la page entière —

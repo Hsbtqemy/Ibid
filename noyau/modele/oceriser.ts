@@ -251,7 +251,26 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const rediger = args.includes("--rediger");
   const lignes = arg("lignes");
   const tout = args.includes("--tout");
-  if (ecrire && !rediger && !lignes && !tout)
+  // Trois façons de choisir, et une seule à la fois. Données ensemble, l'une l'emportait
+  // en silence — trois instructions contradictoires, une retenue sans un mot, et le
+  // passage enregistré n'était pas celui qu'on croyait avoir demandé.
+  const chemins = [lignes !== undefined && "--lignes", rediger && "--rediger", tout && "--tout"]
+    .filter(Boolean) as string[];
+  if (chemins.length > 1)
+    plaindre(
+      `${chemins.join(" et ")} disent chacun quel passage garder, et pas le même.\n` +
+      "N'en donner qu'un.");
+
+  // Rédiger sans écrire ferait perdre ce qu'on vient de couper : l'atelier s'en va avec
+  // le fichier édité, et il faudrait tout recommencer. Ce n'est pas une annonce, c'est
+  // un travail jeté.
+  if (rediger && !ecrire)
+    plaindre(
+      "--rediger sans --ecrire jetterait ce que vous venez de couper : le texte édité vit\n" +
+      "dans l'atelier, qui s'en va avec l'image. Pour VOIR sans écrire, lancer la commande\n" +
+      "sans --rediger : elle affiche le texte numéroté.");
+
+  if (ecrire && !chemins.length)
     plaindre(
       "écrire demande de choisir le passage : --lignes 4-9, --rediger, ou --tout.\n" +
       "Une page entière enregistrée telle quelle porte son en-tête, sa pagination et\n" +

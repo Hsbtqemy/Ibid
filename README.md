@@ -123,6 +123,13 @@ passage, on le corrige, on l'enregistre. `--rediger` ouvre le texte dans `$VISUA
 correction EST la relecture**. L'image ne reste pas : ni quand ça réussit, ni quand ça
 échoue, ni quand on renonce.
 
+> Si votre éditeur ne bloque pas — `code`, et quelques autres —, il lui faut son option
+> d'attente (`code --wait`). Sans elle il rend la main aussitôt : la commande s'en aperçoit
+> et refuse, plutôt que d'enregistrer la page entière comme si vous l'aviez choisie.
+
+`--langue` n'a pas de défaut, et c'est la seule option qui n'en a pas : aucun moteur ne
+devine, et celui qui suppose se trompe sans le dire.
+
 Écrire exige de choisir. Une page porte son en-tête, sa pagination, ses appels de note et
 souvent la fin du paragraphe d'avant : enregistrée telle quelle, elle donne une citation
 qu'on ne peut pas citer. `--tout` existe pour le cas où la page EST le passage, en le

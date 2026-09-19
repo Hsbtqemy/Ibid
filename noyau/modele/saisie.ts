@@ -296,15 +296,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`source  ${source.label}`);
   }
 
-  // Les deux bornes se lisent pareil. Une citation réelle est presque toujours un
-  // intervalle — « Il. I, 1–7 » est l'un des six cas du jeu d'essai —, et la ligne de
-  // commande ne savait pas en exprimer un : seule la borne basse se saisissait. Qui
-  // écrivait l'intervalle comme on l'écrit partout, en un seul morceau, obtenait une
-  // composante textuelle qui se rangeait après tous les rangs numériques.
-  const { rangs, adresseDemandee } = await import("./entree.ts");
-  const composantes = rangs(arg("composantes"));
-  const jusquA = rangs(arg("jusqu-a"));
-  const systeme = arg("systeme");
+  // La lecture d'une adresse vit dans `entree.ts`, et pas ici : `oceriser` la veut aussi,
+  // et la seconde copie avait divergé le jour où elle a été écrite.
+  const { adresseDemandee } = await import("./entree.ts");
 
   // Une adresse refusée est une manœuvre à corriger, pas une panne : son message nomme
   // déjà ce qu'il faut faire, et le noyer sous une pile d'appels le rendrait invisible.
