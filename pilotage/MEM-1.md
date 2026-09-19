@@ -1,11 +1,11 @@
 ---
 chantier: MEM-1
-statut: à venir
+statut: interrompu
 ---
 
 # MEM-1 — mémoriser une citation
 
-**Point de départ** — cadrage du 19 septembre 2026. Plusieurs modes de révision sur la même
+**Arrêté sur** — l'ordonnanceur, et lui seul. Commit `4ecc3b8` : FSRS-6 porté de `py-fsrs` 6.3.2 et éprouvé contre les valeurs de l'original, pas contre ma lecture de ses formules. La mesure que la fiche réclamait est faite — FSRS demande six champs par carte et ne lit jamais l'historique des réponses, ce qui décharge le schéma d'avoir à le rendre interrogeable pour lui. Le module ne connaît ni la base ni une citation, exprès : le premier arbitrage — de quoi pend une carte — reste entier, et c'est lui qui vient ensuite, avec la migration qui en découle.
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
@@ -43,7 +43,7 @@ n'est écrit.
 
 ### Ce qu'il faut mesurer avant de choisir
 - [ ] Le coût d'une séance sur une base réelle : combien de cartes dues, en combien de temps
-- [ ] Ce que FSRS demande vraiment comme état par carte, et ce qu'il rend
+- [x] Ce que FSRS demande vraiment comme état par carte, et ce qu'il rend
 - [ ] La forme d'un masque qui survit à une correction, éprouvée sur une correction réelle
 
 ## Contexte
