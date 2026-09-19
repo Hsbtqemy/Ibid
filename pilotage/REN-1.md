@@ -5,8 +5,10 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — l'export docx, qui pouvait écraser une base et remplaçait le document
-précédent avant d'avoir produit le nouveau, commit `b1ab8f0`, 19 septembre. Avant lui : le
+**Arrêté sur** — la validation d'un profil, qui refusait les valeurs fausses et acceptait
+les noms faux, commit `6a545a2`, 19 septembre. Avant elle, l'export docx, qui pouvait
+écraser une base et remplaçait le document précédent avant d'avoir produit le nouveau,
+commit `b1ab8f0`. Avant lui : le
 montage d'une citation sorti de la ligne de commande pour qu'une coque puisse l'appeler, et
 le collage dans Word vérifié sur une machine réelle, appel de note compris. Restent LaTeX,
 qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
@@ -33,6 +35,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le seuil de bloc bascule la citation en retrait au-delà du seuil configuré, et les guillemets disparaissent
 - [x] Une version dont la typographie est déclarée figée traverse le rendu sans modification
 - [x] `text_raw` est inchangé après un rendu
+- [x] Un profil qui déclare un réglage inconnu ou une langue qui n'en est pas une est refusé, et non appliqué de travers
 
 ### Ce que la préparation d'IHM-1 a ajouté
 - [x] Le montage d'une citation s'appelle : il ne vit plus dans la ligne de commande
@@ -288,3 +291,42 @@ base, elle, n'est jamais une cible légitime.
 binaire doit traverser octet pour octet. Un docx est un zip, et une écriture qui le
 prendrait pour du texte le corromprait sans qu'aucune erreur ne se produise — le fichier ne
 s'ouvrant que chez le destinataire.
+
+## Un profil pouvait mentir sur ce qu'il produit
+
+La passe cherchait un repli silencieux sur un profil par défaut quand un profil est absent
+ou mal formé. **Il n'y en a pas** : `valider` refuse plutôt que de compléter, et le module
+s'était donné la bonne règle dès le début — « ce qu'il déclare de faux doit se dire, et non
+produire un rendu silencieusement différent de ce qu'il annonce ».
+
+Il l'appliquait aux VALEURS seules. Deux façons d'y échapper, l'une et l'autre vérifiées en
+comparant les points de code produits — et non à l'œil, l'espace fine U+202F étant
+indiscernable d'une espace ordinaire dans un terminal, ce que le module dit lui-même des
+polices sans glyphe.
+
+**Une clé mal orthographiée passait.** `"espces"` au lieu de `"espaces"` laissait le défaut
+« aucune » s'appliquer : le rendu sortait sans une seule espace fine pendant que le fichier
+déclarait la règle de l'Imprimerie nationale. `"seuilbloc"` faisait disparaître le bloc sans
+qu'aucune autre ligne ne bouge. C'est la façon la plus ordinaire dont un profil reçu
+d'ailleurs échoue — le module existe pour qu'ils circulent — et c'était la seule qui ne se
+disait pas.
+
+**Une étiquette de langue qui n'en était pas une passait aussi.** `"espacesPour":
+["français"]` était accepté et ne correspondait à aucune citation. Le module exige déjà de
+dire POUR QUI la règle vaut, au motif qu'une règle sans langue s'appliquerait à l'anglais et
+au grec ; **une langue qui ne peut correspondre à rien est le même silence par l'autre
+bout.** On vérifie donc la FORME — BCP 47 — et non l'appartenance à une liste de langues
+connues : un profil a le droit de nommer une langue absente de votre corpus, et « zz »
+passe.
+
+**Le prix du refus des clés inconnues, assumé et écrit dans le code.** Un profil venu d'une
+version future de l'outil, portant un réglage qu'elle ne connaît pas, sera refusé en bloc
+plutôt qu'appliqué à moitié. C'est le bon sens ici — appliquer à moitié un profil qu'on ne
+comprend pas produit un rendu que personne n'a demandé — et le jour où la question se posera
+vraiment, elle se réglera par un numéro de format, comme la sauvegarde en porte un.
+
+**Et un essai sur les profils livrés eux-mêmes** : ils se valident tous, et chacun porte sa
+note. Un profil livré qui ne passerait pas sa propre validation ne se verrait qu'à l'usage
+de quelqu'un d'autre. Le JSON n'ayant pas de commentaires, la note est le seul endroit où se
+dit POURQUOI un profil est réglé ainsi — l'exiger des trois qui existent est le seul moyen
+que ça reste vrai du quatrième.
