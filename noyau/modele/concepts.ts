@@ -200,3 +200,124 @@ export function tous(db: DatabaseSync, langue = "fr"): Concept[] {
     .all().map((l) => concept(db, String((l as { id: unknown }).id)));
   return trier(lus, langue, (c) => c.sortLabel);
 }
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+// « Tout dans le noyau s'exerce en ligne de commande » : sans ça, le thésaurus
+// n'existerait que pour les tests, et la première question qu'on se pose devant sa
+// base — « qu'est-ce que j'ai tagué, et sous quoi ? » — resterait sans réponse.
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { designer, expliquer } = await import("./designer.ts");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const base = arg("base") ?? "sitacion.db";
+  const lister = args.includes("--liste") || args.length === 0;
+
+  if (args.includes("--help")) {
+    console.error(
+      "usage : classer --liste\n" +
+      "        classer --tag \"métaphore\" --trouve \"mots de la citation\"\n" +
+      "        classer --promouvoir \"métaphore\" [--sous \"rhétorique\"]\n\n" +
+      "  Les tags libres et les nœuds du thésaurus sont la MÊME chose : promouvoir\n" +
+      "  change la nature du nœud, aucune affectation ne bouge.\n\n" +
+      "  --tag LIBELLÉ           crée le tag s'il manque, puis l'affecte\n" +
+      "  --retirer               retire ce tag de la citation au lieu de l'affecter\n" +
+      "  --trouve \"mots\"         la citation visée\n" +
+      "  --version IDENTIFIANT   la même, désignée sans ambiguïté\n" +
+      "  --promouvoir LIBELLÉ    le fait passer au thésaurus\n" +
+      "  --sous LIBELLÉ          sous quel nœud (avec --promouvoir)\n" +
+      "  --renommer LIBELLÉ --en LIBELLÉ\n" +
+      "  --citations LIBELLÉ     ce que porte ce nœud, descendants compris\n" +
+      "  --base FICHIER          défaut : sitacion.db");
+    process.exit(2);
+  }
+
+  const db = ouvrir(base);
+  migrer(db);
+  const fin = (code = 0) => { db.close(); process.exit(code); };
+
+  /** Un libellé donné en ligne de commande désigne un nœud existant — sauf pour --tag,
+   *  où l'absence est le cas normal. */
+  const exigerNoeud = (label: string) => {
+    const c = parLibelle(db, label);
+    if (!c) { console.error(`Aucun tag « ${label} ».`); fin(1); }
+    return c!;
+  };
+
+  const promu = arg("promouvoir");
+  const ancien = arg("renommer");
+  const tag = arg("tag");
+  const citations = arg("citations");
+
+  if (promu) {
+    const noeud = exigerNoeud(promu);
+    const sous = arg("sous");
+    const c = promouvoir(db, noeud.id, sous ? exigerNoeud(sous).id : null);
+    const portees = passages(db, c.id).length;
+    console.log(`« ${c.label} » est au thésaurus${sous ? `, sous « ${sous} »` : ""}.`);
+    console.log(`${portees} citation(s) — les mêmes qu'avant : l'identifiant n'a pas changé.`);
+    fin();
+  } else if (ancien) {
+    const en = arg("en");
+    if (!en) { console.error("--renommer veut --en \"nouveau libellé\"."); fin(2); }
+    const c = renommer(db, exigerNoeud(ancien).id, en!, arg("tri"));
+    console.log(`« ${ancien} » s'appelle « ${c.label} ». ${passages(db, c.id).length} citation(s), inchangées :`);
+    console.log("une affectation pointe un identifiant, jamais un libellé.");
+    fin();
+  } else if (tag) {
+    const trouve = arg("trouve"), version = arg("version");
+    if (!trouve && !version) {
+      // Sans citation visée, on crée le tag et rien d'autre : c'est la soupape de 23 h.
+      const c = creer(db, tag);
+      console.log(`« ${c.label} » existe (${c.nature === "free" ? "tag libre" : "thésaurus"}).`);
+      fin();
+    }
+    let d;
+    try { d = designer(db, { trouve, version }, (m) => console.error(`${m}\n`)); }
+    catch (e) { console.error(expliquer(e)); fin(1); }
+    const c = creer(db, tag);
+    if (args.includes("--retirer")) {
+      retirer(db, d!.passage, c.id);
+      console.log(`« ${c.label} » retiré de : ${d!.texte.slice(0, 60)}…`);
+    } else {
+      affecter(db, d!.passage, c.id);
+      console.log(`« ${c.label} » posé sur : ${d!.texte.slice(0, 60)}…`);
+      const noms = conceptsDe(db, d!.passage).map((x) => x.label);
+      console.log(`Ce passage porte : ${noms.join(", ")}`);
+    }
+    fin();
+  } else if (citations) {
+    const c = exigerNoeud(citations);
+    const ici = passages(db, c.id, { strict: true }).length;
+    const tout = passages(db, c.id);
+    // L'héritage se dit, sinon le compte paraît faux à qui a tagué plus bas.
+    console.log(`« ${c.label} » : ${tout.length} citation(s), dont ${ici} affectée(s) ici.`);
+    for (const p of tout) {
+      const t = db.prepare(
+        "SELECT text_raw FROM text_version WHERE passage_id = ? AND is_base = 1").get(p) as
+        { text_raw?: string } | undefined;
+      console.log(`  ${p}  ${(t?.text_raw ?? "—").slice(0, 60)}`);
+    }
+    fin();
+  } else if (lister) {
+    const noeuds = tous(db, arg("langue") ?? "fr");
+    if (!noeuds.length) { console.log("Aucun tag. En poser un : classer --tag \"métaphore\" --trouve \"…\""); fin(); }
+    // L'arbre se dessine par la profondeur, mais l'ordre alphabétique reste celui du
+    // noyau : un ORDER BY placerait « étude » après « zèbre ».
+    const parNature = (n: Nature) => noeuds.filter((c) => c.nature === n);
+    const dessiner = (parent: string | null, creux: number) => {
+      for (const c of parNature("thesaurus").filter((c) => c.parent === parent)) {
+        console.log(`${"  ".repeat(creux + 1)}${c.label}  (${passages(db, c.id).length})`);
+        dessiner(c.id, creux + 1);
+      }
+    };
+    if (parNature("thesaurus").length) { console.log("Thésaurus :"); dessiner(null, 0); }
+    const libres = parNature("free");
+    if (libres.length) {
+      console.log("\nTags libres :");
+      for (const c of libres) console.log(`  ${c.label}  (${passages(db, c.id).length})`);
+    }
+    fin();
+  }
+}

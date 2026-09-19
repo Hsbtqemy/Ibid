@@ -1,0 +1,345 @@
+// MOD-2 — les collections, et l'acte de citer.
+//
+// Une collection contient des USAGES, pas des citations. C'est tout le chantier : « la
+// même citation portée par deux collections y porte deux `claim` distincts », donc ce
+// qui appartient à un chapitre est l'acte de citer — avec ce qu'il sert à établir — et
+// non le texte cité, qui n'appartient à personne.
+//
+// Le passage n'est jamais dupliqué. Deux usages le visent, chacun avec son `claim`.
+//
+// Pour le chercheur, un usage est son appareil critique vivant : il interroge sa base
+// par les idées, pas par les auteurs. Pour l'étudiant, c'est le recto de la carte de
+// révision. Un seul objet, deux produits — et c'est pourquoi il est ici et non dans un
+// chantier d'interface.
+
+import type { DatabaseSync } from "node:sqlite";
+import { ulid } from "./id.ts";
+import { trier } from "../typo/collation.ts";
+
+export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
+
+export type Usage = {
+  id: string;
+  passage: string;
+  collection: string | null;
+  claim: string | null;
+  contexte: string | null;
+  /** Les versions effectivement rendues, dans l'ordre. Vide : on retombe sur le texte
+   *  de base du passage. */
+  versions: string[];
+};
+
+export class Introuvable extends Error {}
+export class DejaPris extends Error {}
+export class HorsDuPassage extends Error {}
+
+// ─── collections ──────────────────────────────────────────────────────────────
+
+export function collection(db: DatabaseSync, id: string): Collection {
+  const l = db.prepare("SELECT id, label, sort_label, note FROM collection WHERE id = ?")
+    .get(id) as Record<string, unknown> | undefined;
+  if (!l) throw new Introuvable(`aucune collection ${id}`);
+  return { id: String(l.id), label: String(l.label), sortLabel: String(l.sort_label),
+           note: l.note === null || l.note === undefined ? null : String(l.note) };
+}
+
+/** La collection qui porte ce libellé, ou rien. Le libellé est ce que l'humain tape ;
+ *  l'identifiant est ce que la base retient. */
+export function parLibelle(db: DatabaseSync, label: string): Collection | null {
+  const l = db.prepare("SELECT id FROM collection WHERE label = ?").get(label.trim()) as
+    { id?: string } | undefined;
+  return l?.id ? collection(db, String(l.id)) : null;
+}
+
+/** Crée une collection, ou rend celle qui porte déjà ce libellé. */
+export function creerCollection(
+  db: DatabaseSync, label: string, o: { note?: string; sortLabel?: string } = {},
+): Collection {
+  const propre = label.trim();
+  if (!propre) throw new DejaPris("une collection sans libellé n'en est pas une");
+  const deja = parLibelle(db, propre);
+  if (deja) return deja;
+
+  const id = ulid();
+  db.prepare("INSERT INTO collection (id, label, sort_label, note) VALUES (?,?,?,?)")
+    .run(id, propre, (o.sortLabel ?? propre).trim() || propre, o.note ?? null);
+  return collection(db, id);
+}
+
+/** Les collections, dans l'ordre alphabétique d'une langue — trié après lecture, comme
+ *  partout : SQLite ne sait pas collationner. */
+export function collections(db: DatabaseSync, langue = "fr"): Collection[] {
+  const lues = db.prepare("SELECT id FROM collection")
+    .all().map((l) => collection(db, String((l as { id: unknown }).id)));
+  return trier(lues, langue, (c) => c.sortLabel);
+}
+
+/** Supprime une collection. Ses usages survivent, détachés.
+ *
+ *  Un `claim` est du travail de chercheur : il survit au chapitre qui l'a fait naître.
+ *  Ce qui contient ne détruit pas ce qu'il contenait — c'est le raisonnement de
+ *  l'invariant 5, appliqué entre nos propres tables. */
+export function supprimerCollection(db: DatabaseSync, id: string): number {
+  collection(db, id);
+  const detaches = Number((db.prepare(
+    "SELECT count(*) AS n FROM passage_use WHERE collection_id = ?").get(id) as { n: number }).n);
+  db.prepare("DELETE FROM collection WHERE id = ?").run(id);
+  return detaches;
+}
+
+// ─── l'acte de citer ──────────────────────────────────────────────────────────
+
+export function usage(db: DatabaseSync, id: string): Usage {
+  const l = db.prepare(
+    "SELECT id, passage_id, collection_id, claim, context FROM passage_use WHERE id = ?")
+    .get(id) as Record<string, unknown> | undefined;
+  if (!l) throw new Introuvable(`aucun usage ${id}`);
+  const versions = db.prepare(
+    "SELECT version_id FROM passage_use_version WHERE use_id = ? ORDER BY rank")
+    .all(id).map((v) => String((v as { version_id: unknown }).version_id));
+  return {
+    id: String(l.id), passage: String(l.passage_id),
+    collection: l.collection_id === null || l.collection_id === undefined ? null : String(l.collection_id),
+    claim: l.claim === null || l.claim === undefined ? null : String(l.claim),
+    contexte: l.context === null || l.context === undefined ? null : String(l.context),
+    versions,
+  };
+}
+
+/** Cite un passage : un acte, dans un travail, pour établir quelque chose.
+ *
+ *  Les versions rendues sont facultatives — sans elles on retombe sur le texte de base.
+ *  Mais si elles sont données, elles doivent appartenir au passage cité : la base
+ *  l'exige déjà par une clé composée, et on le dit ici plutôt que de laisser sortir une
+ *  erreur de contrainte. */
+export function citer(
+  db: DatabaseSync,
+  a: { passage: string; collection?: string | null; claim?: string; contexte?: string;
+       versions?: readonly string[] },
+): Usage {
+  const p = db.prepare("SELECT id FROM passage WHERE id = ?").get(a.passage) as
+    { id?: string } | undefined;
+  if (!p?.id) throw new Introuvable(`aucun passage ${a.passage}`);
+  if (a.collection) collection(db, a.collection);
+
+  const vues = new Set<string>();
+  for (const v of a.versions ?? []) {
+    // Une clé composée l'interdit déjà, mais elle sortirait en erreur de contrainte au
+    // COMMIT — donc loin du geste qui l'a causée, et illisible.
+    if (vues.has(v))
+      throw new DejaPris(`la version ${v} est rendue deux fois par le même usage`);
+    vues.add(v);
+    const l = db.prepare("SELECT passage_id FROM text_version WHERE id = ?").get(v) as
+      { passage_id?: string } | undefined;
+    if (!l?.passage_id) throw new Introuvable(`aucune version ${v}`);
+    if (String(l.passage_id) !== a.passage)
+      throw new HorsDuPassage(
+        `la version ${v} n'appartient pas au passage cité : un usage ne rend que des ` +
+        "versions du passage qu'il cite");
+  }
+
+  const id = ulid();
+  db.exec("BEGIN");
+  try {
+    db.prepare(`INSERT INTO passage_use (id, passage_id, collection_id, claim, context)
+                VALUES (?,?,?,?,?)`)
+      .run(id, a.passage, a.collection ?? null, a.claim ?? null, a.contexte ?? null);
+    const poser = db.prepare(
+      "INSERT INTO passage_use_version (use_id, version_id, passage_id, rank) VALUES (?,?,?,?)");
+    (a.versions ?? []).forEach((v, rang) => poser.run(id, v, a.passage, rang));
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return usage(db, id);
+}
+
+/** Les usages d'un passage, tous travaux confondus. */
+export function usagesDe(db: DatabaseSync, passage: string): Usage[] {
+  return db.prepare("SELECT id FROM passage_use WHERE passage_id = ? ORDER BY created_at, id")
+    .all(passage).map((l) => usage(db, String((l as { id: unknown }).id)));
+}
+
+/** Ce qu'une collection contient : des usages, dans leur ordre de création. */
+export function contenu(db: DatabaseSync, collectionId: string): Usage[] {
+  collection(db, collectionId);
+  return db.prepare("SELECT id FROM passage_use WHERE collection_id = ? ORDER BY created_at, id")
+    .all(collectionId).map((l) => usage(db, String((l as { id: unknown }).id)));
+}
+
+/** Les passages cités par une collection, sans doublon. Un passage cité deux fois dans
+ *  le même chapitre n'y figure qu'une fois : ce sont les usages qui se comptent, pas
+ *  les textes. */
+export function passagesDe(db: DatabaseSync, collectionId: string): string[] {
+  collection(db, collectionId);
+  return db.prepare(`SELECT DISTINCT passage_id FROM passage_use
+                      WHERE collection_id = ? ORDER BY passage_id`)
+    .all(collectionId).map((l) => String((l as { passage_id: unknown }).passage_id));
+}
+
+// ─── la seule facette que les invariants imposent ─────────────────────────────
+
+/** Les versions dans une langue donnée.
+ *
+ *  Une FACETTE, et non un tag : elle vit dans une colonne de la version, et se filtre
+ *  sans toucher au thésaurus ni au nuage. Le cadrage l'a tranché — poser un mécanisme
+ *  générique de facettes avant de savoir lesquelles survivent à l'usage serait de l'EAV
+ *  par anticipation —, et la langue est la seule que les invariants imposent : sans
+ *  elle, « une requête restreinte à une langue ignore les autres versions du passage »
+ *  est infaisable.
+ *
+ *  L'étiquette se compare sur sa base : `fr` rend aussi `fr-CA`. */
+export function versionsEnLangue(db: DatabaseSync, langue: string): string[] {
+  const base = langue.toLowerCase().split("-")[0] ?? "";
+  if (!base) return [];
+  return db.prepare(`
+    SELECT id FROM text_version
+     WHERE lower(language) = ? OR lower(language) LIKE ? || '-%'
+     ORDER BY id`)
+    .all(base, base).map((l) => String((l as { id: unknown }).id));
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+// Le geste central du chercheur, et le seul que rien n'exerçait encore : ranger une
+// citation dans un travail en disant ce qu'elle y sert à établir.
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { designer, expliquer } = await import("./designer.ts");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const base = arg("base") ?? "sitacion.db";
+
+  if (args.includes("--help")) {
+    console.error(
+      "usage : ranger --dans \"chapitre II\" --trouve \"mots\" --claim \"ce qu'elle établit\"\n" +
+      "        ranger --liste\n" +
+      "        ranger --contenu \"chapitre II\"\n\n" +
+      "  Une collection contient des USAGES, pas des citations : la même citation\n" +
+      "  rangée dans deux travaux y porte deux claim distincts, sans être copiée.\n\n" +
+      "  --dans LIBELLÉ          la collection (créée si elle manque)\n" +
+      "  --trouve \"mots\"         la citation à ranger\n" +
+      "  --version IDENTIFIANT   la même, désignée sans ambiguïté\n" +
+      "  --claim \"...\"           ce qu'elle sert à établir ICI\n" +
+      "  --contexte \"...\"        où, dans le travail\n" +
+      "  --usages                les usages de cette citation, tous travaux confondus\n" +
+      "  --contenu LIBELLÉ       ce qu'une collection contient\n" +
+      "  --supprimer LIBELLÉ     la supprime ; ses usages survivent, détachés\n" +
+      "  --langue ÉTIQUETTE      les citations dans cette langue (la facette)\n" +
+      "  --base FICHIER          défaut : sitacion.db");
+    process.exit(2);
+  }
+
+  const db = ouvrir(base);
+  migrer(db);
+  const fin = (code = 0) => { db.close(); process.exit(code); };
+  const court = (t: string, n = 60) => `${t.slice(0, n)}${t.length > n ? "…" : ""}`;
+
+  /** Le texte de base d'un passage, pour que la ligne affichée soit lisible. */
+  const texteDe = (passage: string) => String((db.prepare(
+    "SELECT text_raw FROM text_version WHERE passage_id = ? AND is_base = 1")
+    .get(passage) as { text_raw?: string } | undefined)?.text_raw ?? "—");
+
+  const exigerCollection = (label: string) => {
+    const c = parLibelle(db, label);
+    if (!c) { console.error(`Aucune collection « ${label} ».`); fin(1); }
+    return c!.id;
+  };
+
+  const dans = arg("dans");
+  const contenuDe = arg("contenu");
+  const supprime = arg("supprimer");
+  const langue = arg("langue");
+
+  if (supprime) {
+    const id = exigerCollection(supprime);
+    const dedans = contenu(db, id);
+    if (!args.includes("--ecrire")) {
+      console.log(`« ${supprime} » contient ${dedans.length} usage(s).`);
+      console.log("Ils survivraient, détachés : un claim est du travail, il ne meurt pas");
+      console.log("avec le chapitre qui l'a fait naître. Aucune citation ne disparaît.");
+      console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
+      fin();
+    }
+    const detaches = supprimerCollection(db, id);
+    console.log(`« ${supprime} » supprimée. ${detaches} usage(s) détaché(s), et gardés.`);
+    fin();
+  } else if (dans) {
+    const trouve = arg("trouve"), version = arg("version");
+    if (!trouve && !version) {
+      const c = creerCollection(db, dans, { note: arg("note") });
+      console.log(`« ${c.label} » existe. Y ranger une citation : --dans "${c.label}" --trouve "…"`);
+      fin();
+    }
+    let d;
+    try { d = designer(db, { trouve, version }, (m) => console.error(`${m}\n`)); }
+    catch (e) { console.error(expliquer(e)); fin(1); }
+    const c = creerCollection(db, dans);
+    const u = citer(db, {
+      passage: d!.passage, collection: c.id, claim: arg("claim"), contexte: arg("contexte"),
+      // La version désignée est rendue explicitement : l'usage dit quel texte il cite,
+      // et c'est lui qui porte la page (invariant 3).
+      versions: [d!.version],
+    });
+    console.log(`Rangée dans « ${c.label} » : ${court(d!.texte)}`);
+    if (u.claim) console.log(`  elle y établit : ${u.claim}`);
+    const autres = usagesDe(db, d!.passage).filter((x) => x.id !== u.id);
+    // Le dire ici, c'est montrer la propriété plutôt que la promettre : la citation
+    // n'a pas été copiée, elle est visée une fois de plus.
+    if (autres.length)
+      console.log(`  la même citation sert déjà ${autres.length} autre(s) fois, ailleurs, ` +
+                  "avec son propre claim.");
+    fin();
+  } else if (args.includes("--usages")) {
+    let d;
+    try { d = designer(db, { trouve: arg("trouve"), version: arg("version") }, (m) => console.error(`${m}\n`)); }
+    catch (e) { console.error(expliquer(e)); fin(1); }
+    const us = usagesDe(db, d!.passage);
+    console.log(court(d!.texte, 200));
+    if (!us.length) {
+      // Et ce n'est pas un défaut : une citation sans usage déclaré reste entière et
+      // retrouvable. Ranger n'est pas une condition d'entrée.
+      console.log("\nAucun usage déclaré.");
+      fin();
+    }
+    console.log(`\n${us.length} usage(s) :`);
+    for (const u of us) {
+      const ou = u.collection ? collection(db, u.collection).label : "détaché";
+      console.log(`  [${ou}] ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`);
+    }
+    fin();
+  } else if (contenuDe) {
+    const id = exigerCollection(contenuDe);
+    const dedans = contenu(db, id);
+    const distincts = passagesDe(db, id).length;
+    console.log(`« ${contenuDe} » : ${dedans.length} usage(s), ${distincts} citation(s) distincte(s).`);
+    for (const u of dedans) {
+      console.log(`  ${court(texteDe(u.passage))}`);
+      console.log(`    ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`);
+    }
+    fin();
+  } else if (langue) {
+    const ids = versionsEnLangue(db, langue);
+    console.log(`${ids.length} version(s) en « ${langue} » :`);
+    for (const v of ids) {
+      const t = db.prepare("SELECT text_raw, language FROM text_version WHERE id = ?").get(v) as
+        { text_raw?: string; language?: string };
+      console.log(`  ${v}  [${t.language}]  ${court(String(t.text_raw ?? ""))}`);
+    }
+    fin();
+  } else {
+    const liste = collections(db, arg("tri-langue") ?? "fr");
+    if (!liste.length) { console.log("Aucune collection. En créer une : ranger --dans \"chapitre II\""); fin(); }
+    for (const c of liste) {
+      const n = contenu(db, c.id).length;
+      console.log(`  ${c.label}  (${n} usage${n > 1 ? "s" : ""})${c.note ? `  — ${c.note}` : ""}`);
+    }
+    // Un usage détaché ne se voit dans aucune collection : le taire ferait croire à une
+    // liste exhaustive de ce que contient la base (invariant 7).
+    const orphelins = Number((db.prepare(
+      "SELECT count(*) AS n FROM passage_use WHERE collection_id IS NULL").get() as { n: number }).n);
+    if (orphelins) console.log(`\n${orphelins} usage(s) hors collection — « ranger --usages --trouve … » les montre.`);
+    fin();
+  }
+}

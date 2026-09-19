@@ -41,6 +41,7 @@ export const TABLES = [
   "text_version",
   "text_version_fold",
   "text_version_creator",
+  "collection",
   "passage_use",
   "passage_use_version",
   "zotero_sync_state",

@@ -109,6 +109,30 @@ describe("sauvegarder et restaurer", () => {
     assert.ok((cible.prepare("SELECT count(*) n FROM locus_system").get() as { n: number }).n > 0);
   });
 
+  test("aucune table du schéma n'échappe à la liste sans l'avoir décidé", (ctx) => {
+    const db = neuve(ctx);
+    // La liste est écrite à la main, et c'est voulu. Mais « ajouter une table est un
+    // geste, l'inscrire ici en est la seconde moitié » ne tenait que par la mémoire de
+    // qui écrit la migration : une table oubliée ne se refusait pas, elle se taisait,
+    // et la sauvegarde perdait ses lignes sans rien en dire. C'est ce test qui rend la
+    // phrase vraie — il échoue le jour où l'on ajoute une table sans trancher son sort.
+    const exclues = new Set([
+      "locus_system", // contenu de migration, posé à l'identique sur toute base
+      "schema_migration", // le registre des migrations, rejoué par `migrer`
+    ]);
+    const reelles = db.prepare(`
+      SELECT name FROM sqlite_master
+       WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+      .all().map((l) => String((l as { name: unknown }).name))
+      .filter((n) => !exclues.has(n));
+    const inscrites = new Set<string>(TABLES);
+    assert.deepEqual(reelles.filter((n) => !inscrites.has(n)), [],
+                     "des tables du schéma ne sont ni sauvegardées ni exclues");
+    // Et l'inverse : une table inscrite qui n'existe plus ferait échouer la lecture
+    // au moment le plus coûteux, c'est-à-dire pendant une restauration.
+    assert.deepEqual([...inscrites].filter((n) => !reelles.includes(n)), []);
+  });
+
   test("le fichier est du JSON lisible, sans binaire ni encodage maison", (ctx) => {
     const db = neuve(ctx);
     saisir(db, { texte: "Il nous semble qu’elle révèle aussi", langue: "fr" });
