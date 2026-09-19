@@ -5,8 +5,9 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — la passe d'identité, menée jusqu'au bout des trois tables qui portent une
-clé Zotero, commit `87b66d8`, 19 septembre. Restent la localisation EPUB et le retour au
+**Arrêté sur** — la table des provenances, qui héritait des clés d'`Object`, commit
+`443add1`, 19 septembre. Avant elle, la passe d'identité menée jusqu'au bout des trois
+tables qui portent une clé Zotero, commit `87b66d8`. Restent la localisation EPUB et le retour au
 PDF à la bonne page.
 
 ## Reste
@@ -35,6 +36,7 @@ PDF à la bonne page.
 - [x] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
 - [x] Une annotation écartée dans une bibliothèque reste importable dans une autre
+- [x] Une forme d'annotation qui porte le nom d'une propriété de prototype ne passe pas pour connue
 - [x] Une notice Zotero ne peut pas désigner deux éditions
 - [x] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
 - [x] Une lecture qui ne rend rien ne fait marquer personne
@@ -396,3 +398,25 @@ pas ce qu'on possède.
 posé — et la couleur ayant été conservée depuis le début, aucune réimportation n'a été
 nécessaire, ce qui était l'objet de la garder. Reste l'orphelinat d'un item supprimé côté Zotero demande de savoir ce qui a
 disparu, donc une comparaison que ce chantier ne fait pas encore.
+
+## Le bon résultat pour la mauvaise raison
+
+`"toString" in { … }` rend **vrai** : l'opérateur `in` parcourt la chaîne de prototypes. La
+garde qui reconnaît une forme d'annotation laissait donc passer « toString »,
+« constructor », « hasOwnProperty » — et la table rendait la FONCTION correspondante, là où
+le type promet « auteur », « lecteur » ou « inconnue ». Le `?? "inconnue"` juste en dessous
+ne s'est jamais déclenché : une fonction n'est pas nulle.
+
+**L'interprétation retombait quand même sur « à confirmer ».** C'est ce qu'il faut voir. Une
+fonction n'étant égale à aucune des deux chaînes comparées, les deux branches se dérobaient
+et la troisième prenait le relais. Le bon résultat, par un chemin que personne n'avait
+prévu.
+
+Un accident n'est pas une garantie, et celui-ci a une date de péremption : « à confirmer »
+est un état que ce chantier prévoit de trancher, donc d'écrire. C'est une fonction qui
+partirait alors dans une colonne sous CHECK.
+
+Ce module décide **de qui sont les mots** — la seule chose que l'invariant 1 interdit de
+confondre. Une table de correspondance qui rend autre chose que ce qu'elle annonce n'y a pas
+sa place, même quand la suite le rattrape. `Object.create(null)` n'a aucune clé héritée ; le
+motif n'existait qu'ici, vérifié sur tout le dépôt.
