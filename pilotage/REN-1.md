@@ -5,8 +5,9 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — la validation d'un profil, qui refusait les valeurs fausses et acceptait
-les noms faux, commit `6a545a2`, 19 septembre. Avant elle, l'export docx, qui pouvait
+**Arrêté sur** — un caractère de contrôle qui rendait l'export docx illisible, commit
+`95f05e3`, 19 septembre. Avant lui, la validation d'un profil, qui refusait les valeurs
+fausses et acceptait les noms faux, commit `6a545a2`. Avant elle, l'export docx, qui pouvait
 écraser une base et remplaçait le document précédent avant d'avoir produit le nouveau,
 commit `b1ab8f0`. Avant lui : le
 montage d'une citation sorti de la ligne de commande pour qu'une coque puisse l'appeler, et
@@ -49,6 +50,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
+- [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
 
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
 
@@ -330,3 +332,39 @@ note. Un profil livré qui ne passerait pas sa propre validation ne se verrait q
 de quelqu'un d'autre. Le JSON n'ayant pas de commentaires, la note est le seul endroit où se
 dit POURQUOI un profil est réglé ainsi — l'exiger des trois qui existent est le seul moyen
 que ça reste vrai du quatrième.
+
+## Le zip tient ; c'est le texte qui ne passait pas
+
+J'avais annoncé `zip.ts` comme « sans essai propre ». **C'était faux, et il faut le
+corriger** : il n'a pas de fichier à son nom, mais il est éprouvé dans `docx.test.ts` par
+un harnais qui compte parmi les choses les plus soignées du dépôt — un lecteur ZIP
+indépendant qui SE PROUVE sur une archive témoin au lieu d'être supposé, avec les deux
+tentatives ratées écrites en commentaire.
+
+Le format tient, donc, et je l'ai vérifié une fois de plus à côté du dépôt avec un lecteur
+ZIP et un analyseur XML indépendants : les CRC se vérifient, chaque partie est du XML bien
+formé, aucun type de contenu n'est orphelin, aucune relation ne pointe dans le vide — pour
+les trois formes que le module produit, avec notes, sans notes, et document vide. Les
+limites du format sont hors d'atteinte : cinquante mille citations font 0,6 Mo, contre un
+plafond de quatre gigaoctets.
+
+**Le défaut était dans le texte.** XML 1.0 n'accepte aucun caractère sous l'espace hormis
+la tabulation, le saut de ligne et le retour chariot — et ceux-là ne s'échappent PAS :
+`&#1;` est tout aussi interdit que l'octet lui-même. Une seule citation ainsi ponctuée
+rendait le document ENTIER illisible. Word annonce un fichier corrompu sans dire où ni
+pourquoi, et l'export d'une thèse est perdu pour un caractère invisible.
+
+**Et il arrive pour de bon.** U+000C est ce qu'un extracteur de PDF laisse à la place d'un
+changement de page ; l'océrisation en sème d'autres. Le chemin d'import de ce projet passe
+précisément par là — IMP et OCR n'ont pas encore de fiche, et ce défaut les attendait.
+
+**Les retirer au rendu et nulle part ailleurs est l'invariant 1 dans sa lettre.** `text_raw`
+garde ce que la source portait ; c'est le rendu qui s'arrange avec ce que son format sait
+écrire. La recherche, la sauvegarde et le presse-papier continuent de voir le texte tel
+qu'il est. Le retrait est placé APRÈS le décodage des entités, sans quoi il ne servirait
+qu'aux caractères déjà littéraux.
+
+**Une erreur de méthode, notée parce qu'elle se reproduira.** Mon premier jet cherchait le
+caractère dans les octets du document. Il ne l'y trouvait évidemment pas : le contenu d'un
+zip est compressé. Les essais portent donc sur `echapper`, qui est le niveau où la règle
+vit. Un essai qui cherche au mauvais endroit passe pour un essai qui ne trouve rien.
