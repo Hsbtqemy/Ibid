@@ -5,9 +5,9 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — les couleurs devenues des tags libres, MOD-2 étant là pour les
-accueillir, commit `4fbe13f`, et le retrait d'une couleur enfin éprouvé, commit `4c0f4fa`,
-19 septembre. Restent l'orphelinat d'un item supprimé côté
+**Arrêté sur** — l'orphelinat d'un item disparu de Zotero, commit `9ef3be6`,
+19 septembre. Restent la localisation EPUB, le retour au PDF à la bonne page, et le
+commentaire d'annotation, qui attend une décision sur l'endroit.
 Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 
 ## Reste
@@ -34,7 +34,9 @@ Zotero, la localisation EPUB, et le retour au PDF à la bonne page.
 - [x] Une annotation modifiée des deux côtés est signalée à chaque import, et tranchée par personne d'autre que l'utilisateur
 - [x] Une annotation modifiée dans Zotero met à jour sa version sans effacer les tags ajoutés localement
 - [x] Une annotation dont on a supprimé la citation n'est pas recréée par l'import suivant, et le motif du refus est gardé
-- [ ] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
+- [x] Un item supprimé dans Zotero laisse ses citations en place et les marque orphelines
+- [x] Une lecture qui ne rend rien ne fait marquer personne
+- [x] Une notice restaurée dans Zotero cesse d'être marquée, même sans être redemandée
 - [ ] Deux bibliothèques dont deux annotations portent la même clé donnent deux citations, et non une écrasée
 - [x] Aucune écriture n'est faite dans Zotero par ce chantier
 
@@ -79,6 +81,33 @@ sont ceux du lecteur, elle ne devient pas une citation, donc elle n'a rien à cl
 `npm run couleurs` répond à « où sont passées mes couleurs ? » : le tag d'aujourd'hui,
 renommages et promotions compris, et ce que l'utilisateur y a ajouté lui-même — donner le
 seul total ferait passer son travail pour celui de la machine.
+
+## L'orphelinat, le 19 septembre 2026
+
+**On marque, on ne supprime pas** — et on ne supprime NI la notice en cache NI l'édition.
+Les effacer paraîtrait cohérent, puisque l'item n'existe plus, et ce serait l'erreur :
+l'invariant 4 dit que sans le cache, « une citation orpheline n'aurait plus de source à
+afficher ». Une citation dont l'item a disparu doit continuer de dire d'où elle vient, et
+ajouter que sa source n'est plus là. Le contraire ne serait pas de la propreté, ce serait
+une perte.
+
+**Une lecture qui ne rend rien ne veut pas dire que tout a disparu.** C'est la garde la
+plus importante du module, et elle tient en une condition. API coupée en route, clé sans
+droits : toute la base se retrouverait marquée perdue. Ce n'est pas un état qu'on rattrape
+en relançant — l'utilisateur verrait toutes ses sources signalées disparues, sans raison de
+croire que c'est l'outil qui se trompe. Une bibliothèque réellement vidée existe, elle est
+rarissime, et elle se répare en un import de plus. L'inverse ne se répare pas en confiance.
+
+**La marque se lève par deux chemins, et aucun ne couvre l'autre.** Le rapatriement d'une
+notice l'efface ; mais on ne redemande que les notices dont on a besoin, donc une notice
+restaurée SANS son annotation ne repasserait jamais par là. Les deux sont éprouvés
+séparément, parce qu'un essai qui passe par le mauvais chemin ne vérifie rien — le premier
+que j'ai écrit visait justement celui que le cache couvrait déjà.
+
+**`edition_orphaned_at` ne dit pas la même chose** et ne se confond pas avec :
+il marque les versions quand une ÉDITION est supprimée CHEZ NOUS. Deux faits distincts,
+deux colonnes.
+
 
 ## Trouvé le 19 septembre en posant le contrôle de types, non corrigé
 
