@@ -28,6 +28,12 @@ l'usage.
 - [ ] Supprimer une collection ne supprime aucune citation
 - [ ] Une citation sans aucun usage déclaré reste retrouvable
 
+### Ce que la première pose a ajouté
+- [x] Une boucle dans le thésaurus est refusée, y compris celle qu'une contrainte de table ne voit pas
+- [x] Supprimer un concept retire ses affectations et aucune citation
+- [x] Supprimer un nœud dont d'autres pendent est refusé
+- [x] L'ordre alphabétique des concepts est celui de la langue, et non celui des octets
+
 ## Contexte
 
 Quatre mécanismes distincts, parce qu'ils ne se comportent pas pareil : les collections
@@ -40,12 +46,6 @@ n'ont rien à faire dans un nuage de tags.
 `claim` qu'elle sert à établir. Pour le chercheur c'est son appareil critique vivant — il
 interroge sa base par les idées, pas par les auteurs. Pour l'étudiant c'est le recto de
 la carte de révision. Un seul objet, deux produits.
-
-### Ce que la première pose a ajouté
-- [x] Une boucle dans le thésaurus est refusée, y compris celle qu'une contrainte de table ne voit pas
-- [x] Supprimer un concept retire ses affectations et aucune citation
-- [x] Supprimer un nœud dont d'autres pendent est refusé
-- [x] L'ordre alphabétique des concepts est celui de la langue, et non celui des octets
 
 ## Décisions du cadrage
 
