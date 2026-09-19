@@ -43,6 +43,9 @@ export const TABLES = [
   "text_version",
   "text_version_fold",
   "text_version_creator",
+  // Ce qu'une machine a cru lire, et la marque qui le dit. Sans elle, une restauration
+  // rendrait des textes océrisés impossibles à distinguer de textes relus.
+  "ocr_reading",
   "collection",
   "passage_use",
   "passage_use_version",

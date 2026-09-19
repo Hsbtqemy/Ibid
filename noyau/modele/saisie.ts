@@ -39,6 +39,23 @@ export type Citation = {
   locator?: string;
   typeLocator?: "page" | "epub_cfi" | "kindle_location" | "other";
   adresse?: Adresse;
+  /** Ce qu'une machine a cru lire, quand le texte vient d'une océrisation.
+   *
+   *  ICI et non dans un second appel, et c'est la raison d'être de ce champ : entre un
+   *  `saisir` et un `enregistrerLecture` séparés, il y a un intervalle où la version
+   *  existe SANS sa marque « à vérifier ». Un processus qui meurt dans cet intervalle
+   *  laisserait un texte de machine passant pour un texte d'humain — la seule chose que
+   *  toute cette mécanique existe pour empêcher. Une transaction, donc un champ. */
+  ocr?: Lecture;
+};
+
+/** Ce qu'un moteur a rendu, tel qu'on le range à côté du texte. */
+export type Lecture = {
+  moteur: string;
+  versionMoteur: string;
+  /** La langue DEMANDÉE au moteur, qui n'est pas forcément celle de la version. */
+  langue: string;
+  confiance?: number;
 };
 
 export type Saisie = { passage: string; version: string; locus: string | null };
@@ -90,6 +107,15 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
     // été enregistré.
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(version, plier(c.texte), REGLE_VERSION);
+
+    // La marque « à vérifier » naît avec le texte : `reviewed_at` reste nul, et c'est
+    // l'absence de date qui porte la marque.
+    if (c.ocr)
+      db.prepare(`INSERT INTO ocr_reading
+                  (version_id, engine, engine_version, language, confidence)
+                  VALUES (?,?,?,?,?)`)
+        .run(version, c.ocr.moteur, c.ocr.versionMoteur, c.ocr.langue,
+             c.ocr.confiance ?? null);
 
     db.exec("COMMIT");
   } catch (e) {
