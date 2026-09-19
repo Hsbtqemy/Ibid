@@ -9,8 +9,9 @@ statut: interrompu
 trois sous-correspondances silencieuses, commit `4f9ec20` ; puis la césure, qui rendait
 introuvable par ses propres mots toute citation tirée d'un PDF ; puis la comparaison des
 étiquettes de langue, réunie en un seul endroit, commit `0823816` ; puis les caractères
-sans largeur, qui cachaient le mot qui les portait, commit `60dc082`, 19 septembre. Ne reste
-que l'arbitrage sur le repli optionnel des accents grecs.
+sans largeur, qui cachaient le mot qui les portait, et les citations qu'aucun mot ne
+retrouve, commit `1e7b62a`, 19 septembre. Ne reste que l'arbitrage sur le repli optionnel
+des accents grecs.
 
 ## Reste
 
@@ -31,6 +32,7 @@ que l'arbitrage sur le repli optionnel des accents grecs.
 - [x] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
 - [x] Un caractère sans largeur ne cache plus le mot qui le porte
 - [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
+- [x] Une citation qu'aucun mot ne peut retrouver se signale, à la saisie comme au comptage
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -224,3 +226,36 @@ le premier.
 La règle passe en version 3, comme le fichier l'exige de lui-même. Les clés existantes
 deviennent périmées, l'écran l'annonce déjà, et `npm run indexer` les recalcule : la
 machinerie prévue pour ce jour-là fonctionne, et c'est la première fois qu'elle sert.
+
+## La clé vide, cachée derrière la clé périmée
+
+La passe suivante est allée voir `indexer`, parce que la montée en version 3 venait de le
+rendre critique pour toute base existante. Le module tient : il est rejouable, interrompable,
+par lots, et sa boucle se termine parce qu'une ligne écrite cesse d'être périmée.
+
+**Le défaut était le voisin de celui de la veille, et il se cachait derrière lui.** Une clé
+PÉRIMÉE est signalée partout — c'est l'invariant 7, et la machinerie est bonne. Une clé VIDE
+ne l'était nulle part.
+
+Elle est à jour ; elle est simplement vide, parce que le texte ne contient que des signes que
+la règle de pliage retire : un cadratin, une suite de tirets, une ligne de caractères sans
+largeur. Un surlignage de Zotero qui n'attrape qu'un ornement, un clipping qui ne garde qu'un
+séparateur.
+
+La citation existe, elle s'affiche, elle se cite, elle se range dans une collection — et
+**aucune recherche par les mots ne la remontera jamais.** Rien ne le disait, et rien ne
+pouvait le dire : `avertirIndex` parle de ce qui est périmé, or ici rien ne l'est. Le compte
+est à zéro, l'écran est muet, et la citation est perdue parmi les autres.
+
+**On ne refuse pas.** L'invariant 1 dit que `text_raw` est ce que la source portait, et un
+surlignage d'un seul tiret est un geste réel, maladroit mais réel : le perdre serait pire que
+le garder muet. Ce qui manquait n'est pas un refus, c'est que ça se sache.
+
+**Trois endroits, et le premier est le plus utile.** À la saisie et à la correction, au moment
+où l'auteur a encore le texte sous les yeux et peut le recouper — et recouper est précisément
+le geste qui rend muet, puisqu'il coupe parfois trop court. Puis au comptage, par `indexer`
+comme par la couture, l'écran devant le porter aussi visiblement que la console.
+
+**Deux phrases et non une.** Une clé périmée se répare par une commande ; une clé vide ne se
+répare qu'en recoupant le texte. Les confondre ferait croire qu'un `npm run indexer` suffit,
+et la citation resterait introuvable après l'avoir lancé.
