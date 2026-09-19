@@ -20,6 +20,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { base, memeLangue } from "../typo/langue.ts";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "locales");
 
@@ -51,10 +52,10 @@ export function locale(etiquette: string, dossier = DOSSIER): string {
   if (deja !== undefined) return deja;
 
   const offertes = disponibles(dossier);
-  const base = etiquette.split("-")[0]?.toLowerCase() ?? "";
+  const primaire = base(etiquette);
   const choisie =
     offertes.find((o) => o.toLowerCase() === etiquette.toLowerCase()) ??
-    (base ? offertes.find((o) => o.toLowerCase().split("-")[0] === base) : undefined) ??
+    (primaire ? offertes.find((o) => memeLangue(o, primaire)) : undefined) ??
     REPLI;
 
   const xml = readFileSync(join(dossier, `locales-${choisie}.xml`), "utf8");

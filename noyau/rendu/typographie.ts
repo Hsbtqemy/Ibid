@@ -21,7 +21,7 @@ const INSECABLE = "\u00A0";
 const DOUBLES = /([\p{L}\p{N}»"')\]])([ \u00A0\u202F\t]*)([;!?:])(?=[\s»"')\]]|$)/gu;
 
 /** L'étiquette de base d'une langue : `fr-CA` et `FR` valent `fr`. */
-const base = (langue: string): string => langue.toLowerCase().split("-")[0] ?? "";
+import { base, memeLangue } from "../typo/langue.ts";
 
 /** Le texte, espacé selon le profil — et selon la LANGUE de la version.
  *
@@ -32,7 +32,10 @@ const base = (langue: string): string => langue.toLowerCase().split("-")[0] ?? "
  *  pas à réécrire. */
 export function espacer(texte: string, profil: Profil, langue: string): string {
   if (profil.espaces === "aucune") return texte;
-  if (!profil.espacesPour.some((l) => base(l) === base(langue))) return texte;
+  // `memeLangue` et non deux bases comparées : une version dont la langue est
+  // inconnue ne doit pas hériter de l'espacement français parce que le profil porte
+  // une étiquette vide. Deux absences d'information ne se ressemblent pas.
+  if (!profil.espacesPour.some((l) => memeLangue(l, langue))) return texte;
   // Le deux-points prend l'insécable ORDINAIRE dans les deux réglages : c'est ce que
   // prescrit l'Imprimerie nationale, et c'est donc le seul signe sur lequel ses
   // partisans et ceux du tout-insécable sont d'accord. Les trois options ne se

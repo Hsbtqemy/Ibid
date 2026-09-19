@@ -15,6 +15,7 @@
 // une citation.
 
 import { zipper } from "./zip.ts";
+import { base } from "../typo/langue.ts";
 
 export type Paragraphe = {
   /** Le contenu, en HTML restreint : `<i>` et `<b>`, le reste est retiré. C'est ce que
@@ -92,7 +93,7 @@ export function fragments(html: string): Fragment[] {
 }
 
 const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
-const estRtl = (langue: string) => DROITE_A_GAUCHE.has(langue.toLowerCase().split("-")[0] ?? "");
+const estRtl = (langue: string) => DROITE_A_GAUCHE.has(base(langue));
 
 /** Les runs de fragments déjà découpés. */
 function runsDe(morceaux: readonly Fragment[], langue: string, rtl: boolean): string {

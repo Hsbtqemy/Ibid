@@ -15,6 +15,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier } from "../typo/collation.ts";
+import { base } from "../typo/langue.ts";
 
 export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
 
@@ -191,13 +192,13 @@ export function passagesDe(db: DatabaseSync, collectionId: string): string[] {
  *
  *  L'étiquette se compare sur sa base : `fr` rend aussi `fr-CA`. */
 export function versionsEnLangue(db: DatabaseSync, langue: string): string[] {
-  const base = langue.toLowerCase().split("-")[0] ?? "";
-  if (!base) return [];
+  const primaire = base(langue);
+  if (!primaire) return [];
   return db.prepare(`
     SELECT id FROM text_version
      WHERE lower(language) = ? OR lower(language) LIKE ? || '-%'
      ORDER BY id`)
-    .all(base, base).map((l) => String((l as { id: unknown }).id));
+    .all(primaire, primaire).map((l) => String((l as { id: unknown }).id));
 }
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
