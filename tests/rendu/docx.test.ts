@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
 import { lisible, lecteur, listerArchive, lireEntree } from "../archive.ts";
-import { docx, documentXml, footnotesXml, fragments, decoder } from "../../noyau/rendu/docx.ts";
+import { docx, documentXml, footnotesXml, fragments, decoder, echapper } from "../../noyau/rendu/docx.ts";
 import { zipper, crc32 } from "../../noyau/rendu/zip.ts";
 
 describe("l'archive", () => {
@@ -153,6 +153,35 @@ describe("le document", () => {
     const lire = (o: Uint8Array) => new TextDecoder().decode(o);
     assert.ok(!lire(sans).includes("footnotes.xml"));
     assert.ok(lire(avec).includes("footnotes.xml"));
+  });
+
+  test("un caractère de contrôle ne rend pas le document illisible", () => {
+    // Le défaut le plus coûteux qu'on pouvait laisser là : UNE citation ponctuée d'un
+    // caractère invisible, et Word refuse le document ENTIER en annonçant un fichier
+    // corrompu, sans dire où ni pourquoi. L'export d'une thèse perdu pour un octet.
+    //
+    // Et il arrive pour de bon : U+000C est ce qu'un extracteur de PDF laisse à la place
+    // d'un changement de page, et l'océrisation en sème d'autres. XML 1.0 n'en accepte
+    // aucun sous l'espace, sauf tabulation, saut de ligne et retour chariot — et ils ne
+    // s'échappent PAS : « &#1; » est tout aussi interdit que l'octet lui-même, ce qui
+    // est la raison pour laquelle on les retire au lieu de les coder.
+    for (const vilain of ["\u0000", "\u0001", "\u000C", "\u001F", "\uFFFE"])
+      assert.equal(echapper(`un texte${vilain}ponctué`), "un texteponctué",
+                   JSON.stringify(vilain));
+    // Ce que XML PORTE reste intact : tabulation, saut de ligne, retour chariot.
+    assert.equal(echapper("a\tb\nc\rd"), "a\tb\nc\rd");
+    // Et l'échappement ordinaire n'a pas bougé.
+    assert.equal(echapper('Marx & Engels <disent> "ceci"'),
+                 "Marx &amp; Engels &lt;disent&gt; &quot;ceci&quot;");
+  });
+
+  test("une entité qui décode vers un caractère interdit tombe aussi", () => {
+    // L'ordre compte : les entités sont décodées par `fragments`, et c'est le texte
+    // DÉCODÉ qui passe par l'échappement. Une garde posée avant le décodage ne servirait
+    // qu'aux caractères déjà littéraux, et « &#12; » traverserait quand même.
+    const f = fragments("un texte&#12;coupé");
+    assert.equal(f[0]!.texte, "un texte\u000Ccoupé", "le fragment porte encore le caractère");
+    assert.equal(echapper(f[0]!.texte), "un textecoupé");
   });
 
   test("le document entier se relit avec un lecteur indépendant",

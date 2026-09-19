@@ -38,10 +38,30 @@ export type Paragraphe = {
 };
 
 const ECHAPPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+
+/** Les caractères que XML 1.0 n'a pas le droit de porter, échappés ou non.
+ *
+ *  En dessous de l'espace, XML n'accepte que la tabulation, le saut de ligne et le
+ *  retour chariot. Les autres commandes de contrôle — C0 — n'ont AUCUNE représentation :
+ *  `&#1;` est tout aussi interdit que l'octet lui-même. On ne peut donc pas les
+ *  échapper, seulement les retirer. U+FFFE et U+FFFF sont exclus par la même règle.
+ *
+ *  Et elles arrivent pour de bon. Un saut de page U+000C est ce qu'un extracteur de PDF
+ *  laisse à la place d'un changement de page, et l'océrisation en sème d'autres. Sans
+ *  cette garde, UNE citation ainsi ponctuée rendait le document entier illisible : Word
+ *  annonce un fichier corrompu, sans dire où ni pourquoi, et l'export d'une thèse
+ *  entière était perdu pour un caractère invisible.
+ *
+ *  Les retirer ICI et nulle part ailleurs est l'invariant 1 dans sa lettre : `text_raw`
+ *  garde ce que la source portait, et c'est le RENDU qui s'arrange avec ce que son
+ *  format sait écrire. La recherche, la sauvegarde et le presse-papier continuent de
+ *  voir le texte tel qu'il est. */
+const INTERDITS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 /** Exporté parce que le montage d'un paragraphe se fait ailleurs : c'est CE
  *  échappement-là que `Paragraphe.html` attend, et en recopier un second ferait deux
  *  règles pour une. */
-export const echapper = (s: string): string => s.replace(/[&<>"]/g, (c) => ECHAPPE[c]!);
+export const echapper = (s: string): string =>
+  s.replace(INTERDITS, "").replace(/[&<>"]/g, (c) => ECHAPPE[c]!);
 
 const ENTITES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00A0",
