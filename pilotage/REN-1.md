@@ -5,10 +5,11 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — le montage d'une citation, sorti de la ligne de commande pour qu'une
-coque puisse l'appeler, commit `b5def65`, 19 septembre. Avant lui : le collage dans Word,
-vérifié sur une machine réelle, appel de note compris. Restent LaTeX, qui attend quelqu'un
-pour le compiler, et le collage dans LibreOffice.
+**Arrêté sur** — l'export docx, qui pouvait écraser une base et remplaçait le document
+précédent avant d'avoir produit le nouveau, commit `b1ab8f0`, 19 septembre. Avant lui : le
+montage d'une citation sorti de la ligne de commande pour qu'une coque puisse l'appeler, et
+le collage dans Word vérifié sur une machine réelle, appel de note compris. Restent LaTeX,
+qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 
 ## Reste
 
@@ -44,6 +45,7 @@ pour le compiler, et le collage dans LibreOffice.
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
+- [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
 
@@ -257,3 +259,32 @@ réécrirait.
 Ce qui reste est donc l'essentiel de la fiche : les profils, les insécables, les isolants
 directionnels, le seuil de bloc, docx et LaTeX. Mais le circuit est fermé : une citation
 peut entrer et ressortir, ce qui n'était pas vrai il y a une heure.
+
+## Ce qu'écrivait `--docx`, le 19 septembre 2026
+
+La passe menée sur les fichiers de MOD-1 a demandé où ailleurs le noyau écrivait sur le
+disque. Trois endroits, dont celui-ci : `writeFileSync(docxVers, docx(pages))`, sans
+regarder la cible.
+
+Donc `rendre --docx sitacion.db` détruisait la base — vérifié sur une vraie base, le
+fichier cesse d'être lisible par SQLite.
+
+**Et le cas du docx est pire que celui de la sauvegarde**, contre toute attente. Quand
+`sauvegarder --vers` écrasait la base, ce qui l'écrasait était une sauvegarde complète
+d'elle-même : rien n'était perdu, par hasard. Ici, ce qui écrase un chapitre de thèse est
+une liste de citations, et l'original n'est nulle part. L'écriture directe remplaçait de la
+même façon le document de la veille avant d'avoir produit celui du jour.
+
+**La garde est extraite plutôt que recopiée.** `noyau/modele/fichier.ts` porte les deux
+règles pour les deux commandes : deux copies de la même garde divergent toujours, et il
+reste un troisième site d'écriture — le verrou de la coque.
+
+**Ce qu'elle ne refuse pas** mérite d'être écrit, parce que c'est le genre de garde qui
+s'emballe : un fichier existant quelconque passe. Rendre, relire, rendre de nouveau est le
+geste normal ; s'en protéger rendrait la commande inutilisable pour éviter une frappe. Une
+base, elle, n'est jamais une cible légitime.
+
+**Un essai qui n'avait pas lieu d'être tant que seul du JSON passait par là** : le contenu
+binaire doit traverser octet pour octet. Un docx est un zip, et une écriture qui le
+prendrait pour du texte le corromprait sans qu'aucune erreur ne se produise — le fichier ne
+s'ouvrant que chez le destinataire.
