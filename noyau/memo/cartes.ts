@@ -1,0 +1,297 @@
+// MEM-1 — les cartes : les créer, les lire, y répondre.
+//
+// Ce module est la couture entre l'ordonnanceur, qui ne connaît que six nombres, et la
+// base, qui connaît des citations. Il ne décide rien de ce qui s'affiche : monter un
+// recto est l'affaire d'une coque, et ce fichier lui donne de quoi le faire.
+//
+// Une règle traverse tout : la carte et sa liaison naissent dans la MÊME transaction.
+// SQLite ne sait pas exiger qu'une carte de mode `cloze` ait sa ligne de `card_cloze` —
+// un sous-type obligatoire ne s'exprime pas par une clé étrangère — donc la garantie
+// vit ici, dans le seul chemin d'écriture, et `cartesSansAncrage()` existe pour dire si
+// un chemin futur l'oubliait.
+
+import type { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { ulid } from "../modele/id.ts";
+import { reviser, carteNeuve, REGLAGE_DEFAUT, type Carte, type Note, type Reglage }
+  from "./fsrs.ts";
+
+export type Mode = "cloze" | "claim_to_quote" | "quote_to_source" | "source_to_quote"
+                 | "version_confrontation";
+
+export class Introuvable extends Error {}
+export class MasqueInvalide extends Error {}
+export class CarteSansAncrage extends Error {}
+
+/** L'empreinte d'un `text_raw`. Sa seule fonction est de DÉMENTIR : un masque dont
+ *  l'empreinte ne correspond plus au texte ne pointe plus sur les mots qu'il masquait. */
+export const empreinte = (texte: string): string =>
+  createHash("sha256").update(texte, "utf8").digest("hex");
+
+/** Un intervalle de masque, en POINTS DE CODE, borne haute exclue. */
+export type Trou = { debut: number; fin: number };
+
+/** Refuse un masque plutôt que de le poser de travers. Un trou qui déborde, qui se
+ *  chevauche avec le suivant ou qui est vide ne produit pas d'erreur à la révision : il
+ *  produit une carte qui interroge autre chose que ce qu'on croyait. */
+export function verifierMasque(trous: readonly Trou[], texte: string): void {
+  if (!trous.length) throw new MasqueInvalide("un masque sans trou n'est pas un masque");
+  const n = [...texte].length;
+  let precedent = -1;
+  for (const t of trous) {
+    if (!Number.isInteger(t.debut) || !Number.isInteger(t.fin))
+      throw new MasqueInvalide(`bornes non entières : [${t.debut}, ${t.fin}[`);
+    if (t.fin <= t.debut)
+      throw new MasqueInvalide(`trou vide ou inversé : [${t.debut}, ${t.fin}[`);
+    if (t.debut < 0 || t.fin > n)
+      throw new MasqueInvalide(
+        `trou [${t.debut}, ${t.fin}[ hors du texte, qui fait ${n} caractères`);
+    if (t.debut < precedent)
+      throw new MasqueInvalide(
+        `les trous doivent être ordonnés et disjoints : [${t.debut}, ${t.fin}[ chevauche le précédent`);
+    precedent = t.fin;
+  }
+}
+
+const texteDeVersion = (db: DatabaseSync, version: string): string => {
+  const l = db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(version) as
+    { text_raw?: string } | undefined;
+  if (l?.text_raw === undefined)
+    throw new Introuvable(`aucune citation ne porte l'identifiant ${version}`);
+  return l.text_raw;
+};
+
+function enTransaction<T>(db: DatabaseSync, f: () => T): T {
+  db.exec("BEGIN");
+  try { const r = f(); db.exec("COMMIT"); return r; }
+  catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
+const INSERT_CARTE = `INSERT INTO card (id, mode, state, step, stability, difficulty,
+                                        due_at, reviewed_at)
+                      VALUES (?, ?, 'learning', 0, NULL, NULL, ?, NULL)`;
+
+/** Une carte de texte à trous. L'empreinte du texte est posée ICI, au moment où le
+ *  masque est posé : c'est elle qui rendra la péremption lisible. */
+export function creerCloze(db: DatabaseSync, version: string, trous: readonly Trou[],
+                           maintenant: Date = new Date()): string {
+  const texte = texteDeVersion(db, version);
+  verifierMasque(trous, texte);
+  const id = ulid();
+  return enTransaction(db, () => {
+    db.prepare(INSERT_CARTE).run(id, "cloze", maintenant.toISOString());
+    db.prepare(`INSERT INTO card_cloze (card_id, mode, version_id, mask, text_fingerprint)
+                VALUES (?, 'cloze', ?, ?, ?)`)
+      .run(id, version, JSON.stringify(trous), empreinte(texte));
+    return id;
+  });
+}
+
+/** Le thème au recto. Refusé si l'usage n'a pas de `claim` : il n'y aurait rien à
+ *  demander, et une carte muette est pire qu'une carte absente. */
+export function creerClaim(db: DatabaseSync, usage: string,
+                           maintenant: Date = new Date()): string {
+  const l = db.prepare("SELECT claim FROM passage_use WHERE id = ?").get(usage) as
+    { claim?: string | null } | undefined;
+  if (l === undefined) throw new Introuvable(`aucun usage ne porte l'identifiant ${usage}`);
+  if (!l.claim?.trim())
+    throw new Introuvable(
+      `l'usage ${usage} ne formule aucun thème : il n'y a rien à demander au recto`);
+  const id = ulid();
+  return enTransaction(db, () => {
+    db.prepare(INSERT_CARTE).run(id, "claim_to_quote", maintenant.toISOString());
+    db.prepare("INSERT INTO card_claim (card_id, mode, use_id) VALUES (?, 'claim_to_quote', ?)")
+      .run(id, usage);
+    return id;
+  });
+}
+
+/** Les deux sens de la source. Deux cartes distinctes, avec chacune son état : savoir
+ *  d'où vient une phrase et savoir ce que dit un passage ne s'apprennent pas ensemble. */
+export function creerSource(db: DatabaseSync, version: string,
+                            sens: "quote_to_source" | "source_to_quote",
+                            maintenant: Date = new Date()): string {
+  texteDeVersion(db, version);
+  const id = ulid();
+  return enTransaction(db, () => {
+    db.prepare(INSERT_CARTE).run(id, sens, maintenant.toISOString());
+    db.prepare("INSERT INTO card_source (card_id, mode, version_id) VALUES (?, ?, ?)")
+      .run(id, sens, version);
+    return id;
+  });
+}
+
+/** Une version contre une autre. Le passage n'est pas un paramètre : il se LIT des deux
+ *  versions, et la base refuse si elles n'en partagent pas un. */
+export function creerConfrontation(db: DatabaseSync, versionA: string, versionB: string,
+                                   maintenant: Date = new Date()): string {
+  if (versionA === versionB)
+    throw new Introuvable("une version ne se confronte pas à elle-même");
+  const passageDe = (v: string): string => {
+    const l = db.prepare("SELECT passage_id FROM text_version WHERE id = ?").get(v) as
+      { passage_id?: string } | undefined;
+    if (l?.passage_id === undefined)
+      throw new Introuvable(`aucune citation ne porte l'identifiant ${v}`);
+    return l.passage_id;
+  };
+  const passage = passageDe(versionA);
+  if (passage !== passageDe(versionB))
+    throw new Introuvable(
+      "une confrontation ne se fait qu'entre deux versions du même passage");
+  const id = ulid();
+  return enTransaction(db, () => {
+    db.prepare(INSERT_CARTE).run(id, "version_confrontation", maintenant.toISOString());
+    db.prepare(`INSERT INTO card_confrontation
+                (card_id, mode, passage_id, version_a_id, version_b_id)
+                VALUES (?, 'version_confrontation', ?, ?, ?)`)
+      .run(id, passage, versionA, versionB);
+    return id;
+  });
+}
+
+export type Fiche = {
+  id: string; mode: Mode; etat: Carte;
+  suspendue: { le: string; raison: string } | null;
+};
+
+const enFiche = (l: Record<string, unknown>): Fiche => ({
+  id: String(l.id),
+  mode: String(l.mode) as Mode,
+  etat: {
+    state: String(l.state) as Carte["state"],
+    step: l.step === null ? null : Number(l.step),
+    stability: l.stability === null ? null : Number(l.stability),
+    difficulty: l.difficulty === null ? null : Number(l.difficulty),
+    due_at: new Date(String(l.due_at)),
+    reviewed_at: l.reviewed_at === null ? null : new Date(String(l.reviewed_at)),
+  },
+  suspendue: l.suspended_at === null
+    ? null
+    : { le: String(l.suspended_at), raison: String(l.suspended_reason) },
+});
+
+const COLONNES = `SELECT id, mode, state, step, stability, difficulty, due_at, reviewed_at,
+                         suspended_at, suspended_reason FROM card`;
+
+export function lire(db: DatabaseSync, carte: string): Fiche {
+  const l = db.prepare(`${COLONNES} WHERE id = ?`).get(carte) as Record<string, unknown> | undefined;
+  if (!l) throw new Introuvable(`aucune carte ne porte l'identifiant ${carte}`);
+  return enFiche(l);
+}
+
+/** Ce qui est dû. L'index partiel `card_du` est fait pour cette requête exactement :
+ *  elle ne parcourt ni les suspendues ni ce qui n'est pas encore échu.
+ *
+ *  `limite` est obligatoire et c'est délibéré : une séance est bornée, et un appelant
+ *  qui demande « tout » sur dix mille cartes n'en affichera jamais dix mille. */
+export function dues(db: DatabaseSync, maintenant: Date, limite: number,
+                     mode?: Mode): Fiche[] {
+  const sql = `${COLONNES} WHERE suspended_at IS NULL AND due_at <= ?`
+    + (mode ? " AND mode = ?" : "") + " ORDER BY due_at LIMIT ?";
+  const args: unknown[] = mode
+    ? [maintenant.toISOString(), mode, limite]
+    : [maintenant.toISOString(), limite];
+  return db.prepare(sql).all(...args as never[])
+    .map((l) => enFiche(l as Record<string, unknown>));
+}
+
+export function compterDues(db: DatabaseSync, maintenant: Date, mode?: Mode): number {
+  const sql = "SELECT count(*) AS n FROM card WHERE suspended_at IS NULL AND due_at <= ?"
+    + (mode ? " AND mode = ?" : "");
+  const args = mode ? [maintenant.toISOString(), mode] : [maintenant.toISOString()];
+  return Number((db.prepare(sql).get(...args as never[]) as { n: number }).n);
+}
+
+/** Répondre. L'état de la carte et la ligne de journal s'écrivent ensemble : les deux
+ *  tiennent, ou aucune. C'est ce qui fait qu'une séance interrompue ne perd pas la
+ *  réponse qu'on venait de donner. */
+export function repondre(db: DatabaseSync, carte: string, note: Note, maintenant: Date,
+                         reglage: Reglage = REGLAGE_DEFAUT, dureeMs?: number): Fiche {
+  const avant = lire(db, carte);
+  if (avant.suspendue)
+    throw new Introuvable(
+      `la carte ${carte} est en attente (${avant.suspendue.raison}) : elle ne se révise pas`);
+  const apres = reviser(avant.etat, note, maintenant, reglage);
+  const ecoules = avant.etat.reviewed_at === null ? null : Math.max(0, Math.floor(
+    (maintenant.getTime() - avant.etat.reviewed_at.getTime()) / 86_400_000));
+
+  return enTransaction(db, () => {
+    db.prepare(`UPDATE card SET state = ?, step = ?, stability = ?, difficulty = ?,
+                                due_at = ?, reviewed_at = ? WHERE id = ?`)
+      .run(apres.state, apres.step, apres.stability, apres.difficulty,
+           apres.due_at.toISOString(), apres.reviewed_at!.toISOString(), carte);
+    db.prepare(`INSERT INTO card_review
+                (id, card_id, mode, rating, reviewed_at, state, stability, difficulty,
+                 elapsed_days, duration_ms)
+                VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(ulid(), carte, avant.mode, note, maintenant.toISOString(), apres.state,
+           apres.stability, apres.difficulty, ecoules, dureeMs ?? null);
+    return { id: carte, mode: avant.mode, etat: apres, suspendue: null };
+  });
+}
+
+/** Met une carte de côté à la main, ou la reprend. La péremption d'un masque, elle, est
+ *  posée par la base — voir le déclencheur `card_cloze_perime`. */
+export function suspendre(db: DatabaseSync, carte: string): boolean {
+  const n = db.prepare(`UPDATE card SET suspended_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+                                        suspended_reason = 'manual'
+                         WHERE id = ? AND suspended_at IS NULL`).run(carte).changes;
+  return Number(n) > 0;
+}
+
+/** Reprendre une carte dont le masque avait péri suppose que le masque a été refait :
+ *  l'empreinte est donc reposée sur le texte courant. Sans ça, la carte reviendrait en
+ *  séance avec exactement le masque qui avait été déclaré faux. */
+export function reprendre(db: DatabaseSync, carte: string): boolean {
+  return enTransaction(db, () => {
+    const fiche = lire(db, carte);
+    if (!fiche.suspendue) return false;
+    if (fiche.suspendue.raison === "mask_stale") {
+      const l = db.prepare(`SELECT c.mask, v.text_raw FROM card_cloze c
+                              JOIN text_version v ON v.id = c.version_id
+                             WHERE c.card_id = ?`).get(carte) as
+        { mask?: string; text_raw?: string } | undefined;
+      if (!l?.mask || l.text_raw === undefined)
+        throw new CarteSansAncrage(`la carte ${carte} n'a pas de masque à reprendre`);
+      verifierMasque(JSON.parse(l.mask) as Trou[], l.text_raw);
+      db.prepare("UPDATE card_cloze SET text_fingerprint = ? WHERE card_id = ?")
+        .run(empreinte(l.text_raw), carte);
+    }
+    db.prepare("UPDATE card SET suspended_at = NULL, suspended_reason = NULL WHERE id = ?")
+      .run(carte);
+    return true;
+  });
+}
+
+/** Les cartes qui n'ont pas de liaison — donc rien à interroger.
+ *
+ *  C'est le contrôle que SQLite ne sait pas faire tenir par une contrainte. Il doit
+ *  toujours rendre une liste vide ; le jour où il ne le fait plus, c'est qu'un chemin
+ *  d'écriture a écrit une carte sans son ancrage. */
+export function cartesSansAncrage(db: DatabaseSync): string[] {
+  return db.prepare(`
+    SELECT id FROM card WHERE id NOT IN (
+      SELECT card_id FROM card_cloze
+      UNION ALL SELECT card_id FROM card_claim
+      UNION ALL SELECT card_id FROM card_source
+      UNION ALL SELECT card_id FROM card_confrontation)`)
+    .all().map((l) => String((l as { id: unknown }).id));
+}
+
+/** Le masque d'une carte, et l'état de son empreinte. L'empreinte est recalculée à la
+ *  lecture : le déclencheur suspend, mais ce contrôle-ci DÉMENTIT — il attrape un
+ *  chemin d'écriture qui aurait contourné le déclencheur. */
+export function masque(db: DatabaseSync, carte: string):
+    { version: string; trous: Trou[]; texte: string; perime: boolean } {
+  const l = db.prepare(`SELECT c.version_id, c.mask, c.text_fingerprint, v.text_raw
+                          FROM card_cloze c JOIN text_version v ON v.id = c.version_id
+                         WHERE c.card_id = ?`).get(carte) as Record<string, unknown> | undefined;
+  if (!l) throw new CarteSansAncrage(`la carte ${carte} n'est pas un texte à trous`);
+  const texte = String(l.text_raw);
+  return {
+    version: String(l.version_id),
+    trous: JSON.parse(String(l.mask)) as Trou[],
+    texte,
+    perime: empreinte(texte) !== String(l.text_fingerprint),
+  };
+}

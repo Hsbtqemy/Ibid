@@ -46,6 +46,18 @@ export const TABLES = [
   "collection",
   "passage_use",
   "passage_use_version",
+  // Les cartes viennent APRÈS ce dont elles pendent, et `card` avant ses liaisons :
+  // l'ordre de cette liste est l'ordre de relecture, et une liaison qui arriverait
+  // avant sa carte échouerait sur sa clé étrangère.
+  "card",
+  "card_cloze",
+  "card_claim",
+  "card_source",
+  "card_confrontation",
+  // Le journal des révisions n'a pas de clé étrangère — il survit à ses cartes — mais
+  // il est de la donnée d'utilisateur au même titre : dix ans de réponses ne se
+  // reconstituent pas.
+  "card_review",
   "zotero_sync_state",
   "zotero_annotation",
   "zotero_annotation_ecartee",

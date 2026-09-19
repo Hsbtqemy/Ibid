@@ -29,6 +29,7 @@ import { ulid } from "../../noyau/modele/id.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { creer, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import { creerConfrontation } from "../../noyau/memo/cartes.ts";
 
 const neuve = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -60,7 +61,10 @@ function apparat(db: DatabaseSync, texte: string, mot: string, systeme = "book-l
   const col = creerCollection(db, `collection ${mot}`);
   const u = citer(db, { collection: col.id, passage, claim: `ce que ${mot} établit`,
                         versions: [version, autre] });
-  return { passage, version, autre, usage: u.id };
+  // Et une carte de confrontation, qui est la cinquième table à porter `passage_id` :
+  // sans elle dans le décor, le balayage ne prouverait rien sur ce qu'a ajouté MEM-1.
+  const carte = creerConfrontation(db, version, autre);
+  return { passage, version, autre, usage: u.id, carte };
 }
 
 /** Toutes les valeurs texte de la base, colonne par colonne, avec leur provenance. */
@@ -124,20 +128,30 @@ function preparer(db: DatabaseSync, absorbe: string, survivant: string): void {
     .run(absorbe, survivant);
 }
 
-const REFERENCES = [
-  // Les cinq, et pas quatre : `passage_use_version` en porte une que la liste des clés
-  // étrangères ne montre pas, parce qu'elle est composite. Elle est là pour que la base
-  // EXIGE qu'un usage ne rende que des versions du passage qu'il cite.
-  "text_version", "locus", "passage_concept", "passage_use", "passage_use_version",
-] as const;
+/** Les tables qui portent une colonne `passage_id` — DÉCOUVERTES, et c'est le point.
+ *
+ *  La liste était écrite à la main, et elle a vieilli le jour même : `card_confrontation`
+ *  est arrivée avec MEM-1 et n'y était pas. Une fusion qui oublie une table ne se plaint
+ *  pas, elle laisse une ligne pointant un passage supprimé — ou, avec les clés étrangères
+ *  actives, elle échoue sur une contrainte qui ne dit pas laquelle. Découvrir la liste
+ *  fait qu'une table de demain est repointée sans que personne y pense. */
+function referencesAuPassage(db: DatabaseSync): string[] {
+  return db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .all().map((l) => String((l as { name: unknown }).name))
+    .filter((t) => db.prepare(`PRAGMA table_info(${t})`).all()
+      .some((c) => String((c as { name: unknown }).name) === "passage_id"))
+    .sort();
+}
 
 /** La fusion que MOD-3 fera : tout ce qui pointe `vieux` pointe `neuf`, puis `vieux` part. */
 function fusionner(db: DatabaseSync, vieux: string, neuf: string,
-                   ordre: readonly string[] = REFERENCES): void {
+                   ordre?: readonly string[]): void {
+  const tables = ordre ?? referencesAuPassage(db);
   db.exec("BEGIN");
   try {
     preparer(db, vieux, neuf);
-    for (const t of ordre)
+    for (const t of tables)
       db.prepare(`UPDATE ${t} SET passage_id = ? WHERE passage_id = ?`).run(neuf, vieux);
     db.prepare("DELETE FROM passage WHERE id = ?").run(vieux);
     db.exec("COMMIT");
@@ -186,7 +200,7 @@ describe("un passage se repointe, et rien ne garde son identifiant", () => {
     const db = neuve(ctx);
     const a = apparat(db, "μῆνιν ἄειδε θεά", "alpha");
     const b = apparat(db, "ἄνδρα μοι ἔννεπε", "beta", "stephanus");
-    const tables = [...REFERENCES, "text_version_fold"];
+    const tables = [...referencesAuPassage(db), "text_version_fold", "card"];
     const compte = (t: string) => Number(
       (db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n);
     const avant = tables.map(compte);
@@ -212,8 +226,11 @@ describe("un passage se repointe, et rien ne garde son identifiant", () => {
     const a = apparat(db, "μῆνιν ἄειδε θεά", "alpha");
     const b = apparat(db, "ἄνδρα μοι ἔννεπε", "beta", "stephanus");
 
-    fusionner(db, a.passage, b.passage,
-              ["passage_use_version", "passage_use", "text_version", "locus", "passage_concept"]);
+    // L'ordre inverse de la découverte : `text_version` d'abord, donc les versions
+    // rendues AVANT l'usage qui les rend, et les cartes de confrontation APRÈS les
+    // versions qu'elles confrontent. Pris de la découverte plutôt qu'écrit à la main,
+    // pour qu'une table de demain entre aussi dans le cas défavorable.
+    fusionner(db, a.passage, b.passage, [...referencesAuPassage(db)].reverse());
 
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.deepEqual(toutLeTexte(db).filter((x) => x.valeur.includes(a.passage)), []);
