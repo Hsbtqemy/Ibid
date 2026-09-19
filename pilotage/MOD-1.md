@@ -5,7 +5,7 @@ statut: interrompu
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Ne reste que le mode de journalisation de SQLite.
+**Arrêté sur** — schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et deux commandes pour s'en servir. Commit `87124a3`. Une troisième depuis, `corriger`, réclamée par la première citation importée : commit `1cb7c56`, puis `supprimer`, qui manquait dans le sens le plus gênant — on pouvait saisir, jamais défaire. Puis les deux gestes qui pouvaient écrire par-dessus le travail réel, commit `a19b86e`. Ne reste que le mode de journalisation de SQLite.
 
 ## Reste
 
@@ -43,6 +43,8 @@ statut: interrompu
 - [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie
 - [x] La base entière sort dans un fichier lisible, et y rentre à l'identique
 - [x] Une restauration refuse une base déjà peuplée plutôt que de mélanger deux états
+- [x] Une sauvegarde refuse d'écrire sur une base, et une écriture interrompue laisse la précédente entière
+- [x] Le jeu d'essai ne se charge que dans une base neuve, et son chemin est exigé
 
 ### Migrations
 - [x] La migration initiale s'applique sur une base vide et se rejoue sans erreur
@@ -291,3 +293,49 @@ provisoires pour s'en servir sans coque.
 La clé se calcule à la saisie plutôt qu'à un passage d'indexeur ultérieur, et ce n'est pas
 une optimisation : une citation qu'on vient d'écrire et qu'on ne retrouve pas donne
 l'impression que rien n'a été enregistré.
+
+## Ce que la passe du 19 septembre a trouvé dans les fichiers
+
+Le module de sauvegarde était éprouvé de part en part — table par table, ligne par ligne,
+aller-retour du jeu d'essai entier, et même un essai qui refuse qu'une table du schéma
+échappe à la liste sans qu'on l'ait décidé. Tout cela en mémoire.
+
+**La seule partie qui peut détruire quelque chose n'était pas éprouvée du tout** : le
+fichier. C'est le défaut de forme qu'il faut retenir, parce qu'il ne se voit pas en
+relisant le code — on éprouve ce qui est commode à éprouver, et ce qui coûte reste dehors.
+
+`sauvegarder --base sitacion.db --vers sitacion.db` remplaçait la base par sa propre
+sauvegarde. Trois cent soixante ko de SQLite devenaient treize ko de JSON, et SQLite
+répondait ensuite « file is not a database ». Le plus troublant est que rien n'était
+perdu : ce qui écrasait la base était une sauvegarde complète d'elle-même. Mais c'est un
+hasard, pas une garantie, et il faut déjà savoir ce qui s'est passé pour s'en servir. **Un
+module dont la raison d'être est le soir où la base a disparu ne peut pas être ce qui la
+fait disparaître.**
+
+L'écriture n'était pas non plus atomique : elle remplaçait la sauvegarde d'hier avant
+d'avoir produit celle d'aujourd'hui. Un disque plein au mauvais moment, et il ne restait ni
+l'une ni l'autre.
+
+**Les deux gardes sont dans le module, pas dans la ligne de commande.** C'est la règle que
+cette semaine a déjà imposée trois fois : une coque, un script de sauvegarde automatique,
+un appelant qu'on n'a pas écrit en hériteraient sinon sans rien y pouvoir. La cible se
+refuse à sa SIGNATURE — les seize premiers octets d'un fichier SQLite — et non à son
+extension : on refuse aussi la base d'à côté, qui n'est pas moins précieuse, et l'utilisateur
+nomme ses fichiers comme il veut.
+
+## Le jeu d'essai écrivait dans la base réelle
+
+Même famille, trouvée dans la foulée. `jeu-essai` prenait `sitacion.db` par défaut, et
+écrivait pour toute réponse — tous les autres outils du noyau demandent `--ecrire`. Une
+commande tapée sans argument mêlait six cas d'essai au travail réel, et rien ne garde la
+liste de leurs identifiants : ça ne se retire pas.
+
+**Un essai affirmait pourtant que le second chargement était refusé.** Il l'était, mais par
+accident : la clé d'origine du surlignage est unique, et le second passage butait dessus.
+Une base portant du vrai travail n'a aucune clé en commun avec le jeu — donc rien ne
+butait, et le cas qui comptait n'était pas couvert. C'est la troisième fois cette semaine
+qu'une case cochée par un essai qui raisonne faux se révèle plus dangereuse qu'une case
+laissée ouverte : elle dit que la question a été posée.
+
+Le chemin est maintenant exigé, et `charger` refuse une base habitée — dans la fonction,
+pour les mêmes raisons que ci-dessus.
