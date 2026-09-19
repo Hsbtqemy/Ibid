@@ -5,9 +5,9 @@ import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
 import {
   sauvegarder, restaurer, ecrire, lire, TABLES, FORMAT,
-  BaseNonVide, FormatInconnu, MigrationsManquantes, CibleEstUneBase, SourceEstUneBase,
+  BaseNonVide, FormatInconnu, MigrationsManquantes, SourceEstUneBase,
 } from "../../noyau/modele/sauvegarde.ts";
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
 
@@ -164,66 +164,12 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
     return chemin;
   };
 
-  test("écrire la sauvegarde sur la base qu'on lit est refusé", (ctx) => {
-    const d = dossier();
-    const chemin = base(d);
-    const avant = readFileSync(chemin);
-    const db = ouvrir(chemin);
-    ctx.after(() => db.close());
-
-    // `--base sitacion.db --vers sitacion.db` remplaçait la base par sa propre
-    // sauvegarde : le fichier cessait d'être une base. Ce qui l'écrasait était une
-    // sauvegarde complète, donc rien n'était perdu — mais c'est un hasard, pas une
-    // garantie, et un module dont la raison d'être est le jour où la base a disparu ne
-    // peut pas être ce qui la fait disparaître.
-    assert.throws(() => ecrire(chemin, sauvegarder(db), chemin), CibleEstUneBase);
-    assert.deepEqual(readFileSync(chemin), avant, "la base n'a pas été touchée");
-  });
-
-  test("écrire sur une AUTRE base est refusé aussi", (ctx) => {
-    const d = dossier();
-    const lue = base(d), autre = base(d, "un-autre-travail.db");
-    const avant = readFileSync(autre);
-    const db = ouvrir(lue);
-    ctx.after(() => db.close());
-
-    // La garde porte sur la signature du fichier, pas sur son nom : la base d'à côté
-    // n'est pas moins précieuse que celle qu'on sauvegarde, et l'extension ne prouve
-    // rien — l'utilisateur nomme ses fichiers comme il veut.
-    assert.throws(() => ecrire(autre, sauvegarder(db), lue), CibleEstUneBase);
-    assert.deepEqual(readFileSync(autre), avant);
-  });
-
   test("relire une base au lieu d'une sauvegarde se dit en une phrase", () => {
     const d = dossier();
     const chemin = base(d);
     // Sans cette garde, l'erreur était une analyse JSON qui échoue sur un octet
     // quelconque : elle n'apprend rien à qui s'est trompé de fichier.
     assert.throws(() => lire(chemin), SourceEstUneBase);
-  });
-
-  test("une écriture qui échoue laisse la sauvegarde précédente entière", (ctx) => {
-    const d = dossier();
-    const db = ouvrir(join(d, "b.db"));
-    migrer(db);
-    saisir(db, { texte: "ce qu'on avait sauvegardé hier", langue: "fr" });
-    ctx.after(() => db.close());
-
-    const cible = join(d, "sauvegarde.json");
-    ecrire(cible, sauvegarder(db));
-    const hier = readFileSync(cible, "utf8");
-    assert.ok(hier.includes("ce qu'on avait sauvegardé hier"));
-
-    // On fait échouer l'écriture du provisoire en occupant sa place par un dossier.
-    // C'est un disque plein ou une machine éteinte en moins spectaculaire : l'écriture
-    // s'interrompt après avoir commencé.
-    mkdirSync(`${cible}.part`);
-    saisir(db, { texte: "le travail d'aujourd'hui", langue: "fr" });
-    assert.throws(() => ecrire(cible, sauvegarder(db)));
-    // L'écriture directe remplaçait l'ancienne sauvegarde avant d'avoir produit la
-    // nouvelle : il ne restait ni l'une ni l'autre. Le renommage la fait tenir jusqu'à
-    // la dernière seconde.
-    assert.equal(readFileSync(cible, "utf8"), hier);
   });
 
   test("l'aller-retour passe par le disque, et ne laisse rien derrière lui", (ctx) => {

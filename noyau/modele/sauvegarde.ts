@@ -15,8 +15,8 @@
 // charge, et pour d'autres destinataires. Ici on écrit ce qui est, tel quel.
 
 import type { DatabaseSync } from "node:sqlite";
-import { openSync, readSync, closeSync, writeFileSync, renameSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { ecrireFichier, estUneBase, CibleEstUneBase } from "./fichier.ts";
 
 /** Le numéro de format, à incrémenter dès qu'une sauvegarde ancienne cesserait d'être
  *  relisible telle quelle. Un fichier sans numéro serait indéchiffrable dans cinq ans,
@@ -129,60 +129,20 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
   return comptes;
 }
 
-export class CibleEstUneBase extends Error {}
 export class SourceEstUneBase extends Error {}
+export { CibleEstUneBase };
 
-// Les seize premiers octets de tout fichier SQLite. C'est le seul moyen honnête de
-// reconnaître une base : l'extension ne prouve rien, et l'utilisateur est libre de
-// nommer la sienne comme il veut.
-const SIGNATURE = Buffer.from("SQLite format 3\u0000", "latin1");
-
-function estUneBase(chemin: string): boolean {
-  let fd: number;
-  try { fd = openSync(chemin, "r"); } catch { return false; } // absent : rien à écraser
-  try {
-    const tete = Buffer.alloc(SIGNATURE.length);
-    return readSync(fd, tete, 0, tete.length, 0) === tete.length && tete.equals(SIGNATURE);
-  } finally { closeSync(fd); }
-}
-
-/** Écrit la sauvegarde dans un fichier, et refuse d'écrire sur une base.
+/** Écrit la sauvegarde dans un fichier. Le refus d'écrire sur une base et l'écriture en
+ *  deux temps sont ceux de `fichier.ts` : ce module-ci n'a rien de particulier à dire
+ *  là-dessus, et deux copies de la même garde divergent toujours.
  *
- *  Les deux gardes sont ici, et non dans la ligne de commande, parce que c'est ici
- *  qu'est le geste : une coque, un script de sauvegarde automatique, un appelant qu'on
- *  n'a pas écrit en hériteraient sinon sans rien y pouvoir.
- *
- *  ─── Écrire sur une base ─────────────────────────────────────────────────────
- *
- *  `sauvegarder --base sitacion.db --vers sitacion.db` remplaçait la base par sa propre
- *  sauvegarde : trois cent soixante ko de SQLite devenaient treize ko de JSON, et le
- *  fichier cessait d'être une base. Rien n'était perdu — ce qui écrasait était
- *  justement une sauvegarde complète — mais c'est un hasard, pas une garantie, et il
- *  faut le savoir pour s'en servir. Un module dont la raison d'être est le jour où la
- *  base a disparu ne peut pas être ce qui la fait disparaître.
- *
- *  La signature plutôt que l'extension : on refuse TOUTE base, pas seulement celle
- *  qu'on est en train de lire, et un fichier nommé autrement n'y échappe pas.
- *
- *  ─── Écrire à moitié ─────────────────────────────────────────────────────────
- *
- *  L'écriture directe remplaçait la sauvegarde précédente avant d'avoir produit la
- *  suivante : disque plein, machine éteinte, et il ne restait ni l'une ni l'autre. On
- *  écrit donc à côté, puis on renomme — un renommage ne laisse jamais voir un état
- *  intermédiaire, et l'ancienne sauvegarde tient jusqu'à la dernière seconde. */
+ *  Le cas qui a fait écrire la garde est pourtant celui-ci : `sauvegarder --base
+ *  sitacion.db --vers sitacion.db` remplaçait la base par sa propre sauvegarde. Rien
+ *  n'était perdu — ce qui écrasait était justement une sauvegarde complète — mais c'est
+ *  un hasard, pas une garantie, et un module dont la raison d'être est le soir où la base
+ *  a disparu ne peut pas être ce qui la fait disparaître. */
 export function ecrire(chemin: string, s: Sauvegarde, base?: string): void {
-  if (base && resolve(chemin) === resolve(base))
-    throw new CibleEstUneBase(
-      `${chemin} est la base qu'on est en train de lire : la sauvegarder sur elle-même ` +
-      "l'effacerait.");
-  if (estUneBase(chemin))
-    throw new CibleEstUneBase(
-      `${chemin} est une base SQLite, pas un fichier de sauvegarde : l'écraser ` +
-      "détruirait ce qu'elle contient.");
-
-  const provisoire = `${chemin}.part`;
-  writeFileSync(provisoire, JSON.stringify(s, null, 1) + "\n", "utf8");
-  renameSync(provisoire, chemin);
+  ecrireFichier(chemin, JSON.stringify(s, null, 1) + "\n", base);
 }
 
 /** Relit un fichier de sauvegarde. Le refus d'une base est ici aussi : sans lui,

@@ -140,9 +140,20 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(trouvees.map((t) => t.texte).join("\n\n"));
   } else if (docxVers) {
     const { docx } = await import("./docx.ts");
-    const { writeFileSync } = await import("node:fs");
+    const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
     const pages = sortie!.rendus.map((r) => r.paragraphe);
-    writeFileSync(docxVers, docx(pages));
+    try {
+      // `--docx sitacion.db` écrasait la base, et l'écriture directe remplaçait le
+      // document précédent avant d'avoir produit le nouveau. Le second cas est le pire
+      // des deux : ce qui écrase une sauvegarde est une sauvegarde, mais ce qui écrase
+      // un chapitre de thèse est une liste de citations, et l'original n'est nulle part.
+      ecrireFichier(docxVers, docx(pages), base);
+    } catch (e) {
+      if (!(e instanceof CibleEstUneBase)) throw e;
+      console.error(`${(e as Error).message}\nChoisir un autre fichier : --docx citations.docx`);
+      db.close();
+      process.exit(1);
+    }
     const avecNotes = pages.filter((p) => p.note).length;
     console.log(`${docxVers}\n  ${pages.length} citation(s), ${avecNotes} en note de bas de page`);
   } else {
