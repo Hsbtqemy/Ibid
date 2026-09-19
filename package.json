@@ -29,7 +29,8 @@
     "importer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/importer.ts",
     "oublier": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/oublier.ts",
     "couleurs": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/couleurs.ts",
-    "relibeller": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/libelles.ts"
+    "relibeller": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/libelles.ts",
+    "reviser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/memo/reviser.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",

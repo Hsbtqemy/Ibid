@@ -22,8 +22,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
+import { ouvrir, migrer } from "../noyau/modele/migrer.ts";
+import { creerCloze } from "../noyau/memo/cartes.ts";
 
 const RACINE = resolve(import.meta.dirname, "..");
+
+/** Une pile d'appels dans la sortie d'une commande : un outil qui jette ses entrailles
+ *  n'apprend rien à qui s'en sert. */
+const PILE = /^\s+at .*\(file:|^\s+at [A-Za-z]+ \(node:/m;
 const NODE = [
   "--experimental-sqlite", "--disable-warning=ExperimentalWarning",
   "--experimental-strip-types",
@@ -88,7 +94,6 @@ describe("les commandes de lecture disent ce qu'un locator EST", () => {
 });
 
 describe("une commande refuse lisiblement, et jamais par une pile d'appels", () => {
-  const pile = /^\s+at .*\(file:|^\s+at [A-Za-z]+ \(node:/m;
 
   test("une base qui ne s'ouvre pas : les seize commandes passent par le même chemin", () => {
     // `baseOuSortir` est ce qui rend ça vrai partout. Il sort du processus, donc il ne
@@ -100,7 +105,7 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
       const r = commande(chemin, "--base", RACINE, "x");
       assert.equal(r.code, 1, `${chemin} : ${r.texte}`);
       assert.match(r.texte, /ne s'ouvre pas comme une base/, chemin);
-      assert.doesNotMatch(r.texte, pile, `${chemin} jette sa pile`);
+      assert.doesNotMatch(r.texte, PILE, `${chemin} jette sa pile`);
     }
   });
 
@@ -108,13 +113,13 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     const p = commande("coques/web/service.ts", "--base", base, "--port", "abc");
     assert.equal(p.code, 2);
     assert.match(p.texte, /n'est pas un port/);
-    assert.doesNotMatch(p.texte, pile);
+    assert.doesNotMatch(p.texte, PILE);
 
     const s = commande("noyau/modele/sauvegarde.ts", "--base", base,
                        "--depuis", join(RACINE, "nexiste-pas.json"));
     assert.equal(s.code, 1);
     assert.match(s.texte, /aucune sauvegarde/);
-    assert.doesNotMatch(s.texte, pile);
+    assert.doesNotMatch(s.texte, PILE);
   });
 });
 
@@ -147,5 +152,93 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.equal(efface.code, 0, efface.texte);
     assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "recoupée").texte,
                         /recoupée par la commande/);
+  });
+});
+
+describe("réviser se pilote en trois gestes", () => {
+  // MEM-1. Une séance se prête mal à une commande, et c'est pour ça qu'il en faut une :
+  // sans elle, la première coque découvrirait les manques. Ce qui est éprouvé ici n'est
+  // pas l'ordonnancement — il l'est ailleurs — mais le fait que les trois gestes
+  // s'enchaînent et que la sortie de l'un donne l'invitation à taper le suivant.
+  // La citation se saisit par la COMMANDE — c'est elle qui doit produire un locator nu
+  // et une adresse triable. La carte, elle, se pose en direct : « une carte se crée par
+  // un geste, par lot, ou les deux » est un arbitrage ouvert, et `reviser` n'a donc
+  // délibérément pas de `--creer`.
+  const carte = (() => {
+    const chemin = join(dossierTemporaire("sitacion-memo-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", chemin, "--sans-source",
+                       "--langue", "fr",
+                       "--texte", "Qui suis-je? Un homme: rien de plus.",
+                       "--page", "76", "--systeme", "stephanus",
+                       "--composantes", "514 a", "--libelle", "Rép. 514a");
+    assert.equal(r.code, 0, r.texte);
+    const version = /version\s+([0-9A-Z]{26})/.exec(r.texte)?.[1];
+    assert.ok(version, `la saisie n'a pas rendu d'identifiant :\n${r.texte}`);
+    const db = ouvrir(chemin);
+    migrer(db);
+    const id = creerCloze(db, version!, [{ debut: 23, fin: 27 }]);
+    db.close();
+    return { chemin, id };
+  })();
+
+  test("la séance annonce ce qui est dû, puis montre un recto troué", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin);
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /1 carte\(s\) due\(s\)/);
+    assert.match(r.texte, /texte à trous/);
+    // Le trou est au bon endroit ET la typographie est celle du rendu : les deux d'un
+    // seul coup, ce qu'aucun essai de fonction ne montre ensemble.
+    assert.match(r.texte, /Qui suis-je \? Un homme : \[…\] de plus\./);
+    assert.match(r.texte, /— Rép\. 514a, p\. 76/);
+    assert.match(r.texte, /--verso/);
+  });
+
+  test("le verso rend la formulation exacte", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                       "--carte", carte.id, "--verso");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Qui suis-je \? Un homme : rien de plus\./);
+    assert.match(r.texte, /--note bien/);
+  });
+
+  test("noter programme la suivante, et l'annonce", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                       "--carte", carte.id, "--note", "bien");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Noté « bien »/);
+    assert.match(r.texte, /due le\s+20\d\d-/);
+    assert.match(r.texte, /Rien n'est dû\./);
+  });
+
+  test("une note inconnue se refuse en nommant celles qui existent", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                       "--carte", carte.id, "--note", "bof");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /encore · difficile · bien · facile/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("le paramétrage se lit et se fixe sans toucher au code", () => {
+    const avant = commande("noyau/memo/reviser.ts", "--base", carte.chemin, "--reglage");
+    assert.equal(avant.code, 0, avant.texte);
+    assert.match(avant.texte, /Réglage d'origine/);
+
+    const fixe = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
+                          "--retention", "0.85", "--paliers", "1,10,25");
+    assert.equal(fixe.code, 0, fixe.texte);
+    assert.match(fixe.texte, /Réglage de cette base/);
+    assert.match(fixe.texte, /rétention visée\s+0\.85/);
+    assert.match(fixe.texte, /paliers\s+1, 10, 25 min/);
+
+    const oubli = commande("noyau/memo/reviser.ts", "--base", carte.chemin, "--reglage-defaut");
+    assert.equal(oubli.code, 0, oubli.texte);
+    assert.match(oubli.texte, /Réglage oublié/);
+    assert.match(oubli.texte, /rétention visée\s+0\.9/);
+  });
+
+  test("une rétention impossible se refuse sans pile d'appels", () => {
+    const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin, "--retention", "1.4");
+    assert.notEqual(r.code, 0);
+    assert.doesNotMatch(r.texte, PILE);
   });
 });

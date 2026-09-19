@@ -58,6 +58,9 @@ export const TABLES = [
   // il est de la donnée d'utilisateur au même titre : dix ans de réponses ne se
   // reconstituent pas.
   "card_review",
+  // Le paramétrage de FSRS appartient au corpus : il se réentraîne sur SON historique,
+  // et un jeu de vingt-et-un nombres appliqué à celui d'un autre ne veut rien dire.
+  "memo_setting",
   "zotero_sync_state",
   "zotero_annotation",
   "zotero_annotation_ecartee",

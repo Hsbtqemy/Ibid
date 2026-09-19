@@ -100,6 +100,32 @@ Un profil règle ce qui s'applique **au rendu** : espaces avant les signes doubl
 quelles langues, seuil de bloc, isolants bidi, place de l'appel de note. Jamais au texte —
 `text_raw` ne bouge pas.
 
+## Mémoriser
+
+```
+npm run reviser                                 # ce qui est dû, et le recto de la première
+npm run reviser -- --carte ID --verso           # retourner
+npm run reviser -- --carte ID --note bien       # encore · difficile · bien · facile
+npm run reviser -- --reglage                    # le paramétrage de FSRS
+npm run reviser -- --retention 0.85 --paliers "1,10,25"
+```
+
+Trois gestes séparés plutôt qu'une boucle interactive : chacun est rejouable, et une
+séance interrompue ne l'est jamais au milieu d'un état en mémoire.
+
+Cinq modes de révision, et l'ancrage n'est pas le même pour tous — un texte à trous pend
+d'une version, un thème pend d'un usage, une confrontation de deux versions. `text_raw` ne
+bouge jamais : un masque qui pointe sur un texte corrigé se déclare périmé, et la carte
+attend qu'on le refasse au lieu d'interroger les mauvais mots.
+
+Le paramétrage vit **dans la base** et non dans un fichier de profil : les vingt-et-un
+paramètres se réentraînent sur l'historique de ce corpus-là, et appliqués à un autre ils
+ne veulent rien dire. Les changer ne réécrit aucune carte — seules les révisions à venir
+suivent le nouveau réglage.
+
+La création de cartes n'a pas encore de commande : « par un geste, par lot, ou les deux »
+est un arbitrage ouvert de MEM-1.
+
 ## L'écran
 
 ```
