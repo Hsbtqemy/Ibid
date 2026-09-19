@@ -106,6 +106,45 @@ Un profil règle ce qui s'applique **au rendu** : espaces avant les signes doubl
 quelles langues, seuil de bloc, isolants bidi, place de l'appel de note. Jamais au texte —
 `text_raw` ne bouge pas.
 
+## Océriser une page qu'on ne peut pas emporter
+
+En salle de lecture, devant un ouvrage qui ne sort pas. On photographie la page, et c'est
+tout ce qu'on emporte.
+
+```
+npm run oceriser -- --executant tesseract.json --langue grc --image page514.jpg
+npm run oceriser -- … --image page514.jpg --lignes 3-5 --ecrire
+npm run oceriser -- … --image page514.jpg --rediger --ecrire --page 514
+```
+
+Un seul mouvement : la page est lue, le texte proposé s'affiche numéroté, on choisit le
+passage, on le corrige, on l'enregistre. `--rediger` ouvre le texte dans `$VISUAL` ou
+`$EDITOR` — on y coupe le passage et on y corrige ce que la machine a mal lu ; **cette
+correction EST la relecture**. L'image ne reste pas : ni quand ça réussit, ni quand ça
+échoue, ni quand on renonce.
+
+Écrire exige de choisir. Une page porte son en-tête, sa pagination, ses appels de note et
+souvent la fin du paragraphe d'avant : enregistrée telle quelle, elle donne une citation
+qu'on ne peut pas citer. `--tout` existe pour le cas où la page EST le passage, en le
+disant.
+
+**Un contrat, pas un moteur.** Un exécutant est un fichier JSON qui dit comment invoquer
+un programme — un binaire local, un conteneur sur un serveur à soi, l'océrisation intégrée
+d'un téléphone :
+
+```json
+{ "nom": "tesseract-local", "commande": ["ocr-ibid"], "langues": ["grc", "la", "fr"] }
+```
+
+`langues` est en étiquettes BCP 47 comme le reste de la base, pas dans les codes du moteur
+— c'est à l'exécutant de traduire. Un exécutant qui fait sortir les pages de la machine le
+déclare par `"distant": true`, et il faut alors le dire à chaque fois : jamais un repli
+automatique.
+
+**Ce qui en revient est marqué « à vérifier ».** Un texte océrisé est fidèle à ce qu'une
+machine a cru lire, pas à la source. La marque se voit partout — recherche, écran, rendu —
+et se lève en corrigeant le texte, ou par `corriger --relu` pour ce qu'on accepte tel quel.
+
 ## Mémoriser
 
 ```

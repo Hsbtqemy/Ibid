@@ -104,9 +104,11 @@ describe("la marque d'une océrisation non relue", () => {
   });
 
   test("et elle ne s'invite pas quand un humain a écrit le texte", () => {
-    assert.doesNotMatch(margeDe({ source: "Platon", versions: 1, aVerifier: false }),
-                        /à vérifier/);
-    assert.doesNotMatch(margeDe({ source: "Platon", versions: 1 }), /à vérifier/);
+    const nu = { adresse: null, annonce: null, versions: 1 };
+    assert.doesNotMatch(margeDe({ source: "Platon", ...nu, aVerifier: false }), /à vérifier/);
+    // Et quand la couture est plus ancienne que la marque, l'écran ne dit rien plutôt
+    // que « relu » : ne pas savoir n'est pas la même chose que savoir que non.
+    assert.doesNotMatch(margeDe({ source: "Platon", ...nu }), /à vérifier/);
   });
 });
 

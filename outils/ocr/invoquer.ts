@@ -49,6 +49,13 @@ export type Options = {
   /** Où vivent les ateliers. Paramétrable pour les essais, et pour une machine dont le
    *  dossier temporaire n'est pas au bon endroit. */
   racine?: string;
+  /** Un atelier DÉJÀ ouvert, dont l'appelant garde la charge.
+   *
+   *  Le geste d'un seul tenant en a besoin : la page doit rester sous les yeux pendant
+   *  qu'on corrige le texte proposé, et un atelier ouvert puis refermé par l'océrisation
+   *  seule aurait emporté l'image avant qu'on ait choisi le passage. Quand il est donné,
+   *  ce module n'ouvre rien et ne ferme rien — celui qui a ouvert ferme. */
+  dans?: Atelier;
 };
 
 const PATIENCE_DEFAUT = 5 * 60 * 1000;
@@ -84,11 +91,12 @@ export function oceriser(exe: Executant, langue: string, pages: readonly Demande
       "manuscrit photographié sous condition ne partent que si on le dit.\n" +
       "Le dire explicitement pour cette océrisation, ou choisir un exécutant local.");
 
-  return dansUnAtelier((atelier) => {
+  const faire = (atelier: Atelier): Resultat => {
     const travail = preparer(atelier, langue, pages);
     lancer(exe, travail.chemin, options.patience ?? PATIENCE_DEFAUT);
     return relire(travail);
-  }, options.racine);
+  };
+  return options.dans ? faire(options.dans) : dansUnAtelier(faire, options.racine);
 }
 
 type TravailPose = { travail: Travail; chemin: string; resultat: string };

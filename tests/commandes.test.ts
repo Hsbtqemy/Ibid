@@ -20,6 +20,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
 import { ouvrir, migrer } from "../noyau/modele/migrer.ts";
@@ -35,6 +36,11 @@ const RACINE = resolve(import.meta.dirname, "..");
 /** Une pile d'appels dans la sortie d'une commande : un outil qui jette ses entrailles
  *  n'apprend rien à qui s'en sert. */
 const PILE = /^\s+at .*\(file:|^\s+at [A-Za-z]+ \(node:/m;
+
+/** L'éditeur que la commande d'océrisation ouvrira. Posé dans l'environnement des
+ *  sous-processus plutôt que dans celui-ci : un essai qui change `process.env` le change
+ *  pour toute la suite, et la suite tourne en parallèle. */
+const editeurPose: Record<string, string> = {};
 const NODE = [
   "--experimental-sqlite", "--disable-warning=ExperimentalWarning",
   "--experimental-strip-types",
@@ -47,7 +53,8 @@ type Sortie = { code: number; texte: string };
 function commande(chemin: string, ...args: string[]): Sortie {
   try {
     const texte = execFileSync(process.execPath, [...NODE, join(RACINE, chemin), ...args],
-                               { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+                               { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+                                 env: { ...process.env, ...editeurPose } });
     return { code: 0, texte };
   } catch (e) {
     const x = e as { status?: number; stdout?: string; stderr?: string };
@@ -377,3 +384,99 @@ describe("un masque périmé se refait par la commande", () => {
     assert.match(revue.texte, /1 carte\(s\) due\(s\)/);
   });
 });
+
+describe("le geste d'un seul tenant, tapé comme on le tape", () => {
+  // OCR-1. Une commande qui ouvre un éditeur ne s'éprouve qu'en la LANÇANT : ce qui
+  // compte ici est que le mouvement entier — lire la page, ouvrir le texte proposé,
+  // garder ce qu'on y a laissé — tienne dans une seule invocation.
+  const salle = (() => {
+    const d = dossierTemporaire("ibid-salle-");
+    const moteur = join(d, "moteur.mjs");
+    writeFileSync(moteur, `
+import { readFileSync, writeFileSync } from "node:fs";
+const t = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const page = ["EN-TÊTE COURANT", "", "Μετὰ ταῦτα δή, εἶπον", "ἀπείκασον τοιούτῳ πάθει¹", "", "1. note", "514"].join("\\n");
+writeFileSync(t.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "tesseract", version: "5.3.4" },
+  pages: t.pages.map((p) => ({ id: p.id, texte: page, confiance: 0.78 })),
+}));`, "utf8");
+    const exe = join(d, "tesseract.json");
+    writeFileSync(exe, JSON.stringify({
+      nom: "tesseract-local", commande: [process.execPath, moteur], langues: ["grc", "fr"],
+    }), "utf8");
+    // Un « éditeur » qui fait ce qu'un humain ferait : garde le passage, retire l'appel
+    // de note. Cette correction EST la relecture, et la commande doit le savoir.
+    const editeur = join(d, "editeur.mjs");
+    writeFileSync(editeur, `
+import { readFileSync, writeFileSync } from "node:fs";
+const lignes = readFileSync(process.argv[2], "utf8").split("\\n");
+writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""), "utf8");`, "utf8");
+    writeFileSync(join(d, "photo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    // `EDITOR` doit être un exécutable ; le nôtre est un module, donc on passe par Node.
+    // Un script shell ne marcherait pas sous Windows, où cette suite tourne aussi.
+    const lanceur = join(d, process.platform === "win32" ? "editeur.cmd" : "editeur.sh");
+    writeFileSync(lanceur, process.platform === "win32"
+      ? `@echo off\r\n"${process.execPath}" "${editeur}" %1\r\n`
+      : `#!/bin/sh\nexec "${process.execPath}" "${editeur}" "$1"\n`, { mode: 0o755 });
+    editeurPose.EDITOR = lanceur;
+    delete editeurPose.VISUAL;
+    return { d, exe, editeur, photo: join(d, "photo.png"), base: join(d, "ibid.db") };
+  })();
+
+  const oceriser = (...a: string[]) =>
+    commande("noyau/modele/oceriser.ts", "--base", salle.base, "--executant", salle.exe,
+             "--langue", "grc", "--image", salle.photo, ...a);
+
+  test("l'annonce numérote le texte et n'écrit rien", () => {
+    const r = oceriser();
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Lu par tesseract 5\.3\.4 · confiance 0\.78/);
+    assert.match(r.texte, /1 │ EN-TÊTE COURANT/);
+    assert.match(r.texte, /3 │ Μετὰ ταῦτα/);
+    assert.match(r.texte, /Choisir le passage/);
+  });
+
+  test("écrire sans choisir est refusé, et la phrase dit pourquoi", () => {
+    const r = oceriser("--ecrire");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /son en-tête, sa pagination/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("le geste entier : lire, corriger dans l'éditeur, enregistrer", () => {
+    const r = commande("noyau/modele/oceriser.ts", "--base", salle.base,
+                       "--executant", salle.exe, "--langue", "grc", "--image", salle.photo,
+                       "--rediger", "--ecrire", "--page", "514");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Enregistrée, marquée à vérifier/);
+    // Ce qui est enregistré est ce que l'éditeur a laissé : le passage, sans l'en-tête,
+    // sans la note, et sans l'appel de note que l'humain a retiré.
+    assert.match(r.texte, /Μετὰ ταῦτα δή, εἶπον\nἀπείκασον τοιούτῳ πάθει\n/);
+    assert.doesNotMatch(r.texte, /EN-TÊTE COURANT/);
+    assert.doesNotMatch(r.texte, /πάθει¹/);
+    assert.match(r.texte, /--relu/);
+
+    // Et la marque se voit là où on cherchera la citation.
+    const vu = commande("noyau/modele/trouver.ts", "--base", salle.base, "ἀπείκασον");
+    assert.equal(vu.code, 0, vu.texte);
+    assert.match(vu.texte, /à vérifier \(tesseract\)/);
+  });
+
+  test("un exécutant absent se dit, et ne jette pas sa pile", () => {
+    const r = commande("noyau/modele/oceriser.ts", "--base", salle.base,
+                       "--executant", join(salle.d, "nexiste-pas.json"),
+                       "--langue", "grc", "--image", salle.photo);
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /exécutant introuvable/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("une langue que le moteur ne déclare pas se dit avant de dépenser une seconde", () => {
+    const r = commande("noyau/modele/oceriser.ts", "--base", salle.base,
+                       "--executant", salle.exe, "--langue", "he", "--image", salle.photo);
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /ne déclare pas savoir lire he/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+});
+

@@ -10,6 +10,9 @@ export type Trouvaille = {
   /** Le locator DÉJÀ annoncé par le noyau : « p. 76 », « empl. 1234 », « EPUB … ». */
   annonce: string | null;
   versions: number;
+  /** Une machine a lu ce texte et personne ne l'a relu. Absent quand la couture est plus
+   *  ancienne que la marque — l'écran ne dit alors rien plutôt que « relu ». */
+  aVerifier?: boolean;
 };
 
 export type Reponse = {

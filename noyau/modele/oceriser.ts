@@ -1,0 +1,312 @@
+// OCR-1 — le geste d'un seul tenant.
+//
+// « Photographier, océriser, prendre la citation et l'enregistrer se fait sans quitter
+// l'écran. » La note de runtime décrivait « un traitement par lots, sur un fichier, qui
+// rend un fichier » : c'est exact pour l'INVOCATION, et faux pour le produit. Ce qui est
+// décrit ici est un seul mouvement — la page sous les yeux, le texte proposé à côté, le
+// passage qu'on choisit, la correction qu'on y fait, l'enregistrement.
+//
+// ─── Pourquoi une commande, alors que le geste appelle un écran ──────────────
+//
+// Parce que « tout dans le noyau s'exerce en ligne de commande », et parce qu'une coque
+// écrite sans cette commande découvrirait les manques. Mais surtout : le geste EXISTE en
+// ligne de commande, et il n'y est pas dégradé. `git commit` ouvre un éditeur depuis
+// vingt ans ; ici le texte proposé s'ouvre de la même façon, on y coupe le passage, on y
+// corrige ce que la machine a mal lu, on enregistre en quittant. C'est un seul mouvement,
+// et la correction qu'on y fait EST la relecture.
+//
+// ─── Ce que la commande REFUSE d'écrire ──────────────────────────────────────
+//
+// La page entière. « Ce qu'on garde est le passage choisi » n'est pas une préférence : une
+// page océrisée porte son en-tête, sa pagination, ses appels de note et souvent la fin du
+// paragraphe précédent. Enregistrée telle quelle, elle devient une citation qu'on ne peut
+// pas citer. Écrire exige donc un choix — des lignes, ou le passage rédigé — et `--tout`
+// existe pour le cas où la page EST le passage, en le disant.
+//
+// ─── Ce que le geste laisse derrière lui ─────────────────────────────────────
+//
+// Rien. L'atelier tient la promesse dans les quatre cas, y compris celui-ci : l'éditeur
+// qu'on quitte sans rien enregistrer, ou qu'on ferme en laissant le texte vide, est un
+// renoncement — pas une citation vide de plus dans la base.
+
+import type { DatabaseSync } from "node:sqlite";
+import { saisir, type Citation, type Saisie } from "./saisie.ts";
+import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
+import { oceriser as invoquer, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
+import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
+
+export class RienAEnregistrer extends Error {}
+export class ChoixInvalide extends Error {}
+
+/** Ce que le moteur a proposé, prêt à être choisi. */
+export type Proposition = {
+  moteur: string;
+  versionMoteur: string;
+  /** Le texte des pages lues, dans l'ordre, séparées par une ligne vide. */
+  texte: string;
+  /** Les lignes, numérotées à partir de 1 — c'est par là qu'on choisit. */
+  lignes: string[];
+  /** Ce que le moteur n'a pas su lire, page par page. Dit, jamais tu : une page manquante
+   *  au milieu d'un passage en change le sens. */
+  echecs: Array<{ page: string; pourquoi: string }>;
+  /** La plus basse des confiances rendues, quand il y en a. C'est celle qui compte : une
+   *  moyenne cacherait la page douteuse derrière trois pages sûres. */
+  confiance: number | null;
+};
+
+/** Ce qui sépare deux pages dans le texte proposé. Une ligne vide, comme un blanc de
+ *  paragraphe : c'est ce qu'un œil attend, et ça ne prétend rien sur la continuité du
+ *  texte entre deux pages. */
+const ENTRE_PAGES = "\n\n";
+
+export function proposition(r: Resultat): Proposition {
+  const morceaux: string[] = [];
+  const echecs: Proposition["echecs"] = [];
+  let confiance: number | null = null;
+  for (const p of r.pages) {
+    if ("echec" in p) { echecs.push({ page: p.id, pourquoi: p.echec }); continue; }
+    morceaux.push(p.texte);
+    if (p.confiance !== undefined)
+      confiance = confiance === null ? p.confiance : Math.min(confiance, p.confiance);
+  }
+  const texte = morceaux.join(ENTRE_PAGES);
+  return {
+    moteur: r.moteur.nom, versionMoteur: r.moteur.version,
+    texte, lignes: texte.split("\n"), echecs, confiance,
+  };
+}
+
+/** Un intervalle de lignes, bornes comprises, numérotées à partir de 1 — comme un éditeur
+ *  les affiche, et comme on les lit à voix haute. */
+export type Intervalle = { de: number; a: number };
+
+/** « 4-9,12 » — des lignes, à la façon d'une impression. Refusé plutôt qu'interprété :
+ *  une borne de travers enregistre un autre passage que celui qu'on voulait, et ça ne se
+ *  voit qu'en relisant la citation six mois plus tard. */
+export function lireLignes(brut: string): Intervalle[] {
+  const morceaux = brut.split(",").map((x) => x.trim()).filter(Boolean);
+  if (!morceaux.length) throw new ChoixInvalide("aucune ligne choisie");
+  return morceaux.map((x) => {
+    const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(x);
+    if (!m) throw new ChoixInvalide(
+      `« ${x} » n'est pas un choix de lignes : elles s'écrivent « 4-9 », « 12 », ou\n` +
+      "« 4-9,12 », numérotées à partir de 1 comme la commande les affiche");
+    const de = Number(m[1]), a = m[2] === undefined ? de : Number(m[2]);
+    if (a < de) throw new ChoixInvalide(`« ${x} » va à l'envers`);
+    return { de, a };
+  });
+}
+
+/** Le passage choisi dans ce que le moteur a proposé. */
+export function passage(p: Proposition, choix: Intervalle[]): string {
+  const pris: string[] = [];
+  for (const { de, a } of choix) {
+    if (de < 1 || a > p.lignes.length)
+      throw new ChoixInvalide(
+        `les lignes ${de}-${a} sortent du texte proposé, qui en a ${p.lignes.length}`);
+    pris.push(p.lignes.slice(de - 1, a).join("\n"));
+  }
+  return pris.join("\n").trim();
+}
+
+export type Geste = {
+  proposition: Proposition;
+  /** Le texte retenu, tel qu'il est entré — ou entrerait — en base. */
+  retenu: string;
+  /** Ce qui a été écrit, quand on a écrit. */
+  saisie: Saisie | null;
+};
+
+/** Le geste entier, dans un seul atelier.
+ *
+ *  `choisir` reçoit ce que le moteur a proposé et rend le passage à garder. C'est là que
+ *  vit la relecture — une sélection de lignes, un éditeur, un écran — et c'est pour ça
+ *  qu'elle est un paramètre : le noyau ne sait pas comment on choisit, il sait seulement
+ *  qu'on ne peut pas ne pas choisir.
+ *
+ *  Rendre une chaîne vide est un RENONCEMENT, pas une erreur : on ferme l'éditeur sans
+ *  rien garder, et il ne reste ni citation vide ni image. */
+export function geste(
+  db: DatabaseSync,
+  exe: Executant,
+  demande: { langue: string; pages: readonly Demande[];
+              citation?: Partial<Omit<Citation, "texte" | "ocr">> },
+  choisir: (p: Proposition, atelier: Atelier) => string,
+  options: Options & { ecrire?: boolean } = {},
+): Geste {
+  return dansUnAtelier((atelier) => {
+    // `dans` et non `racine` : l'image doit rester sous les yeux pendant qu'on corrige le
+    // texte proposé. Une océrisation qui ouvrirait et refermerait son propre atelier
+    // aurait emporté la page avant qu'on ait choisi le passage.
+    const r = invoquer(exe, demande.langue, demande.pages, { ...options, dans: atelier });
+    const p = proposition(r);
+    if (!p.texte.trim())
+      throw new RienAEnregistrer(
+        "le moteur n'a rien lu sur " +
+        (p.echecs.length === 1 ? "cette page" : `ces ${p.echecs.length} pages`) +
+        (p.echecs.length ? ` : ${p.echecs.map((e) => e.pourquoi).join(" · ")}` : "") +
+        ".\nRien n'est enregistré, et l'image ne reste pas.");
+
+    const retenu = choisir(p, atelier).trim();
+    if (!options.ecrire) return { proposition: p, retenu, saisie: null };
+    if (!retenu)
+      throw new RienAEnregistrer(
+        "aucun passage retenu : rien n'est enregistré.\n" +
+        "Une citation vide vaudrait moins que pas de citation du tout.");
+
+    const saisie = saisir(db, {
+      ...demande.citation,
+      texte: retenu,
+      langue: demande.citation?.langue ?? demande.langue,
+      ocr: {
+        moteur: p.moteur, versionMoteur: p.versionMoteur, langue: demande.langue,
+        ...(p.confiance !== null ? { confiance: p.confiance } : {}),
+      },
+    });
+    return { proposition: p, retenu, saisie };
+  }, options.racine);
+}
+
+/** Le texte proposé, numéroté comme on le lit. C'est par ces numéros qu'on choisit. */
+export function numeroter(p: Proposition): string {
+  const large = String(p.lignes.length).length;
+  return p.lignes.map((l, i) => `${String(i + 1).padStart(large)} │ ${l}`).join("\n");
+}
+
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortirNommee } = await import("./entree.ts");
+  const { executant, ExecutantIllisible, ContratRompu } = await import("../../outils/ocr/contrat.ts");
+  const {
+    ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
+  } = await import("../../outils/ocr/invoquer.ts");
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const { execFileSync } = await import("node:child_process");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const tous = (n: string) => args.flatMap((a, i) => (a === `--${n}` ? [args[i + 1]] : []))
+    .filter((x): x is string => Boolean(x));
+
+  const images = tous("image");
+  if (!images.length || !arg("executant") || args.includes("--help")) {
+    console.error(
+      "usage : oceriser --executant CHEMIN.json --langue grc --image page.jpg\n" +
+      "        oceriser … --lignes 4-9 --ecrire\n" +
+      "        oceriser … --rediger --ecrire\n\n" +
+      "  Un seul mouvement : la page est lue, le texte proposé s'affiche numéroté, on\n" +
+      "  choisit le passage, on le corrige, on l'enregistre. L'image ne reste pas — ni\n" +
+      "  quand ça réussit, ni quand ça échoue, ni quand on renonce.\n\n" +
+      "  --executant F     le fichier JSON qui dit comment invoquer un moteur\n" +
+      "  --langue TAG      la langue ATTENDUE, en étiquette BCP 47 : grc, la, fr, he…\n" +
+      "                    Aucun moteur ne la devine, et celui qui suppose l'anglais rend\n" +
+      "                    du latin approximatif\n" +
+      "  --image F         la page. Répétable, dans l'ordre de lecture\n" +
+      "  --lignes 4-9      le passage à garder, par les numéros affichés ; « 4-9,12 » aussi\n" +
+      "  --rediger         ouvre le texte proposé dans $VISUAL ou $EDITOR : on y coupe le\n" +
+      "                    passage et on y corrige ce que la machine a mal lu. Ce qu'on\n" +
+      "                    enregistre en quittant est ce qui entre en base, et cette\n" +
+      "                    correction EST la relecture\n" +
+      "  --tout            garde la page entière. À dire, parce qu'une page porte son\n" +
+      "                    en-tête, sa pagination et souvent la fin du paragraphe d'avant\n" +
+      "  --ecrire          enregistre. Sans lui, rien n'est touché\n" +
+      "  --je-accepte-que-ca-sorte   pour un exécutant qui fait sortir les pages de cette\n" +
+      "                    machine. Jamais un repli automatique\n\n" +
+      "  La citation, comme pour `citer` :\n" +
+      "  --page 76         la page citée, NUE — « 76 », jamais « p. 76 »\n" +
+      "  --systeme ID      stephanus, book-line, diels-kranz…\n" +
+      "  --composantes \"514 a\"   les rangs de l'adresse   --jusqu-a \"517 a\"\n" +
+      "  --libelle \"Rép. 514a\"   comment elle s'écrit\n" +
+      "  --edition ID      une édition déjà rapatriée de Zotero, si on en a une\n" +
+      "  --base FICHIER    défaut : ibid.db\n\n" +
+      "  Ce qui en revient entre marqué « à vérifier » : un texte océrisé est fidèle à ce\n" +
+      "  qu'une machine a cru lire, pas à la source. La marque se lève en corrigeant le\n" +
+      "  texte, ou par `corriger --relu` pour ce qu'on accepte tel quel.");
+    process.exit(2);
+  }
+
+  const db = baseOuSortirNommee(arg("base"));
+  migrer(db);
+  const dire = (s: string) => { console.log(s); db.close(); process.exit(0); };
+  const plaindre = (s: string) => { console.error(s); db.close(); process.exit(1); };
+
+  const ecrire = args.includes("--ecrire");
+  const rediger = args.includes("--rediger");
+  const lignes = arg("lignes");
+  const tout = args.includes("--tout");
+  if (ecrire && !rediger && !lignes && !tout)
+    plaindre(
+      "écrire demande de choisir le passage : --lignes 4-9, --rediger, ou --tout.\n" +
+      "Une page entière enregistrée telle quelle porte son en-tête, sa pagination et\n" +
+      "souvent la fin du paragraphe d'avant : c'est une citation qu'on ne peut pas citer.");
+
+  /** Le passage choisi. Trois chemins, et le deuxième est le geste tel qu'il est décrit. */
+  const choisir = (p: Proposition, atelier: Atelier): string => {
+    if (lignes) return passage(p, lireLignes(lignes));
+    if (rediger) {
+      const editeur = process.env.VISUAL ?? process.env.EDITOR;
+      if (!editeur)
+        throw new ChoixInvalide(
+          "ni VISUAL ni EDITOR ne sont posés : impossible d'ouvrir le texte proposé.\n" +
+          "En poser un, ou choisir par --lignes 4-9.");
+      // Le fichier vit DANS l'atelier : il s'en va avec lui, comme l'image.
+      const ou = atelier.fichier("passage.txt");
+      writeFileSync(ou, `${p.texte}\n`, "utf8");
+      execFileSync(editeur, [ou], { stdio: "inherit" });
+      return readFileSync(ou, "utf8");
+    }
+    return tout ? p.texte : "";
+  };
+
+  const composantes = (x: string | undefined) =>
+    x?.trim().split(/\s+/).map((c) => (/^\d+$/.test(c) ? Number(c) : c)) ?? [];
+  const debut = composantes(arg("composantes"));
+  const jusquA = composantes(arg("jusqu-a"));
+
+  try {
+    const fait = geste(db, executant(arg("executant")!), {
+      langue: arg("langue") ?? "fr",
+      pages: images.map((chemin, i) => ({ id: `p${i + 1}`, chemin })),
+      citation: {
+        ...(arg("page") ? { locator: arg("page"), typeLocator: "page" as const } : {}),
+        ...(arg("edition") ? { edition: arg("edition") } : {}),
+        ...(debut.length && arg("systeme") && arg("libelle")
+          ? { adresse: {
+              systeme: arg("systeme")!, libelle: arg("libelle")!, debut,
+              ...(jusquA.length ? { fin: jusquA } : {}),
+            } }
+          : {}),
+      },
+    }, choisir, {
+      ecrire,
+      ...(args.includes("--je-accepte-que-ca-sorte") ? { jAccepteQueCaSorte: true } : {}),
+    });
+
+    const p = fait.proposition;
+    const entete = [
+      `Lu par ${p.moteur} ${p.versionMoteur}` +
+        (p.confiance !== null ? ` · confiance ${p.confiance}` : "") +
+        ` · ${p.lignes.length} ligne(s)`,
+      ...p.echecs.map((e) => `  page ${e.page} non lue : ${e.pourquoi}`),
+    ].join("\n");
+
+    if (!fait.saisie)
+      dire([entete, "", numeroter(p), "",
+            fait.retenu
+              ? `Passage retenu, ${fait.retenu.length} caractère(s). Enregistrer : ajouter --ecrire`
+              : "Choisir le passage : --lignes 4-9, --rediger, ou --tout ; puis --ecrire"].join("\n"));
+
+    dire([entete, "",
+          `Enregistrée, marquée à vérifier.\n\n${fait.retenu}`, "",
+          `passage  ${fait.saisie!.passage}`,
+          `version  ${fait.saisie!.version}`, "",
+          "La relecture est faite si vous avez corrigé le texte ; sinon :",
+          `  npm run corriger -- --version ${fait.saisie!.version} --relu`].join("\n"));
+  } catch (e) {
+    for (const classe of [ExecutantIllisible, ExecutantAbsent, LangueNonPrise,
+                          SortieNonConsentie, ExecutantEnPanne, ContratRompu,
+                          RienAEnregistrer, ChoixInvalide])
+      if (e instanceof classe) plaindre((e as Error).message);
+    throw e;
+  }
+}
