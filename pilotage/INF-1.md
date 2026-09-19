@@ -5,8 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le point d'entrée partagé, et les deux défauts d'affichage trouvés en
-vérifiant son chemin heureux, commit `9992bc2`, 19 septembre. Avant lui, le balayage de la
+**Arrêté sur** — les commandes éprouvées comme des commandes, commit `f63a355`,
+19 septembre. Avant elles, le point d'entrée partagé et les deux défauts d'affichage
+trouvés en vérifiant son chemin heureux, commit `9992bc2`. Avant lui, le balayage de la
 surface d'entrée, six commandes sur seize jetant leur pile d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et
 l'intégration continue, commit `7ec55ec`. Restent l'index non vérifié, l'empaquetage, et un
 README qui n'existe pas.
@@ -30,6 +31,7 @@ README qui n'existe pas.
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
 - [x] Une base qui ne s'ouvre pas dit son chemin et la cause probable
 - [x] Un point d'entrée partagé ferme la dernière pile : les seize commandes passent par lui
+- [x] Les commandes sont éprouvées comme des commandes : ce qu'elles impriment, leur code de retour, leurs refus
 
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
@@ -175,3 +177,22 @@ en-tête l'annonce : « écrire p. devant n'importe quoi faisait sortir une posi
 fausse page — une référence qu'aucun lecteur ne pourrait suivre ». La règle avait été mise en
 commun ; **deux appelants ne l'avaient jamais adoptée**, et rien ne le disait puisque le cas
 de la page, le seul qu'on regarde, sortait juste des deux côtés.
+
+## Deux fautes qui s'annulaient
+
+La suite `tests/commandes.test.ts` est née du constat de la veille : les essais portent sur
+des fonctions, jamais sur des commandes. Sept cas, lancés comme un utilisateur les lance —
+ce que la commande imprime, son code de retour, et le fait qu'elle refuse sans jeter sa
+pile. `baseOuSortir` ne s'éprouve d'ailleurs QUE comme ça, puisqu'il sort du processus.
+
+Reprendre l'ancien code fait tomber quatre des sept. **La cinquième ne tombe pas, et c'est
+le détail à retenir.**
+
+Le jeu d'essai stockait « p. 273 » au lieu de « 273 » ; `trouver` affichait le locator nu au
+lieu de l'annoncer. Une page en sortait donc « p. 273 » — **juste**. Les deux fautes
+s'annulaient exactement dans le seul cas que quelqu'un regarde, et c'est pour ça qu'aucune
+des deux n'a été vue. Il a fallu en corriger une pour que l'autre devienne visible.
+
+C'est un argument pour la forme de ces essais autant que pour leur existence : le pendant de
+cette suite, dans `jeu-essai.test.ts`, épingle la forme STOCKÉE. Les deux ensemble sont
+décisifs ; aucun ne l'est seul, et c'est vrai de toute paire de fautes qui se compensent.
