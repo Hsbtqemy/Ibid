@@ -69,6 +69,35 @@ export class ProfilIllisible extends Error {}
 const ESPACES_CONNUES: readonly Espaces[] = ["imprimerie-nationale", "insecable", "aucune"];
 const APPELS_CONNUS: readonly AppelDeNote[] = ["avant-ponctuation", "apres-ponctuation"];
 
+/** Les clés qu'un profil peut porter, et rien d'autre.
+ *
+ *  Le module refusait les VALEURS fausses et acceptait les NOMS faux, alors que l'effet
+ *  est le même : `"espces"` au lieu de `"espaces"` laissait le défaut « aucune »
+ *  s'appliquer, et le rendu sortait sans une seule espace fine pendant que le fichier
+ *  déclarait la règle de l'Imprimerie nationale. `"seuilbloc"` faisait disparaître le
+ *  bloc. Une faute de frappe dans une clé est la façon la plus ordinaire dont un profil
+ *  reçu d'ailleurs échoue, et c'était la seule qui ne se disait pas.
+ *
+ *  Le prix, et il est réel : un profil écrit pour une version future de l'outil, portant
+ *  un réglage que celle-ci ne connaît pas, sera refusé en bloc plutôt qu'appliqué à
+ *  moitié. C'est le bon sens du refus ici — appliquer à moitié un profil qu'on ne
+ *  comprend pas produit un rendu que personne n'a demandé, et le jour où la question se
+ *  posera vraiment, elle se réglera par un numéro de format, comme pour la sauvegarde. */
+const CLES_CONNUES: readonly string[] = [
+  "nom", "note", "espaces", "espacesPour", "appelDeNote", "seuilBloc", "isolantsBidi",
+];
+
+/** La forme d'une étiquette de langue BCP 47, et non la liste des langues du monde.
+ *
+ *  On ne peut pas vérifier qu'une étiquette désigne une langue qu'on connaît : un profil
+ *  a le droit de nommer une langue absente de VOTRE corpus, et `zz` doit passer. Ce qu'on
+ *  peut vérifier, c'est que c'en est une — `« français »` n'en est pas une, et
+ *  l'accepter revenait à n'appliquer la règle à rien. Le module exige déjà de dire POUR
+ *  QUI la règle vaut, au motif qu'une règle sans langue s'appliquerait à l'anglais et au
+ *  grec ; une langue qui ne peut correspondre à rien est le même silence, par l'autre
+ *  bout. */
+const ETIQUETTE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
 /** Vérifie et complète. Un profil venu d'ailleurs est une entrée, pas du code : ce qu'il
  *  déclare de faux doit se dire, et non produire un rendu silencieusement différent de
  *  ce qu'il annonce. */
@@ -76,6 +105,15 @@ export function valider(brut: unknown, provenance: string): Profil {
   if (!brut || typeof brut !== "object")
     throw new ProfilIllisible(`${provenance} : ce n'est pas un objet JSON`);
   const o = brut as Record<string, unknown>;
+
+  const inconnues = Object.keys(o).filter((k) => !CLES_CONNUES.includes(k));
+  if (inconnues.length)
+    throw new ProfilIllisible(
+      `${provenance} : réglage${inconnues.length > 1 ? "s" : ""} inconnu${inconnues.length > 1 ? "s" : ""} ` +
+      `${inconnues.map((k) => `« ${k} »`).join(", ")}.\n` +
+      `Un profil ne porte que : ${CLES_CONNUES.join(", ")}.\n` +
+      "Une clé mal orthographiée laisse son défaut s'appliquer, et le rendu sort " +
+      "différent de ce que le fichier annonce.");
 
   const espaces = o.espaces ?? "aucune";
   if (!ESPACES_CONNUES.includes(espaces as Espaces))
@@ -97,6 +135,18 @@ export function valider(brut: unknown, provenance: string): Profil {
   } else if (pour !== undefined && !Array.isArray(pour)) {
     throw new ProfilIllisible(`${provenance} : « espacesPour » doit être une liste`);
   }
+
+  // Et chaque entrée doit être une étiquette de langue. « français » était accepté, et
+  // ne correspondait à rien : la règle ne s'appliquait à AUCUNE citation, silencieusement.
+  const malFormees = (Array.isArray(pour) ? pour : [])
+    .filter((l) => typeof l === "string" && !ETIQUETTE.test(l));
+  if (malFormees.length)
+    throw new ProfilIllisible(
+      `${provenance} : ${malFormees.map((l) => `« ${String(l)} »`).join(", ")} ` +
+      `n'${malFormees.length > 1 ? "ont" : "a"} pas la forme d'une étiquette de langue.\n` +
+      "Ce sont les codes de BCP 47 qu'on attend ici — « fr », « en », « grc », " +
+      "« fr-FR » —, et non le nom de la langue.\n" +
+      "Une étiquette qui ne peut correspondre à rien n'applique la règle à personne.");
 
   // Le défaut est l'usage anglais, qui est aussi le comportement d'avant ce réglage :
   // un profil qui ne dit rien ne doit pas se mettre à déplacer des appels de note.

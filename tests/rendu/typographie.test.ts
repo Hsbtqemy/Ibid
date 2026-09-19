@@ -90,6 +90,60 @@ describe("la langue décide avant la règle", () => {
     // Sans règle d'espacement, la question ne se pose pas.
     assert.equal(valider({ espaces: "aucune" }, "x").espacesPour.length, 0);
   });
+
+  test("une langue qui n'est pas une étiquette est refusée", () => {
+    // Le même silence que ci-dessus, par l'autre bout : « français » était ACCEPTÉ, et
+    // ne correspondait à aucune citation. Le fichier déclarait la règle de l'Imprimerie
+    // nationale, le rendu sortait sans une seule espace fine, et rien ne le disait.
+    assert.throws(
+      () => valider({ espaces: "imprimerie-nationale", espacesPour: ["français"] }, "x"),
+      (e: unknown) => {
+        assert.ok(e instanceof ProfilIllisible);
+        assert.match((e as Error).message, /étiquette de langue/);
+        return true;
+      });
+
+    // Ce qu'on vérifie est la FORME, pas l'appartenance à une liste de langues connues :
+    // un profil a le droit de nommer une langue absente de votre corpus.
+    assert.deepEqual(valider({ espaces: "insecable", espacesPour: ["zz"] }, "x").espacesPour,
+                     ["zz"]);
+    for (const l of ["fr", "en", "grc", "fr-FR", "he-IL", "zh-Hant-TW"])
+      assert.deepEqual(valider({ espaces: "insecable", espacesPour: [l] }, "x").espacesPour, [l]);
+  });
+
+  test("un réglage mal orthographié est refusé, et non ignoré", () => {
+    // Le module refusait les VALEURS fausses et acceptait les NOMS faux, alors que
+    // l'effet est le même. `espces` laissait le défaut « aucune » s'appliquer : le
+    // rendu sortait sans espaces fines pendant que le fichier déclarait la règle.
+    assert.throws(
+      () => valider({ espces: "imprimerie-nationale", espacesPour: ["fr"] }, "x"),
+      (e: unknown) => {
+        assert.ok(e instanceof ProfilIllisible);
+        assert.match((e as Error).message, /« espces »/);
+        // Le message nomme ce qui EXISTE : un refus qui laisse chercher la bonne
+        // orthographe se paie en allers-retours.
+        assert.match((e as Error).message, /espaces/);
+        return true;
+      });
+    // Et celui-là faisait disparaître le bloc sans qu'aucune ligne ne bouge ailleurs.
+    assert.throws(() => valider({ espaces: "aucune", seuilbloc: 320 }, "x"), ProfilIllisible);
+    // Les clés connues passent toutes, y compris les facultatives.
+    assert.ok(valider({ nom: "x", note: "pourquoi", espaces: "aucune", espacesPour: [],
+                        appelDeNote: "apres-ponctuation", seuilBloc: 0, isolantsBidi: false },
+                      "x"));
+  });
+
+  test("les profils livrés se valident tous, et disent ce qu'ils font", () => {
+    // Un profil livré qui ne passerait pas sa propre validation est le défaut le plus
+    // gênant qu'on puisse poser : il ne se verrait qu'à l'usage de quelqu'un d'autre.
+    for (const nom of livres()) {
+      const p = profil(nom);
+      assert.equal(p.nom.length > 0, true, nom);
+      // La note existe parce que le JSON n'a pas de commentaires : c'est là que se dit
+      // POURQUOI un profil est réglé ainsi.
+      assert.ok(p.note, `${nom} n'explique pas pourquoi il est réglé ainsi`);
+    }
+  });
 });
 
 describe("les isolants directionnels", () => {
