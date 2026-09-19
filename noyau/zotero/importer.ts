@@ -16,6 +16,7 @@ import type { ClientZotero } from "./client.ts";
 import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
+import { appliquer } from "./couleurs.ts";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 
@@ -39,6 +40,10 @@ export type Rapport = {
    *  se voit ici et nulle part ailleurs : sans elle, une référence manquerait au
    *  moment de rendre, c'est-à-dire trop tard. */
   csl: number;
+  /** Les couleurs rencontrées, et combien de citations chacune. Comptées dans les deux
+   *  modes : un import qui poserait des tags sans les annoncer d'abord écrirait dans le
+   *  classement de l'utilisateur sans le lui dire. */
+  couleurs: Record<string, number>;
   ecrit: boolean;
 };
 
@@ -78,7 +83,8 @@ export async function importer(
     annotations: annotations.length,
     citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
-    formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, ecrit: ecrire,
+    formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
+    ecrit: ecrire,
   };
   const formes = new Set<string>();
   // Chargé une fois : une requête par annotation coûterait plus que la table entière.
@@ -105,6 +111,12 @@ export async function importer(
     // Compté dans les deux modes. Ne l'incrémenter qu'à l'écriture faisait annoncer
     // zéro citation au mode qui existe précisément pour les annoncer.
     rapport.citations.total++;
+    if (i.couleur) {
+      // En minuscules, comme la clé : deux casses de la même couleur donneraient deux
+      // lignes dans l'annonce, sous le même libellé, avec le compte coupé en deux.
+      const c = i.couleur.toLowerCase();
+      rapport.couleurs[c] = (rapport.couleurs[c] ?? 0) + 1;
+    }
 
     const piece = typeof a.parentItem === "string" ? filiation.get(a.parentItem) : undefined;
     const cleNotice = piece?.parent ?? null;
@@ -173,11 +185,15 @@ export function ecrireCitation(
     throw new Error("seule une citation s'écrit comme telle");
 
   const existante = db.prepare(`
-    SELECT v.id, v.text_raw AS local, za.texte_importe AS base
+    SELECT v.id, v.passage_id, v.text_raw AS local, za.texte_importe AS base,
+           za.couleur AS couleur_avant
       FROM text_version v
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
      WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?`)
-    .get(cleAnnotation) as { id?: string; local?: string; base?: string | null } | undefined;
+    .get(cleAnnotation) as {
+      id?: string; passage_id?: string; local?: string; base?: string | null;
+      couleur_avant?: string | null;
+    } | undefined;
 
   // L'ordre des trois questions compte, et c'est la première qui rend la divergence
   // résoluble : accepter le texte de Zotero, c'est le recopier dans le sien, et la
@@ -197,9 +213,10 @@ export function ecrireCitation(
 
   db.exec("BEGIN");
   try {
-    let version: string;
+    let version: string, passage: string;
     if (existante?.id) {
       version = existante.id;
+      passage = String(existante.passage_id);
       // Réimporter met à jour, sans toucher au passage ni à ce qui aura été ajouté
       // localement autour.
       // La langue se rafraîchit aussi : une règle d'attribution améliorée doit pouvoir
@@ -221,7 +238,7 @@ export function ecrireCitation(
                      WHERE id = (SELECT passage_id FROM text_version WHERE id = ?)`)
           .run(edition, version);
     } else {
-      const passage = ulid();
+      passage = ulid();
       version = ulid();
       db.prepare("INSERT INTO passage (id, work_id) VALUES (?, (SELECT work_id FROM edition WHERE id = ?))")
         .run(passage, edition ?? null);
@@ -250,6 +267,15 @@ export function ecrireCitation(
                   texte_importe = excluded.texte_importe`)
       .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre,
            preserve ? existante!.base! : i.texte);
+
+    // Dans la même transaction que la ligne qui porte la couleur : un tag posé sans que
+    // la couleur soit enregistrée serait rétracté au prochain import, et une couleur
+    // enregistrée sans tag ne se rattraperait qu'en réimportant tout.
+    //
+    // La couleur PRÉCÉDENTE est celle que la base connaissait avant cette ligne ; c'est
+    // elle qui dit quel tag n'a plus lieu d'être. Le retrait ne porte que sur ce que
+    // l'import avait posé — un tag posé à la main sur le même concept reste.
+    appliquer(db, { passage, couleur: i.couleur, ancienne: existante?.couleur_avant ?? null });
 
     db.exec("COMMIT");
   } catch (e) {
@@ -368,6 +394,21 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     r.ecrit ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.",
   ].join("\n"));
+
+  // Les couleurs, annoncées avant d'écrire comme le reste : elles entrent dans le
+  // classement de l'utilisateur, ce qui est plus intime qu'une citation de plus.
+  const couleurs = Object.entries(r.couleurs).sort((a, b) => b[1] - a[1]);
+  if (couleurs.length) {
+    const { libelle } = await import("./couleurs.ts");
+    console.log([
+      "",
+      r.ecrit ? "Couleurs devenues des tags :" : "Couleurs, qui deviendraient des tags libres :",
+      ...couleurs.map(([c, n]) => `  ${libelle(c).padEnd(18)} ${n} citation(s)   ${c}`),
+      "",
+      "Un tag libre se renomme et se promeut dans le thésaurus sans perdre ses",
+      "affectations :  npm run classer -- --renommer \"zotero:jaune\" --en \"à citer\"",
+    ].join("\n"));
+  }
 
   // Le seul cas qu'on ne tranche pas : les deux textes ont bougé. On nomme les lignes,
   // avec de quoi rouvrir l'annotation — un décompte sans moyen d'aller voir ne

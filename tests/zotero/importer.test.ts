@@ -448,3 +448,55 @@ describe("deux noms pour une seule bibliothèque", () => {
     assert.deepEqual(autresBibliotheques(db, "0"), [], "la sienne ne se signale pas");
   });
 });
+
+describe("les couleurs deviennent des tags", () => {
+  const passageDe = (db: ReturnType<typeof ouvrir>, cle: string) =>
+    String(db.prepare("SELECT passage_id p FROM text_version WHERE origin_key = ?").get(cle)!.p);
+
+  test("elles s'annoncent avant d'être posées", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    const r = await importer(db, client, "1");
+    // Un import qui poserait des tags sans les annoncer d'abord écrirait dans le
+    // classement de l'utilisateur sans le lui dire — plus intime qu'une citation de plus.
+    assert.deepEqual(r.couleurs, { "#ffd400": 1, "#f19837": 1 });
+    // Le bleu de l'annotation « note » n'y est pas, et c'est juste : ses mots sont ceux
+    // du lecteur, elle ne devient pas une citation, donc elle n'a rien à taguer.
+    assert.equal(r.couleurs["#2ea8e5"], undefined);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_concept").get()!.n, 0,
+                 "et rien n'a été écrit");
+  });
+
+  test("l'import pose un tag libre par couleur", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    const { conceptsDe } = await import("../../noyau/modele/concepts.ts");
+    assert.deepEqual(conceptsDe(db, passageDe(db, "A1")).map((c) => c.label), ["zotero:jaune"]);
+    assert.deepEqual(conceptsDe(db, passageDe(db, "A2")).map((c) => c.label), ["zotero:orange"]);
+    // Sans couleur, pas de tag : rien ne s'invente.
+    assert.deepEqual(conceptsDe(db, passageDe(db, "A4")), []);
+  });
+
+  test("une couleur changée déplace le tag et laisse les autres", async (ctx) => {
+    const bib = [
+      item({ key: "LIVRE", itemType: "book", title: "Héroïsme contrarié", date: "2021", language: "fr" }),
+      item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+      item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+             annotationText: "une phrase surlignée", annotationColor: "#ffd400", annotationPageLabel: "76" }),
+    ];
+    const { db, client } = await monterSur(ctx, bib);
+    await importer(db, client, "1", { ecrire: true });
+
+    const { creer, affecter, conceptsDe } = await import("../../noyau/modele/concepts.ts");
+    const passage = passageDe(db, "A1");
+    affecter(db, passage, creer(db, "mimèsis").id);
+
+    // L'utilisateur repasse son surlignage en rouge dans Zotero.
+    (bib[2] as { data: Record<string, unknown> }).data.annotationColor = "#ff6666";
+    await importer(db, client, "1", { ecrire: true });
+
+    // Le tag suit la couleur, et le tag posé à la main reste : c'est la case « met à
+    // jour sa version sans effacer les tags ajoutés localement ».
+    assert.deepEqual(conceptsDe(db, passage).map((c) => c.label).sort(),
+                     ["mimèsis", "zotero:rouge"]);
+  });
+});

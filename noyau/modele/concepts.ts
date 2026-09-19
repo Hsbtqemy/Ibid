@@ -152,17 +152,47 @@ export function promouvoir(db: DatabaseSync, id: string, parent: string | null =
   return concept(db, id);
 }
 
-/** Affecte un concept à un passage. Idempotent. */
-export function affecter(db: DatabaseSync, passage: string, conceptId: string): void {
+/** D'où vient une affectation. Ce n'est pas une décoration : c'est ce qui permet à un
+ *  import de ne défaire que ce qu'il a fait. Sans elle, rafraîchir une annotation dont
+ *  la couleur a changé retirerait aussi bien le tag posé à la main. */
+export type Origine = "manual" | "zotero";
+
+/** Affecte un concept à un passage. Idempotent.
+ *
+ *  Une affectation posée à la main l'emporte sur la même, posée par un import : la
+ *  seconde ne la dégrade pas en « venue de Zotero », ce qui la rendrait rétractable par
+ *  un import ultérieur. Le geste humain ne se laisse pas reprendre par une machine. */
+export function affecter(
+  db: DatabaseSync, passage: string, conceptId: string, o: { origine?: Origine } = {},
+): void {
   concept(db, conceptId);
-  db.prepare(`INSERT INTO passage_concept (passage_id, concept_id) VALUES (?, ?)
-              ON CONFLICT (passage_id, concept_id) DO NOTHING`)
-    .run(passage, conceptId);
+  const origine = o.origine ?? "manual";
+  db.prepare(`INSERT INTO passage_concept (passage_id, concept_id, origine) VALUES (?, ?, ?)
+              ON CONFLICT (passage_id, concept_id) DO UPDATE
+                SET origine = CASE WHEN excluded.origine = 'manual' THEN 'manual'
+                                   ELSE passage_concept.origine END`)
+    .run(passage, conceptId, origine);
 }
 
-export function retirer(db: DatabaseSync, passage: string, conceptId: string): void {
-  db.prepare("DELETE FROM passage_concept WHERE passage_id = ? AND concept_id = ?")
-    .run(passage, conceptId);
+/** Retire une affectation. `origine` borne le retrait à ce qui vient de là : c'est ce
+ *  qui permet à un import de rétracter son propre tag sans toucher au même, posé à la
+ *  main. Sans borne, tout retrait est permis — c'est ce que fait l'utilisateur. */
+export function retirer(
+  db: DatabaseSync, passage: string, conceptId: string, o: { origine?: Origine } = {},
+): boolean {
+  const r = o.origine
+    ? db.prepare("DELETE FROM passage_concept WHERE passage_id = ? AND concept_id = ? AND origine = ?")
+        .run(passage, conceptId, o.origine)
+    : db.prepare("DELETE FROM passage_concept WHERE passage_id = ? AND concept_id = ?")
+        .run(passage, conceptId);
+  return Number(r.changes) > 0;
+}
+
+/** L'origine d'une affectation, ou rien si elle n'existe pas. */
+export function origineDe(db: DatabaseSync, passage: string, conceptId: string): Origine | null {
+  const l = db.prepare("SELECT origine FROM passage_concept WHERE passage_id = ? AND concept_id = ?")
+    .get(passage, conceptId) as { origine?: string } | undefined;
+  return (l?.origine as Origine | undefined) ?? null;
 }
 
 /** Les passages portant ce concept — et, par défaut, ses descendants.

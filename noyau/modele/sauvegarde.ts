@@ -47,6 +47,7 @@ export const TABLES = [
   "zotero_sync_state",
   "zotero_annotation",
   "zotero_annotation_ecartee",
+  "zotero_couleur",
 ] as const;
 
 // `locus_system` n'y est pas : c'est du contenu de migration, posé à l'identique sur
