@@ -191,6 +191,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --page <libellé>         « 273 » — appartient à la version, jamais au passage\n" +
       "  --systeme <id>           stephanus, book-line, diels-kranz, masoretic…\n" +
       "  --composantes \"514 a\"    les rangs de l'adresse, dans l'ordre\n" +
+      "  --jusqu-a \"517 a\"        la borne haute, quand la citation en couvre un\n" +
+      "                           intervalle : « Il. I, 1–7 » s'écrit --composantes \"1 1\"\n" +
+      "                           --jusqu-a \"1 7\", et JAMAIS --composantes \"1-7\", qui\n" +
+      "                           se rangerait après tous les rangs numériques\n" +
       "  --libelle \"Rép. 514a\"    comment elle s'écrit\n" +
       "  --base FICHIER           défaut : sitacion.db\n\n" +
       "  La clé d'un item se lit dans Zotero, ou avec : npm run reconnaitre.\n\n" +
@@ -222,17 +226,44 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`source  ${source.label}`);
   }
 
-  const composantes = (arg("composantes") ?? "").split(/[\s,]+/).filter(Boolean)
+  // Les deux bornes se lisent pareil. Une citation réelle est presque toujours un
+  // intervalle — « Il. I, 1–7 » est l'un des six cas du jeu d'essai —, et la ligne de
+  // commande ne savait pas en exprimer un : seule la borne basse se saisissait. Qui
+  // écrivait l'intervalle comme on l'écrit partout, en un seul morceau, obtenait une
+  // composante textuelle qui se rangeait après tous les rangs numériques.
+  const rangs = (v: string | undefined) => (v ?? "").split(/[\s,]+/).filter(Boolean)
     .map((c) => (/^\d+$/.test(c) ? Number(c) : c));
+  const composantes = rangs(arg("composantes"));
+  const jusquA = rangs(arg("jusqu-a"));
   const systeme = arg("systeme");
 
-  const { passage, version } = saisir(db, {
+  // Une adresse refusée est une manœuvre à corriger, pas une panne : son message nomme
+  // déjà ce qu'il faut faire, et le noyer sous une pile d'appels le rendrait invisible.
+  const { passage, version } = ((): { passage: string; version: string } => {
+    try { return poser(); } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme
+      // une fonction ne sert à rien devant un terminal.
+      console.error(`${(e as Error).message}\n` +
+                    '    --composantes "1 1" --jusqu-a "1 7"');
+      db.close();
+      process.exit(1);
+    }
+  })();
+
+  function poser() { return saisir(db, {
     edition, texte, langue: arg("langue") ?? "fr",
     locator: arg("page"), typeLocator: arg("page") ? "page" : undefined,
     adresse: systeme && composantes.length
-      ? { systeme, libelle: arg("libelle") ?? composantes.join(" "), debut: composantes }
+      ? {
+          systeme,
+          libelle: arg("libelle")
+            ?? (jusquA.length ? `${composantes.join(" ")}–${jusquA.join(" ")}` : composantes.join(" ")),
+          debut: composantes,
+          ...(jusquA.length ? { fin: jusquA } : {}),
+        }
       : undefined,
-  });
+  }); }
 
   // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé.
   // Sous `cmd`, un guillemet mangé transforme « 514 a » en « 514 » : le libellé reste

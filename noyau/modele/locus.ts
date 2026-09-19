@@ -45,6 +45,19 @@ const MAX = 10 ** LARGEUR - 1;
 /** Trie au-dessus de « z » et de « 9 », donc au-dessus de toute clé. */
 const TERMINATEUR = "~";
 const COMPOSANTE_TEXTE = /^[a-z0-9-]+$/;
+/** Un intervalle écrit à la main dans UNE composante : « 1-7 », « 514–517 ».
+ *
+ *  C'est la façon dont on écrit un intervalle partout ailleurs, donc c'est la façon dont
+ *  on l'écrit ici sans y penser — et le résultat était silencieusement faux. « 1-7 » n'est
+ *  pas un nombre : il échappait au cadrage par des zéros, restait tel quel, et se rangeait
+ *  APRÈS toutes les composantes numériques, 10 compris. Le libellé, lui, restait juste. Un
+ *  locus qui s'affiche bien et se range dernier est exactement le défaut que la clé de tri
+ *  existe pour rendre impossible.
+ *
+ *  Toutes les formes de tiret que le domaine emploie, et pas seulement celle de l'ASCII :
+ *  un helléniste écrit « Il. I, 1–7 » avec un tiret demi-cadratin, et le refuser sans le
+ *  reconnaître donnerait « composante invalide » là où la manœuvre est nommable. */
+const INTERVALLE_ECRIT = /^\d+\s*[-\u2010-\u2015\u2212]\s*\d+$/;
 
 function encoderComposante(c: Composante): string {
   if (typeof c === "number") {
@@ -53,6 +66,12 @@ function encoderComposante(c: Composante): string {
     return String(c).padStart(LARGEUR, "0");
   }
   const s = c.trim().toLowerCase();
+  if (INTERVALLE_ECRIT.test(s))
+    throw new RangeError(
+      `« ${c.trim()} » est un intervalle écrit dans une seule composante, et il se ` +
+      "rangerait après tous les rangs numériques.\n" +
+      "Un intervalle a deux bornes, jamais une composante : « I, 1–7 » se saisit comme " +
+      "le point 1 1 et la borne haute 1 7.");
   // Le point sépare, le terminateur ferme : laisser passer l'un ou l'autre décalerait
   // silencieusement l'ordre. Tout ce qui n'est pas chiffre, lettre ou trait d'union
   // est donc refusé plutôt qu'encodé approximativement.

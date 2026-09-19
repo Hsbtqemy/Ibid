@@ -1,6 +1,7 @@
-import { test, describe } from "node:test";
+import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { cleDeTri, encoderIntervalle, contient } from "../../noyau/modele/locus.ts";
+import { cleDeTri, encoderIntervalle, contient, type Composante } from "../../noyau/modele/locus.ts";
+import { ouvrir } from "../../noyau/modele/migrer.ts";
 
 describe("clés de tri du locus", () => {
   test("les notations du domaine s'encodent comme annoncé", () => {
@@ -70,5 +71,84 @@ describe("clés de tri du locus", () => {
     assert.throws(() => cleDeTri(["à"]), RangeError);
     assert.throws(() => cleDeTri(["a b"]), RangeError);
     assert.throws(() => cleDeTri([]), RangeError);
+  });
+});
+
+describe("un intervalle écrit dans une seule composante", () => {
+  test("il est refusé, parce qu'il se rangerait après tous les rangs", () => {
+    // C'est la façon dont on écrit un intervalle partout ailleurs, donc c'est la façon
+    // dont on l'écrit ici sans y penser. « 1-7 » n'est pas un nombre : il échappait au
+    // cadrage par des zéros et se rangeait APRÈS 10, pendant que le libellé restait
+    // juste. Un locus qui s'affiche bien et se range dernier est exactement le défaut
+    // que la clé de tri existe pour rendre impossible.
+    for (const ecrit of ["1-7", "1–7", "514 – 517", "12—15"])
+      assert.throws(() => cleDeTri([ecrit]), /une seule composante/, ecrit);
+  });
+
+  test("ce qui n'est pas un intervalle passe toujours", () => {
+    // La garde ne doit pas emporter le trait d'union en général : il est admis dans une
+    // composante textuelle, et une section peut légitimement s'appeler « a-b ».
+    assert.equal(cleDeTri(["a-b"]), "a-b");
+    assert.equal(cleDeTri(["p-oxy"]), "p-oxy");
+    assert.equal(cleDeTri([1, 7]), "00000001.00000007");
+  });
+
+  test("l'intervalle correctement saisi se range où il faut", () => {
+    // Le cas réel : « Il. I, 1–7 » est l'un des six cas du jeu d'essai, et il a deux
+    // bornes.
+    const i = encoderIntervalle([1, 1], [1, 7]);
+    assert.ok(contient(i, cleDeTri([1, 3])));
+    assert.ok(contient(i, cleDeTri([1, 7, 2])), "fermé sur les subdivisions de la borne haute");
+    assert.ok(!contient(i, cleDeTri([1, 8])));
+    // Et il se range parmi les rangs numériques, pas après eux.
+    const ranges = [cleDeTri([2]), cleDeTri([10]), i.sort_start].sort();
+    assert.deepEqual(ranges, [i.sort_start, cleDeTri([2]), cleDeTri([10])]);
+  });
+});
+
+describe("le noyau et SQLite ordonnent pareil", () => {
+  // Le module l'AFFIRME depuis le début — « la même comparaison s'écrit en SQL,
+  // `? BETWEEN sort_start AND sort_end`, et c'est voulu : la recherche et le noyau
+  // doivent ordonner pareil ». Personne ne l'avait vérifié, et aucune requête ne s'en
+  // sert encore : le jour où « mes citations du livre VII dans l'ordre » s'écrira, c'est
+  // sur cette égalité qu'elle reposera.
+  //
+  // Elle tient parce que les clés sont en ASCII pur — chiffres, minuscules, point, tiret,
+  // terminateur — et que la comparaison binaire de SQLite coïncide alors avec celle de
+  // JavaScript sur les unités UTF-16. C'est l'encodage qui le garantit, pas la chance :
+  // toute composante hors de cet alphabet est refusée.
+  const POINTS: Composante[][] = [
+    [1], [1, 2], [1, 10], [2], [10], [514], [514, "a"], [514, "a", 3], [514, "b"],
+    [22, "a", 1], [22, "b", 12], [1094, "a", 23], [1, 7, 2], [0], ["a"], ["a-b"], ["z"],
+  ];
+
+  const avecLesCles = (ctx: TestContext) => {
+    const db = ouvrir(":memory:");
+    ctx.after(() => db.close());
+    db.exec("CREATE TABLE essai (cle TEXT NOT NULL) STRICT");
+    const poser = db.prepare("INSERT INTO essai (cle) VALUES (?)");
+    const cles = POINTS.map((p) => cleDeTri(p));
+    for (const c of cles) poser.run(c);
+    return { db, cles };
+  };
+
+  test("le même ordre des deux côtés, clé par clé", (ctx) => {
+    const { db, cles } = avecLesCles(ctx);
+    const enSql = db.prepare("SELECT cle FROM essai ORDER BY cle")
+      .all().map((l) => String((l as { cle: unknown }).cle));
+    assert.deepEqual(enSql, [...cles].sort());
+  });
+
+  test("BETWEEN dit ce que `contient` dit", (ctx) => {
+    const { db, cles } = avecLesCles(ctx);
+    const entre = db.prepare("SELECT 1 AS x FROM essai WHERE cle = ? AND cle BETWEEN ? AND ?");
+    const intervalles = [
+      encoderIntervalle([1]), encoderIntervalle([1], [7]), encoderIntervalle([514, "a"]),
+      encoderIntervalle([22, "b"]), encoderIntervalle([1, 1], [1, 7]), encoderIntervalle(["a"]),
+    ];
+    for (const i of intervalles)
+      for (const c of cles)
+        assert.equal(Boolean(entre.get(c, i.sort_start, i.sort_end)), contient(i, c),
+                     `${c} dans [${i.sort_start}, ${i.sort_end}]`);
   });
 });
