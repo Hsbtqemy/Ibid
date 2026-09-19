@@ -203,7 +203,7 @@ qui la retire —, pas le si.
 **Un exécutant** se déclare dans son propre fichier JSON, comme un profil de rendu :
 
 ```json
-{ "nom": "tesseract-local", "commande": ["ocr-sitacion"],
+{ "nom": "tesseract-local", "commande": ["ocr-ibid"],
   "langues": ["grc", "la", "fr"], "distant": false }
 ```
 

@@ -5,14 +5,18 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le README, la version 0.1.0 et son journal des changements, commit
-`2f0efef`, 19 septembre. Avant eux, `noUncheckedIndexedAccess` activé et ses
-soixante-quatre sites repris, commit `c1a3e8a`. Avant lui, les commandes éprouvées comme des commandes,
-commit `f63a355`. Avant elles, le point d'entrée partagé et les deux défauts d'affichage
-trouvés en vérifiant son chemin heureux, commit `9992bc2`. Avant lui, le balayage de la
-surface d'entrée, six commandes sur seize jetant leur pile d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et
-l'intégration continue, commit `7ec55ec`. Restent l'index non vérifié, l'empaquetage, et un
-README qui n'existe pas.
+**Arrêté sur** — le renommage du projet en ibid, commit `d0d3b4c`, 19 septembre. Le seul
+point qui demandait du soin est la base par défaut : renommer `sitacion.db` en `ibid.db`
+sans rien dire aurait fait répondre « aucune citation ne correspond » sur dix ans de
+citations qui dorment à côté, sans erreur et sans perte. Les dix-sept commandes passent
+donc par un garde qui refuse et donne la manœuvre. Avant lui, le README, la version 0.1.0
+et son journal des changements, commit `2f0efef`. Avant eux, `noUncheckedIndexedAccess`
+activé et ses soixante-quatre sites repris, commit `c1a3e8a`. Avant lui, les commandes
+éprouvées comme des commandes, commit `f63a355`. Avant elles, le point d'entrée partagé et
+les deux défauts d'affichage trouvés en vérifiant son chemin heureux, commit `9992bc2`.
+Avant lui, le balayage de la surface d'entrée, six commandes sur seize jetant leur pile
+d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et l'intégration continue,
+commit `7ec55ec`. Restent l'empaquetage, et le renommage du dépôt sur GitHub.
 
 ## Reste
 
@@ -28,12 +32,19 @@ README qui n'existe pas.
 - [x] `noUncheckedIndexedAccess` est activé et ses soixante-quatre sites repris
 - [x] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
 - [x] Le contrôle de types couvre `coques/` le jour où il y en aura une
+- [x] Le contrôle de types couvre `outils/`, qui existait dans le vocabulaire et pas dans ce qui se vérifie
 
 ### La surface d'entrée
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
 - [x] Une base qui ne s'ouvre pas dit son chemin et la cause probable
 - [x] Un point d'entrée partagé ferme la dernière pile : les seize commandes passent par lui
 - [x] Les commandes sont éprouvées comme des commandes : ce qu'elles impriment, leur code de retour, leurs refus
+
+### Le nom du projet
+- [x] Le paquet, la base par défaut, le jeton de la coque et l'écran portent le nom d'aujourd'hui
+- [x] Une base sous l'ancien nom fait refuser la commande, au lieu d'en créer une vide à côté
+- [x] L'ancien nom de la variable qui porte la clé Zotero reste lu
+- [ ] Le dépôt est renommé sur GitHub — un geste à faire là-bas, et GitHub redirige
 
 ### Empaquetage
 - [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
