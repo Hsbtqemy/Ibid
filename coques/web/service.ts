@@ -1,0 +1,233 @@
+// IHM-1 — le service local.
+//
+// Il ne fait que du transport : il écoute, il vérifie qui parle, il passe à la couture,
+// il rend. Aucune décision de domaine ne le traverse.
+//
+// ─── Un service local EST un service ─────────────────────────────────────────
+//
+// Quatre mesures, et aucune ne suffit seule. Les trois premières sont celles que le
+// cadrage avait nommées ; la quatrième s'est imposée en écrivant, et le cadrage ne
+// l'avait pas vue.
+//
+//   1. **N'écouter que sur la boucle locale.** Jamais `0.0.0.0`, qui exposerait la base
+//      à tout le réseau local — donc, sur un campus, à des milliers de machines.
+//
+//   2. **Un jeton tiré au démarrage**, porté par l'adresse que la commande imprime. Une
+//      page tierce peut atteindre le port ; elle ne peut pas deviner 256 bits.
+//
+//   3. **Refuser une origine qui n'est pas la nôtre.** Le jeton protège du devinement,
+//      l'origine protège de la requête qu'un navigateur envoie tout seul.
+//
+//   4. **Refuser un `Host` qui n'est pas le nôtre.** Celle-ci manquait, et elle défait
+//      les trois autres si on l'oublie : rien n'empêche un attaquant de faire pointer
+//      `mechant.example` vers 127.0.0.1. Le navigateur envoie alors nos requêtes avec
+//      `Host: mechant.example`, et considère la réponse comme venant de `mechant.example`
+//      — donc sa page peut la LIRE, origine identique à la sienne. C'est le réattachement
+//      de nom de domaine, et la seule parade est de refuser un `Host` qu'on ne reconnaît
+//      pas.
+//
+// Ce qu'on protège est le fichier qui porte vingt ans de lectures. Aucune de ces mesures
+// ne se rattrape après coup.
+
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { DatabaseSync } from "node:sqlite";
+import { traiter } from "./api.ts";
+import { verrouiller } from "./verrou.ts";
+
+const PUBLIC = join(fileURLToPath(new URL(".", import.meta.url)), "public");
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+};
+
+export type Service = {
+  port: number;
+  jeton: string;
+  url: string;
+  arreter: () => Promise<void>;
+};
+
+/** Comparaison à temps constant. Un `===` sur un jeton fuit sa longueur commune, ce qui
+ *  est peu — mais la parade coûte une ligne, et la règle « on ne compare pas un secret
+ *  avec `===` » vaut mieux qu'un raisonnement au cas par cas. */
+function memeJeton(donne: string, attendu: string): boolean {
+  const a = Buffer.from(donne), b = Buffer.from(attendu);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Les hôtes que nous reconnaissons comme nous-mêmes. */
+const NOTRE_HOTE = (hote: string | undefined, port: number): boolean => {
+  if (!hote) return false;
+  // `[::1]` porte des crochets : la dernière occurrence des deux-points sépare le port.
+  const i = hote.lastIndexOf(":");
+  const nom = i > 0 ? hote.slice(0, i) : hote;
+  const p = i > 0 ? hote.slice(i + 1) : "";
+  if (p && Number(p) !== port) return false;
+  return nom === "127.0.0.1" || nom === "localhost" || nom === "[::1]";
+};
+
+export async function demarrer(
+  db: DatabaseSync,
+  o: { base: string; port?: number } = { base: ":memory:" },
+): Promise<Service> {
+  const jeton = randomBytes(32).toString("base64url");
+
+  const serveur = createServer((req, res) => { void repondre(req, res); });
+
+  const ecoute = await new Promise<number>((ok, ko) => {
+    serveur.once("error", ko);
+    // 127.0.0.1 explicitement, et non l'écoute par défaut qui prend toutes les
+    // interfaces. C'est la première des quatre mesures, et la seule qui se voit ici.
+    serveur.listen(o.port ?? 0, "127.0.0.1", () => {
+      const a = serveur.address();
+      ok(typeof a === "object" && a ? a.port : 0);
+    });
+  });
+
+  // Le verrou APRÈS l'écoute : il enregistre le port, donc il faut le connaître. Et s'il
+  // refuse, le serveur qu'on vient d'ouvrir se referme — on ne laisse pas un port pris
+  // par un service qui n'ouvrira jamais la base.
+  let rendreVerrou: () => void;
+  try {
+    rendreVerrou = verrouiller(o.base, ecoute);
+  } catch (e) {
+    await new Promise<void>((ok) => serveur.close(() => ok()));
+    throw e;
+  }
+
+  const origineAttendue = `http://127.0.0.1:${ecoute}`;
+
+  function refuser(res: ServerResponse, statut: number, message: string) {
+    res.writeHead(statut, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ erreur: message }));
+  }
+
+  async function repondre(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // Rien de cette application n'a sa place dans le cache d'un navigateur, et surtout
+    // pas une adresse qui porte un jeton.
+    res.setHeader("Cache-Control", "no-store");
+    // Aucune page n'a à nous encadrer, et aucun script tiers à s'exécuter chez nous.
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+
+    if (!NOTRE_HOTE(req.headers.host, ecoute))
+      return refuser(res, 403, "hôte inattendu");
+
+    const origine = req.headers.origin;
+    if (origine !== undefined && origine !== origineAttendue)
+      return refuser(res, 403, "origine inattendue");
+
+    const url = new URL(req.url ?? "/", origineAttendue);
+
+    // Le jeton arrive par en-tête — ce qui rend la requête non simple, donc soumise à
+    // une vérification préalable qu'aucune page tierce ne passera. L'adresse ne le porte
+    // que pour l'ouverture de la page, qui est le seul moment où le navigateur n'a pas
+    // encore notre code.
+    const donne = String(req.headers["sitacion-jeton"] ?? url.searchParams.get("jeton") ?? "");
+    if (!memeJeton(donne, jeton))
+      return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
+
+    if (req.method !== "GET" && req.method !== "HEAD")
+      return refuser(res, 405, `méthode ${req.method} non servie`);
+
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        const { statut, corps } = await traiter(db, {
+          methode: req.method, chemin: url.pathname, parametres: url.searchParams,
+        });
+        res.writeHead(statut, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify(corps));
+      } catch (e) {
+        // Ce qui arrive ici n'était pas prévu : on le dit sans le déguiser, et on le
+        // laisse sur la console du service, qui est celle de qui l'a lancé.
+        console.error(e);
+        refuser(res, 500, (e as Error).message);
+      }
+      return;
+    }
+
+    // ─── les fichiers de l'écran ───
+    const demande = url.pathname === "/" ? "/index.html" : url.pathname;
+    // `normalize` puis vérification du préfixe : sans elle, `/../../sitacion.db` sort du
+    // dossier public et sert la base elle-même.
+    const fichier = normalize(join(PUBLIC, demande));
+    if (!fichier.startsWith(PUBLIC)) return refuser(res, 403, "hors du dossier public");
+    try {
+      const contenu = await readFile(fichier);
+      const ext = fichier.slice(fichier.lastIndexOf("."));
+      res.writeHead(200, { "Content-Type": TYPES[ext] ?? "application/octet-stream" });
+      res.end(req.method === "HEAD" ? undefined : contenu);
+    } catch {
+      refuser(res, 404, `rien à cette adresse : ${url.pathname}`);
+    }
+  }
+
+  return {
+    port: ecoute,
+    jeton,
+    url: `${origineAttendue}/?jeton=${jeton}`,
+    arreter: async () => {
+      rendreVerrou();
+      serveur.closeAllConnections();
+      await new Promise<void>((ok) => serveur.close(() => ok()));
+    },
+  };
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { ouvrir, migrer } = await import("../../noyau/modele/migrer.ts");
+  const { DejaOuverte } = await import("./verrou.ts");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+
+  if (args.includes("--help")) {
+    console.error(
+      "usage : coque [--base FICHIER] [--port N]\n\n" +
+      "  Ouvre la base et sert un écran sur la boucle locale. L'adresse imprimée porte\n" +
+      "  un jeton tiré au démarrage : c'est elle qu'il faut ouvrir, et elle seule.\n\n" +
+      "  Le service n'écoute que sur 127.0.0.1, refuse une origine ou un hôte qui ne\n" +
+      "  sont pas les siens, et ne s'ouvre pas deux fois sur la même base — un seul\n" +
+      "  écrivain, c'est ce qui fait tenir les garanties du noyau.\n\n" +
+      "  --base FICHIER   défaut : sitacion.db\n" +
+      "  --port N         défaut : un port libre, tiré par le système");
+    process.exit(2);
+  }
+
+  const base = arg("base") ?? "sitacion.db";
+  const db = ouvrir(base);
+  migrer(db);
+
+  let service;
+  try {
+    service = await demarrer(db, { base, port: arg("port") ? Number(arg("port")) : undefined });
+  } catch (e) {
+    if (!(e instanceof DejaOuverte)) throw e;
+    console.error(e.message);
+    db.close();
+    process.exit(1);
+  }
+
+  console.log([
+    `Sitacion sert ${base} :`,
+    "",
+    `  ${service!.url}`,
+    "",
+    "Cette adresse porte le jeton de cette session — elle ne vaut que pour elle, et",
+    "elle s'éteint avec le service. Ctrl+C pour arrêter.",
+  ].join("\n"));
+
+  const fermer = () => {
+    void service!.arreter().then(() => { db.close(); process.exit(0); });
+  };
+  process.on("SIGINT", fermer);
+  process.on("SIGTERM", fermer);
+}

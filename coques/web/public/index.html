@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitacion — banc d'essai de la couture</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!--
+  Ce n'est PAS l'écran : c'est la preuve que la couture tient de bout en bout — le jeton
+  passe, l'origine est vérifiée, les appels rendent ce que le noyau décide. L'écran est
+  la zone suivante de la fiche IHM-1, et il se conçoit à part.
+-->
+<h1>Sitacion</h1>
+<p class="avis" id="etat">…</p>
+
+<form id="recherche">
+  <input type="search" id="mots" placeholder="des mots, une locution entière" autofocus>
+  <input type="text" id="langue" placeholder="langue (fr, grc…)" size="12">
+  <button>Chercher</button>
+</form>
+
+<p class="avis" id="alerte" hidden></p>
+<p id="compte"></p>
+<ol id="resultats"></ol>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

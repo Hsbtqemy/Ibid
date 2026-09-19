@@ -44,5 +44,5 @@
     // Les types des dépendances ne sont pas notre affaire, et `@types/node` est gros.
     "skipLibCheck": true
   },
-  "include": ["noyau/**/*.ts", "tests/**/*.ts"]
+  "include": ["noyau/**/*.ts", "coques/**/*.ts", "tests/**/*.ts"]
 }

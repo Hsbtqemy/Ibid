@@ -1,0 +1,16 @@
+/* Le strict nécessaire pour lire ce que la couture rend. La mise en page de l'écran
+   est un sujet à soi, et elle n'est pas ici. */
+:root { color-scheme: light dark; }
+body { font: 16px/1.6 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.4rem; }
+form { display: flex; gap: .5rem; margin: 1rem 0; }
+input[type=search] { flex: 1; }
+input, button { font: inherit; padding: .35rem .6rem; }
+.avis { background: Canvas; border-left: 3px solid currentColor; padding: .4rem .8rem; white-space: pre-wrap; }
+ol { padding-left: 1.4rem; }
+li { margin-bottom: 1rem; }
+li p { margin: 0; }
+li .marge { opacity: .75; font-size: .9em; }
+/* La langue décide du sens d'écriture : l'hébreu ne se lit pas de gauche à droite parce
+   que la page est en français. */
+[lang="he"], [lang="arc"], [lang="ar"], [lang="fa"], [lang="yi"] { direction: rtl; }
