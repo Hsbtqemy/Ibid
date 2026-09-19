@@ -6,6 +6,7 @@ import { ulid } from "../../noyau/modele/id.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
 const monter = (ctx: TestContext) => {
@@ -158,6 +159,36 @@ describe("chercher", () => {
     // liste tronquée donnée pour entière.
     assert.throws(() => chercher(db, {}), RechercheVide);
     assert.throws(() => chercher(db, { texte: "   " }), RechercheVide);
+  });
+
+  test("un texte qui se replie sur rien est refusé, et n'élargit pas la liste", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "la mimèsis chez Aristote", langue: "fr" });
+    saisir(db, { texte: "le style est l'homme même", langue: "fr" });
+
+    // La règle de repli retire les tirets, les marques et les espaces. « — » se replie
+    // donc sur rien — et le critère s'évaporait : il restait la langue, et la recherche
+    // rendait TOUTES les citations françaises. Plus long que demandé, et plausible :
+    // c'est la pire forme de faux résultat.
+    assert.throws(() => chercher(db, { texte: "—", langues: ["fr"] }), TexteIndicible);
+    assert.throws(() => chercher(db, { texte: "- -" }), TexteIndicible);
+    // Et le refus nomme ce qu'il refuse, sinon il est indéchiffrable.
+    let e: unknown;
+    try { chercher(db, { texte: "—" }); } catch (x) { e = x; }
+    assert.match((e as Error).message, /ne se cherche pas/);
+    // Le texte qui se replie sur QUELQUE CHOSE passe, évidemment.
+    assert.equal(chercher(db, { texte: "mimèsis", langues: ["fr"] }).total, 1);
+  });
+
+  test("une borne qui n'est pas un nombre ne descend pas jusqu'à la base", (ctx) => {
+    const db = monter(ctx);
+    for (let i = 0; i < 3; i++) saisir(db, { texte: `citation ${i}`, langue: "fr" });
+    // `Number("abc")` descendait jusqu'à SQLite, qui répondait « datatype mismatch ».
+    // Une faute de frappe ne doit pas ressortir en message de moteur de base.
+    assert.equal(chercher(db, { texte: "citation" }, { page: Number("abc") }).trouvailles.length, 3);
+    assert.equal(chercher(db, { texte: "citation" }, { depuis: Number("abc") }).trouvailles.length, 3);
+    assert.equal(chercher(db, { texte: "citation" }, { page: 1.7 }).trouvailles.length, 1);
+    assert.equal(chercher(db, { texte: "citation" }, { page: -5 }).trouvailles.length, 1);
   });
 
   test("le total reste exact quand la page ne montre pas tout", (ctx) => {

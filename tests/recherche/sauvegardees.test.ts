@@ -8,6 +8,7 @@ import {
   enregistrer, recherches, recherche, parLibelle, renommer, supprimerRecherche, rejouer,
   Introuvable, SansCritere,
 } from "../../noyau/recherche/sauvegardees.ts";
+import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 
 const monter = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -86,6 +87,11 @@ describe("les recherches sauvegardées", () => {
     // entière sous couleur de sélection.
     assert.throws(() => enregistrer(db, "tout", {}), SansCritere);
     assert.throws(() => enregistrer(db, "   ", { langues: ["fr"] }), SansCritere);
+    // Un texte qui ne se cherche pas non plus : enregistré, il élargirait la liste à
+    // chaque rejeu, sans que rien ne le dise.
+    assert.throws(() => enregistrer(db, "les tirets", { texte: "—", langues: ["fr"] }),
+                  TexteIndicible);
+    assert.equal(recherches(db).length, 0);
   });
 
   test("elles s'ordonnent selon la langue, et se retrouvent par leur libellé", (ctx) => {

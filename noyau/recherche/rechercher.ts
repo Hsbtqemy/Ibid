@@ -7,9 +7,8 @@
 import { ouvrir, migrer } from "../modele/migrer.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
-import { chercher, type Reponse } from "./chercher.ts";
-import { RechercheVide } from "./chercher.ts";
-import type { Predicat } from "./predicat.ts";
+import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
+import { TexteIndicible, type Predicat } from "./predicat.ts";
 import {
   enregistrer, recherches, parLibelle as rechercheParLibelle, rejouer, supprimerRecherche,
 } from "./sauvegardees.ts";
@@ -65,6 +64,20 @@ if (args.includes("--help") || args.length === 0) {
   process.exit(2);
 }
 
+/** Une borne tapée à la main. `Number("abc")` descendait jusqu'à SQLite, qui répondait
+ *  « datatype mismatch » — un message de moteur de base de données pour une faute de
+ *  frappe. */
+const borne = (nom: string, defaut: number): number => {
+  const brut = arg(nom);
+  if (brut === undefined) return defaut;
+  const n = Number(brut);
+  if (!Number.isFinite(n) || n < 0) {
+    console.error(`--${nom} attend un nombre, et « ${brut} » n'en est pas un.`);
+    process.exit(2);
+  }
+  return Math.trunc(n);
+};
+
 const db = ouvrir(arg("base") ?? "sitacion.db");
 migrer(db);
 const fin = (code = 0) => { db.close(); process.exit(code); };
@@ -85,9 +98,15 @@ const idsDe = (libelles: string[], quoi: "tag" | "collection") => {
   return ids;
 };
 
-function afficher(r: Reponse, quoi: string) {
+function afficher(r: Reponse, quoi: string, depuis: number) {
   if (r.avertissement) console.error(`${r.avertissement}\n`);
   if (r.total === 0) { console.log(`Rien pour ${quoi}.`); return; }
+  if (!r.trouvailles.length) {
+    // Le total sans les lignes, c'est l'écran qui ment alors que la requête disait
+    // vrai : on a dépassé la fin, et rien ne le disait.
+    console.log(`${r.total} citation(s) pour ${quoi}, mais aucune au-delà de la ${depuis}e.`);
+    return;
+  }
 
   for (const t of r.trouvailles) {
     console.log(court(t.texte));
@@ -106,7 +125,10 @@ function afficher(r: Reponse, quoi: string) {
   // Le compte porte sur les CITATIONS, et il est exact même quand la page ne l'est pas.
   console.log(`\n${r.total} citation(s) pour ${quoi}.`);
   if (r.tronquee)
-    console.log(`Cette page en montre ${r.trouvailles.length}. La suite : --depuis ${r.trouvailles.length}`);
+    // `depuis + montrées`, et non `montrées` : à la deuxième page, la commande
+    // proposait de repartir de là où elle venait de commencer. On tournait en rond.
+    console.log(`Cette page en montre ${r.trouvailles.length}, à partir de la ${depuis + 1}e.` +
+                `  La suite : --depuis ${depuis + r.trouvailles.length}`);
 }
 
 const libelle = (p: Predicat, texte?: string) => [
@@ -150,8 +172,8 @@ if (rejoue) {
   if (!r) { console.error(`Aucune recherche « ${rejoue} ».`); fin(1); }
   // Refaite, jamais relue : c'est ce qui fait qu'elle intègre les citations ajoutées
   // depuis qu'on l'a écrite.
-  afficher(rejouer(db, r!.id, { page: Number(arg("page") ?? 20), depuis: Number(arg("depuis") ?? 0) }),
-           `« ${r!.label} »`);
+  const depuis = borne("depuis", 0);
+  afficher(rejouer(db, r!.id, { page: borne("page", 20), depuis }), `« ${r!.label} »`, depuis);
   fin();
 }
 
@@ -178,19 +200,19 @@ const predicat: Predicat = {
   langues: tous("langue"),
 };
 
+const depuis = borne("depuis", 0);
 let reponse: Reponse;
 try {
-  reponse = chercher(db, predicat, {
-    page: Number(arg("page") ?? 20), depuis: Number(arg("depuis") ?? 0),
-  });
+  reponse = chercher(db, predicat, { page: borne("page", 20), depuis });
 } catch (e) {
+  if (e instanceof TexteIndicible) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
   console.error("un --tag, une --dans ou une --langue.");
   fin(2);
 }
 
-afficher(reponse!, libelle(predicat, texte));
+afficher(reponse!, libelle(predicat, texte), depuis);
 
 const sauve = arg("sauver");
 if (sauve) {

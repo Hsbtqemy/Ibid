@@ -11,7 +11,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
 import { trier } from "../typo/collation.ts";
-import { ecrire, lire, vide, type Predicat } from "./predicat.ts";
+import { cleDeTexte, ecrire, lire, vide, type Predicat } from "./predicat.ts";
 import { chercher, type Reponse } from "./chercher.ts";
 
 export type Recherche = {
@@ -64,6 +64,9 @@ export function enregistrer(
   // Une recherche vide rendrait la base entière à chaque rejeu, sous couleur de
   // sélection. La refuser à l'enregistrement évite de la retrouver dans six mois.
   if (vide(predicat)) throw new SansCritere("une recherche sans aucun critère n'en est pas une");
+  // Et pas davantage un critère de texte qui ne se cherche pas : enregistrée, elle
+  // échouerait à chaque rejeu, ou pire, élargirait la liste à chaque rejeu.
+  if (predicat.texte) cleDeTexte(predicat.texte);
 
   const deja = db.prepare("SELECT id FROM saved_search WHERE label = ?").get(propre) as
     { id?: string } | undefined;

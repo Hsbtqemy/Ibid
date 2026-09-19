@@ -36,10 +36,11 @@
 // une page bornée — d'où la forme de ce module.
 
 import type { DatabaseSync } from "node:sqlite";
-import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { REGLE_VERSION } from "../typo/regles.ts";
+import { base } from "../typo/langue.ts";
 import { descendants } from "../modele/concepts.ts";
 import { avertirIndex } from "../modele/indexer.ts";
-import { vide, type Predicat } from "./predicat.ts";
+import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 
 export type Trouvaille = {
   passage: string;
@@ -102,7 +103,10 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
 function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[]; fold: boolean } {
   const ou: string[] = [];
   const valeurs: unknown[] = [];
-  const cle = p.texte?.trim() ? plier(p.texte) : "";
+  // `cleDeTexte` refuse un texte qui se replie sur rien plutôt que de le laisser
+  // s'évaporer : sans lui, le critère disparaissait et les autres axes rendaient une
+  // liste plus longue que demandée.
+  const cle = p.texte?.trim() ? cleDeTexte(p.texte) : "";
   const fold = cle.length > 0;
 
   if (fold) {
@@ -116,7 +120,7 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
   if (p.langues?.length) {
     // Comparée sur sa base : `fr` rend aussi `fr-CA`. Un filtre qui exigerait
     // l'étiquette entière laisserait dehors la moitié d'une base réelle.
-    const bases = [...new Set(p.langues.map((l) => l.toLowerCase().split("-")[0]).filter(Boolean))];
+    const bases = [...new Set(p.langues.map(base).filter(Boolean))];
     if (!bases.length) return { sql: "0", valeurs: [], fold };
     ou.push(`(${bases.map(() => "lower(v.language) = ? OR lower(v.language) LIKE ? || '-%'").join(" OR ")})`);
     for (const b of bases) valeurs.push(b, b);
@@ -165,8 +169,13 @@ export function chercher(
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
   const { sql, valeurs, fold } = clause(db, p);
-  const taille = Math.max(1, o.page ?? 50);
-  const depuis = Math.max(0, o.depuis ?? 0);
+  // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
+  // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
+  // message de moteur de base de données.
+  const entier = (v: number | undefined, defaut: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : defaut;
+  const taille = Math.max(1, entier(o.page, 50));
+  const depuis = Math.max(0, entier(o.depuis, 0));
 
   const total = Number((db.prepare(
     `SELECT count(DISTINCT v.passage_id) AS n ${DE(fold)} WHERE ${sql}`)

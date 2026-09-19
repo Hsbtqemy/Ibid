@@ -32,6 +32,8 @@
 // Et l'unité de résultat est le PASSAGE, jamais la version : sans quoi le même passage
 // sortirait deux fois parce qu'il existe en grec et en traduction.
 
+import { plier } from "../typo/regles.ts";
+
 export type Predicat = {
   /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
    *  locution se cherche telle quelle — c'est la recherche d'expression exacte, et elle
@@ -51,6 +53,27 @@ export type Predicat = {
 };
 
 export class PredicatVide extends Error {}
+export class TexteIndicible extends Error {}
+
+/** La clé sur laquelle un texte se cherche — et le refus quand il n'y en a pas.
+ *
+ *  La règle de repli retire des signes : tirets de toutes sortes, marques combinantes,
+ *  espaces. Un texte qui n'est fait que de ceux-là se replie sur RIEN, et c'est le pire
+ *  cas possible pour une recherche. Sans ce refus, chercher « — » en français rendait
+ *  toutes les citations françaises : le critère de texte s'évaporait, les autres axes
+ *  restaient, et la liste sortait plus longue que demandée — plausible, et fausse.
+ *
+ *  Ni vide non plus : une citation dont le texte est « — » a bien une clé vide, donc la
+ *  chercher devrait tout rendre. Il n'y a pas de bonne réponse, il y a un refus qui
+ *  dit pourquoi. */
+export function cleDeTexte(texte: string): string {
+  const cle = plier(texte);
+  if (!cle)
+    throw new TexteIndicible(
+      `« ${texte.trim()} » ne se cherche pas : la règle de repli retire ces signes — ` +
+      "tirets, marques, espaces — et il ne reste rien à chercher.");
+  return cle;
+}
 
 /** Un prédicat sans aucun critère rendrait la base entière sous couleur de recherche.
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
