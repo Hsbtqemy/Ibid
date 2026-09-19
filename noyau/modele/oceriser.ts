@@ -30,7 +30,8 @@
 // renoncement — pas une citation vide de plus dans la base.
 
 import type { DatabaseSync } from "node:sqlite";
-import { saisir, type Citation, type Saisie } from "./saisie.ts";
+import { saisir, SystemeInconnu, EditionInconnue, type Citation, type Saisie }
+  from "./saisie.ts";
 import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
 import { oceriser as invoquer, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
 import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
@@ -86,7 +87,7 @@ export type Intervalle = { de: number; a: number };
 export function lireLignes(brut: string): Intervalle[] {
   const morceaux = brut.split(",").map((x) => x.trim()).filter(Boolean);
   if (!morceaux.length) throw new ChoixInvalide("aucune ligne choisie");
-  return morceaux.map((x) => {
+  const lus = morceaux.map((x) => {
     const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(x);
     if (!m) throw new ChoixInvalide(
       `« ${x} » n'est pas un choix de lignes : elles s'écrivent « 4-9 », « 12 », ou\n` +
@@ -95,6 +96,18 @@ export function lireLignes(brut: string): Intervalle[] {
     if (a < de) throw new ChoixInvalide(`« ${x} » va à l'envers`);
     return { de, a };
   });
+  // Ordonnés et disjoints, et refusés sinon. « 1-5,3-4 » recopiait deux lignes en
+  // silence, « 5,1 » rendait le passage à l'envers : deux citations d'allure normale, et
+  // fausses. Un texte ne se lit pas dans le désordre, et personne n'écrit « 5,1 » en
+  // voulant « 1,5 » — c'est une faute de frappe, pas une intention.
+  for (let i = 1; i < lus.length; i++) {
+    const avant = lus[i - 1]!, ici = lus[i]!;
+    if (ici.de <= avant.a)
+      throw new ChoixInvalide(
+        `« ${brut} » : les lignes ${ici.de}-${ici.a} reviennent sur les ${avant.de}-${avant.a}.\n` +
+        "Les intervalles se lisent dans l'ordre du texte et ne se chevauchent pas.");
+  }
+  return lus;
 }
 
 /** Le passage choisi dans ce que le moteur a proposé. */
@@ -175,7 +188,7 @@ export function numeroter(p: Proposition): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortirNommee } = await import("./entree.ts");
+  const { baseOuSortirNommee, adresseDemandee } = await import("./entree.ts");
   const { executant, ExecutantIllisible, ContratRompu } = await import("../../outils/ocr/contrat.ts");
   const {
     ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
@@ -189,7 +202,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     .filter((x): x is string => Boolean(x));
 
   const images = tous("image");
-  if (!images.length || !arg("executant") || args.includes("--help")) {
+  // La langue est OBLIGATOIRE, et c'est la seule option sans défaut de toute la commande.
+  // Le contrat dit qu'aucun moteur ne la devine ; un défaut la devinerait à sa place, et
+  // une page de grec lue en croyant lire du français ne rend pas d'erreur — elle rend du
+  // latin plausible, et la faute se découvre au moment de citer.
+  if (!images.length || !arg("executant") || !arg("langue") || args.includes("--help")) {
     console.error(
       "usage : oceriser --executant CHEMIN.json --langue grc --image page.jpg\n" +
       "        oceriser … --lignes 4-9 --ecrire\n" +
@@ -251,31 +268,46 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           "En poser un, ou choisir par --lignes 4-9.");
       // Le fichier vit DANS l'atelier : il s'en va avec lui, comme l'image.
       const ou = atelier.fichier("passage.txt");
-      writeFileSync(ou, `${p.texte}\n`, "utf8");
-      execFileSync(editeur, [ou], { stdio: "inherit" });
-      return readFileSync(ou, "utf8");
+      const propose = `${p.texte}\n`;
+      writeFileSync(ou, propose, "utf8");
+      try {
+        execFileSync(editeur, [ou], { stdio: "inherit" });
+      } catch {
+        // `:cq` sous vim, et son équivalent ailleurs : c'est le geste par lequel on dit
+        // « laisse tomber ». Une pile d'appels pour un renoncement délibéré serait la
+        // pire des réponses.
+        throw new RienAEnregistrer(
+          `${editeur} s'est terminé sur un refus : rien n'est enregistré, et l'image ne reste pas.`);
+      }
+      const rendu = readFileSync(ou, "utf8");
+      // LE piège de tous les outils qui ouvrent un éditeur, et le plus discret : un
+      // éditeur qui NE BLOQUE PAS rend la main aussitôt, le fichier est intact, et la
+      // page entière — en-tête, note, pagination — entre en base comme si on l'avait
+      // choisie. `code` sans `--wait` fait exactement ça, et git s'y est cassé les dents
+      // pendant des années. On ne peut pas distinguer ce cas de « j'ai tout gardé
+      // exprès » ; on refuse donc les deux, en nommant les deux.
+      if (rendu === propose)
+        throw new RienAEnregistrer(
+          "le texte proposé n'a pas été touché. Deux causes, et il faut les départager :\n" +
+          `  · vous n'avez rien coupé — alors c'est --tout qu'il faut dire, en le disant ;\n` +
+          `  · ${editeur} n'a pas attendu que vous fermiez. Certains éditeurs rendent la\n` +
+          "    main aussitôt et demandent une option pour attendre (« --wait » chez\n" +
+          "    plusieurs). Sans elle, la page entière serait entrée en base.");
+      return rendu;
     }
     return tout ? p.texte : "";
   };
 
-  const composantes = (x: string | undefined) =>
-    x?.trim().split(/\s+/).map((c) => (/^\d+$/.test(c) ? Number(c) : c)) ?? [];
-  const debut = composantes(arg("composantes"));
-  const jusquA = composantes(arg("jusqu-a"));
-
   try {
     const fait = geste(db, executant(arg("executant")!), {
-      langue: arg("langue") ?? "fr",
+      langue: arg("langue")!,
       pages: images.map((chemin, i) => ({ id: `p${i + 1}`, chemin })),
       citation: {
-        ...(arg("page") ? { locator: arg("page"), typeLocator: "page" as const } : {}),
+        // La même lecture d'adresse que `citer`, et pas une seconde copie : celle-ci
+        // avait divergé le jour même — elle ne coupait pas sur la virgule et exigeait un
+        // libellé que l'autre savait déduire.
+        ...adresseDemandee(arg),
         ...(arg("edition") ? { edition: arg("edition") } : {}),
-        ...(debut.length && arg("systeme") && arg("libelle")
-          ? { adresse: {
-              systeme: arg("systeme")!, libelle: arg("libelle")!, debut,
-              ...(jusquA.length ? { fin: jusquA } : {}),
-            } }
-          : {}),
       },
     }, choisir, {
       ecrire,
@@ -305,7 +337,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } catch (e) {
     for (const classe of [ExecutantIllisible, ExecutantAbsent, LangueNonPrise,
                           SortieNonConsentie, ExecutantEnPanne, ContratRompu,
-                          RienAEnregistrer, ChoixInvalide])
+                          RienAEnregistrer, ChoixInvalide, SystemeInconnu, EditionInconnue])
       if (e instanceof classe) plaindre((e as Error).message);
     throw e;
   }

@@ -471,6 +471,51 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
     assert.doesNotMatch(r.texte, PILE);
   });
 
+  test("un éditeur qui n'attend pas n'enregistre PAS la page entière", () => {
+    // Le piège de tous les outils qui ouvrent un éditeur, et le plus discret : `code`
+    // sans `--wait` rend la main aussitôt, le fichier est intact, et la page entière —
+    // en-tête, note, pagination — entrait en base comme si on l'avait choisie. Git s'y
+    // est cassé les dents pendant des années.
+    const rien = join(salle.d, process.platform === "win32" ? "rien.cmd" : "rien.sh");
+    writeFileSync(rien, process.platform === "win32" ? "@echo off\r\n" : "#!/bin/sh\nexit 0\n",
+                  { mode: 0o755 });
+    const avant = editeurPose.EDITOR;
+    editeurPose.EDITOR = rien;
+    try {
+      const r = oceriser("--rediger", "--ecrire");
+      assert.notEqual(r.code, 0);
+      assert.match(r.texte, /n'a pas été touché/);
+      assert.match(r.texte, /--wait/);
+      assert.match(r.texte, /--tout/);
+      assert.doesNotMatch(r.texte, PILE);
+    } finally { editeurPose.EDITOR = avant!; }
+  });
+
+  test("un éditeur qu'on quitte sur un refus est un renoncement, pas une panne", () => {
+    // `:cq` sous vim : le geste par lequel on dit « laisse tomber ». Une pile d'appels
+    // serait la pire des réponses.
+    const cq = join(salle.d, process.platform === "win32" ? "cq.cmd" : "cq.sh");
+    writeFileSync(cq, process.platform === "win32" ? "@echo off\r\nexit /b 1\r\n"
+                                                  : "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const avant = editeurPose.EDITOR;
+    editeurPose.EDITOR = cq;
+    try {
+      const r = oceriser("--rediger", "--ecrire");
+      assert.notEqual(r.code, 0);
+      assert.match(r.texte, /rien n'est enregistré/);
+      assert.doesNotMatch(r.texte, PILE);
+    } finally { editeurPose.EDITOR = avant!; }
+  });
+
+  test("la langue n'a pas de défaut, et c'est la seule option qui n'en a pas", () => {
+    // Un défaut la devinerait à la place du moteur, et une page de grec lue en croyant
+    // lire du français ne rend pas d'erreur : elle rend du latin plausible.
+    const r = commande("noyau/modele/oceriser.ts", "--base", salle.base,
+                       "--executant", salle.exe, "--image", salle.photo);
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /usage : oceriser/);
+  });
+
   test("une langue que le moteur ne déclare pas se dit avant de dépenser une seconde", () => {
     const r = commande("noyau/modele/oceriser.ts", "--base", salle.base,
                        "--executant", salle.exe, "--langue", "he", "--image", salle.photo);

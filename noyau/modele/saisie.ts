@@ -62,14 +62,25 @@ export type Lecture = {
 export type Saisie = { passage: string; version: string; locus: string | null };
 
 export class SystemeInconnu extends Error {}
+export class EditionInconnue extends Error {}
 
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (!c.texte.trim()) throw new Error("une citation sans texte n'est pas une citation");
   if (c.locator && !c.typeLocator) throw new Error("un locator sans son type n'est pas lisible");
 
-  const oeuvre = c.oeuvre ?? (c.edition
-    ? (db.prepare("SELECT work_id FROM edition WHERE id = ?").get(c.edition) as { work_id?: string })?.work_id
-    : undefined);
+  // Une édition qu'on nomme et que la base ne connaît pas : dit ici, plutôt que par une
+  // violation de clé étrangère trois lignes plus bas. C'est la même erreur, et l'une des
+  // deux s'explique.
+  const ligneEdition = c.edition
+    ? db.prepare("SELECT work_id FROM edition WHERE id = ?").get(c.edition) as
+        { work_id?: string } | undefined
+    : undefined;
+  if (c.edition && !ligneEdition)
+    throw new EditionInconnue(
+      `aucune édition ne porte l'identifiant ${c.edition}.\n` +
+      "Les éditions viennent de Zotero : les rapatrier avec `npm run importer`, ou saisir " +
+      "sans source.");
+  const oeuvre = c.oeuvre ?? ligneEdition?.work_id;
 
   const passage = ulid(), version = ulid();
   let locus: string | null = null;
@@ -290,8 +301,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // commande ne savait pas en exprimer un : seule la borne basse se saisissait. Qui
   // écrivait l'intervalle comme on l'écrit partout, en un seul morceau, obtenait une
   // composante textuelle qui se rangeait après tous les rangs numériques.
-  const rangs = (v: string | undefined) => (v ?? "").split(/[\s,]+/).filter(Boolean)
-    .map((c) => (/^\d+$/.test(c) ? Number(c) : c));
+  const { rangs, adresseDemandee } = await import("./entree.ts");
   const composantes = rangs(arg("composantes"));
   const jusquA = rangs(arg("jusqu-a"));
   const systeme = arg("systeme");
@@ -317,16 +327,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // n'est pas `undefined`. La version partait alors avec un locator vide et un type
     // absent, et la base refusait la ligne sur un CHECK — une erreur SQL brute pour une
     // option qu'on a laissée vide.
-    locator: arg("page") || undefined, typeLocator: arg("page") ? "page" : undefined,
-    adresse: systeme && composantes.length
-      ? {
-          systeme,
-          libelle: arg("libelle")
-            ?? (jusquA.length ? `${composantes.join(" ")}–${jusquA.join(" ")}` : composantes.join(" ")),
-          debut: composantes,
-          ...(jusquA.length ? { fin: jusquA } : {}),
-        }
-      : undefined,
+    ...adresseDemandee(arg),
   }); }
 
   // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé.

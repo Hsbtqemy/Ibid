@@ -19,6 +19,8 @@ import {
   geste, proposition, numeroter, lireLignes, passage,
   RienAEnregistrer, ChoixInvalide, type Proposition,
 } from "../../noyau/modele/oceriser.ts";
+import { adresseDemandee, rangs } from "../../noyau/modele/entree.ts";
+import { EditionInconnue } from "../../noyau/modele/saisie.ts";
 
 const BOITE = dossierTemporaire("ibid-geste-");
 const ATELIERS = join(BOITE, "ateliers");
@@ -245,3 +247,48 @@ describe("choisir des lignes", () => {
     assert.throws(() => passage(p(), lireLignes("0-2")), ChoixInvalide);
   });
 });
+
+describe("ce que la passe adverse a trouvé", () => {
+  test("des intervalles qui reviennent en arrière sont refusés, pas recollés", () => {
+    // « 1-5,3-4 » recopiait deux lignes en silence ; « 5,1 » rendait le passage à
+    // l'envers. Deux citations d'allure parfaitement normale, et fausses. Un texte ne se
+    // lit pas dans le désordre, et personne n'écrit « 5,1 » en voulant « 1,5 ».
+    for (const faux of ["1-5,3-4", "5,1", "2,2", "1-3,3-4"])
+      assert.throws(() => lireLignes(faux), ChoixInvalide, `« ${faux} » accepté à tort`);
+    assert.deepEqual(lireLignes("1-3,5-7"), [{ de: 1, a: 3 }, { de: 5, a: 7 }]);
+  });
+
+  test("une édition qu'on nomme et qui n'existe pas se DIT", (ctx) => {
+    // Elle sortait en violation de clé étrangère, trois lignes plus bas, sous une pile
+    // d'appels. C'est la même erreur, et l'une des deux s'explique.
+    const db = neuve(ctx);
+    const exe = executantQui("edition", rendLaPage);
+    assert.throws(
+      () => geste(db, exe, { langue: "grc", pages: photo(),
+                             citation: { edition: "PASNEXISTEPAS" } },
+                  (p) => p.lignes[2]!, { racine: ATELIERS, ecrire: true }),
+      EditionInconnue);
+    assert.deepEqual(ateliersRestants(), []);
+  });
+
+  test("l'adresse se lit exactement comme dans `citer`", () => {
+    // La règle vivait dans `citer` ; `oceriser`, écrite le même jour, s'en est refait une
+    // copie qui ne coupait pas sur la virgule et exigeait un libellé. Deux copies d'une
+    // règle divergent, toujours — celle-ci avait divergé avant même d'être poussée.
+    const arg = (n: string) => ({ composantes: "514,a", systeme: "stephanus" }[n]);
+    const lu = adresseDemandee(arg);
+    assert.deepEqual(lu.adresse?.debut, [514, "a"]);
+    assert.equal(lu.adresse?.libelle, "514 a", "le libellé se déduit quand on ne le donne pas");
+    assert.deepEqual(rangs("1 1"), [1, 1]);
+    assert.deepEqual(rangs("1,1"), [1, 1]);
+    assert.deepEqual(rangs(undefined), []);
+  });
+
+  test("un locator vide n'est pas un locator", () => {
+    // `||` et non `??` : une chaîne vide n'est pas `undefined`. `--page ""` posait un
+    // locator vide avec son type absent, que la base refusait sur un CHECK.
+    assert.equal(adresseDemandee(() => "").locator, undefined);
+    assert.equal(adresseDemandee((n) => (n === "page" ? "76" : undefined)).locator, "76");
+  });
+});
+

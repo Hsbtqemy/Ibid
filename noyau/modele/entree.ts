@@ -115,3 +115,54 @@ export function baseOuSortirNommee(donne: string | undefined): DatabaseSync {
   }
   return baseOuSortir(chemin);
 }
+
+// ─── l'adresse d'une citation, lue une seule fois ────────────────────────────
+
+/** Les rangs d'une adresse, tels qu'on les tape.
+ *
+ *  Les deux bornes se lisent pareil. Une citation réelle est presque toujours un
+ *  intervalle — « Il. I, 1–7 » est l'un des six cas du jeu d'essai —, et qui l'écrit en un
+ *  seul morceau obtient une composante TEXTUELLE qui se range après tous les rangs
+ *  numériques. D'où la conversion, et d'où la virgule acceptée autant que l'espace : les
+ *  deux s'écrivent, et refuser l'une parce que l'autre marche serait une devinette de plus.
+ *
+ *  Cette règle vivait dans la commande `citer`. `oceriser`, écrite le même jour, s'en est
+ *  refait une copie — qui ne coupait pas sur la virgule et exigeait un libellé. Deux
+ *  copies d'une règle divergent, toujours, et celle-ci avait divergé avant même d'être
+ *  poussée. */
+export const rangs = (v: string | undefined): Array<string | number> =>
+  (v ?? "").split(/[\s,]+/).filter(Boolean)
+    .map((c) => (/^\d+$/.test(c) ? Number(c) : c));
+
+export type Adresse = {
+  systeme: string; libelle: string;
+  debut: Array<string | number>; fin?: Array<string | number>;
+};
+
+/** Ce qu'une ligne de commande dit du LIEU d'une citation : sa page, et son adresse
+ *  canonique. Rendu sous la forme que `saisir` attend. */
+export function adresseDemandee(arg: (n: string) => string | undefined): {
+  locator?: string; typeLocator?: "page"; adresse?: Adresse;
+} {
+  const debut = rangs(arg("composantes"));
+  const fin = rangs(arg("jusqu-a"));
+  const systeme = arg("systeme");
+  return {
+    // `||` et non `??` : une chaîne vide n'est pas `undefined`, et `--page ""` posait un
+    // locator vide avec son type absent — que la base refusait sur un CHECK, en erreur
+    // SQL brute pour une option qu'on avait laissée vide.
+    ...(arg("page") || undefined ? { locator: arg("page")!, typeLocator: "page" as const } : {}),
+    ...(systeme && debut.length
+      ? { adresse: {
+          systeme,
+          // Le libellé se déduit quand on ne le donne pas : une adresse sans écriture est
+          // une adresse qu'aucun rendu ne sait montrer.
+          libelle: arg("libelle")
+            ?? (fin.length ? `${debut.join(" ")}–${fin.join(" ")}` : debut.join(" ")),
+          debut,
+          ...(fin.length ? { fin } : {}),
+        } }
+      : {}),
+  };
+}
+
