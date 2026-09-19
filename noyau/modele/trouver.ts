@@ -3,9 +3,11 @@
 // La contrepartie de la saisie : une citation qu'on ne peut pas ressortir n'a pas
 // été enregistrée, du point de vue de qui l'a écrite.
 
-import { ouvrir, migrer } from "./migrer.ts";
+import { migrer } from "./migrer.ts";
+import { baseOuSortir } from "./entree.ts";
 import { retrouver } from "./saisie.ts";
 import { avertirIndex } from "./indexer.ts";
+import { annoncerLocator } from "../rendu/formes.ts";
 
 const args = process.argv.slice(2);
 let base = "sitacion.db";
@@ -24,7 +26,7 @@ if (!requete) {
   process.exit(2);
 }
 
-const db = ouvrir(base);
+const db = baseOuSortir(base);
 // Migrer ici aussi : sans ça, chercher avant d'avoir jamais rien saisi créait une
 // base vide puis rendait une erreur SQL brute — un message qui n'apprend rien à qui
 // vient d'ouvrir l'outil.
@@ -44,7 +46,11 @@ if (total === 0) {
   console.log(`Rien pour « ${requete} » parmi ${total} citation(s).`);
 } else {
   for (const t of trouvees) {
-    const situation = [t.adresse, t.locator].filter(Boolean).join(", ");
+    // Par `annoncerLocator`, et non par le locator nu : une position EPUB ou un
+    // emplacement Kindle sortaient ici sans dire ce qu'ils étaient, et une page sans son
+    // « p. ». La règle vit dans le rendu, qui seul sait qu'un CFI ne s'abrège pas.
+    const situation = [t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null]
+      .filter(Boolean).join(", ");
     console.log(`\n${t.texte}`);
     console.log(`  — ${t.source ?? "source non identifiée"}${situation ? ` · ${situation}` : ""} [${t.langue}]`);
   }

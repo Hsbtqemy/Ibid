@@ -225,7 +225,8 @@ export async function demarrer(
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("../../noyau/modele/migrer.ts");
+  const { migrer } = await import("../../noyau/modele/migrer.ts");
+  const { baseOuSortir } = await import("../../noyau/modele/entree.ts");
   const { DejaOuverte } = await import("./verrou.ts");
 
   const args = process.argv.slice(2);
@@ -245,7 +246,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   const base = arg("base") ?? "sitacion.db";
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
 
   // `Number("abc")` rend NaN, et `listen(NaN)` sort en ERR_SOCKET_BAD_PORT sous une pile

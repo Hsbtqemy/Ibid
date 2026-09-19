@@ -186,7 +186,7 @@ describe("ce que la base garantit elle-même", () => {
     const db = neuve("orphelin.db"); const { p } = poser(db);
     const e = ulid();
     db.prepare("INSERT INTO edition (id, label) VALUES (?, ?)").run(e, "Les Belles Lettres, 1932");
-    const v = version(db, p, { edition_id: e, locator: "p. 273", locator_kind: "page" });
+    const v = version(db, p, { edition_id: e, locator: "273", locator_kind: "page" });
     const perso = version(db, p, { role: "translation", language: "fr", authority: "own" });
 
     db.prepare("DELETE FROM edition WHERE id = ?").run(e);
@@ -215,8 +215,8 @@ describe("ce que la base garantit elle-même", () => {
     db.prepare("INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end) VALUES (?,?,?,?,?,?,?)")
       .run(ulid(), p, "stephanus", "canonical", "Rép. 514a", "00000514.a", "00000514.a");
     version(db, p, { role: "original", language: "grc", is_base: 1 });
-    version(db, p, { role: "translation", language: "fr", locator: "p. 273", locator_kind: "page" });
-    version(db, p, { role: "translation", language: "en", locator: "p. 193", locator_kind: "page" });
+    version(db, p, { role: "translation", language: "fr", locator: "273", locator_kind: "page" });
+    version(db, p, { role: "translation", language: "en", locator: "193", locator_kind: "page" });
 
     const trouve = db.prepare(`
       SELECT v.language, v.locator FROM locus l
@@ -225,7 +225,7 @@ describe("ce que la base garantit elle-même", () => {
     assert.deepEqual(trouve.map((r) => r.language), ["en", "fr", "grc"]);
     // Deux traductions du même passage portent des numéros de page différents, et la
     // requête les distingue : la page appartient à la version, jamais au passage.
-    assert.deepEqual(trouve.map((r) => r.locator), ["p. 193", "p. 273", null]);
+    assert.deepEqual(trouve.map((r) => r.locator), ["193", "273", null]);
     assert.equal(db.prepare("SELECT count(*) n FROM edition").get()!.n, 0);
     db.close();
   });
@@ -257,7 +257,7 @@ describe("l'acte de citer", () => {
         .run(id, p, role, lang, "…", "published", "manual", loc, loc ? "page" : null);
       return id;
     };
-    const grec = mk("original", "grc", null), fr = mk("translation", "fr", "p. 273");
+    const grec = mk("original", "grc", null), fr = mk("translation", "fr", "273");
 
     const u = ulid();
     db.prepare("INSERT INTO passage_use (id, passage_id, claim) VALUES (?,?,?)")
@@ -272,7 +272,7 @@ describe("l'acte de citer", () => {
     assert.deepEqual(rendu.map((r) => r.language), ["grc", "fr"]);
     // Le locator cité vient des versions rendues, jamais de l'usage : la table
     // `passage_use` n'a aucune colonne de pagination, et c'est délibéré.
-    assert.deepEqual(rendu.map((r) => r.locator), [null, "p. 273"]);
+    assert.deepEqual(rendu.map((r) => r.locator), [null, "273"]);
     db.close();
   });
 

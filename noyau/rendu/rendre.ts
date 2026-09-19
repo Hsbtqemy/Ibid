@@ -10,7 +10,8 @@
 // vrai le jour où les profils sont arrivés. Un commentaire faux se lit comme un vrai,
 // et il vieillit là où personne ne le relit.
 
-import { ouvrir, migrer } from "../modele/migrer.ts";
+import { migrer } from "../modele/migrer.ts";
+import { baseOuSortir } from "../modele/entree.ts";
 import { retrouver } from "../modele/saisie.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
@@ -66,7 +67,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
   // Une liste incomplète donnée pour entière est ce que l'invariant 7 interdit.
   const alerte = (await import("../modele/indexer.ts")).avertirIndex(db);

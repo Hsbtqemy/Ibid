@@ -4,11 +4,13 @@
 // sous une page de cinquante lignes ne sert à rien si l'écran ne dit pas qu'il y en a
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
-import { ouvrir, migrer } from "../modele/migrer.ts";
+import { migrer } from "../modele/migrer.ts";
+import { baseOuSortir } from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
+import { annoncerLocator } from "../rendu/formes.ts";
 import {
   enregistrer, recherches, parLibelle as rechercheParLibelle, rejouer, supprimerRecherche,
 } from "./sauvegardees.ts";
@@ -78,7 +80,7 @@ const borne = (nom: string, defaut: number): number => {
   return Math.trunc(n);
 };
 
-const db = ouvrir(arg("base") ?? "sitacion.db");
+const db = baseOuSortir(arg("base") ?? "sitacion.db");
 migrer(db);
 const fin = (code = 0) => { db.close(); process.exit(code); };
 const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : ""}`;
@@ -113,7 +115,10 @@ function afficher(r: Reponse, quoi: string, depuis: number) {
     const marges = [
       t.source ?? "source non identifiée",
       t.adresse,
-      t.locator ? `${t.typeLocator === "page" ? "p. " : ""}${t.locator}` : null,
+      // Une COPIE de la règle vivait ici, et elle n'en tenait que la moitié : la page
+      // s'annonçait, l'emplacement Kindle et le CFI d'EPUB sortaient nus. C'est la faute
+      // que ce dépôt répare partout ailleurs — une règle en deux exemplaires diverge.
+      t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
       t.langue,
       // Le dire plutôt que de le taire : la citation est là dans deux langues, et une
       // seule ligne pourrait faire croire qu'on a perdu l'autre.

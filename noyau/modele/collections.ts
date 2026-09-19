@@ -205,7 +205,8 @@ export function versionsEnLangue(db: DatabaseSync, langue: string): string[] {
 // Le geste central du chercheur, et le seul que rien n'exerçait encore : ranger une
 // citation dans un travail en disant ce qu'elle y sert à établir.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
@@ -232,7 +233,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
   const fin = (code = 0) => { db.close(); process.exit(code); };
   const court = (t: string, n = 60) => `${t.slice(0, n)}${t.length > n ? "…" : ""}`;

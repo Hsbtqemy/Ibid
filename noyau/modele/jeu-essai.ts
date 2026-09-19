@@ -63,8 +63,8 @@ export const CAS: Cas[] = [
     adresses: [{ system: "stephanus", form: "canonical", label: "Rép. 514a", debut: [514, "a"], preferee: true }],
     versions: [
       { role: "original", language: "grc", text_raw: "Μετὰ ταῦτα δή, εἶπον, ἀπείκασον…", authority: "published", is_base: true },
-      { role: "translation", language: "fr", text_raw: "Représente-toi maintenant…", authority: "published", edition: "chambry", locator: "p. 273", locator_kind: "page" },
-      { role: "translation", language: "en", text_raw: "And now, I said, let me show…", authority: "published", locator: "p. 193", locator_kind: "page" },
+      { role: "translation", language: "fr", text_raw: "Représente-toi maintenant…", authority: "published", edition: "chambry", locator: "273", locator_kind: "page" },
+      { role: "translation", language: "en", text_raw: "And now, I said, let me show…", authority: "published", locator: "193", locator_kind: "page" },
     ],
   },
   {
@@ -219,7 +219,8 @@ function poser(db: DatabaseSync): Charge {
 
 // Chargeable en ligne de commande, comme tout ce qui est dans le noyau.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir } = await import("./entree.ts");
   // Pas de base par défaut, et c'est le fond de l'affaire : `sitacion.db` était le
   // défaut, et taper la commande sans argument suffisait à mêler six cas d'essai au
   // travail réel.
@@ -231,7 +232,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  qu'on charge ici ne se retire pas d'une base qui porte du vrai travail.");
     process.exit(2);
   }
-  const db = ouvrir(chemin);
+  const db = baseOuSortir(chemin);
   migrer(db);
   try {
     const charge = charger(db);

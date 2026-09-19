@@ -432,7 +432,8 @@ export const lienZotero = (cleAnnotation: string): string =>
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("../modele/migrer.ts");
+  const { migrer } = await import("../modele/migrer.ts");
+  const { baseOuSortir } = await import("../modele/entree.ts");
   const { ClientZotero, verifierBibliotheque, CleAbsente } = await import("./client.ts");
 
   const args = process.argv.slice(2);
@@ -444,7 +445,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (args.includes("--disparues") && !bibliotheque) {
     const { ouvrir, migrer } = await import("../modele/migrer.ts");
     const { disparus } = await import("./disparition.ts");
-    const db = ouvrir(arg("base") ?? "sitacion.db");
+    const db = baseOuSortir(arg("base") ?? "sitacion.db");
     migrer(db);
     const d = disparus(db);
     if (!d.length) console.log("Aucune notice marquée disparue.");
@@ -477,7 +478,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const plainte = verifierBibliotheque(bibliotheque, "users");
   if (plainte) { console.error(plainte); process.exit(2); }
 
-  const db = ouvrir(arg("base") ?? "sitacion.db");
+  const db = baseOuSortir(arg("base") ?? "sitacion.db");
   migrer(db);
 
   const anciennes = autresBibliotheques(db, bibliotheque);

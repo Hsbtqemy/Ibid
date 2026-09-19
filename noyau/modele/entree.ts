@@ -10,6 +10,8 @@
 // à qui s'en sert, et le corriger à un seul endroit vaut mieux qu'à deux.
 
 import { readFileSync } from "node:fs";
+import type { DatabaseSync } from "node:sqlite";
+import { ouvrir, BaseIllisible } from "./migrer.ts";
 
 export class EntreeIllisible extends Error {}
 
@@ -41,5 +43,29 @@ export function texteEntrant(
     return readFileSync(0, "utf8").trim();
   } catch {
     throw new EntreeIllisible("l'entrée standard n'a rien donné");
+  }
+}
+
+/** La base d'une commande, ou un message et rien d'autre.
+ *
+ *  Seize commandes prennent `--base`, et un chemin mal tapé est la faute la plus banale
+ *  de tout l'outil. `ouvrir` sait déjà le DIRE — il nomme le chemin et la cause probable
+ *  — mais une erreur qui remonte jusqu'à Node sort sous une pile d'appels, et la phrase
+ *  utile se perd au milieu.
+ *
+ *  Le `catch` est donc ici, une fois, plutôt que recopié seize fois : c'est la raison
+ *  d'être de ce module, écrite en tête et appliquée d'abord au seul fichier d'entrée.
+ *
+ *  Elle SORT du processus, ce qu'aucune autre fonction du noyau ne fait. C'est assumé :
+ *  cette fonction-ci n'appartient pas au noyau calculant, elle appartient aux lignes de
+ *  commande, et c'est tout ce que ce module contient. Une coque qui voudrait décider
+ *  elle-même appelle `ouvrir` et rattrape `BaseIllisible`. */
+export function baseOuSortir(chemin: string): DatabaseSync {
+  try {
+    return ouvrir(chemin);
+  } catch (e) {
+    if (!(e instanceof BaseIllisible)) throw e;
+    console.error((e as Error).message);
+    process.exit(1);
   }
 }

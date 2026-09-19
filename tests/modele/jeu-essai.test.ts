@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger, CAS, BaseHabitee, type Charge } from "../../noyau/modele/jeu-essai.ts";
 import { ulid } from "../../noyau/modele/id.ts";
+import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
 
@@ -152,7 +153,7 @@ describe("ce que le jeu prouve du modèle", () => {
       .all(jeu.caverne.passage)
       // `node:sqlite` rend des objets à prototype nul : on compare des valeurs.
       .map((r) => [r.language, r.locator]);
-    assert.deepEqual(pages, [["en", "p. 193"], ["fr", "p. 273"]]);
+    assert.deepEqual(pages, [["en", "193"], ["fr", "273"]]);
   });
 
   test("une annotation importée porte sa clé d'origine, qui est ce qui rendra la réimportation idempotente", () => {
@@ -168,5 +169,25 @@ describe("ce que le jeu prouve du modèle", () => {
         .run(ulid(), jeu.surlignage.passage, "translation", "fr", "…", "published", "zotero_annotation", v.origin_key),
       /UNIQUE/i,
     );
+  });
+});
+
+describe("le locator porte la page nue", () => {
+  test("le jeu d'essai suit la convention que le rendu suppose", () => {
+    // Il ne la suivait pas : il stockait « p. 273 », et `annoncerLocator` ajoutait son
+    // « p. » par-dessus. Toute référence tirée du jeu d'essai sortait « p. p. 273 ».
+    // Le jeu d'essai est la donnée de référence du dépôt : ce qu'il montre s'apprend.
+    const pages = db.prepare(
+      "SELECT locator FROM text_version WHERE locator_kind = 'page' ORDER BY locator")
+      .all().map((l) => String((l as { locator: unknown }).locator));
+    assert.deepEqual(pages, ["193", "273"]);
+    for (const p of pages)
+      assert.doesNotMatch(p, /^\s*(p{1,2}\.|page)\s/i, `« ${p} » porte son étiquette`);
+  });
+
+  test("et le rendu l'ajoute, une seule fois, selon le type", () => {
+    assert.equal(annoncerLocator("273", "page"), "p. 273");
+    assert.equal(annoncerLocator("epubcfi(/6/14)", "epub_cfi"), "EPUB epubcfi(/6/14)");
+    assert.equal(annoncerLocator("4521", "kindle_location"), "empl. 4521");
   });
 });

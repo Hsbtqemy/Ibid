@@ -136,7 +136,8 @@ export function oublier(
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("../modele/migrer.ts");
+  const { migrer } = await import("../modele/migrer.ts");
+  const { baseOuSortir } = await import("../modele/entree.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -158,7 +159,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(arg("base") ?? "sitacion.db");
+  const db = baseOuSortir(arg("base") ?? "sitacion.db");
   migrer(db);
   const b = oublier(db, bibliotheque, {
     ecrire: args.includes("--ecrire"), avecCitations: args.includes("--avec-citations"),

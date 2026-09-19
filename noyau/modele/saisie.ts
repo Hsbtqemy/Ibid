@@ -30,7 +30,12 @@ export type Citation = {
   langue: string;
   role?: "original" | "translation" | "transliteration" | "modernized";
   autorite?: "published" | "own" | "unpublished_other";
-  /** La page, la position EPUB — elle appartient à la version, jamais au passage. */
+  /** La page, la position EPUB — elle appartient à la version, jamais au passage.
+   *
+   *  NUE, et c'est la convention que tout le reste suppose : « 273 », jamais « p. 273 ».
+   *  L'étiquette s'ajoute au RENDU, par `annoncerLocator`, qui seul sait qu'une page
+   *  s'annonce « p. » et une position EPUB autrement. La stocker ici la ferait écrire
+   *  deux fois — « p. p. 273 » —, et le jeu d'essai le faisait. */
   locator?: string;
   typeLocator?: "page" | "epub_cfi" | "kindle_location" | "other";
   adresse?: Adresse;
@@ -171,7 +176,8 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
 // coque. Elle existe pour qu'une citation réelle puisse entrer dès ce soir, parce
 // qu'aucune n'est jamais entrée.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir } = await import("./entree.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
@@ -212,7 +218,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
 
   let edition: string | undefined;

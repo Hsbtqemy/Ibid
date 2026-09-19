@@ -80,7 +80,8 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir } = await import("./entree.ts");
   const { retrouver } = await import("./saisie.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
@@ -133,7 +134,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
 
   let cible = version;

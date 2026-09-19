@@ -259,7 +259,8 @@ export function tous(db: DatabaseSync, langue = "fr"): Concept[] {
 // n'existerait que pour les tests, et la première question qu'on se pose devant sa
 // base — « qu'est-ce que j'ai tagué, et sous quoi ? » — resterait sans réponse.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { ouvrir, migrer } = await import("./migrer.ts");
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
@@ -287,7 +288,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = ouvrir(base);
+  const db = baseOuSortir(base);
   migrer(db);
   const fin = (code = 0) => { db.close(); process.exit(code); };
 
