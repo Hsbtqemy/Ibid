@@ -18,7 +18,7 @@ import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import { collections, contenu } from "../../noyau/modele/collections.ts";
 import { perimees } from "../../noyau/modele/indexer.ts";
-import { retrouver, type Trouvee } from "../../noyau/modele/saisie.ts";
+import { parVersion, type Trouvee } from "../../noyau/modele/saisie.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
@@ -83,25 +83,18 @@ const entier = (v: string | null, defaut: number): number => {
   return Math.trunc(n);
 };
 
-/** Une trouvaille de recherche redevient la forme que le rendu sait lire.
+/** Les citations à rendre, lues PAR IDENTIFIANT.
  *
- *  `retrouver` et `chercher` ne rendent pas la même chose — l'une des versions, l'autre
- *  des passages —, et le montage travaille sur la première. Plutôt que de recomposer un
- *  `Trouvee` à la main ici, on relit par identifiant : une forme recopiée dérive, et on
- *  en a fait l'expérience trois fois cette semaine. */
+ *  Et non par l'index de repli, comme c'était le cas : une clé périmée exclut une
+ *  citation des recherches par le texte, mais pas de celles par tag ou par collection.
+ *  L'écran pouvait donc lister une citation et refuser ensuite de la copier. Rendre une
+ *  citation n'a aucune raison de dépendre de l'index de recherche. */
 function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
-  const trouvees: Trouvee[] = [];
-  for (const id of ids) {
-    const texte = db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id) as
-      { text_raw?: string } | undefined;
-    if (!texte?.text_raw) throw new Refus(`aucune citation ${id}`);
-    const t = retrouver(db, String(texte.text_raw)).find((x) => x.version === id);
-    if (!t) throw new Refus(
-      `la citation ${id} n'est pas indexée — elle n'apparaît dans aucun résultat.\n` +
-      "La réindexer : npm run indexer");
-    trouvees.push(t);
-  }
-  return trouvees;
+  return ids.map((id) => {
+    const t = parVersion(db, id);
+    if (!t) throw new Refus(`aucune citation ${id}`);
+    return t;
+  });
 }
 
 export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {

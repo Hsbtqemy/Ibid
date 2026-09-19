@@ -20,7 +20,7 @@ export type Reponse = {
 
 export type Etat = { concepts: number; collections: number; perimees: number };
 
-export function phraseDuCompte(reponse: Reponse, depuis?: number): string;
+export function phraseDuCompte(total: number, montrees: number): string;
 export function suivante(reponse: Reponse, depuis?: number): number | null;
 export function margeDe(t: Trouvaille): string;
 export function presseCitation(rendu: { html: string; plat: string }): Record<string, string>;

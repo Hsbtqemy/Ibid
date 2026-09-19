@@ -106,33 +106,56 @@ export type Trouvee = {
   figee: boolean;
 };
 
-/** Retrouver ce qu'on a saisi, avec de quoi le citer. */
-export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
-  const cle = plier(requete);
-  if (!cle) return [];
-  return db.prepare(`
+/** Les colonnes d'une citation prête à citer, écrites une seule fois.
+ *
+ *  Deux appelants les veulent : la recherche par les mots, et la lecture par
+ *  identifiant. Recopier la liste ferait deux formes à tenir à la main, donc deux formes
+ *  qui divergent — on l'a payé six fois cette semaine. */
+const COLONNES = `
     SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
            v.locator_kind AS type_locator, v.typography_frozen AS figee,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
            e.label AS source, e.zotero_library_id AS bibliotheque,
-           e.zotero_item_key AS cle_item
+           e.zotero_item_key AS cle_item`;
+
+const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
+  version: String(l.version), texte: String(l.texte), langue: String(l.langue),
+  locator: l.locator as string | null,
+  typeLocator: l.type_locator as string | null,
+  adresse: l.adresse as string | null,
+  source: l.source as string | null,
+  bibliotheque: l.bibliotheque as string | null,
+  cleItem: l.cle_item as string | null,
+  figee: l.figee === 1,
+});
+
+/** Une citation par son identifiant, sans passer par l'index de repli.
+ *
+ *  La distinction n'est pas théorique : une clé périmée exclut une citation de toute
+ *  recherche PAR LE TEXTE, mais elle reste trouvable par un tag ou une collection. La
+ *  lire pour la rendre en passant par l'index refusait alors de copier une citation que
+ *  l'écran venait d'afficher — une liste qui montre ce qu'elle ne sait pas rendre. */
+export function parVersion(db: DatabaseSync, version: string): Trouvee | null {
+  const l = db.prepare(`${COLONNES}
+      FROM text_version v
+ LEFT JOIN edition e ON e.id = v.edition_id
+     WHERE v.id = ?`).get(version) as Record<string, unknown> | undefined;
+  return l ? enTrouvee(l) : null;
+}
+
+/** Retrouver ce qu'on a saisi, avec de quoi le citer. */
+export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
+  const cle = plier(requete);
+  if (!cle) return [];
+  return db.prepare(`${COLONNES}
       FROM text_version_fold f
       JOIN text_version v ON v.id = f.version_id
  LEFT JOIN edition e ON e.id = v.edition_id
      WHERE f.rule_version = ? AND f.fold_key LIKE '%' || ? || '%' ESCAPE '\\'
   ORDER BY v.created_at`)
     .all(REGLE_VERSION, cle.replace(/[\\%_]/g, "\\$&"))
-    .map((l) => ({
-      version: String(l.version), texte: String(l.texte), langue: String(l.langue),
-      locator: l.locator as string | null,
-      typeLocator: l.type_locator as string | null,
-      adresse: l.adresse as string | null,
-      source: l.source as string | null,
-      bibliotheque: l.bibliotheque as string | null,
-      cleItem: l.cle_item as string | null,
-      figee: l.figee === 1,
-    }));
+    .map((l) => enTrouvee(l as Record<string, unknown>));
 }
 
 // ─── ligne de commande ────────────────────────────────────────────────────────

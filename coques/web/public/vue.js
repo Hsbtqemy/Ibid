@@ -13,28 +13,22 @@
 // ne compile pas. Le contrôle de types ne couvre donc pas ce fichier, ce qui est une
 // raison de plus pour qu'il ne contienne que des phrases.
 
-/** L'ordinal français, au féminin — on compte des citations.
- *
- *  « 1re » et non « 1e » : c'est la seule irrégularité, et elle se voit tout de suite
- *  dans une interface qui prétend soigner la typographie. */
-const ordinal = (n) => (n === 1 ? "1re" : `${n}e`);
-
 /** Ce qu'on annonce d'une liste de résultats.
  *
  *  L'invariant 7 est une affaire d'écran autant que de requête : montrer vingt lignes
  *  sans dire qu'il y en a trois cents, c'est l'écran qui ment alors que la requête disait
- *  vrai. Le total s'affiche donc TOUJOURS, et une page bornée le dit. */
-export function phraseDuCompte(reponse, depuis = 0) {
-  const { total, trouvailles, tronquee } = reponse;
+ *  vrai. Le total s'affiche donc TOUJOURS, et une liste partielle le dit.
+ *
+ *  `montrees` est ce qu'il y a SOUS LES YEUX, et non ce qu'a rendu le dernier appel :
+ *  l'écran empile les pages. La phrase disait « celles-ci vont de la 21e à la 26e »
+ *  pendant que vingt-six lignes étaient affichées — elle parlait de la dernière page à
+ *  qui regardait la liste entière. */
+export function phraseDuCompte(total, montrees) {
   if (total === 0) return "Aucune citation.";
   const combien = `${total} citation${total > 1 ? "s" : ""}`;
-  if (!trouvailles.length)
-    // Un total sans lignes : on a dépassé la fin. Le taire laisserait croire à une base
-    // vide alors qu'elle ne l'est pas.
-    return `${combien} — aucune au-delà de la ${ordinal(depuis)}.`;
-  if (!tronquee && depuis === 0) return `${combien}.`;
-  const fin = depuis + trouvailles.length;
-  return `${combien} — celles-ci vont de la ${ordinal(depuis + 1)} à la ${ordinal(fin)}.`;
+  if (montrees === 0) return `${combien}, dont aucune n'est affichée.`;
+  if (montrees >= total) return `${combien}.`;
+  return `${combien} — les ${montrees} premières.`;
 }
 
 /** Y a-t-il une suite à montrer, et à partir d'où ? */

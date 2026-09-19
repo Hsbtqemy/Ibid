@@ -40,13 +40,18 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join, normalize } from "node:path";
+import { join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
 import { traiter } from "./api.ts";
 import { verrouiller } from "./verrou.ts";
 
 const PUBLIC = join(fileURLToPath(new URL(".", import.meta.url)), "public");
+/** Avec le séparateur : sans lui, `startsWith` laisserait passer un dossier VOISIN dont
+ *  le nom commence pareil — `public-brouillon` à côté de `public`. Rien n'y mène
+ *  aujourd'hui, l'analyse d'adresse repliant les `..` avant nous ; c'est une garde pour
+ *  le jour où quelqu'un décodera un chemin avant de le joindre. */
+const DANS_PUBLIC = PUBLIC + sep;
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -70,11 +75,24 @@ function memeJeton(donne: string, attendu: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Le jeton porté par le cookie, s'il y en a un. */
-function cookie(req: IncomingMessage): string | null {
+/** Le nom du cookie porte le PORT, et il le faut.
+ *
+ *  Un cookie ignore le port : `127.0.0.1:4124` et `127.0.0.1:4125` partagent le même
+ *  pot. Deux bases ouvertes en même temps — ce que le verrou autorise expressément,
+ *  puisqu'il n'interdit que deux services sur LA MÊME base — se chassaient donc l'une
+ *  l'autre : la seconde écrasait le cookie de la première, et revenir sur la première
+ *  donnait un 403. Une thèse et un cours ouverts côte à côte, c'est-à-dire l'usage
+ *  ordinaire.
+ *
+ *  Le nom distinct ne rend pas le cookie moins partagé — rien ne le peut en HTTP — mais
+ *  il l'empêche d'être écrasé, et c'est ce qui manquait. */
+const nomDuCookie = (port: number) => `sitacion_${port}`;
+
+function cookie(req: IncomingMessage, port: number): string | null {
+  const attendu = nomDuCookie(port);
   for (const part of (req.headers.cookie ?? "").split(";")) {
     const [nom, ...reste] = part.trim().split("=");
-    if (nom === "sitacion") return reste.join("=");
+    if (nom === attendu) return reste.join("=");
   }
   return null;
 }
@@ -148,7 +166,7 @@ export async function demarrer(
     // ensuite, parce qu'un navigateur ne met aucun en-tête sur les sous-ressources qu'il
     // va chercher lui-même ; l'EN-TÊTE pour ce qui appelle sans navigateur.
     const parAdresse = url.searchParams.get("jeton");
-    const donne = String(req.headers["sitacion-jeton"] ?? parAdresse ?? cookie(req) ?? "");
+    const donne = String(req.headers["sitacion-jeton"] ?? parAdresse ?? cookie(req, ecoute) ?? "");
     if (!memeJeton(donne, jeton))
       return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
 
@@ -156,7 +174,7 @@ export async function demarrer(
     // style et ses modules toute seule, sans rien pouvoir y ajouter.
     if (parAdresse)
       res.setHeader("Set-Cookie",
-        `sitacion=${jeton}; Path=/; HttpOnly; SameSite=Strict`);
+        `${nomDuCookie(ecoute)}=${jeton}; Path=/; HttpOnly; SameSite=Strict`);
 
     if (req.method !== "GET" && req.method !== "HEAD")
       return refuser(res, 405, `méthode ${req.method} non servie`);
@@ -182,7 +200,7 @@ export async function demarrer(
     // `normalize` puis vérification du préfixe : sans elle, `/../../sitacion.db` sort du
     // dossier public et sert la base elle-même.
     const fichier = normalize(join(PUBLIC, demande));
-    if (!fichier.startsWith(PUBLIC)) return refuser(res, 403, "hors du dossier public");
+    if (!fichier.startsWith(DANS_PUBLIC)) return refuser(res, 403, "hors du dossier public");
     try {
       const contenu = await readFile(fichier);
       const ext = fichier.slice(fichier.lastIndexOf("."));

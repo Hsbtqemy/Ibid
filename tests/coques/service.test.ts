@@ -105,7 +105,10 @@ describe("un service local est un service", () => {
     const page = await brut(service.port, `/?jeton=${service.jeton}`);
     assert.equal(page.statut, 200);
     const pose = String(page.entetes["set-cookie"]);
-    assert.match(pose, /sitacion=/);
+    // Le nom porte le PORT : un cookie ignore le port, donc deux bases ouvertes en même
+    // temps — ce que le verrou autorise, puisqu'il n'interdit que deux services sur la
+    // MÊME base — se chassaient l'une l'autre. Une thèse et un cours côte à côte.
+    assert.match(pose, new RegExp(`sitacion_${service.port}=`));
     // `SameSite=Strict` est ce qui rend le cookie sûr ici : un navigateur ne l'attache
     // jamais à une requête partie d'un autre site. `HttpOnly` interdit à un script de
     // le lire.
@@ -114,11 +117,14 @@ describe("un service local est un service", () => {
 
     // Et ce cookie suffit ensuite, comme le ferait le navigateur pour `/app.js`.
     const sousRessource = await brut(service.port, "/app.js",
-                                     { Cookie: `sitacion=${service.jeton}` });
+                                     { Cookie: `sitacion_${service.port}=${service.jeton}` });
     assert.equal(sousRessource.statut, 200);
     // Un faux cookie ne suffit pas, évidemment.
     assert.equal((await brut(service.port, "/app.js",
-                             { Cookie: "sitacion=pas-le-bon" })).statut, 403);
+                             { Cookie: `sitacion_${service.port}=pas-le-bon` })).statut, 403);
+    // Et le cookie d'un AUTRE service, pourtant présent dans le même pot, n'ouvre rien.
+    assert.equal((await brut(service.port, "/app.js",
+                             { Cookie: `sitacion_9999=${service.jeton}` })).statut, 403);
     // Et le cookie n'est posé que lorsque l'adresse portait le jeton : un appel par
     // en-tête ne doit pas en semer un.
     assert.equal((await avec(service, "/api/etat")).entetes["set-cookie"], undefined);

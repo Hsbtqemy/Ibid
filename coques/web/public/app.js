@@ -94,7 +94,7 @@ async function chercher(suite = false) {
   try {
     const r = await appeler("/api/chercher", { ...critères(), depuis: String(depuis) });
     poserLesLangues(r.trouvailles);
-    $("compte").textContent = phraseDuCompte(r, depuis);
+    $("compte").textContent = phraseDuCompte(r.total, $("resultats").children.length + r.trouvailles.length);
     dire("alerte", r.avertissement);
     for (const t of r.trouvailles) $("resultats").append(ligne(t));
     const apres = suivante(r, depuis);

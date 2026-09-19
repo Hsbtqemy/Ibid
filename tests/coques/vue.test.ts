@@ -12,25 +12,23 @@ const reponse = (total: number, combien: number, tronquee: boolean) => ({
 });
 
 describe("ce que l'écran dit d'une liste", () => {
-  test("le total s'affiche toujours, et une page bornée le dit", () => {
+  test("le total s'affiche toujours, et une liste partielle le dit", () => {
     // L'invariant 7 est une affaire d'écran autant que de requête : montrer vingt lignes
     // sans dire qu'il y en a trois cents, c'est l'écran qui ment alors que la requête
     // disait vrai.
-    assert.equal(phraseDuCompte(reponse(3, 3, false)), "3 citations.");
-    assert.equal(phraseDuCompte(reponse(1, 1, false)), "1 citation.");
-    assert.equal(phraseDuCompte(reponse(300, 20, true)),
-                 "300 citations — celles-ci vont de la 1re à la 20e.");
-    assert.equal(phraseDuCompte(reponse(300, 20, true), 20),
-                 "300 citations — celles-ci vont de la 21e à la 40e.");
-    // Dernière page : plus de suite, mais on n'est pas au début non plus.
-    assert.equal(phraseDuCompte(reponse(25, 5, false), 20),
-                 "25 citations — celles-ci vont de la 21e à la 25e.");
+    assert.equal(phraseDuCompte(3, 3), "3 citations.");
+    assert.equal(phraseDuCompte(1, 1), "1 citation.");
+    assert.equal(phraseDuCompte(300, 20), "300 citations — les 20 premières.");
+    // L'écran EMPILE les pages : la phrase parle de ce qu'il y a sous les yeux, et non
+    // du dernier appel. Elle disait « celles-ci vont de la 21e à la 26e » pendant que
+    // vingt-six lignes étaient affichées.
+    assert.equal(phraseDuCompte(26, 26), "26 citations.");
+    assert.equal(phraseDuCompte(26, 20), "26 citations — les 20 premières.");
   });
 
   test("un total sans lignes se dit, au lieu de faire croire à une base vide", () => {
-    assert.equal(phraseDuCompte(reponse(0, 0, false)), "Aucune citation.");
-    assert.equal(phraseDuCompte(reponse(5, 0, false), 99),
-                 "5 citations — aucune au-delà de la 99e.");
+    assert.equal(phraseDuCompte(0, 0), "Aucune citation.");
+    assert.equal(phraseDuCompte(5, 0), "5 citations, dont aucune n'est affichée.");
   });
 
   test("la suite s'annonce là où elle commence", () => {
