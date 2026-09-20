@@ -58,6 +58,8 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] La référence se pose là où le style la veut : en note, ou dans le corps
 - [x] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
 - [x] Le document porte une bibliographie, dans l'ordre que le style impose
+- [x] Un style sans `<bibliography>` ne fait tomber aucune commande
+- [x] La surface du moteur CSL est décrite à un seul endroit
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
@@ -742,3 +744,37 @@ s'ajoute pas d'elle-même.
 n'en avons jamais vu un — le document reçu n'en portait pas. La bibliographie sort donc en
 texte, et ne se met pas à jour toute seule là où les citations, elles, le font. Écrire ce
 champ de mémoire serait exactement ce que cette journée a passé son temps à ne pas faire.
+
+## La passe adverse du 20 septembre, le soir
+
+Le défaut le plus grave n'avait rien à voir avec la bibliographie qu'on venait d'écrire :
+il l'attendait depuis longtemps.
+
+**`makeBibliography` rend `false`** quand le style n'a pas de `<bibliography>`, et
+beaucoup de styles à notes n'en ont pas. `reference.ts` le déclarait comme rendant
+toujours un couple. Le typecheck validait donc `makeBibliography()[1].join(…)` sur un
+booléen, et **toute commande `rendre --style` employant un tel style mourait sur une pile
+d'appels** — sans qu'on ait rien demandé de plus qu'une référence. Le harnais de
+`commandes.test.ts` existe contre exactement ça, et il ne l'a pas vu : ses styles d'essai
+ont tous une bibliographie.
+
+La cause est structurelle, et elle mérite d'être retenue. **La surface du moteur était
+décrite à la main en trois exemplaires**, un par endroit qui en construit un, et ils
+avaient divergé sur ce point précis. Une déclaration écrite à la main n'est pas vérifiée
+par le compilateur : elle est CRUE. La recopier multiplie les endroits où elle peut
+mentir, et le typecheck devient alors un tampon sur une erreur. C'est la même famille que
+le `noteRtf` / `rtf` du matin, en plus dangereux : là, deux types à nous ne se
+transportaient rien ; ici, un type à nous affirme quelque chose de faux sur une
+bibliothèque tierce.
+
+Deux autres constats, tous deux de la famille habituelle — une sortie fausse plutôt qu'une
+erreur. La commande disait « ce style ne prévoit pas de bibliographie » quand la vraie
+raison était qu'aucune notice n'était au cache, et qu'elle venait de le dire deux lignes
+plus haut. Et `second-field-align`, que la plupart des styles numériques emploient, fait
+envelopper chaque partie de l'entrée dans un `<div>` : le docx s'en tirait, le HTML non,
+et « [1] » serait tombé sur sa propre ligne dans Word.
+
+## Mesure du 20 septembre 2026 — la bibliographie
+
+Cinq cents ouvrages : 730 ms. Deux cents : 410 ms. Zéro : 8 ms — un seul moteur, monté
+pour savoir si le style en prévoyait une, ce qui ne se devine pas depuis le XML.
