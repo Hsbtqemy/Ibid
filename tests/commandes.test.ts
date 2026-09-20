@@ -416,7 +416,7 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
     // Un script shell ne marcherait pas sous Windows, où cette suite tourne aussi.
     const lanceur = join(d, process.platform === "win32" ? "editeur.cmd" : "editeur.sh");
     writeFileSync(lanceur, process.platform === "win32"
-      ? `@echo off\r\n"${process.execPath}" "${editeur}" %1\r\n`
+      ? `@echo off\r\n"${process.execPath}" "${editeur}" %~1\r\n`
       : `#!/bin/sh\nexec "${process.execPath}" "${editeur}" "$1"\n`, { mode: 0o755 });
     editeurPose.EDITOR = lanceur;
     delete editeurPose.VISUAL;
@@ -520,6 +520,40 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
       assert.notEqual(r.code, 0);
       assert.match(r.texte, /rien n'est enregistré/);
       assert.doesNotMatch(r.texte, PILE);
+    } finally { editeurPose.EDITOR = avant!; }
+  });
+
+  test("un éditeur qui ne se lance pas n'est pas un renoncement", () => {
+    // Trouvé par l'intégration continue, sous Windows, et c'était un vrai défaut du
+    // produit : `code` EST `code.cmd` là-bas, et Node refuse depuis 2024 de lancer un
+    // `.cmd` sans shell. L'éditeur le plus répandu du monde aurait donc rendu « vous
+    // avez renoncé » à tout utilisateur de Windows. On passe par le shell, et un
+    // lancement qui échoue se distingue d'un refus.
+    const avant = editeurPose.EDITOR;
+    editeurPose.EDITOR = "cet-editeur-nexiste-pas-du-tout";
+    try {
+      const r = oceriser("--rediger", "--ecrire");
+      assert.notEqual(r.code, 0);
+      assert.match(r.texte, /ne s'est pas lancé/);
+      assert.doesNotMatch(r.texte, /renoncé|refus/);
+      assert.doesNotMatch(r.texte, PILE);
+    } finally { editeurPose.EDITOR = avant!; }
+  });
+
+  test("EDITOR est une ligne de commande, pas un chemin", () => {
+    // « code --wait », « emacsclient -nw » sont ce que les gens y écrivent, et c'est ce
+    // que git accepte depuis toujours. Sans shell, on cherchait un exécutable nommé
+    // « code --wait ».
+    const avant = editeurPose.EDITOR;
+    // Un « éditeur » à arguments : il garde les lignes 3 et 4, comme un humain le ferait.
+    editeurPose.EDITOR = process.platform === "win32"
+      ? `"${process.execPath}" -e "const f=process.argv[1];const{readFileSync,writeFileSync}=require('fs');writeFileSync(f,readFileSync(f,'utf8').split('\\n').slice(2,4).join('\\n'))"`
+      : "sed -i -n 3,4p";
+    try {
+      const r = oceriser("--rediger", "--ecrire");
+      assert.equal(r.code, 0, r.texte);
+      assert.match(r.texte, /Enregistrée, marquée à vérifier/);
+      assert.doesNotMatch(r.texte, /EN-TÊTE COURANT/);
     } finally { editeurPose.EDITOR = avant!; }
   });
 

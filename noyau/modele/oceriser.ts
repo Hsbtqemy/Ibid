@@ -294,13 +294,40 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const propose = `${p.texte}\n`;
       writeFileSync(ou, propose, "utf8");
       try {
-        execFileSync(editeur, [ou], { stdio: "inherit" });
-      } catch {
-        // `:cq` sous vim, et son équivalent ailleurs : c'est le geste par lequel on dit
-        // « laisse tomber ». Une pile d'appels pour un renoncement délibéré serait la
-        // pire des réponses.
-        throw new RienAEnregistrer(
-          `${editeur} s'est terminé sur un refus : rien n'est enregistré, et l'image ne reste pas.`);
+        // PAR LE SHELL, et sur les deux systèmes. Deux raisons, et l'intégration continue
+        // a trouvé la première :
+        //
+        //   · sous Windows, `code` EST `code.cmd`, et Node refuse depuis 2024 de lancer
+        //     un `.cmd` sans shell — l'éditeur le plus répandu du monde aurait donc rendu
+        //     « s'est terminé sur un refus » à tout utilisateur de Windows ;
+        //   · `EDITOR` est une LIGNE DE COMMANDE, pas un chemin : « code --wait »,
+        //     « emacsclient -nw » sont ce que les gens y écrivent. Sans shell, on cherche
+        //     un exécutable nommé « code --wait ». C'est ce que fait git depuis toujours.
+        //
+        // Seul le FICHIER est cité, jamais la commande : citer la commande casserait
+        // « code --wait », et le fichier est un chemin que nous avons fabriqué — il ne
+        // contient ni guillemet ni rien d'autre à échapper.
+        const cite = process.platform === "win32" ? `"${ou}"` : `'${ou}'`;
+        execFileSync(editeur, [cite], { stdio: "inherit", shell: true });
+      } catch (e) {
+        const x = e as NodeJS.ErrnoException & { status?: number };
+        // Un code de sortie non nul est un RENONCEMENT — `:cq` sous vim, et son
+        // équivalent ailleurs. Une panne de LANCEMENT n'en est pas une, et les confondre
+        // fait dire « vous avez renoncé » à quelqu'un dont l'éditeur n'existe pas.
+        //
+        // Le shell brouille la distinction : il se lance très bien, puis rend 127. Ces
+        // codes-là sont donc lus comme ce qu'ils annoncent — 127 « commande introuvable »
+        // et 126 « pas exécutable » sont une convention POSIX, 9009 son équivalent chez
+        // `cmd`. Convention et non garantie : un éditeur qui rendrait 127 de lui-même
+        // serait mal compris, et c'est un prix minuscule devant le contraire.
+        const introuvable = new Set([126, 127, 9009]);
+        if (typeof x.status === "number" && !introuvable.has(x.status))
+          throw new RienAEnregistrer(
+            `${editeur} s'est terminé sur un refus : rien n'est enregistré, et l'image ne reste pas.`);
+        throw new ChoixInvalide(
+          `${editeur} ne s'est pas lancé${x.code ? ` (${x.code})` : ""}.\n` +
+          "VISUAL et EDITOR reçoivent une LIGNE DE COMMANDE — « code --wait », « vim ».\n" +
+          "Vérifier qu'elle s'exécute telle quelle, ou choisir par --lignes 4-9.");
       }
       const rendu = readFileSync(ou, "utf8");
       // LE piège de tous les outils qui ouvrent un éditeur, et le plus discret : un
