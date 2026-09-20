@@ -128,7 +128,14 @@ describe("le changement de nom du projet ne fait pas disparaître une base", () 
     try {
       dans(() => assert.throws(() => baseDemandee(undefined), /sortie 2/), d);
     } finally { console.error = vraiErreur; (process as { exit: unknown }).exit = vraiSortie; }
-    assert.match(dits.join("\n"), /mv sitacion\.db ibid\.db/);
+    // LA MANŒUVRE DANS LA LANGUE DU SYSTÈME, et cet essai portait lui-même le défaut
+    // qu'il gardait : il exigeait `mv` sur les trois plateformes. `mv` n'existe pas sous
+    // `cmd`, et c'est exactement là que le cas s'est produit — sur une vraie machine,
+    // avec une vraie base de huit citations. Un message qui nomme une commande
+    // introuvable laisse son lecteur plus seul qu'un message muet, et un essai qui
+    // l'exige empêche de le réparer.
+    assert.match(dits.join("\n"), process.platform === "win32"
+      ? /ren sitacion\.db ibid\.db/ : /mv sitacion\.db ibid\.db/);
     assert.match(dits.join("\n"), /--base sitacion\.db/);
   });
 

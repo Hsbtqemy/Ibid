@@ -69,7 +69,8 @@ Ce qui change pour qui s'en sert :
 | clé Zotero | `SITACION_ZOTERO_KEY` | `IBID_ZOTERO_KEY` (l'ancien nom reste accepté) |
 | paquet npm | `sitacion` | `ibid` |
 
-**Une base existante se renomme** — `mv sitacion.db ibid.db` — ou se nomme à chaque
+**Une base existante se renomme** — `ren sitacion.db ibid.db` sous Windows,
+`mv sitacion.db ibid.db` ailleurs — ou se nomme à chaque
 commande par `--base sitacion.db`. Tant qu'elle ne l'est pas, les commandes REFUSENT de
 s'exécuter plutôt que de créer une base vide à côté : sans ce garde, une recherche
 répondrait « rien » sur dix ans de citations, sans erreur et sans perte, avec un outil qui
