@@ -5,6 +5,9 @@ import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { figer } from "../../noyau/modele/corriger.ts";
 import { profil } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const FR = profil("francais");
 
@@ -109,5 +112,81 @@ describe("le montage d'une citation", () => {
     assert.equal(avis[0]!.version, rendus[0]!.version);
     assert.equal(rendus[0]!.parStyle, false);
     assert.match(rendus[0]!.reference, /La République/, "la forme minimale prend le relais");
+  });
+});
+
+describe("le montage en suite — les citations sont les notes d'un document", () => {
+  const STYLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "le-lyonnais-ecrituresfr.csl"),
+    "utf8");
+  const ARTICLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "brean-2021.json"), "utf8");
+
+  /** Une édition venue de Zotero, avec sa forme CSL au cache — ou sans. */
+  const poserEdition = async (
+    db: ReturnType<typeof ouvrir>, cle: string, etiquette: string, csljson: string | null,
+  ) => {
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const edition = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(edition, etiquette, "2979700", cle);
+    if (csljson !== null)
+      db.prepare(`INSERT INTO zotero_item_cache
+                    (zotero_library_id, zotero_item_key, zotero_item_version,
+                     fields_json, fetched_at, csljson)
+                  VALUES (?,?,?,?,?,?)`)
+        .run("2979700", cle, 1, "{}", "2026-09-20T00:00:00Z", csljson);
+    return edition;
+  };
+
+  /** L'ordre du document, décidé par l'essai et non par l'horloge : trois saisies dans
+   *  la même milliseconde ne s'ordonnent pas d'elles-mêmes. */
+  const enOrdre = (db: ReturnType<typeof ouvrir>) =>
+    trouver(db, "marqueur").sort((a, b) => a.texte.localeCompare(b.texte));
+
+  test("la seconde citation du même ouvrage sort « Ibid. », et pas sans le mot",
+    async (ctx) => {
+      const db = monterBase(ctx);
+      const edition = await poserEdition(db, "JV96PR7W", "Bréan (2021)", ARTICLE);
+      saisir(db, { texte: "alpha marqueur", langue: "fr", edition,
+                   locator: "80", typeLocator: "page" });
+      saisir(db, { texte: "beta marqueur", langue: "fr", edition,
+                   locator: "81", typeLocator: "page" });
+      const trouvees = enOrdre(db);
+
+      const enSuite = await monter(db, trouvees, { profil: FR, styleXml: STYLE, suite: true });
+      assert.deepEqual(enSuite.avis, []);
+      assert.match(enSuite.rendus[0]!.reference, /^Bréan Simon, «/);
+      assert.match(enSuite.rendus[1]!.reference, /^Ibid\., p\.\u00A081/);
+
+      // Sans le mot, chaque citation est rendue seule : un « Ibid. » dans un
+      // presse-papier désignerait ce qui a été collé avant, que ce montage ne connaît
+      // pas. Les deux régimes doivent donc différer, et différer ICI.
+      const seules = await monter(db, trouvees, { profil: FR, styleXml: STYLE });
+      assert.match(seules.rendus[1]!.reference, /^Bréan Simon, «/);
+      for (const r of seules.rendus) assert.doesNotMatch(r.reference, /Ibid/);
+    });
+
+  test("une notice absente coupe la chaîne au lieu de l'enjamber", async (ctx) => {
+    const db = monterBase(ctx);
+    const avec = await poserEdition(db, "JV96PR7W", "Bréan (2021)", ARTICLE);
+    const sans = await poserEdition(db, "ZZZZ0000", "La République (1932)", null);
+    saisir(db, { texte: "alpha marqueur", langue: "fr", edition: avec,
+                 locator: "80", typeLocator: "page" });
+    saisir(db, { texte: "beta marqueur", langue: "fr", edition: sans });
+    saisir(db, { texte: "gamma marqueur", langue: "fr", edition: avec,
+                 locator: "82", typeLocator: "page" });
+
+    const { rendus, avis } = await monter(db, enOrdre(db),
+                                          { profil: FR, styleXml: STYLE, suite: true });
+
+    assert.equal(avis.length, 1, "la notice absente se signale, comme ailleurs");
+    assert.equal(rendus[1]!.parStyle, false, "elle sort en forme minimale");
+    // Le cœur de l'essai. Si la chaîne enjambait le trou, la troisième note dirait
+    // « Ibid. » — et le lecteur la rapporterait à la référence minimale qu'il vient de
+    // lire, c'est-à-dire au MAUVAIS ouvrage. Un « Ibid. » faux ne se voit pas : il se
+    // lit, et il se lit dans un travail publié.
+    assert.doesNotMatch(rendus[2]!.reference, /Ibid/);
+    assert.match(rendus[2]!.reference, /^Bréan Simon, «/);
   });
 });

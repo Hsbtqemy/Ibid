@@ -61,41 +61,93 @@ export type Rendu = {
 
 export type Sortie = { rendus: Rendu[]; avis: Avis[] };
 
+type Ref = { note: string; noteHtml: string };
+
+/** Les références des citations trouvées, dans leur ordre.
+ *
+ *  Deux régimes, et la différence tient dans un mot. Par défaut chaque citation est
+ *  rendue SEULE : c'est ce qu'un presse-papier veut, et un « Ibid. » y serait faux, car
+ *  rien ne garantit que la citation d'avant sera collée juste avant. En SUITE, les
+ *  citations sont les notes d'un même document : le moteur est tenu, `position` devient
+ *  calculable, et « Ibid. » est alors la forme juste.
+ *
+ *  La suite se coupe à chaque notice absente. Une citation sans forme CSL en cache sort
+ *  avec sa référence minimale ; si la chaîne l'enjambait, l'« Ibid. » de la note
+ *  suivante désignerait l'ouvrage d'AVANT le trou, pendant que le lecteur le
+ *  rapporterait à la référence minimale qu'il vient de lire. Un « Ibid. » faux ne se
+ *  voit pas : il se lit. */
+async function references(
+  db: DatabaseSync,
+  trouvees: readonly Trouvee[],
+  o: { styleXml?: string | null; suite?: boolean },
+  avis: Avis[],
+): Promise<(Ref | null)[]> {
+  const refs: (Ref | null)[] = new Array(trouvees.length).fill(null);
+  // Chargé seulement si un style est demandé : une sortie sans style ne doit pas payer
+  // le méga-octet de `citeproc`.
+  if (!o.styleXml) return refs;
+
+  const { csl } = await import("../zotero/cache.ts");
+  const notices = trouvees.map((t) => {
+    if (!t.bibliotheque || !t.cleItem) return null;
+    const item = csl(db, t.bibliotheque, t.cleItem);
+    if (item) return item;
+    avis.push({
+      version: t.version,
+      message: `${t.source ?? "cette source"} n'a pas sa forme CSL en cache — ` +
+        "référence minimale.\nLa rapatrier : npm run importer -- --bibliotheque ID --ecrire",
+    });
+    return null;
+  });
+
+  if (!o.suite) {
+    // `StyleIllisible` remonte à l'appelant : un style cassé est une manœuvre à faire,
+    // pas un rendu à dégrader en silence.
+    const { referenceCsl } = await import("./reference.ts");
+    for (const [rang, item] of notices.entries()) {
+      if (!item) continue;
+      const t = trouvees[rang]!;
+      const r = await referenceCsl(item, o.styleXml,
+                                   { locator: t.locator, typeLocator: t.typeLocator });
+      refs[rang] = { note: r.note, noteHtml: r.noteHtml };
+    }
+    return refs;
+  }
+
+  const { suiteDeNotes } = await import("./document.ts");
+  let debut = 0;
+  const rendreLeSegment = async (fin: number) => {
+    if (fin === debut) return;
+    const rendues = await suiteDeNotes(
+      notices.slice(debut, fin).map((item, k) => {
+        const t = trouvees[debut + k]!;
+        return { item: item!, locator: t.locator, typeLocator: t.typeLocator };
+      }), o.styleXml!);
+    rendues.forEach((r, k) => { refs[debut + k] = r; });
+  };
+  for (const [rang, item] of notices.entries()) {
+    if (item) continue;
+    await rendreLeSegment(rang);
+    debut = rang + 1;
+  }
+  await rendreLeSegment(notices.length);
+  return refs;
+}
+
 /** Monte les citations trouvées, selon un profil et, s'il y en a un, un style CSL. */
 export async function monter(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
-  o: { profil: Profil; styleXml?: string | null },
+  o: { profil: Profil; styleXml?: string | null; suite?: boolean },
 ): Promise<Sortie> {
   const rendus: Rendu[] = [];
   const avis: Avis[] = [];
   const regles = o.profil;
 
-  // Chargés seulement si un style est demandé : une sortie sans style ne doit pas payer
-  // le méga-octet de `citeproc`.
-  const { referenceCsl } = o.styleXml
-    ? await import("./reference.ts")
-    : { referenceCsl: null };
+  const refs = await references(db, trouvees, o, avis);
 
-  for (const t of trouvees) {
-    let ref: { note: string; noteHtml: string } | null = null;
-    if (o.styleXml && referenceCsl && t.bibliotheque && t.cleItem) {
-      const { csl } = await import("../zotero/cache.ts");
-      const item = csl(db, t.bibliotheque, t.cleItem);
-      if (item) {
-        // `StyleIllisible` remonte à l'appelant : un style cassé est une manœuvre à
-        // faire, pas un rendu à dégrader en silence.
-        const r = await referenceCsl(item, o.styleXml,
-                                     { locator: t.locator, typeLocator: t.typeLocator });
-        ref = { note: r.note, noteHtml: r.noteHtml };
-      } else {
-        avis.push({
-          version: t.version,
-          message: `${t.source ?? "cette source"} n'a pas sa forme CSL en cache — ` +
-            "référence minimale.\nLa rapatrier : npm run importer -- --bibliotheque ID --ecrire",
-        });
-      }
-    }
+  for (const [rang, t] of trouvees.entries()) {
+    const ref = refs[rang] ?? null;
 
     // Un locator que CSL ne sait pas nommer reste à notre charge : le moteur l'a laissé
     // dehors, il faut donc le dire ici ou il disparaîtrait.

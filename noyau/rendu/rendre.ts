@@ -43,7 +43,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (!requete) {
     console.error(
-      "usage : rendre MOTS [--style NOM] [--html] [--brut] [--base FICHIER]\n\n" +
+      "usage : rendre MOTS [--style NOM] [--suite] [--html] [--brut] [--base FICHIER]\n\n" +
       "  Sort la citation prête à coller. Sous Windows, la mettre au presse-papier :\n" +
       "    npm run rendre -- mimesis | clip\n\n" +
       "  --style NOM     un style CSL installé dans Zotero, par son fichier ou son\n" +
@@ -51,6 +51,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  qui n'est celle d'aucune discipline.\n" +
       "                  Les lister : npm run styles -- --liste\n" +
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
+      "  --suite         les citations sont les notes d'UN document, dans l'ordre :\n" +
+      "                  la seconde note du même ouvrage sort « Ibid. », comme le\n" +
+      "                  veut ton style à notes. Sans ce mot, chaque citation est\n" +
+      "                  rendue seule — un « Ibid. » dans un presse-papier désignerait\n" +
+      "                  ce qui a été collé avant, que personne ne connaît ici.\n" +
       "  --html          la forme que Word et LibreOffice consomment en gardant la\n" +
       "                  mise en forme\n" +
       "  --brut          le texte seul, sans guillemets ni référence, et sans profil\n" +
@@ -79,6 +84,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(1);
   }
   const enBrut = args.includes("--brut");
+  // « Ibid. » demande un document ; sans style, il n'y a pas de référence à répéter.
+  const enSuite = args.includes("--suite");
   const enXml = args.includes("--html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
@@ -125,7 +132,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   let sortie;
   try {
-    sortie = await monter(db, trouvees, { profil: regles, styleXml });
+    sortie = await monter(db, trouvees, { profil: regles, styleXml, suite: enSuite });
   } catch (e) {
     if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
     console.error((e as Error).message);

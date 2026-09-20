@@ -25,11 +25,15 @@ export class StyleIllisible extends Error {}
 
 /** Le locator tel que CSL le comprend, ou rien.
  *
+ *  Exportée parce que `document.ts` en a besoin : la même règle appliquée deux fois
+ *  finirait par l'être de deux façons, et le rendu d'une note seule cesserait de dire
+ *  ce que dit la même note dans une suite.
+ *
  *  CSL ne connaît que des lieux de texte imprimé — page, chapitre, vers, paragraphe.
  *  Un emplacement Kindle ou un CFI d'EPUB n'y a pas d'étiquette, et lui en donner une
  *  ferait écrire « p. 4521 » pour une position qui n'est pas une page. On le laisse
  *  donc dehors : la commande qui appelle sait l'annoncer pour ce qu'il est. */
-function lieuCsl(locator?: string | null, type?: string | null):
+export function lieuCsl(locator?: string | null, type?: string | null):
     { locator: string; label: string } | null {
   return locator && type === "page" ? { locator, label: "page" } : null;
 }
