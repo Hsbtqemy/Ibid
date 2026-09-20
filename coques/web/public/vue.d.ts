@@ -52,6 +52,8 @@ export type Recu = {
   debut: string | null;
   fin: string | null;
   repli: string;
+  /** Le sens d'écriture, décidé par le noyau d'après l'étiquette de langue. */
+  sens: "rtl" | "ltr";
   /** L'avis du noyau quand aucun mot ne retrouvera la citation. */
   avisMuette: string | null;
 };

@@ -55,9 +55,12 @@ async function garnir() {
 
 function montrerLeRecu(recu) {
   $("recu-texte").textContent = recu.texte;
-  // `lang` porté par l'élément : sans lui, un navigateur rend le grec et le français avec
-  // la même fonte de secours, et les esprits du polytonique se perdent.
+  // `lang` ET `dir`, portés par l'élément, et le second vient du noyau. Sans `lang`, un
+  // navigateur rend le grec et le français avec la même fonte de secours et les esprits du
+  // polytonique se perdent ; sans `dir`, l'hébreu s'affiche à l'envers — au seul instant
+  // où l'on regarde justement si le texte est entré comme il faut.
   $("recu-texte").lang = recu.langue;
+  $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");
   dl.replaceChildren();
   for (const [quoi, valeur] of lignesDuRecu(recu)) {
@@ -87,6 +90,11 @@ function montrerLeRecu(recu) {
 $("saisie").addEventListener("submit", async (e) => {
   e.preventDefault();
   dire("alerte", "");
+  // Le reçu de la PRÉCÉDENTE s'en va tout de suite, et pas seulement en cas de refus :
+  // pendant l'appel, le texte est déjà effacé du formulaire et l'ancien reçu est encore
+  // là. On lit alors le reçu d'une citation pour celui d'une autre, et c'est le seul
+  // endroit de l'écran qui serve à vérifier ce qui a été écrit.
+  $("recu").hidden = true;
   const champs = {
     texte: $("texte").value,
     langue: $("langue").value,

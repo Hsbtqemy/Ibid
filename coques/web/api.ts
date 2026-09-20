@@ -332,6 +332,12 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
           statut: 200,
           corps: {
             ...ecrit,
+            // Le SENS D'ÉCRITURE vient du noyau, comme pour les résultats de recherche et
+            // pour les cartes : le navigateur devinerait d'après les caractères, et une
+            // citation hébraïque peut commencer par un chiffre. Sans lui, le reçu montrait
+            // à l'envers le texte qu'on venait d'entrer — au seul instant où l'on regarde
+            // justement s'il est entré comme il faut.
+            sens: estDroiteAGauche(ecrit.langue) ? "rtl" : "ltr",
             // La phrase vient d'ici et non de l'écran : une citation qu'aucun mot ne
             // retrouve doit s'annoncer dans les mêmes termes au terminal et à l'écran,
             // et deux formulations d'une même règle finissent par ne plus dire la même

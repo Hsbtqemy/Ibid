@@ -121,7 +121,7 @@ describe("le reçu d'une saisie", () => {
     source: null, page: null,
     adresse: "1 1–1 7", systeme: "book-line",
     debut: "00000001.00000001", fin: "00000001.00000007~",
-    repli: "μηνιν αειδε", avisMuette: null,
+    repli: "μηνιν αειδε", sens: "ltr", avisMuette: null,
   };
   const dit = (r: Recu) => Object.fromEntries(lignesDuRecu(r));
 

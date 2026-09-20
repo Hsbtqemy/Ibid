@@ -400,6 +400,18 @@ describe("saisir une citation depuis l'écran", () => {
       .get(String(c.version))!.locator, "273");
   });
 
+  test("le sens d'écriture vient du noyau, y compris pour l'hébreu du projet", async (ctx) => {
+    const db = neuve(ctx);
+    // `hbo` — l'hébreu biblique, celui du jeu d'essai et des deux aides en ligne. Il
+    // manquait à la liste des écritures droite-à-gauche : le reçu montrait à l'envers le
+    // texte qu'on venait d'entrer, au seul instant où l'on regarde s'il est entré comme
+    // il faut.
+    const heb = await poste(db, { texte: "חָנֵּנִי אֱלֹהִים כְּחַסְדֶּךָ", langue: "hbo" });
+    assert.equal((heb.corps as { sens: string }).sens, "rtl");
+    const grec = await poste(db, { texte: "ἀλλὰ δή", langue: "grc" });
+    assert.equal((grec.corps as { sens: string }).sens, "ltr");
+  });
+
   test("une page laissée vide n'est pas une page", async (ctx) => {
     const db = neuve(ctx);
     // `??` s'arrête sur la chaîne vide ; c'est le piège qui a mordu trois fois cette
