@@ -32,7 +32,8 @@
     "couleurs": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/couleurs.ts",
     "relibeller": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/libelles.ts",
     "reviser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/memo/reviser.ts",
-    "oceriser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/oceriser.ts"
+    "oceriser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/oceriser.ts",
+    "relever": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/import/relever.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",

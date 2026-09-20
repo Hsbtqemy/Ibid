@@ -242,6 +242,25 @@ fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
 commande est le noyau, et le noyau est l'écrivain ; deux écritures qui se croisent
 s'attendent.
 
+## Les surlignages d'une liseuse
+
+```
+npm run relever -- --clippings "My Clippings.txt"
+npm run relever -- --kobo KoboReader.sqlite
+```
+
+Lit un fichier de liseuse et rend compte de ce qu'il porte : combien d'entrées, quelles
+tournures de métadonnées, quels ouvrages, et ce que l'identité devra affronter. **N'écrit
+rien** — il n'y a pas de `--base`, le fichier lu n'est pas touché, et la base d'un Kobo
+s'ouvre en lecture seule.
+
+**Aucun texte surligné n'en sort** : des comptes, des longueurs et des formes. Le relevé
+d'une liseuse est le relevé d'une lecture.
+
+L'import lui-même n'est pas écrit : ce relevé est ce qui doit le précéder, sur de vrais
+fichiers. Sur un Kobo branché, la base est dans `.kobo/KoboReader.sqlite` à la racine du
+volume — un dossier caché. Sur un Kindle, `documents/My Clippings.txt`.
+
 ## Quand quelque chose cloche
 
 **« N citations ont une clé périmée »** — la règle de rapprochement a changé et les listes
