@@ -53,7 +53,10 @@ renommage du dépôt sur GitHub.
 - [ ] Le dépôt est renommé sur GitHub — un geste à faire là-bas, et GitHub redirige
 
 ### Empaquetage
-- [ ] Le noyau se lance sur une machine qui n'a pas le dépôt
+- [ ] Le noyau se lance sur une machine qui n'a pas le dépôt — DIFFÉRÉ le 20 septembre, raisons ci-dessous
+- [ ] L'organisation visuelle des écrans est pensée comme un tout, et non écran par écran
+- [ ] Le cheminement complet — de la source au texte cité — est éprouvé de bout en bout
+- [ ] La compatibilité Zotero est approfondie : ce qui entre, ce qui ressort, ce qui reste à nous
 - [x] Une version publiée porte un numéro et la liste de ce qui a changé
 - [x] Les licences des tiers sont vérifiables sans lire `node_modules`
 
@@ -300,3 +303,28 @@ injectant une faute de types dans un fichier d'essai, laquelle arrête bien la s
 deux fois de suite. Le détail est dans OCR-1 ; ce qu'il prouve est ici : « Windows est dans
 la matrice, et ce n'est pas du zèle » était une décision juste, et la machine qu'on n'a pas
 sous la main est le seul lecteur sans indulgence pour ce qu'on croit savoir de son système.
+
+
+## L'empaquetage, différé le 20 septembre, et pourquoi
+
+La question était enfin posable : il y a un écran complet à empaqueter, et l'on sait ce qu'il
+lui faut — une base, un port de boucle locale, un verrou, un exécutant d'océrisation désigné
+au lancement. Electron ou lanceur, les deux se défendaient.
+
+**Elle reste ouverte, et le motif est meilleur que la réponse.** Ce qui n'est pas encore
+réfléchi, c'est l'organisation visuelle des écrans, le portage, la compatibilité Zotero,
+l'extraction des citations, le cheminement et la façon dont on travaille vraiment avec. Un
+paquet ne fige pas seulement une distribution : il fige une FORME. Empaqueter quatre écrans
+dessinés un par un, c'est promettre cette organisation-là à qui l'installera, et la défaire
+ensuite coûte plus cher que de ne l'avoir pas promise.
+
+C'est le même raisonnement que celui déjà écrit ici pour le README destiné à un chercheur :
+« ce document-là suppose quelque chose d'installable, et rien ne s'installe encore : l'écrire
+maintenant serait promettre une porte qui n'existe pas. » Le paquet est cette porte.
+
+**Ce que la question a quand même rendu.** Une contrainte précise, à retenir pour le jour où
+elle se reposera : l'écran d'océrisation demande un exécutant au lancement, et aujourd'hui
+l'utilisateur doit trouver tesseract et écrire un JSON. C'est le seul point où un paquet
+apporterait autre chose qu'une commodité — il peut embarquer un exécutant par défaut, ce
+qu'un lanceur ne fait pas tout seul. Ça ne tranche pas entre les deux formes, mais ça dit sur
+quoi la comparaison portera.

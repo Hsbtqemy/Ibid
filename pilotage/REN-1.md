@@ -5,8 +5,9 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — un caractère de contrôle qui rendait l'export docx illisible, commit
-`95f05e3`, 19 septembre. Avant lui, la validation d'un profil, qui refusait les valeurs
+**Arrêté sur** — le saut de ligne, tranché et rendu, commit `97f553e`, 20 septembre : une
+citation en vers reste en vers, dans le presse-papier comme dans le docx. Avant lui, un
+caractère de contrôle qui rendait l'export docx illisible, commit `95f05e3`. Avant lui, la validation d'un profil, qui refusait les valeurs
 fausses et acceptait les noms faux, commit `6a545a2`. Avant elle, l'export docx, qui pouvait
 écraser une base et remplaçait le document précédent avant d'avoir produit le nouveau,
 commit `b1ab8f0`. Avant lui : le
@@ -17,7 +18,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher ce qu'un saut de ligne de `text_raw` devient au rendu : un vers, ou une coupure de page océrisée
+- [x] Trancher ce qu'un saut de ligne de `text_raw` devient au rendu : un vers, ou une coupure de page océrisée
 - [x] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
 - [x] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
 - [x] Trancher le point d'entrée CSL
@@ -49,7 +50,9 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
-- [ ] Une citation en vers collée dans Word garde ses vers — `\n` dans un `<p>` est une espace, et le docx n'a pas de `w:br`
+- [x] Une citation en vers collée dans Word garde ses vers
+- [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
+- [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
@@ -372,9 +375,11 @@ zip est compressé. Les essais portent donc sur `echapper`, qui est le niveau o�
 vit. Un essai qui cherche au mauvais endroit passe pour un essai qui ne trouve rien.
 
 
-## Le saut de ligne, constaté et non tranché
+## Le saut de ligne, constaté puis tranché
 
-Trouvé en conduisant l'écran de saisie, le 20 septembre, et laissé ouvert exprès.
+Trouvé en conduisant l'écran de saisie le 20 septembre, écrit ici sans être corrigé, et
+tranché le jour même. **Décision : le rendu respecte les sauts, et l'océrisation cesse d'en
+mettre.** Ce qui suit est le constat tel qu'il était posé ; la décision est au-dessous.
 
 `text_raw` garde les sauts de ligne — c'est l'invariant 1, et il est tenu : une citation
 saisie sur quatre lignes ressort sur quatre lignes de la base. **Le rendu, lui, les perd.**
@@ -396,3 +401,27 @@ les sauts en `<br/>` réglerait le premier cas et abîmerait le second.
 Ce qui demande une décision, donc, et probablement un réglage de profil — ou une marque
 portée par la version, comme la typographie figée en porte déjà une. Écrit ici plutôt que
 corrigé au passage.
+
+
+**Tranché : un saut de ligne est un saut de ligne.** Le presse-papier écrit `<br/>`, le docx
+`w:br`, les quatre écrans les affichent. Deux formats pour une règle, et non deux règles :
+chaque commentaire nomme l'autre.
+
+L'autre moitié de la décision vit dans OCR-1, et c'est elle qui rend celle-ci sûre : **une
+page océrisée cesse de mettre ses coupures de colonne dans `text_raw`.** Sans elle, respecter
+les sauts aurait fait sortir en colonne tout paragraphe de prose venu d'une photo — on aurait
+échangé une perte contre une autre.
+
+Ce qui n'a PAS été fait, et qui aurait été le troisième chemin : une marque portée par la
+version, qui dirait d'elle-même si ses sauts sont des vers. C'est le plus juste au sens du
+modèle — une propriété du texte, pas du rendu — et c'est une migration plus un choix à faire
+à chaque saisie, y compris pour les citations en prose, qui sont l'écrasante majorité. La
+décision prise donne le même résultat sans rien demander : le saut qui est dans `text_raw`
+est celui qu'on a voulu y mettre.
+
+**Et une chose trouvée en chemin, qui n'avait rien à voir.** `echapper` existait en deux
+exemplaires, alors que le commentaire de l'original dit pourquoi il est exporté : « en
+recopier un second ferait deux règles pour une ». La copie de `formes.ts` n'échappait pas le
+guillemet droit. L'étiquette de langue vient de `--langue` et part dans un ATTRIBUT : un
+guillemet dedans sortait de l'attribut et cassait le balisage de la citation, dans la sortie
+même qui va vers Word.

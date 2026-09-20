@@ -22,9 +22,9 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 ### Arbitrages
 - [x] Trancher quelle coque vient en premier
 - [x] Trancher quel geste le premier écran sert
-- [ ] Trancher si la coque sait importer, ou si l'import reste en ligne de commande
+- [x] Trancher si la coque sait importer, ou si l'import reste en ligne de commande — À TERME, TOUT DEPUIS L'ÉCRAN
 - [ ] Trancher ce qui se passe quand la base est ailleurs que dans le dossier courant
-- [ ] Trancher si « un seul écrivain » vaut aussi contre les commandes du noyau, ou seulement contre une seconde coque
+- [x] Trancher si « un seul écrivain » vaut aussi contre les commandes du noyau, ou seulement contre une seconde coque
 
 ### La couture
 - [x] Le noyau reste le seul écrivain : aucune requête SQL ne part de l'écran
@@ -46,7 +46,7 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
 - [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive — rien d'approchant n'existe encore, la case garde l'avenir
 - [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
-- [ ] Un saut de ligne de `text_raw` s'affiche ou non selon ce que REN-1 tranchera — aujourd'hui les trois écrans le mangent
+- [x] Un saut de ligne de `text_raw` s'affiche : les quatre écrans le portent, REN-1 ayant tranché
 
 ### Ce que la passe adverse a ajouté
 - [x] Rendre une citation ne dépend plus de l'index de recherche
@@ -73,6 +73,7 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] La page reste sous les yeux pendant qu'on coupe, et le service n'en garde rien
 - [x] La provenance d'une océrisation vient de la lecture gardée, jamais de ce que l'écran raconte
 - [ ] Ajouter une version — traduction, translittération — à un passage déjà saisi
+- [ ] Importer un EPUB, un PDF, un surlignage de liseuse depuis l'écran — décidé, et à écrire quand IMP-1 existera
 - [ ] Ranger une citation dans une collection, et la classer, depuis l'écran
 
 ### Un service local est un service
@@ -496,3 +497,29 @@ l'en-tête de jeton. Le quatrième écran s'en était refait une quatrième, pou
 image — qui n'envoyait pas l'en-tête du tout et ne marchait que par le cookie. Trouvée en
 relisant, avant d'être poussée. Ce n'est pas une leçon nouvelle ; c'est la même, et elle
 montre à quelle vitesse une copie se reforme quand le besoin diffère d'un détail.
+
+
+## Trois arbitrages rendus le 20 septembre
+
+**« Un seul écrivain » ne vise qu'une seconde COQUE.** L'invariant dit « un seul écrivain,
+qui est le NOYAU » : une commande EST le noyau, et l'interdire reviendrait à lire l'invariant
+contre lui-même. Vérifié avant de décider — une commande écrit pendant que la coque tient la
+base, et la coque voit l'écriture aussitôt, sans rien relancer. Et ce sont justement
+`indexer`, `importer` et `sauvegarder` qu'on veut lancer sans fermer l'écran : le refus aurait
+coûté exactement les commandes qu'on lance le plus.
+
+Ce que ça oblige en revanche : SQLite sérialise les écrivains et rend SQLITE_BUSY tout de
+suite. `busy_timeout` à cinq secondes — plus qu'il n'en faut à toute transaction de ce dépôt,
+et assez court pour qu'un vrai blocage se voie.
+
+**L'import se fera depuis l'écran, à terme.** Décidé en principe et pas encore écrit : IMP-1
+n'existe pas et porte trente-deux cases ouvertes. Ce que la décision engage, c'est la forme —
+déposer un EPUB sur l'écran ressemble à l'océrisation qu'on vient d'écrire (des octets postés,
+une provenance à garder, un texte proposé qu'on relit), et non à une commande qu'on regarde
+tourner. Ce qu'il faudra en plus : une progression, une reprise, et un écran qui montre ce qui
+a été sauté — parce qu'un import qui passe une annotation en silence est le pire des imports.
+
+**Les sauts de ligne s'affichent.** Décidé dans REN-1 ; les quatre écrans le portent. Ce n'est
+pas une mise en forme refaite en CSS — celle-là vient du noyau et n'a rien à faire ici : c'est
+le refus d'en défaire une. Le navigateur collapse par défaut, et une citation en vers
+s'affichait en prose sur les quatre écrans.

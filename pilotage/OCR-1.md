@@ -48,6 +48,7 @@ réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 - [x] Coupé en deux appels, le geste ne perd pas la provenance : le moteur enregistré est celui qui a lu
 - [x] Le texte proposé se corrige avant d'être enregistré, et cette correction EST la relecture
 - [x] Ce qu'on garde est le passage choisi, pas la page entière
+- [x] Ce qui entre en base est le TEXTE, pas la colonne : les lignes se joignent, `--vers` les garde
 - [x] L'image est retirée une fois la citation enregistrée
 
 ### Ce que l'océrisation n'a pas le droit de faire
@@ -341,3 +342,32 @@ Linux aussi et non seulement là où les codes ne suffisaient pas — vérifié 
 `{126, 127, 9009}` : l'essai passe quand même. Et le mot cherché part **en argument** de
 `sh`, jamais dans le texte de la commande : il vient de l'environnement, et
 `EDITOR="vim; rm -rf ~"` ne doit rien effacer.
+
+
+## Les coupures de la colonne ne sont pas celles du texte
+
+Décision du 20 septembre, et c'est l'autre moitié de celle de REN-1.
+
+Le moteur rend une page ligne à ligne, parce que c'est ainsi qu'elle est composée. `passage`
+joignait ces lignes par `\n`, et tant que le rendu mangeait les sauts ça ne se voyait pas.
+Depuis qu'il les respecte, les garder ferait sortir un paragraphe de prose **en colonne**,
+dans Word comme à l'écran — on aurait échangé une perte contre une autre.
+
+Les lignes retenues se joignent donc en prose. `--vers` les garde, et l'écran propose la
+case, figée dès la première correction : basculer après coup jetterait ce qu'on vient
+d'écrire, et une correction perdue sans un mot est ce que tout ce dépôt refuse.
+
+**Le tiret de fin de ligne reste, et c'est le seul choix qui ne détruit rien.** Trois options
+et une seule tient :
+
+- retirer le tiret : juste pour « Ἀχι-λῆος », **destructeur** pour « porte-parole » coupé à
+  son propre trait d'union, et sans trace ;
+- joindre avec une espace : produit « Ἀχι- λῆος », c'est-à-dire pire que ce que la machine
+  avait lu ;
+- joindre sans espace en gardant le tiret : « porte-parole » est juste et irrattrapable
+  autrement ; « Ἀχι-λῆος » est faux mais **visible**, dans le texte qu'on a sous les yeux au
+  moment de le corriger — et la correction qu'on y fait EST la relecture.
+
+La recherche ne s'en émeut ni dans un cas ni dans l'autre : `plier` retire tous les tirets,
+donc les deux formes se retrouvent par les mêmes mots. On ne choisit donc qu'entre une faute
+visible et une perte invisible, ce qui n'est pas un choix.
