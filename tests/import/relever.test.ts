@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
-import { decouper, forme, nombres, relever, longueurDuDebutCommun, DEBUT_COMMUN }
+import { decouper, forme, nombres, relever, lireOctets, longueurDuDebutCommun, DEBUT_COMMUN }
   from "../../noyau/import/clippings.ts";
 import { relever as releverKobo, candidatsIdentite, ouvrirKobo, BaseKoboIllisible }
   from "../../noyau/import/kobo.ts";
@@ -119,6 +119,101 @@ describe("les comptes de l'arbitrage disent ce que l'identité devra affronter",
   test("un décodage manqué se signale, parce qu'il invalide tout le reste", () => {
     const r = relever(entree("Un livre", FR, "un texte ab�m�"), "f");
     assert.equal(r.encodage.remplacements, 2);
+  });
+});
+
+describe("l'encodage se lit dans les OCTETS, jamais dans le texte déjà décodé", () => {
+  // Le défaut, et il est de la famille exacte que tout ce dépôt poursuit : un
+  // `My Clippings.txt` d'un livre ANGLAIS réenregistré en UTF-16 par un éditeur Windows.
+  // Tout y est de l'ASCII, donc chaque caractère devient « lettre, octet nul » — deux
+  // octets valides en UTF-8. Aucun caractère de remplacement, aucun avertissement. Mais le
+  // séparateur de dix signes égal ne se reconnaît plus, et SIX ENTRÉES SE PRÉSENTENT COMME
+  // UNE, tous les comptes suivants étant faux sans qu'un mot le dise.
+  const anglais = Array.from({ length: 6 }, (_, i) =>
+    entree("Leviathan (Thomas Hobbes)",
+           `- Your Highlight on page ${i + 1} | Location ${i * 10}-${i * 10 + 2} | Added on Tuesday, 3 March 2026 2:22:31 PM`,
+           "The condition of man is a condition of war of everyone against everyone.")).join("");
+
+  test("un fichier tout en ASCII réenregistré en UTF-16 se lit quand même", () => {
+    const r = relever(Buffer.from(anglais, "utf16le"), "f");
+    assert.equal(r.entrees, 6, "et non une seule");
+    assert.equal(r.encodage.lu, "utf-16le (deviné)");
+    // Le devinement se DIT : c'en est un, et le relevé ne fait pas passer une hypothèse
+    // pour une lecture.
+    assert.match(r.encodage.lu, /deviné/);
+  });
+
+  test("les trois BOM sont reconnus, gros-boutiste compris", () => {
+    for (const [lu, octets] of [
+      ["utf-8 (BOM)", Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(anglais, "utf8")])],
+      ["utf-16le (BOM)", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(anglais, "utf16le")])],
+      ["utf-16be (BOM)", Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(anglais, "utf16le").swap16()])],
+    ] as const) {
+      const r = relever(octets, "f");
+      assert.equal(r.encodage.lu, lu);
+      assert.equal(r.entrees, 6, lu);
+      assert.equal(r.encodage.bom, true, lu);
+    }
+  });
+
+  test("un UTF-8 ordinaire reste de l'UTF-8, et rien n'est deviné", () => {
+    const r = relever(Buffer.from(anglais, "utf8"), "f");
+    assert.equal(r.encodage.lu, "utf-8");
+    assert.equal(r.encodage.bom, false);
+    assert.equal(r.encodage.remplacements, 0);
+  });
+
+  test("ce qui n'est NI de l'UTF-8 ni de l'UTF-16 se signale, au lieu d'être deviné", () => {
+    // Du latin-1 : les accents sont des octets isolés invalides en UTF-8, et il n'y a
+    // aucun octet nul. On ne le devine pas — devinner entre latin-1, cp1252 et le reste
+    // serait une loterie — mais on dit fort que le texte est abîmé.
+    const r = relever(Buffer.from(entree("Un livre", FR, "un passage accentué"), "latin1"), "f");
+    assert.equal(r.encodage.lu, "utf-8");
+    assert.ok(r.encodage.remplacements > 0);
+  });
+
+  test("`lireOctets` rend les octets INTACTS à son appelant", () => {
+    // `swap16` travaille en place : sans copie, le gros-boutiste abîmait le tampon de
+    // l'appelant, qui n'a rien demandé.
+    const octets = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from("ab", "utf16le").swap16()]);
+    const avant = Buffer.from(octets);
+    lireOctets(octets);
+    assert.deepEqual([...octets], [...avant]);
+  });
+});
+
+describe("compter ce qu'on ne reconnaît pas, sans compter le cas normal", () => {
+  test("un signet — une entrée sans texte — n'est PAS une malformation", () => {
+    // Le compte des malformations le signalait, et un fichier réel porte des centaines de
+    // signets : ils auraient noyé les vraies malformations. Un compte de défauts qui
+    // compte le cas normal est pire que pas de compte — on le croit.
+    const r = relever(
+      entree("Un livre", FR, "un passage") +
+      entree("Un livre", "- Votre signet sur la page 280 | emplacement 4200 | Ajouté le jeudi 5 mars 2026 09:20:00", ""),
+      "f");
+    assert.equal(r.entrees, 2);
+    assert.equal(r.texte.vides, 1, "l'entrée sans texte est comptée là où c'est son sens");
+    assert.deepEqual(r.malformees, []);
+  });
+
+  test("une entrée dont la date n'a pas d'horloge est comptée à part", () => {
+    // Sans horloge, le champ de date n'est pas reconnu comme tel — donc ses chiffres ont
+    // pu passer pour une position. C'est exactement ce qu'il faut savoir avant d'écrire.
+    const r = relever(entree("Un livre", "- Votre surlignement sur la page 12 | Ajouté le 3 mars 2026", "x"), "f");
+    assert.equal(r.sansDate, 1);
+  });
+
+  test("un séparateur d'une autre longueur se dit", () => {
+    // Dix signes égal est la seule constante du format. En voir d'autres dit qu'une ligne
+    // de texte a peut-être été prise pour un séparateur — dans un livre technique, une
+    // ligne de tirets est une chose qui existe.
+    const r = relever(`Un livre
+${FR}
+
+un passage
+=====
+`, "f");
+    assert.deepEqual(Object.keys(r.separateurs), ["5"]);
   });
 });
 

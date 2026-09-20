@@ -19,9 +19,23 @@ function rendreClippings(r: Releve): string {
     `${r.fichier} — ${(r.octets / 1024).toFixed(0)} Kio`,
     BARRE,
     `  ${r.entrees} entrée(s), ${r.ouvrages.distincts} ouvrage(s)`,
-    `  fins de ligne : ${r.encodage.crlf} CRLF, ${r.encodage.lf} LF` +
+    // L'encodage EMPLOYÉ, et non celui qu'on aurait souhaité : tout ce qui suit en
+    // dépend, et un fichier lu de travers rend des comptes justes sur du texte faux.
+    `  lu en ${r.encodage.lu}` +
+      `  ·  fins de ligne : ${r.encodage.crlf} CRLF, ${r.encodage.lf} LF` +
       (r.encodage.bom ? " · BOM en tête" : ""),
   ];
+  if (r.encodage.lu.includes("deviné"))
+    l.push("  ⚠ aucun BOM : l'encodage a été DEVINÉ sur un octet nul sur deux. " +
+           "Le fichier n'est pas de l'UTF-8,\n" +
+           "    et le séparateur d'entrées ne s'y reconnaîtrait pas si on le lisait ainsi.");
+  const autres = Object.keys(r.separateurs).filter((n) => n !== "10");
+  if (autres.length)
+    l.push(`  ⚠ séparateurs de longueur inattendue : ${autres.map((n) => `${n} signes × ${r.separateurs[n]}`).join(", ")}\n` +
+           "    — une ligne de texte a peut-être été prise pour un séparateur.");
+  if (r.sansDate)
+    l.push(`  ${r.sansDate} entrée(s) dont aucun champ ne porte d'horloge : leur date n'a pas\n` +
+           "    été reconnue, donc ses chiffres ont pu passer pour une position.");
   // Le décodage manqué se dit fort : c'est la seule chose de ce relevé qui invalide tout
   // le reste. Un fichier lu dans le mauvais encodage rend des comptes justes sur du texte
   // faux.
@@ -124,8 +138,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const rendus: unknown[] = [];
 
   if (clippings) {
-    let contenu = "";
-    try { contenu = readFileSync(clippings, "utf8"); }
+    // LES OCTETS, et non une chaîne : l'encodage se lit dans les octets. Lire en UTF-8
+    // d'abord ferait passer un fichier UTF-16 tout en ASCII pour une seule entrée, sans
+    // un mot — c'est ce que l'instrument faisait avant d'être conduit sur un tel fichier.
+    let contenu = Buffer.alloc(0);
+    try { contenu = readFileSync(clippings); }
     catch (e) {
       console.error(`${clippings} ne se lit pas.\n(${(e as Error).message})`);
       process.exit(1);

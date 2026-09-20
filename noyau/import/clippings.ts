@@ -33,6 +33,80 @@
 /** Le séparateur d'entrées, qui est la seule constante du format. */
 const SEPARATEUR = /^={5,}$/;
 
+// ─── L'encodage, qui se lit dans les OCTETS et non dans le texte ──────────────
+//
+// Le premier jet lisait le fichier en UTF-8 et rendait compte de l'encodage APRÈS, en
+// comptant les caractères de remplacement U+FFFD. Ça marchait pour un fichier français
+// mal réenregistré, dont les accents se cassent bruyamment.
+//
+// Et ça se taisait sur le cas le plus courant du monde anglophone : un `My Clippings.txt`
+// d'un livre en anglais, réenregistré en UTF-16 par un éditeur Windows. Tout y est de
+// l'ASCII, donc chaque caractère devient « lettre, octet nul » — deux octets parfaitement
+// valides en UTF-8. Aucun U+FFFD, aucun avertissement. Mais le séparateur de dix signes
+// égal ne se reconnaît plus, et SIX ENTRÉES SE PRÉSENTAIENT COMME UNE, tous les comptes
+// qui suivent étant faux sans qu'un mot le dise. Vu en conduisant l'instrument sur un
+// fichier tout en ASCII.
+//
+// D'où cette lecture : les octets d'abord, le texte ensuite. Un octet nul sur deux n'est
+// pas une hypothèse, c'est une signature — de l'UTF-8 n'en porte jamais.
+
+export type Encodage = {
+  /** Comment le fichier a été LU. Dit dans le relevé, parce que tout le reste en dépend. */
+  lu: "utf-8" | "utf-8 (BOM)" | "utf-16le (BOM)" | "utf-16be (BOM)"
+    | "utf-16le (deviné)" | "utf-16be (deviné)";
+  bom: boolean;
+  crlf: number;
+  lf: number;
+  /** Les U+FFFD qui restent APRÈS le bon décodage : là, c'est vraiment du texte abîmé. */
+  remplacements: number;
+};
+
+/** Le texte du fichier, et comment il a fallu le lire. */
+export function lireOctets(octets: Buffer): { texte: string; encodage: Encodage } {
+  let lu: Encodage["lu"] = "utf-8";
+  let corps = octets;
+  let bom = false;
+
+  if (octets.length >= 3 && octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf) {
+    lu = "utf-8 (BOM)"; bom = true; corps = octets.subarray(3);
+  } else if (octets.length >= 2 && octets[0] === 0xff && octets[1] === 0xfe) {
+    lu = "utf-16le (BOM)"; bom = true; corps = octets.subarray(2);
+  } else if (octets.length >= 2 && octets[0] === 0xfe && octets[1] === 0xff) {
+    lu = "utf-16be (BOM)"; bom = true; corps = octets.subarray(2);
+  } else {
+    const vu = octets.subarray(0, Math.min(octets.length, 64 * 1024));
+    let nulsPairs = 0, nulsImpairs = 0;
+    for (let i = 0; i < vu.length; i++) if (vu[i] === 0) (i % 2 ? nulsImpairs++ : nulsPairs++);
+    const nuls = nulsPairs + nulsImpairs;
+    if (vu.length >= 16 && nuls * 5 > vu.length)
+      lu = nulsImpairs >= nulsPairs ? "utf-16le (deviné)" : "utf-16be (deviné)";
+  }
+
+  let texte: string;
+  if (lu.startsWith("utf-16be")) {
+    // Node ne décode pas l'UTF-16BE : on retourne les paires d'octets et on lit en LE.
+    // `swap16` travaille en place, d'où la copie — l'appelant garde ses octets intacts.
+    const copie = Buffer.from(corps);
+    if (copie.length % 2 === 0) copie.swap16();
+    texte = copie.toString("utf16le");
+  } else if (lu.startsWith("utf-16le")) {
+    texte = corps.toString("utf16le");
+  } else {
+    texte = corps.toString("utf8");
+  }
+  texte = texte.replace(/^\uFEFF/, "");
+
+  return {
+    texte,
+    encodage: {
+      lu, bom,
+      crlf: (texte.match(/\r\n/g) ?? []).length,
+      lf: (texte.match(/(?<!\r)\n/g) ?? []).length,
+      remplacements: (texte.match(/\uFFFD/g) ?? []).length,
+    },
+  };
+}
+
 export type Entree = {
   /** La première ligne, telle quelle : le titre, avec son auteur entre parenthèses. */
   titre: string;
@@ -80,7 +154,12 @@ export function decouper(contenu: string): { entrees: Entree[]; malformees: Malf
     if (!titre || !meta) {
       malformees.push({ rang, lignes: bloc.length,
                         pourquoi: !titre ? "aucun titre" : "aucune ligne de métadonnées" });
-    } else if (debut === 2) {
+    } else if (debut === 2 && bloc.length > 2) {
+      // `bloc.length > 2` : une entrée SANS TEXTE n'est pas malformée, c'est un signet.
+      // Sans cette borne, chaque signet était compté comme une malformation — et un
+      // fichier réel en porte des centaines, qui auraient noyé les vraies. Un compte de
+      // défauts qui compte le cas normal ne sert plus à rien, et c'est pire que pas de
+      // compte : on le croit.
       malformees.push({ rang, lignes: bloc.length,
                         pourquoi: "pas de ligne vide entre la métadonnée et le texte" });
     }
@@ -137,8 +216,14 @@ export const nombres = (meta: string): number[] =>
 export type Releve = {
   fichier: string;
   octets: number;
-  /** Ce que le fichier porte comme fins de ligne, et s'il commence par un BOM. */
-  encodage: { bom: boolean; crlf: number; lf: number; remplacements: number };
+  encodage: Encodage;
+  /** Les longueurs de séparateur rencontrées. Le format n'en connaît qu'une — dix signes
+   *  égal — et en voir d'autres dit qu'on a pris pour un séparateur une ligne de texte. */
+  separateurs: Record<string, number>;
+  /** Combien d'entrées dont AUCUN champ ne porte d'horloge : leur date n'a pas été
+   *  reconnue, donc ses chiffres ont pu passer pour une position. Compter ce qu'on ne
+   *  reconnaît pas est la moitié utile du relevé. */
+  sansDate: number;
   entrees: number;
   malformees: Malformee[];
   /** Les formes de ligne de métadonnées, la plus fréquente d'abord, avec un exemple réel.
@@ -211,13 +296,22 @@ export function longueurDuDebutCommun(a: string, b: string): number {
   return i;
 }
 
-export function relever(contenu: string, fichier: string): Releve {
+export function relever(octets: Buffer | string, fichier: string): Releve {
+  const brut = typeof octets === "string" ? Buffer.from(octets, "utf8") : octets;
+  const { texte: contenu, encodage } = lireOctets(brut);
   const { entrees, malformees } = decouper(contenu);
+
+  const separateurs: Record<string, number> = {};
+  for (const l of contenu.split(/\r\n|\r|\n/))
+    if (SEPARATEUR.test(l.trim())) {
+      const n = String(l.trim().length);
+      separateurs[n] = (separateurs[n] ?? 0) + 1;
+    }
 
   const parForme = new Map<string, { combien: number; exemple: string; champs: number }>();
   const parTitre = new Map<string, number>();
   const longueurs: number[] = [];
-  let vides = 0, avecControle = 0, sansPosition = 0;
+  let vides = 0, avecControle = 0, sansPosition = 0, sansDate = 0;
 
   for (const e of entrees) {
     const f = forme(e.meta);
@@ -228,6 +322,7 @@ export function relever(contenu: string, fichier: string): Releve {
     if (!e.texte) vides++; else longueurs.push(e.texte.length);
     if (CONTROLE.test(e.texte)) avecControle++;
     if (!nombres(e.meta).length) sansPosition++;
+    if (!e.meta.split("|").some(estUneDate)) sansDate++;
   }
 
   const avecParenthese = [...parTitre.keys()].filter((t) => /\([^)]+\)\s*$/.test(t)).length;
@@ -262,16 +357,10 @@ export function relever(contenu: string, fichier: string): Releve {
 
   return {
     fichier,
-    octets: Buffer.byteLength(contenu, "utf8"),
-    encodage: {
-      bom: contenu.startsWith("﻿"),
-      crlf: (contenu.match(/\r\n/g) ?? []).length,
-      lf: (contenu.match(/(?<!\r)\n/g) ?? []).length,
-      // U+FFFD : ce qu'un décodage manqué laisse derrière lui. Un fichier lu dans le
-      // mauvais encodage en porte des centaines, et c'est ce qu'il faut savoir avant
-      // d'écrire quoi que ce soit en base.
-      remplacements: (contenu.match(/�/g) ?? []).length,
-    },
+    octets: brut.length,
+    encodage,
+    separateurs,
+    sansDate,
     entrees: entrees.length,
     malformees,
     formes: [...parForme.entries()]
