@@ -64,6 +64,8 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Deux notices sans identifiant ne deviennent pas le même ouvrage
 - [x] Le profil typographique atteint la référence, et pas seulement le texte de la citation
 - [x] La règle d'espacement appliquée à une sortie HTML n'abîme ni une balise ni une entité
+- [x] Un profil qui promet « l'insécable partout » n'en laisse aucune, quel que soit le titre
+- [x] « --suite » sans style dit qu'il ne fait rien, au lieu de ne rien faire
 
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
 
@@ -523,3 +525,45 @@ Reste la même asymétrie qu'avant, connue et laissée telle quelle : la référ
 **minimale** — celle qu'on produit sans style — ne passe pas par le profil. Elle est de
 notre main et ne porte pas de signe double en pratique, mais les deux chemins ne disent
 pas la même chose de la même règle.
+
+## La passe adverse du 20 septembre 2026
+
+Deux défauts de la veille, et une leçon sur l'essai qui les avait laissés passer.
+
+**Le profil ne tenait sa promesse que sur un titre nu.** L'essai écrit la veille portait
+sur l'article de Bréan, dont le titre est du texte sans balisage : il donnait une
+confiance qu'il n'avait pas gagnée. Deux formes très ordinaires en sciences humaines
+faisaient survivre la fine du moteur — une italique juste avant le signe double, « Le
+<i>Cratyle</i> : un dialogue », qui met une balise entre le mot et son deux-points ; et
+des guillemets DANS le titre, que la locale française espace et pour lesquels ce profil
+n'a aucune règle. Mesuré : quatre fines posées par le moteur, deux encore là après le
+profil qui existe pour n'en laisser aucune.
+
+Deux règles le ferment. Une insécable déjà posée se convertit même sans mot devant elle —
+la garde sert à ne pas en POSER une dans « 14:30 » ou « http:// », pas à empêcher de
+convertir celle qui est là. Et `insecable` applique sa promesse telle qu'elle est écrite,
+« l'insécable ordinaire PARTOUT au lieu de la fine », parce que sa raison d'être est une
+police sans glyphe pour U+202F : une fine qui survit quelque part est un carré blanc, où
+qu'elle soit.
+
+**`--suite` sans style ne faisait rien et ne le disait pas.** Le mot ne porte que sur la
+référence ; sans style il n'y a rien à reprendre. Demander une suite et recevoir des
+citations indépendantes sans un mot, c'est le silence qu'on chasse partout ailleurs. Il
+ne se voyait qu'en tapant la commande — d'où la case, et l'essai dans `commandes.test.ts`.
+
+**Ce que l'essai de rupture a appris.** Chaque règle nouvelle a été vérifiée en la
+retirant, et c'est comme ça qu'on a vu que la règle de conversion n'était couverte par
+AUCUN essai : la promesse totale de `insecable` masquait son seul cas propre, celui de
+`francais`, où l'Imprimerie nationale veut l'insécable ordinaire devant le deux-points et
+la fine devant les autres signes. Une règle qu'on peut retirer sans rien casser n'est pas
+forcément morte — elle peut être simplement non couverte, et les deux se ressemblent
+beaucoup vues d'un tableau de bord.
+
+## Mesure du 20 septembre 2026 — ce que la suite coûte
+
+Cinq cents notes rendues en une suite : 460 ms. Cent segments d'une seule note, le pire
+cas de la coupure sur notice absente : 1,6 s. Le coût est linéaire, dominé par la
+construction d'un moteur par segment et par format — deux analyses d'un style de six
+cents lignes. Rien à optimiser tant qu'un document ne mélange pas des centaines de
+citations avec une notice sur deux absente du cache ; le jour venu, c'est la construction
+du moteur qu'il faudra mutualiser, pas la chaîne.
