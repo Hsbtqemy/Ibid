@@ -9,25 +9,11 @@ import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex,
   phraseDesMuettes,
 } from "/vue.js";
-
-// Le jeton arrive par l'adresse, une seule fois, et n'y reste pas : il passe ensuite par
-// un en-tête, ce qui rend chaque appel non simple — donc hors de portée d'une page tierce,
-// qui ne saurait pas le poser. L'effacer de la barre d'adresse évite aussi qu'il parte
-// dans un signet ou une copie d'écran.
-const jeton = new URL(location.href).searchParams.get("jeton") ?? "";
-history.replaceState(null, "", location.pathname);
+// Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
+// écrits trois fois, et les trois copies avaient déjà divergé.
+import { appeler, demande } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
-
-async function appeler(chemin, parametres = {}) {
-  const url = new URL(chemin, location.origin);
-  for (const [cle, valeur] of Object.entries(parametres))
-    for (const v of [valeur].flat()) if (v) url.searchParams.append(cle, v);
-  const r = await fetch(url, { headers: { "Ibid-Jeton": jeton } });
-  const corps = await r.json();
-  if (!r.ok) throw new Error(corps.erreur ?? `erreur ${r.status}`);
-  return corps;
-}
 
 const dire = (id, texte) => {
   const n = $(id);
@@ -176,6 +162,12 @@ async function copierCitation(t, ou) {
 // ─── mise en marche ───────────────────────────────────────────────────────────
 
 $("recherche").addEventListener("submit", (ev) => { ev.preventDefault(); void chercher(); });
+
+// Arriver avec une recherche déjà écrite : c'est par là que l'écran de saisie renvoie
+// pour vérifier qu'une citation qu'on vient d'entrer se retrouve VRAIMENT. Un lien qui
+// remplirait la case sans chercher demanderait un clic de plus pour répondre à la seule
+// question qu'il pose.
+if (demande("mots")) { $("mots").value = demande("mots"); void chercher(); }
 $("suite").addEventListener("click", () => void chercher(true));
 
 poserLesFacettes().catch((e) => dire("alerte", e.message));

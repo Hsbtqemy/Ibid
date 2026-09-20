@@ -63,10 +63,45 @@ export type Saisie = { passage: string; version: string; locus: string | null };
 
 export class SystemeInconnu extends Error {}
 export class EditionInconnue extends Error {}
+// Nommés, et c'est ce qui décide de leur sort. La règle du dépôt est écrite en tête de la
+// couture : « les refus que le noyau nomme deviennent des réponses lisibles ; ce qui n'est
+// pas nommé remonte ». Ces deux-là étaient des `Error` nues — devant un terminal, une
+// commande les arrêtait avant `saisir` ; depuis un écran, la faute la plus ordinaire de
+// toutes, un texte vide, serait sortie en 500 avec une pile d'appels.
+export class CitationVide extends Error {}
+export class LocatorSansType extends Error {}
+
+/** Les systèmes de référence que la base connaît.
+ *
+ *  Une seule lecture, pour que le refus de `saisir` et la liste qu'un écran propose ne
+ *  puissent pas se contredire — et parce que la liste EST le refus, en positif : qui
+ *  choisit dans une liste ne se trompe pas de système. */
+export function systemes(db: DatabaseSync): Array<{ id: string; libelle: string; forme: string }> {
+  return db.prepare("SELECT id, label, form FROM locus_system ORDER BY label")
+    .all().map((l) => {
+      const r = l as { id: unknown; label: unknown; form: unknown };
+      return { id: String(r.id), libelle: String(r.label), forme: String(r.form) };
+    });
+}
+
+/** Les éditions que le cache local connaît, pour choisir une source SANS réseau.
+ *
+ *  Invariant 4 : Zotero fait foi, nous en tenons un cache daté en lecture seule. Ce que
+ *  rend cette fonction est donc ce qui a DÉJÀ été rapatrié, et rien d'autre : rapatrier
+ *  demande le réseau et reste une commande. Un écran qui irait chercher chez Zotero au
+ *  moment de saisir échangerait « l'écran s'ouvre et fonctionne sans aucun accès au
+ *  réseau » contre une commodité. */
+export function editions(db: DatabaseSync): Array<{ id: string; libelle: string }> {
+  return db.prepare("SELECT id, label FROM edition ORDER BY label")
+    .all().map((l) => {
+      const r = l as { id: unknown; label: unknown };
+      return { id: String(r.id), libelle: String(r.label) };
+    });
+}
 
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
-  if (!c.texte.trim()) throw new Error("une citation sans texte n'est pas une citation");
-  if (c.locator && !c.typeLocator) throw new Error("un locator sans son type n'est pas lisible");
+  if (!c.texte.trim()) throw new CitationVide("une citation sans texte n'est pas une citation");
+  if (c.locator && !c.typeLocator) throw new LocatorSansType("un locator sans son type n'est pas lisible");
 
   // Une édition qu'on nomme et que la base ne connaît pas : dit ici, plutôt que par une
   // violation de clé étrangère trois lignes plus bas. C'est la même erreur, et l'une des
@@ -96,8 +131,7 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
         throw new SystemeInconnu(
           `système de référence inconnu : ${c.adresse.systeme}\n` +
           "Ceux que la base connaît : " +
-          db.prepare("SELECT id FROM locus_system ORDER BY id").all()
-            .map((l) => String((l as { id: unknown }).id)).join(", "));
+          systemes(db).map((x) => x.id).join(", "));
       const bornes = encoderIntervalle(c.adresse.debut, c.adresse.fin ?? c.adresse.debut);
       locus = ulid();
       db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred)
@@ -135,6 +169,54 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
     throw e;
   }
   return { passage, version, locus };
+}
+
+/** Ce qui a été ÉCRIT, relu depuis la base — et non ce qu'on croit avoir demandé.
+ *
+ *  La distinction n'est pas de la méfiance : sous `cmd`, un guillemet mangé transforme
+ *  « 514 a » en « 514 », le libellé reste juste et la clé de tri devient fausse. Rien ne
+ *  le dirait, sauf de relire.
+ *
+ *  Ici plutôt que dans la commande `citer`, parce qu'un écran doit rendre compte de la
+ *  même chose, et que la seconde copie d'une lecture diverge — c'est la faute que ce
+ *  dépôt a réparée six fois cette semaine. Chaque appelant met en forme ce qu'il veut ;
+ *  aucun ne relit la base à sa façon.
+ *
+ *  `repli` est la clé qui rend la citation trouvable. Vide, elle ne le dit pas d'elle-
+ *  même : c'est un avis qu'il faut, au seul moment où l'auteur a encore le texte sous les
+ *  yeux et peut le recouper. */
+export type Recu = {
+  passage: string;
+  version: string;
+  texte: string;
+  langue: string;
+  source: string | null;
+  page: string | null;
+  adresse: string | null;
+  systeme: string | null;
+  debut: string | null;
+  fin: string | null;
+  repli: string;
+};
+
+export function recu(db: DatabaseSync, s: Saisie): Recu {
+  const l = db.prepare(`
+    SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte,
+           e.label AS source,
+           l.label AS adresse, l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+      FROM text_version v
+ LEFT JOIN edition e ON e.id = v.edition_id
+ LEFT JOIN locus l ON l.id = ?
+     WHERE v.id = ?`).get(s.locus, s.version) as Record<string, string | null> | undefined;
+  if (!l) throw new Error(`aucune version ${s.version}`);
+  const texte = String(l.texte);
+  return {
+    passage: s.passage, version: s.version, texte, langue: String(l.langue),
+    source: l.source ?? null, page: l.page ?? null,
+    adresse: l.adresse ?? null, systeme: l.systeme ?? null,
+    debut: l.debut ?? null, fin: l.fin ?? null,
+    repli: plier(texte),
+  };
 }
 
 export type Trouvee = {
@@ -298,13 +380,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   // La lecture d'une adresse vit dans `entree.ts`, et pas ici : `oceriser` la veut aussi,
   // et la seconde copie avait divergé le jour où elle a été écrite.
-  const { adresseDemandee } = await import("./entree.ts");
+  const { adresseDemandee, AdresseIncomplete } = await import("./entree.ts");
 
   // Une adresse refusée est une manœuvre à corriger, pas une panne : son message nomme
   // déjà ce qu'il faut faire, et le noyer sous une pile d'appels le rendrait invisible.
-  const { passage, version } = ((): { passage: string; version: string } => {
+  const pose = ((): Saisie => {
     try { return poser(); } catch (e) {
-      if (e instanceof SystemeInconnu) { console.error(e.message); db.close(); process.exit(1); }
+      if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
+          || e instanceof CitationVide || e instanceof LocatorSansType)
+        { console.error(e.message); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme
       // une fonction ne sert à rien devant un terminal.
@@ -324,20 +408,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     ...adresseDemandee(arg),
   }); }
 
-  // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé.
-  // Sous `cmd`, un guillemet mangé transforme « 514 a » en « 514 » : le libellé reste
-  // juste, la clé de tri devient fausse, et rien ne le dirait.
-  const ecrit = db.prepare(`
-    SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte,
-           e.label AS source,
-           l.label AS adresse, l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
-      FROM text_version v
- LEFT JOIN edition e ON e.id = v.edition_id
- LEFT JOIN locus l ON l.passage_id = v.passage_id
-     WHERE v.id = ?`).get(version) as Record<string, string | null>;
+  // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé : la
+  // lecture vit dans `recu`, partagée avec la couture, et cette commande ne fait que la
+  // mettre en forme pour un terminal.
+  const ecrit = recu(db, pose);
 
   const lignes = [
-    `texte    ${String(ecrit.texte).slice(0, 70)}${String(ecrit.texte).length > 70 ? "…" : ""}`,
+    `texte    ${ecrit.texte.slice(0, 70)}${ecrit.texte.length > 70 ? "…" : ""}`,
     `langue   ${ecrit.langue}`,
     ...(ecrit.source ? [`source   ${ecrit.source}`] : []),
     ...(ecrit.page ? [`page     ${ecrit.page}`] : []),
@@ -346,15 +423,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
          `         clé de tri ${ecrit.debut}${ecrit.fin !== ecrit.debut ? ` → ${ecrit.fin}` : ""}`]
       : ["adresse  aucune"]),
     "",
-    `passage  ${passage}`,
-    `version  ${version}`,
+    `passage  ${ecrit.passage}`,
+    `version  ${ecrit.version}`,
     "",
-    // La clé de repli est montrée parce qu'elle est ce qui rend la citation trouvable.
-    // Vide, elle ne le dit pas assez : c'est un avis qu'il faut, au seul moment où
-    // l'auteur a encore le texte sous les yeux et peut le recouper.
-    ...(plier(texte) === ""
+    ...(ecrit.repli === ""
       ? ["", AVIS_MUETTE]
-      : [`retrouvable par : ${plier(texte).slice(0, 60)}${plier(texte).length > 60 ? "…" : ""}`]),
+      : [`retrouvable par : ${ecrit.repli.slice(0, 60)}${ecrit.repli.length > 60 ? "…" : ""}`]),
   ];
   console.log(lignes.join("\n"));
   db.close();

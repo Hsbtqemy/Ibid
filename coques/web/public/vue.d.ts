@@ -39,3 +39,23 @@ export type EtatDesDues = {
 export function phraseDesDues(etat: EtatDesDues): string;
 export function libelleDeLaNote(note: number): string;
 
+
+export type Recu = {
+  passage: string;
+  version: string;
+  texte: string;
+  langue: string;
+  source: string | null;
+  page: string | null;
+  adresse: string | null;
+  systeme: string | null;
+  debut: string | null;
+  fin: string | null;
+  repli: string;
+  /** L'avis du noyau quand aucun mot ne retrouvera la citation. */
+  avisMuette: string | null;
+};
+
+export function lignesDuRecu(recu: Recu): Array<[string, string]>;
+export function phraseDeLaTrouvabilite(recu: Pick<Recu, "repli" | "avisMuette">):
+  { grave: boolean; texte: string };

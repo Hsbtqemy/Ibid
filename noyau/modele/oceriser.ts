@@ -192,7 +192,7 @@ export function numeroter(p: Proposition): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortirNommee, adresseDemandee } = await import("./entree.ts");
+  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete } = await import("./entree.ts");
   const { executant, ExecutantIllisible, ContratRompu } = await import("../../outils/ocr/contrat.ts");
   const {
     ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
@@ -414,7 +414,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } catch (e) {
     for (const classe of [ExecutantIllisible, ExecutantAbsent, LangueNonPrise,
                           SortieNonConsentie, ExecutantEnPanne, ContratRompu,
-                          RienAEnregistrer, ChoixInvalide, SystemeInconnu, EditionInconnue])
+                          RienAEnregistrer, ChoixInvalide, SystemeInconnu, EditionInconnue,
+                          AdresseIncomplete])
       if (e instanceof classe) plaindre((e as Error).message);
     throw e;
   }

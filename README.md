@@ -209,10 +209,18 @@ domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant cour
 npm run coque -- --base ma-base.db
 ```
 
-Deux écrans : **citer** — chercher, lire, copier — et **réviser**, qui sert les cartes dues,
-les retourne et prend la note. Le second est le premier écran qui écrit dans la base ; le
-service accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes et un
-plafond de corps.
+Trois écrans : **citer** — chercher, lire, copier —, **saisir** — entrer une citation,
+avec sa langue, sa page et son adresse dans l'œuvre — et **réviser**, qui sert les cartes
+dues, les retourne et prend la note. Les deux derniers écrivent dans la base ; le service
+accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes et un plafond de
+corps.
+
+L'écran de saisie ne dit pas « enregistré » : il relit la citation depuis la base et
+montre ce qui y est entré, **clé de tri comprise**. C'est la seule chose qui distingue une
+adresse qui s'ordonnera comme on l'espère d'une adresse qui s'ordonnera après tout le
+reste — le libellé, lui, est impeccable dans les deux cas. Les sources qu'il propose sont
+celles que le cache local tient déjà : rapatrier depuis Zotero demande le réseau et reste
+`npm run importer`.
 
 Un service sur la boucle locale, qui imprime une adresse portant le jeton de la session.
 Elle ne vaut que pour elle et s'éteint avec le service. Une seule coque par base à la

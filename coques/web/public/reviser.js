@@ -11,9 +11,7 @@
 // la page, caché, ce qui est sans conséquence : c'est sa propre base qu'on révise.
 
 import { phraseDesDues, libelleDeLaNote } from "/vue.js";
-
-const jeton = new URL(location.href).searchParams.get("jeton") ?? "";
-history.replaceState(null, "", location.pathname);
+import { appeler } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,25 +20,6 @@ const dire = (id, texte) => {
   n.textContent = texte ?? "";
   n.hidden = !texte;
 };
-
-async function appeler(chemin, parametres = {}, corps) {
-  const url = new URL(chemin, location.origin);
-  for (const [c, v] of Object.entries(parametres)) if (v) url.searchParams.set(c, v);
-  const r = await fetch(url, {
-    method: corps === undefined ? "GET" : "POST",
-    headers: {
-      // Pas d'en-tête vide : une page ouverte par un lien n'a plus le jeton dans son
-      // adresse, et le cookie le porte très bien. Un en-tête vide DIT quelque chose —
-      // « voici mon jeton, il est vide » — là où son absence laisse chercher ailleurs.
-      ...(jeton ? { "Ibid-Jeton": jeton } : {}),
-      ...(corps === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
-  });
-  const rendu = await r.json();
-  if (!r.ok) throw new Error(rendu.erreur ?? `erreur ${r.status}`);
-  return rendu;
-}
 
 /** Un bloc, tel que le noyau le rend. L'écran ne décide de rien : il sait seulement
  *  qu'une citation se met en gros et une référence en petit. */

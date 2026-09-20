@@ -295,3 +295,117 @@ describe("réviser depuis l'écran", () => {
     assert.match(c.ecartees[0]!.pourquoi, /plus de thème/);
   });
 });
+
+describe("saisir une citation depuis l'écran", () => {
+  const poste = (db: ReturnType<typeof ouvrir>, corps: unknown) => traiter(db, {
+    methode: "POST", chemin: "/api/citer", parametres: new URLSearchParams(), corps,
+  });
+
+  test("ce qu'on propose à l'écran est ce que la base connaît", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await traiter(db, q("/api/saisie"));
+    assert.equal(r.statut, 200);
+    const c = r.corps as {
+      systemes: Array<{ id: string; libelle: string; forme: string }>;
+      editions: Array<{ id: string }>;
+    };
+    // La liste EST le refus, en positif : qui choisit dedans ne peut pas se tromper de
+    // système. Elle doit donc être exactement celle que `saisir` accepte.
+    assert.ok(c.systemes.some((s) => s.id === "stephanus" && s.forme === "canonical"));
+    assert.ok(c.systemes.every((s) => s.libelle));
+    // Une base neuve n'a rapatrié aucune source, et ce n'est pas une panne.
+    assert.deepEqual(c.editions, []);
+  });
+
+  test("une citation entre avec son adresse, et le reçu montre la clé de tri", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poste(db, {
+      texte: "μῆνιν ἄειδε θεά", langue: "grc",
+      systeme: "book-line", composantes: "1 1", "jusqu-a": "1 7",
+    });
+    assert.equal(r.statut, 200);
+    const c = r.corps as Record<string, string | null>;
+    // Le libellé se DÉDUIT quand on ne le donne pas — la même règle que la commande,
+    // parce que c'est le même code.
+    assert.equal(c.adresse, "1 1–1 7");
+    assert.equal(c.systeme, "book-line");
+    assert.equal(c.debut, "00000001.00000001");
+    assert.match(String(c.fin), /^00000001\.00000007/);
+    assert.equal(c.repli, "μηνιν αειδε θεα");
+    assert.equal(c.avisMuette, null);
+    // Et la citation est VRAIMENT là : le reçu relit la base, il ne réécrit pas la demande.
+    assert.equal(parVersionDeTest(db, String(c.version)), "μῆνιν ἄειδε θεά");
+  });
+
+  const parVersionDeTest = (db: ReturnType<typeof ouvrir>, id: string) =>
+    String((db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id) as
+      { text_raw: string }).text_raw);
+
+  test("une adresse à moitié donnée est REFUSÉE, jamais avalée en silence", async (ctx) => {
+    const db = neuve(ctx);
+    // Le défaut que cet écran a rendu visible : sur un formulaire, on remplit les rangs
+    // et on oublie le système. La citation entrait alors sans adresse et sans clé de
+    // tri — invariant 6 perdu, et rien ne le disait.
+    for (const [champs, motif] of [
+      [{ texte: "x", composantes: "514 a" }, /--systeme manque/],
+      [{ texte: "x", systeme: "stephanus" }, /--composantes manque/],
+      [{ texte: "x", libelle: "Rép. 514a" }, /adresse incomplète/],
+      [{ texte: "x", "jusqu-a": "1 7" }, /adresse incomplète/],
+    ] as const) {
+      const r = await poste(db, champs);
+      assert.equal(r.statut, 400, JSON.stringify(champs));
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    }
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0,
+                 "un refus n'écrit rien");
+  });
+
+  test("les refus du noyau arrivent en phrases, et non en 500", async (ctx) => {
+    const db = neuve(ctx);
+    // Ces trois-là étaient des `Error` nues : devant un terminal une commande les
+    // arrêtait avant `saisir`, depuis un écran elles seraient sorties en pile d'appels.
+    for (const [champs, motif] of [
+      [{ texte: "   " }, /sans texte/],
+      [{ texte: "x", systeme: "pas-un-systeme", composantes: "1" }, /système de référence inconnu/],
+      [{ texte: "x", edition: "PASUNEEDITION" }, /aucune édition/],
+      [{ texte: "x", systeme: "book-line", composantes: "1 7", "jusqu-a": "1 1" }, /à l'envers/],
+    ] as const) {
+      const r = await poste(db, champs);
+      assert.equal(r.statut, 400, JSON.stringify(champs));
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    }
+  });
+
+  test("une citation qu'aucun mot ne retrouvera le dit au moment où on la saisit", async (ctx) => {
+    const db = neuve(ctx);
+    // Un texte qui ne porte que des signes que la règle de rapprochement retire — ici
+    // des tirets. C'est le seul instant où l'auteur a encore le texte sous les yeux et
+    // peut le recouper.
+    const r = await poste(db, { texte: "— — —", langue: "fr" });
+    assert.equal(r.statut, 200);
+    const c = r.corps as { repli: string; avisMuette: string | null };
+    assert.equal(c.repli, "");
+    assert.ok(c.avisMuette, "l'avis est dit, et non déduit par l'écran");
+  });
+
+  test("une page sans adresse reste une page, et appartient à la version", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poste(db, { texte: "un texte", langue: "fr", page: "273" });
+    assert.equal(r.statut, 200);
+    const c = r.corps as Record<string, string | null>;
+    assert.equal(c.page, "273", "nue : l'étiquette « p. » s'ajoute au rendu");
+    assert.equal(c.adresse, null);
+    // Invariant 3 : la page est sur la version, jamais sur le passage.
+    assert.equal(db.prepare("SELECT locator FROM text_version WHERE id = ?")
+      .get(String(c.version))!.locator, "273");
+  });
+
+  test("une page laissée vide n'est pas une page", async (ctx) => {
+    const db = neuve(ctx);
+    // `??` s'arrête sur la chaîne vide ; c'est le piège qui a mordu trois fois cette
+    // semaine, et sur un formulaire un champ vide est le cas NORMAL.
+    const r = await poste(db, { texte: "un texte", langue: "fr", page: "" });
+    assert.equal(r.statut, 200);
+    assert.equal((r.corps as Record<string, string | null>).page, null);
+  });
+});

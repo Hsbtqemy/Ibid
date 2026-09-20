@@ -11,6 +11,22 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une citation s'entre depuis l'écran.** C'était le dernier geste courant qui demandait
+encore un terminal : entrer une citation voulait dire taper
+`npm run citer -- --systeme stephanus --composantes "514 a" --page 273 --texte "…"`. Un
+troisième écran, **saisir**, le fait — avec la même lecture d'adresse que la commande, pas
+une seconde.
+
+Il ne répond pas « enregistré ». Il relit la citation depuis la base et montre ce qui y
+est entré, clé de tri comprise, avec les mots par lesquels elle se retrouvera et un lien
+qui les cherche pour de bon.
+
+**Une adresse à moitié donnée est désormais refusée**, à l'écran comme en ligne de
+commande. `citer --composantes "514 a" --libelle "Rép. 514a"` sans `--systeme` écrivait la
+citation SANS ADRESSE et sortait sur zéro : plus de clé de tri, donc « mes citations du
+livre VII dans l'ordre » l'oubliait, et rien ne l'avait dit. Le refus nomme maintenant
+l'option qui manque.
+
 **Le projet s'appelle ibid.** Il s'appelait Sitacion. *Ibid.*, pour *ibidem*, « au même
 endroit » : la note qu'on écrit quand la référence est celle d'avant.
 

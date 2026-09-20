@@ -17,8 +17,12 @@ import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import { collections, contenu } from "../../noyau/modele/collections.ts";
-import { perimees, muettes } from "../../noyau/modele/indexer.ts";
-import { parVersion, type Trouvee } from "../../noyau/modele/saisie.ts";
+import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
+import {
+  parVersion, saisir, systemes, editions, recu,
+  CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, type Trouvee,
+} from "../../noyau/modele/saisie.ts";
+import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
@@ -293,6 +297,53 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
         };
       } catch (e) {
         if (e instanceof CarteIntrouvable) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // ─── saisir une citation depuis l'écran ──────────────────────────────────
+
+    if (r.methode === "GET" && chemin === "/api/saisie") {
+      return { statut: 200, corps: { systemes: systemes(db), editions: editions(db) } };
+    }
+
+    if (r.methode === "POST" && chemin === "/api/citer") {
+      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
+      // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
+      // « comment s'appelle ce champ ? », pas une ligne de commande. Une troisième copie
+      // de la règle des rangs aurait divergé comme les deux premières — celle
+      // d'`oceriser` avait divergé le jour de son écriture.
+      const champ = (n: string): string | undefined => {
+        const v = dit[n];
+        return typeof v === "string" ? v : undefined;
+      };
+      const texte = champ("texte") ?? "";
+      const edition = champ("edition") || undefined;
+      try {
+        const pose = saisir(db, {
+          texte,
+          langue: champ("langue") || "fr",
+          ...(edition ? { edition } : {}),
+          ...adresseDemandee(champ),
+        });
+        const ecrit = recu(db, pose);
+        return {
+          statut: 200,
+          corps: {
+            ...ecrit,
+            // La phrase vient d'ici et non de l'écran : une citation qu'aucun mot ne
+            // retrouve doit s'annoncer dans les mêmes termes au terminal et à l'écran,
+            // et deux formulations d'une même règle finissent par ne plus dire la même
+            // chose.
+            avisMuette: ecrit.repli === "" ? AVIS_MUETTE : null,
+          },
+        };
+      } catch (e) {
+        if (e instanceof CitationVide || e instanceof LocatorSansType
+            || e instanceof SystemeInconnu || e instanceof EditionInconnue
+            || e instanceof AdresseIncomplete || e instanceof RangeError)
+          throw new Refus((e as Error).message);
         throw e;
       }
     }

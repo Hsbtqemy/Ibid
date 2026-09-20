@@ -139,14 +139,39 @@ export type Adresse = {
   debut: Array<string | number>; fin?: Array<string | number>;
 };
 
+export class AdresseIncomplete extends Error {}
+
 /** Ce qu'une ligne de commande dit du LIEU d'une citation : sa page, et son adresse
- *  canonique. Rendu sous la forme que `saisir` attend. */
+ *  canonique. Rendu sous la forme que `saisir` attend.
+ *
+ *  UNE ADRESSE À MOITIÉ DONNÉE EST REFUSÉE, et c'est la dernière chose que cette
+ *  fonction a appris à faire. Avant, il manquait un `--systeme` et l'adresse disparaissait
+ *  sans un mot : `citer --composantes "514 a" --libelle "Rep. 514a"` rendait « adresse
+ *  aucune » et sortait sur zéro. C'est la famille de défauts que cette semaine poursuit —
+ *  une entrée incomplète qui ne produit pas une erreur mais un SILENCE —, et elle coûte
+ *  ici l'invariant 6 : la citation entre sans clé de tri, donc « mes citations du livre VII
+ *  dans l'ordre » l'oublie, et rien ne dira jamais laquelle il manque.
+ *
+ *  Trois morceaux, une seule adresse : le système et les rangs sont exigés ensemble, et le
+ *  libellé seul comme la borne haute seule sont des adresses commencées qu'on refuse de
+ *  jeter en silence. */
 export function adresseDemandee(arg: (n: string) => string | undefined): {
   locator?: string; typeLocator?: "page"; adresse?: Adresse;
 } {
   const debut = rangs(arg("composantes"));
   const fin = rangs(arg("jusqu-a"));
-  const systeme = arg("systeme");
+  // `||` et non `??` partout où une option peut être laissée vide : la chaîne vide n'est
+  // pas `undefined`, et c'est le piège qui a mordu trois fois cette semaine.
+  const systeme = arg("systeme") || undefined;
+  const libelle = arg("libelle") || undefined;
+  const entame = [systeme, debut.length, fin.length, libelle].filter(Boolean).length;
+  if (entame && !(systeme && debut.length))
+    throw new AdresseIncomplete(
+      "adresse incomplète : une adresse demande un système ET ses rangs.\n" +
+      (systeme ? "" : "  · --systeme manque — stephanus, book-line, diels-kranz…\n") +
+      (debut.length ? "" : '  · --composantes manque — les rangs dans l\'ordre, « 514 a »\n') +
+      "Sans les deux, la citation entrerait sans adresse et sans clé de tri, et rien ne " +
+      "le dirait.");
   return {
     // `||` et non `??` : une chaîne vide n'est pas `undefined`, et `--page ""` posait un
     // locator vide avec son type absent — que la base refusait sur un CHECK, en erreur
@@ -157,7 +182,7 @@ export function adresseDemandee(arg: (n: string) => string | undefined): {
           systeme,
           // Le libellé se déduit quand on ne le donne pas : une adresse sans écriture est
           // une adresse qu'aucun rendu ne sait montrer.
-          libelle: arg("libelle")
+          libelle: libelle
             ?? (fin.length ? `${debut.join(" ")}–${fin.join(" ")}` : debut.join(" ")),
           debut,
           ...(fin.length ? { fin } : {}),

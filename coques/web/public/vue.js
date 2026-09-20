@@ -118,3 +118,42 @@ export function libelleDeLaNote(note) {
   return { 1: "encore", 2: "difficile", 3: "bien", 4: "facile" }[note] ?? String(note);
 }
 
+
+/** Le reçu d'une saisie : ce que la base a ÉCRIT, en lignes prêtes à afficher.
+ *
+ *  Un écran qui répond « enregistré » et rien d'autre demande qu'on le croie. Ce reçu
+ *  existe pour qu'on n'ait pas à : il relit la citation depuis la base et montre, entre
+ *  autres, LA CLÉ DE TRI — la seule chose qui dise qu'une adresse s'ordonnera comme on
+ *  l'espère. « 1-7 » écrit en une seule composante donne une composante textuelle, qui se
+ *  range après tous les rangs numériques ; le libellé, lui, reste impeccable. C'est
+ *  exactement le genre de faute qu'on ne voit jamais si on ne la montre pas.
+ *
+ *  Pas de mise en forme typographique ici : le texte s'affiche tel qu'il est entré,
+ *  puisque `text_raw` est intouchable et que toute forme appartient au rendu. */
+export function lignesDuRecu(recu) {
+  return [
+    ["langue", recu.langue],
+    ...(recu.source ? [["source", recu.source]] : []),
+    ...(recu.page ? [["page", recu.page]] : []),
+    recu.adresse
+      ? ["adresse", `${recu.adresse}   [${recu.systeme}]`]
+      : ["adresse", "aucune"],
+    // Les deux bornes TOUJOURS, même pour une adresse ponctuelle : la borne haute porte
+    // un terminateur — « 00000514.a~ » —, et c'est lui qui rend l'intervalle fermé sur les
+    // subdivisions. Les masquer quand elles « se ressemblent » cacherait la seule marque
+    // qui dise que « Rép. 514a » contient bien sa ligne 3.
+    ...(recu.adresse ? [["clé de tri", `${recu.debut} → ${recu.fin}`]] : []),
+    ["passage", recu.passage],
+    ["version", recu.version],
+  ];
+}
+
+/** Par quels mots la citation se retrouvera — ou l'avis qu'aucun ne la retrouvera.
+ *
+ *  L'avis vient du noyau et n'est pas réécrit ici : la même règle dite en deux endroits
+ *  finit par se dire de deux façons, et c'est la faute que ce dépôt a réparée six fois. */
+export function phraseDeLaTrouvabilite(recu) {
+  if (recu.avisMuette) return { grave: true, texte: recu.avisMuette };
+  const r = recu.repli ?? "";
+  return { grave: false, texte: `retrouvable par : ${r.slice(0, 60)}${r.length > 60 ? "…" : ""}` };
+}

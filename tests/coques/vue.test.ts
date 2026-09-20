@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 // compile pas. Ce que l'écran FORMULE s'éprouve quand même ici, sans navigateur — c'est
 // toute la raison de l'avoir séparé de son DOM.
 import {
-  phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes } from "../../coques/web/public/vue.js";
+  phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes,
+  lignesDuRecu, phraseDeLaTrouvabilite } from "../../coques/web/public/vue.js";
+import type { Recu } from "../../coques/web/public/vue.js";
 
 const reponse = (total: number, combien: number, tronquee: boolean) => ({
   total, tronquee, trouvailles: Array.from({ length: combien }, (_, i) => ({ version: `V${i}` })),
@@ -112,3 +114,51 @@ describe("la marque d'une océrisation non relue", () => {
   });
 });
 
+
+describe("le reçu d'une saisie", () => {
+  const recu: Recu = {
+    passage: "P1", version: "V1", texte: "μῆνιν ἄειδε", langue: "grc",
+    source: null, page: null,
+    adresse: "1 1–1 7", systeme: "book-line",
+    debut: "00000001.00000001", fin: "00000001.00000007~",
+    repli: "μηνιν αειδε", avisMuette: null,
+  };
+  const dit = (r: Recu) => Object.fromEntries(lignesDuRecu(r));
+
+  test("la clé de tri est MONTRÉE, parce que c'est la seule chose qui la trahit", () => {
+    // « 1-7 » écrit en une seule composante donne une composante textuelle qui se range
+    // après tous les rangs numériques. Le libellé, lui, reste impeccable : sans la clé
+    // sous les yeux, la faute ne se découvre qu'en demandant « le livre I dans l'ordre »
+    // des mois plus tard.
+    assert.equal(dit(recu)["clé de tri"], "00000001.00000001 → 00000001.00000007~");
+    // Les deux bornes toujours, terminateur compris : c'est lui qui dit que l'intervalle
+    // est fermé sur les subdivisions.
+    const point = { ...recu, debut: "00000514.a", fin: "00000514.a~" };
+    assert.equal(dit(point)["clé de tri"], "00000514.a → 00000514.a~");
+  });
+
+  test("une citation sans adresse le dit, au lieu de taire la ligne", () => {
+    const nu = { ...recu, adresse: null, systeme: null, debut: null, fin: null };
+    assert.equal(dit(nu).adresse, "aucune");
+    // Et pas de clé de tri inventée pour une adresse qui n'existe pas.
+    assert.equal("clé de tri" in dit(nu), false);
+  });
+
+  test("la source et la page ne s'affichent que quand il y en a une", () => {
+    assert.equal("source" in dit(recu), false);
+    assert.equal("page" in dit(recu), false);
+    const avec = { ...recu, source: "Platon, Œuvres", page: "273" };
+    assert.equal(dit(avec).source, "Platon, Œuvres");
+    assert.equal(dit(avec).page, "273");
+  });
+
+  test("ce par quoi la citation se retrouve, ou l'avis qu'elle ne se retrouvera pas", () => {
+    assert.deepEqual(phraseDeLaTrouvabilite(recu),
+                     { grave: false, texte: "retrouvable par : μηνιν αειδε" });
+    // L'avis vient du noyau et n'est pas réécrit à l'écran : deux formulations d'une
+    // même règle finissent par ne plus dire la même chose.
+    const muette = { repli: "", avisMuette: "aucun mot ne la retrouvera" };
+    assert.deepEqual(phraseDeLaTrouvabilite(muette),
+                     { grave: true, texte: "aucun mot ne la retrouvera" });
+  });
+});

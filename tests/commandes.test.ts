@@ -165,6 +165,27 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "recoupée").texte,
                         /recoupée par la commande/);
   });
+
+  test("une adresse à moitié donnée arrête la commande au lieu d'être avalée", () => {
+    // Le défaut tel qu'il était : `--composantes "514 a" --libelle "Rép. 514a"` sans
+    // `--systeme` rendait « adresse aucune » et sortait sur zéro. La citation entrait
+    // sans clé de tri — invariant 6 perdu —, et rien ne le disait.
+    const b = join(dossierTemporaire("ibid-cmd3-"), "t.db");
+    for (const [moitie, motif] of [
+      [["--composantes", "514 a", "--libelle", "Rép. 514a"], /--systeme manque/],
+      [["--systeme", "stephanus"], /--composantes manque/],
+      [["--jusqu-a", "1 7"], /adresse incomplète/],
+    ] as const) {
+      const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                         "--texte", "un texte", ...moitie);
+      assert.notEqual(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+      assert.doesNotMatch(r.texte, PILE);
+    }
+    // Et rien n'est entré : un refus n'écrit pas la moitié de ce qu'on demandait.
+    assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "un texte").texte,
+                        /un texte/);
+  });
 });
 
 // La citation se saisit par la COMMANDE — c'est elle qui doit produire un locator nu
