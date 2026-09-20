@@ -54,9 +54,9 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
-- [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en NOTE ; l'appel dans le texte reste à vérifier
+- [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en note ET dans le texte
 - [x] La référence se pose là où le style la veut : en note, ou dans le corps
-- [ ] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
+- [x] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
 - [ ] Le document porte une bibliographie, et elle se reconstruit comme les citations
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
@@ -692,3 +692,20 @@ page » pour un document qui n'en portait aucune.
 **Ce qui reste à vérifier, et qui ne peut l'être que là-bas** : qu'un champ posé DANS LE
 CORPS soit reconnu comme les autres. La forme est la même ; la place ne l'est pas, et
 c'est justement ce que la précision de l'utilisateur apprend à ne pas supposer.
+
+## Les deux positions, le 20 septembre 2026
+
+L'appel dans le texte est reconnu lui aussi, vérifié dans Word. Le champ tient donc dans
+ses deux places, et avec lui tout ce qui en dépend : la forme du code, `itemData`,
+l'absence d'`uris`, l'absence de `ZOTERO_PREF`, le RTF de `citeproc`.
+
+**Ce que ce chantier sait faire, désormais.** Une citation exportée n'est plus du texte :
+c'est un objet que Zotero reprend, reformate et met à jour, à l'endroit que le style
+demande. C'était la valeur qu'on attendait d'un greffon de traitement de texte, et elle
+est acquise sans en avoir écrit un.
+
+**Ce qui manque au document, et c'est la dernière pièce visible** : une bibliographie.
+Zotero la porte dans un champ `ADDIN ZOTERO_BIBL`, dont nous n'avons pas vu d'exemplaire —
+le document reçu n'en contenait pas. Le CONTENU, lui, ne dépend de personne :
+`makeBibliography` le produit, trié par le style, à partir des ouvrages cités. Les deux
+moitiés ne sont pas au même niveau de certitude, et il ne faut pas les traiter pareil.
