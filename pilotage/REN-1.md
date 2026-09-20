@@ -54,7 +54,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
-- [ ] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word
+- [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
@@ -639,3 +639,25 @@ un validateur non. Elles sortent maintenant dans l'ordre du schéma.
 personne qui recopie ce qu'elle voit. Les essais de ce module vérifiaient le XML qu'on
 envoie ; la case « un collage dans Word est vérifié dans Word » attendait déjà dans ce
 `Reste` pour cette raison exacte.
+
+## Zotero reconnaît le champ, le 20 septembre 2026
+
+Vérifié par l'utilisateur, dans Word, sur sa machine — le seul endroit où ça pouvait
+l'être. C'est la case que ce chantier ne pouvait pas cocher tout seul, et elle change le
+statut de tout ce qui précède : le document produit ici n'est plus seulement conforme à
+une forme recopiée, il est **pris en charge par l'outil qui fait foi**.
+
+Ce que ça établit, et qui n'était qu'espéré la veille :
+
+- la forme du champ est juste, `itemData` compris — Zotero sait quoi faire de la notice
+  qu'on lui donne ;
+- l'absence d'`uris` ne l'empêche pas de reconnaître la citation. Le refus de deviner
+  n'a rien coûté ;
+- l'absence de `ZOTERO_PREF` ne l'empêche pas non plus de prendre le document. Ne pas
+  revendiquer une session qui n'est pas la nôtre était gratuit.
+
+Ce que ça ouvre, et qui n'existait pas comme question avant : un document produit ici
+part vivre chez Zotero. Ce qu'il emporte de nous — la typographie du profil, le choix du
+lieu cité — sera recalculé par Zotero à la première mise à jour, avec SES réglages. C'est
+le comportement juste, et il faut le dire quelque part que l'utilisateur lise : exporter
+un document à champs, c'est le confier.

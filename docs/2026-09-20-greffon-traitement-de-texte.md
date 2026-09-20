@@ -156,3 +156,22 @@ l'ordre du suffixe, et écrire un greffon veut dire les recouper. On y trouve
 l'état n'est pas dans le moteur au moment de la relecture, il est dans le document. Un
 document rouvert se recompose donc intégralement, et c'est ce qui rend `Ibid.` stable
 quand on insère une note au milieu.
+
+---
+
+## Second post-scriptum : le champ tient
+
+« Ce que je ferais, si la question revient » disait : ne pas commencer par Word,
+commencer par le champ. C'est fait, et **Zotero reconnaît les champs que nous
+écrivons** — vérifié dans Word, sur une machine réelle, le 20 septembre.
+
+Les trois contraintes dures listées plus haut — l'hébergement du complément,
+`WordApi 1.5`, et le fait que Zotero lui-même n'ait pas publié le sien — portaient sur
+le GREFFON. Aucune ne porte sur le champ, et c'est ce qui rend l'ordre de marche juste :
+la valeur qu'on attendait d'un greffon (une citation qui se reformate, une source qui se
+corrige) est acquise sans en écrire un seul, et par une pièce qui ne dépend d'aucune
+plateforme.
+
+Ce qui reste d'un greffon, maintenant que le champ existe : insérer une citation SANS
+quitter le traitement de texte. C'est de l'ergonomie, pas de la capacité — et c'est une
+décision à prendre en connaissance du prix, plutôt qu'un manque à combler.
