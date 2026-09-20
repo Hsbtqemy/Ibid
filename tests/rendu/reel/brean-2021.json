@@ -1,0 +1,26 @@
+{
+  "id": 1766,
+  "type": "article-journal",
+  "container-title": "Revue critique de fixxion française contemporaine",
+  "ISSN": "2033-7019",
+  "issue": "23",
+  "language": "fr",
+  "page": "75-85",
+  "title": "Héroïsme contrarié et glorieux échecs : quels personnages pour la littérature blanche contemporaine ?",
+  "title-short": "Héroïsme contrarié et glorieux échecs",
+  "author": [
+    {
+      "family": "Bréan",
+      "given": "Simon"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        "2021",
+        11,
+        22
+      ]
+    ]
+  }
+}
