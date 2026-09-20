@@ -197,7 +197,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const {
     ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
   } = await import("../../outils/ocr/invoquer.ts");
-  const { readFileSync, writeFileSync } = await import("node:fs");
+  const { existsSync, readFileSync, writeFileSync } = await import("node:fs");
   const { execFileSync } = await import("node:child_process");
 
   const args = process.argv.slice(2);
@@ -315,19 +315,46 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         // équivalent ailleurs. Une panne de LANCEMENT n'en est pas une, et les confondre
         // fait dire « vous avez renoncé » à quelqu'un dont l'éditeur n'existe pas.
         //
-        // Le shell brouille la distinction : il se lance très bien, puis rend 127. Ces
-        // codes-là sont donc lus comme ce qu'ils annoncent — 127 « commande introuvable »
-        // et 126 « pas exécutable » sont une convention POSIX, 9009 son équivalent chez
-        // `cmd`. Convention et non garantie : un éditeur qui rendrait 127 de lui-même
-        // serait mal compris, et c'est un prix minuscule devant le contraire.
+        // Le code de sortie ne le dit PAS. C'est la deuxième fois que l'intégration
+        // continue reprend ce passage : sous POSIX le shell rend 127 pour une commande
+        // introuvable, et sous Windows `cmd` rend 1 — exactement ce que rend `:cq`. Lire
+        // la panne dans le code de sortie marche donc sur un système et ment sur l'autre.
+        //
+        // On demande plutôt au système ce qu'on veut savoir : cette commande existe-t-elle ?
+        // Et on ne le demande QU'APRÈS l'échec — une commande qui s'est lancée n'a pas à
+        // subir notre avis sur son nom, et une erreur de lecture du nom ne peut alors que
+        // mal nommer une panne déjà survenue.
         const introuvable = new Set([126, 127, 9009]);
-        if (typeof x.status === "number" && !introuvable.has(x.status))
-          throw new RienAEnregistrer(
-            `${editeur} s'est terminé sur un refus : rien n'est enregistré, et l'image ne reste pas.`);
-        throw new ChoixInvalide(
-          `${editeur} ne s'est pas lancé${x.code ? ` (${x.code})` : ""}.\n` +
-          "VISUAL et EDITOR reçoivent une LIGNE DE COMMANDE — « code --wait », « vim ».\n" +
-          "Vérifier qu'elle s'exécute telle quelle, ou choisir par --lignes 4-9.");
+        const lancable = (ligne: string): boolean => {
+          // Le premier mot de la ligne de commande — « code » dans « code --wait », et
+          // ce qui est entre guillemets quand le chemin porte une espace.
+          const m = ligne.trim().match(/^"([^"]*)"|^'([^']*)'|^(\S+)/);
+          const mot = m ? (m[1] ?? m[2] ?? m[3] ?? "") : "";
+          if (!mot) return false;
+          // Un chemin donné tel quel se vérifie sans déranger le système.
+          if (/[\\/]/.test(mot))
+            return existsSync(mot)
+              || (process.platform === "win32"
+                  && [".exe", ".cmd", ".bat", ".com"].some((e) => existsSync(mot + e)));
+          try {
+            if (process.platform === "win32")
+              execFileSync("where", [mot], { stdio: "ignore" });
+            else
+              // Le mot passe en ARGUMENT, jamais dans le texte de la commande : il vient
+              // de l'environnement, et `EDITOR="vim; rm -rf ~"` ne doit rien effacer.
+              execFileSync("/bin/sh", ["-c", 'command -v -- "$1"', "sh", mot], { stdio: "ignore" });
+            return true;
+          } catch { return false; }
+        };
+        // La question passe AVANT les codes : posée d'abord, elle est éprouvée sur les
+        // deux systèmes, et non sur celui où les codes ne suffisaient pas.
+        if (!lancable(editeur) || x.code === "ENOENT" || introuvable.has(Number(x.status)))
+          throw new ChoixInvalide(
+            `${editeur} ne s'est pas lancé${x.code ? ` (${x.code})` : ""}.\n` +
+            "VISUAL et EDITOR reçoivent une LIGNE DE COMMANDE — « code --wait », « vim ».\n" +
+            "Vérifier qu'elle s'exécute telle quelle, ou choisir par --lignes 4-9.");
+        throw new RienAEnregistrer(
+          `${editeur} s'est terminé sur un refus : rien n'est enregistré, et l'image ne reste pas.`);
       }
       const rendu = readFileSync(ou, "utf8");
       // LE piège de tous les outils qui ouvrent un éditeur, et le plus discret : un
