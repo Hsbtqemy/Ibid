@@ -30,3 +30,12 @@ export function presseCitation(rendu: { html: string; plat: string }): Record<st
 export function phraseDeLEtat(etat: Pick<Etat, "concepts" | "collections">): string;
 export function alerteDIndex(etat: Pick<Etat, "perimees">): string | null;
 export function phraseDesMuettes(etat: Pick<Etat, "muettes">): string | null;
+
+export type EtatDesDues = {
+  total: number;
+  parMode?: ReadonlyArray<{ mode: string; libelle: string; dues: number }>;
+};
+
+export function phraseDesDues(etat: EtatDesDues): string;
+export function libelleDeLaNote(note: number): string;
+

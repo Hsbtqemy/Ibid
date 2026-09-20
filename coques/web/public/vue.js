@@ -99,3 +99,22 @@ export function phraseDesMuettes(etat) {
     "que des signes que la règle de rapprochement retire. Elles restent citables et " +
     "rangeables, mais aucune recherche par le texte ne les remontera.";
 }
+
+/** Ce qui est dû, en une phrase.
+ *
+ *  Zéro se dit, et se dit autrement : « rien n'est dû » est une bonne nouvelle, pas un
+ *  vide. Un écran qui affiche « 0 carte » là où il pourrait dire qu'on a fini demande à
+ *  son lecteur de traduire. */
+export function phraseDesDues(etat) {
+  if (!etat.total) return "Rien n'est dû.";
+  const combien = `${etat.total} carte${etat.total > 1 ? "s" : ""} due${etat.total > 1 ? "s" : ""}`;
+  if (!etat.parMode || etat.parMode.length < 2) return `${combien}.`;
+  return `${combien} — ${etat.parMode.map((m) => `${m.libelle} ${m.dues}`).join(", ")}.`;
+}
+
+/** Les quatre notes, par leur mot. L'ordre numérique est celui de FSRS, et il compte :
+ *  la formule se sert de `note - 3`. */
+export function libelleDeLaNote(note) {
+  return { 1: "encore", 2: "difficile", 3: "bien", 4: "facile" }[note] ?? String(note);
+}
+

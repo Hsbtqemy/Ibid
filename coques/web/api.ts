@@ -24,6 +24,19 @@ import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 import { notesDeLecture } from "../../noyau/zotero/notes.ts";
+import {
+  compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
+} from "../../noyau/memo/cartes.ts";
+import { prochaine, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
+  from "../../noyau/memo/seance.ts";
+import { reglage, ReglageIllisible } from "../../noyau/memo/reglage.ts";
+import { ENCORE, DIFFICILE, BIEN, FACILE, type Note } from "../../noyau/memo/fsrs.ts";
+
+/** Le sens d'écriture vient du noyau, comme pour les résultats de recherche : le
+ *  navigateur devinerait d'après les caractères, et une citation hébraïque peut commencer
+ *  par un chiffre. */
+const enFace = (blocs: readonly Bloc[]) => blocs.map((b) =>
+  (b.quoi === "citation" ? { ...b, sens: estDroiteAGauche(b.langue) ? "rtl" : "ltr" } : b));
 
 export type Requete = {
   methode: string;
@@ -35,6 +48,17 @@ export type Requete = {
 export type Reponse = { statut: number; corps: unknown };
 
 export class Refus extends Error {}
+
+/** Le profil demandé, ou un refus lisible. Deux routes le veulent — le rendu et la
+ *  révision —, et une carte doit porter la typographie du rendu, jamais une forme à
+ *  elle. Une seule lecture, donc une seule façon de se tromper. */
+function leProfil(nom: string | null) {
+  try { return profil(nom ?? "francais"); }
+  catch (e) {
+    if (e instanceof ProfilIllisible) throw new Refus(e.message);
+    throw e;
+  }
+}
 
 /** Le style CSL, lu une fois par nom. Relire un fichier de style à chaque rendu coûte
  *  plus que tout le reste de la requête, et un style ne change pas pendant une séance. */
@@ -194,13 +218,7 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
     if (r.methode === "GET" && chemin === "/api/rendu") {
       const ids = p.getAll("version");
       if (!ids.length) throw new Refus("aucune citation à rendre");
-      let regles;
-      try {
-        regles = profil(p.get("profil") ?? "francais");
-      } catch (e) {
-        if (e instanceof ProfilIllisible) throw new Refus(e.message);
-        throw e;
-      }
+      const regles = leProfil(p.get("profil"));
       const xml = await styleXml(p.get("style"), p.get("dossier"));
       const { StyleIllisible } = xml
         ? await import("../../noyau/rendu/reference.ts")
@@ -213,12 +231,79 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
       }
     }
 
+    // ─── mémoriser ───────────────────────────────────────────────────────────
+    //
+    // Le second verbe du produit, et le premier écran qui ÉCRIT. Tout ce qui décide vit
+    // dans `noyau/memo/` : la coque demande la carte suivante, la retourne, et rapporte
+    // la note. Elle ne choisit ni l'ordre, ni le moment, ni ce qui s'affiche au recto.
+
+    if (r.methode === "GET" && chemin === "/api/memo/etat") {
+      const maintenant = new Date();
+      return {
+        statut: 200,
+        corps: {
+          total: compterDues(db, maintenant),
+          parMode: TOUS_LES_MODES
+            .map((m) => ({ mode: m, libelle: LIBELLES[m], dues: compterDues(db, maintenant, m) }))
+            .filter((x) => x.dues > 0),
+        },
+      };
+    }
+
+    if (r.methode === "GET" && chemin === "/api/memo/carte") {
+      const regles = leProfil(p.get("profil"));
+      const mode = p.get("mode");
+      if (mode && !Object.hasOwn(LIBELLES, mode))
+        throw new Refus(`mode inconnu : ${mode}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
+      // `prochaine` enjambe ce qui ne se présente pas et le NOMME : une carte cassée ne
+      // doit pas éteindre la séance, et l'écran doit pouvoir dire laquelle.
+      const { presentation, ecartees } = prochaine(db, new Date(), regles,
+                                                   mode ? { mode: mode as Mode } : {});
+      return {
+        statut: 200,
+        corps: {
+          carte: presentation
+            ? {
+                id: presentation.carte, mode: presentation.mode,
+                libelle: LIBELLES[presentation.mode],
+                recto: enFace(presentation.recto), verso: enFace(presentation.verso),
+              }
+            : null,
+          ecartees: ecartees.map((e) => ({ ...e, libelle: LIBELLES[e.mode] })),
+        },
+      };
+    }
+
+    if (r.methode === "POST" && chemin === "/api/memo/repondre") {
+      const dit = (r.corps ?? {}) as { carte?: unknown; note?: unknown };
+      const carte = typeof dit.carte === "string" ? dit.carte : "";
+      const note = Number(dit.note);
+      if (!carte) throw new Refus("aucune carte à noter");
+      if (![ENCORE, DIFFICILE, BIEN, FACILE].includes(note as Note))
+        throw new Refus(`note inconnue : ${String(dit.note)}. Attendu 1 à 4.`);
+      try {
+        const apres = repondre(db, carte, note as Note, new Date(), reglage(db));
+        return {
+          statut: 200,
+          corps: {
+            due: apres.etat.due_at.toISOString(),
+            etat: apres.etat.state,
+            total: compterDues(db, new Date()),
+          },
+        };
+      } catch (e) {
+        if (e instanceof CarteIntrouvable) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
   } catch (e) {
     // Les refus que le noyau nomme deviennent des réponses : ils sont destinés à être
     // lus. Le reste remonte — une erreur inconnue déguisée en message d'utilisateur est
     // un défaut qu'on ne retrouve plus.
-    if (e instanceof Refus || e instanceof RechercheVide || e instanceof TexteIndicible)
+    if (e instanceof Refus || e instanceof RechercheVide || e instanceof TexteIndicible
+        || e instanceof ReglageIllisible)
       return { statut: 400, corps: { erreur: (e as Error).message } };
     throw e;
   }

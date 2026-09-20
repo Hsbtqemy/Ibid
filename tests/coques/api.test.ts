@@ -15,6 +15,7 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import { creerCloze, creerClaim, creerSource, lire } from "../../noyau/memo/cartes.ts";
 import { traiter, type Reponse } from "../../coques/web/api.ts";
 
 const q = (chemin: string, params = "") =>
@@ -187,5 +188,110 @@ describe("ce que la couture rend d'une recherche", () => {
     const db = neuve(ctx);
     assert.equal((await traiter(db, { ...q("/api/chercher"), methode: "POST" })).statut, 404);
     assert.equal((await traiter(db, q("/api/nimporte"))).statut, 404);
+  });
+});
+
+describe("réviser depuis l'écran", () => {
+  // MEM-1 vu par la coque, et la PREMIÈRE écriture qu'un écran fasse. Ce qui se vérifie
+  // ici est que la couture ne décide de rien : l'ordre des cartes, le contenu du recto,
+  // la typographie et la prochaine échéance viennent tous du noyau.
+  const avecDesCartes = (ctx: TestContext) => {
+    const db = neuve(ctx);
+    const { passage, version } = saisir(db, {
+      texte: "Μετὰ ταῦτα δή, εἶπον", langue: "grc",
+      locator: "514", typeLocator: "page",
+      adresse: { systeme: "stephanus", libelle: "Rép. 514a", debut: [514, 1] },
+    });
+    const col = creerCollection(db, "chapitre II");
+    const u = citer(db, { collection: col.id, passage, claim: "l'allégorie", versions: [version] });
+    return {
+      db,
+      cloze: creerCloze(db, version, [{ debut: 0, fin: 5 }]),
+      theme: creerClaim(db, u.id),
+      source: creerSource(db, version, "quote_to_source"),
+    };
+  };
+
+  test("l'état dit ce qui est dû, et par mode", async (ctx) => {
+    const { db } = avecDesCartes(ctx);
+    const r = await traiter(db, q("/api/memo/etat"));
+    assert.equal(r.statut, 200);
+    const c = r.corps as { total: number; parMode: Array<{ mode: string; libelle: string }> };
+    assert.equal(c.total, 3);
+    // Les libellés viennent du noyau : la commande et l'écran nomment les modes pareil.
+    assert.deepEqual(c.parMode.map((m) => m.libelle).sort(),
+                     ["citation → source", "texte à trous", "thème → citation"]);
+  });
+
+  test("une carte arrive avec son recto ET son verso", async (ctx) => {
+    // Les deux ensemble, et ce n'est pas une optimisation : demander le verso séparément
+    // relancerait `prochaine`, qui pourrait rendre une AUTRE carte — une minute a passé,
+    // une échéance est tombée — et l'on retournerait une carte qu'on ne regarde pas.
+    const { db } = avecDesCartes(ctx);
+    const r = await traiter(db, q("/api/memo/carte", "mode=quote_to_source"));
+    assert.equal(r.statut, 200);
+    const c = (r.corps as { carte: Record<string, any> }).carte;
+    assert.equal(c.mode, "quote_to_source");
+    assert.equal(c.libelle, "citation → source");
+    assert.equal(c.recto[0].quoi, "citation");
+    // Le sens d'écriture vient du noyau : le navigateur devinerait d'après les
+    // caractères, et une citation hébraïque peut commencer par un chiffre.
+    assert.equal(c.recto[0].sens, "ltr");
+    assert.equal(c.verso[0].quoi, "reference");
+    assert.match(c.verso[0].texte, /Rép\. 514a/);
+  });
+
+  test("un mode inconnu se refuse plutôt que de rendre une séance vide", async (ctx) => {
+    // Le silence le plus trompeur : « rien n'est dû » ressemble à une bonne nouvelle.
+    const { db } = avecDesCartes(ctx);
+    const r = await traiter(db, q("/api/memo/carte", "mode=cloz"));
+    assert.equal(r.statut, 400);
+    assert.match((r.corps as { erreur: string }).erreur, /mode inconnu/);
+  });
+
+  test("répondre écrit, et rend ce que le noyau a décidé", async (ctx) => {
+    const { db, source } = avecDesCartes(ctx);
+    const r = await traiter(db, {
+      methode: "POST", chemin: "/api/memo/repondre", parametres: new URLSearchParams(),
+      corps: { carte: source, note: 3 },
+    });
+    assert.equal(r.statut, 200);
+    const c = r.corps as { due: string; etat: string; total: number };
+    assert.equal(c.etat, "learning");
+    assert.ok(new Date(c.due).getTime() > Date.now());
+    assert.equal(c.total, 2, "la carte notée n'est plus due");
+    // Et la base porte bien la réponse, pas seulement l'écran.
+    assert.equal(lire(db, source).etat.reviewed_at !== null, true);
+  });
+
+  test("une note ou une carte de travers se refuse, et le dit", async (ctx) => {
+    const { db, source } = avecDesCartes(ctx);
+    const poste = (corps: unknown) => traiter(db, {
+      methode: "POST", chemin: "/api/memo/repondre", parametres: new URLSearchParams(), corps,
+    });
+    for (const [corps, motif] of [
+      [{ carte: source, note: 7 }, /note inconnue/],
+      [{ carte: source, note: "bien" }, /note inconnue/],
+      [{ carte: "", note: 3 }, /aucune carte/],
+      [{ carte: "PASNEXISTEPAS", note: 3 }, /aucune carte ne porte/],
+      [{}, /aucune carte/],
+    ] as const) {
+      const r = await poste(corps);
+      assert.equal(r.statut, 400, JSON.stringify(corps));
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    }
+  });
+
+  test("une carte cassée est enjambée et NOMMÉE, pas tue", async (ctx) => {
+    const { db, theme } = avecDesCartes(ctx);
+    db.prepare("UPDATE passage_use SET claim = NULL WHERE id = (SELECT use_id FROM card_claim WHERE card_id = ?)")
+      .run(theme);
+    const r = await traiter(db, q("/api/memo/carte", "mode=claim_to_quote"));
+    assert.equal(r.statut, 200);
+    const c = r.corps as { carte: unknown; ecartees: Array<{ libelle: string; pourquoi: string }> };
+    assert.equal(c.carte, null);
+    assert.equal(c.ecartees.length, 1);
+    assert.equal(c.ecartees[0]!.libelle, "thème → citation");
+    assert.match(c.ecartees[0]!.pourquoi, /plus de thème/);
   });
 });

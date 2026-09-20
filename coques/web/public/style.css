@@ -48,3 +48,15 @@ li p { margin: 0; }
 .actions { margin-top: .3rem; }
 .actions button { font-size: .85em; padding: .2rem .5rem; }
 .fait { opacity: .7; font-size: .85em; margin-left: .5rem; }
+
+/* ─── réviser ─────────────────────────────────────────────────────────────── */
+nav { margin: .2rem 0 .4rem; font-size: .9em; }
+nav a { color: inherit; }
+.face { margin: 1rem 0; }
+.face .citation { font-size: 1.25em; line-height: 1.5; margin: 0 0 .4rem; }
+.face .theme { font-size: 1.15em; font-style: italic; margin: 0 0 .4rem; }
+.face .reference { opacity: .75; font-size: .85em; margin: 0; }
+.verso { border-top: 1px solid; padding-top: .8rem; }
+.marque { font-size: .7em; opacity: .75; vertical-align: super; }
+button.note { margin-right: .4rem; }
+

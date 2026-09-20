@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ibid — réviser</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header>
+  <h1>ibid</h1>
+  <nav><a href="/">citer</a> · <strong>réviser</strong></nav>
+  <p id="etat" class="discret">…</p>
+</header>
+
+<p class="alerte" id="alerte" hidden></p>
+
+<form id="seance">
+  <label>mode <select id="mode"><option value="">tous</option></select></label>
+  <label>profil <select id="profils"></select></label>
+</form>
+
+<section id="carte" hidden>
+  <p class="discret" id="mode-de-la-carte"></p>
+  <div id="recto" class="face"></div>
+  <p><button type="button" id="retourner">Retourner</button></p>
+  <div id="verso" class="face verso" hidden></div>
+  <p id="notes" hidden>
+    <button type="button" class="note" data-note="1">Encore</button>
+    <button type="button" class="note" data-note="2">Difficile</button>
+    <button type="button" class="note" data-note="3">Bien</button>
+    <button type="button" class="note" data-note="4">Facile</button>
+  </p>
+</section>
+
+<p id="fini" class="compte" hidden></p>
+<div id="ecartees" class="alerte" hidden></div>
+
+<script type="module" src="/reviser.js"></script>
+</body>
+</html>

@@ -22,7 +22,8 @@ import { LotImpossible } from "./creation.ts";
 // `cartes.ts` : un identifiant de collection mal tapé jetait donc sa pile d'appels, parce
 // que la liste des erreurs dicibles n'en connaissait qu'une des deux.
 import { Introuvable as CollectionIntrouvable } from "../modele/collections.ts";
-import { presenter, prochaine, Perimee, type Bloc } from "./seance.ts";
+import { presenter, prochaine, MODES, TOUS_LES_MODES, Perimee, type Bloc }
+  from "./seance.ts";
 import { reglage, fixer, fixees, oublierReglage, regleeALaMain, ReglageIllisible,
          type Consigne } from "./reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, ReglageInvalide, type Note } from "./fsrs.ts";
@@ -36,16 +37,10 @@ const NOTES: Record<string, Note> = Object.assign(Object.create(null), {
   encore: ENCORE, difficile: DIFFICILE, bien: BIEN, facile: FACILE,
 });
 
-const LIBELLE: Record<Mode, string> = Object.assign(Object.create(null), {
-  cloze: "texte à trous",
-  claim_to_quote: "thème → citation",
-  quote_to_source: "citation → source",
-  source_to_quote: "source → citation",
-  version_confrontation: "version contre version",
-});
-
-const MODES = Object.keys(LIBELLE) as Mode[];
-const estUnMode = (x: string): x is Mode => Object.hasOwn(LIBELLE, x);
+// Les libellés viennent du noyau : la commande et la coque doivent nommer les modes de
+// la même façon, et deux listes divergent comme tout le reste.
+const LIBELLE = MODES;
+const estUnMode = (x: string): x is Mode => Object.hasOwn(MODES, x);
 
 /** Une face, mise en page pour un terminal. Les blocs y gardent leur nature : c'est ce
  *  que `seance.ts` rend, et une commande n'a pas à réinventer un ordre. */
@@ -97,7 +92,7 @@ const nombres = (brut: string, quoi: string): number[] => {
 export function repartition(db: DatabaseSync, maintenant: Date): string {
   const total = compterDues(db, maintenant);
   if (!total) return "Rien n'est dû.";
-  const lignes = MODES
+  const lignes = TOUS_LES_MODES
     .map((m) => [m, compterDues(db, maintenant, m)] as const)
     .filter(([, n]) => n > 0)
     .map(([m, n]) => `  ${LIBELLE[m].padEnd(24)} ${n}`);
@@ -194,7 +189,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // plus trompeur qui soit, puisqu'il ressemble à une bonne nouvelle.
     const modeBrut = arg("mode");
     if (modeBrut !== undefined && !estUnMode(modeBrut))
-      plaindre(`mode inconnu : ${modeBrut}. Attendu : ${MODES.join(" · ")}`);
+      plaindre(`mode inconnu : ${modeBrut}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
     const mode = modeBrut as Mode | undefined;
 
     // ─── poser des cartes ───────────────────────────────────────────────────
@@ -203,7 +198,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const { parLot, proposerMasque, lireTrous } = await import("./creation.ts");
       const { creerCloze, creerConfrontation } = await import("./cartes.ts");
       if (!estUnMode(creer))
-        plaindre(`mode inconnu : ${creer}. Attendu : ${MODES.join(" · ")}`);
+        plaindre(`mode inconnu : ${creer}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
 
       const version = arg("version");
       if (creer === "cloze") {

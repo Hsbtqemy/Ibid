@@ -24,6 +24,7 @@ type Retour = { statut: number; corps: string; entetes: Record<string, string | 
  *  pouvoir mentir pour éprouver la parade au réattachement de nom de domaine. */
 const brut = (
   port: number, chemin: string, entetes: Record<string, string> = {}, methode = "GET",
+  corpsEnvoye?: string,
 ): Promise<Retour> =>
   new Promise((ok, ko) => {
     const r = request({ host: "127.0.0.1", port, path: chemin, method: methode, headers: entetes },
@@ -34,7 +35,7 @@ const brut = (
         res.on("end", () => ok({ statut: res.statusCode ?? 0, corps, entetes: res.headers }));
       });
     r.on("error", ko);
-    r.end();
+    r.end(corpsEnvoye);
   });
 
 const avec = (s: Service, chemin: string, entetes: Record<string, string> = {}) =>
@@ -130,17 +131,84 @@ describe("un service local est un service", () => {
     assert.equal((await avec(service, "/api/etat")).entetes["set-cookie"], undefined);
   });
 
-  test("on n'écrit pas par cette porte, et on ne sort pas du dossier public", async (ctx) => {
+  test("on ne sort pas du dossier public", async (ctx) => {
     const { service } = await monter(ctx);
-    const poste = await brut(service.port, "/api/etat",
-                             { "Ibid-Jeton": service.jeton }, "POST");
-    assert.equal(poste.statut, 405, "aucune route n'écrit encore : le dire vaut mieux que l'ignorer");
-
     // Sans la normalisation du chemin, ceci servait la base elle-même.
     for (const chemin of ["/..%2f..%2f..%2fibid.db", "/../../package.json"]) {
       const dehors = await avec(service, chemin);
       assert.ok(dehors.statut === 403 || dehors.statut === 404, `${chemin} → ${dehors.statut}`);
     }
+  });
+
+  test("un en-tête de jeton VIDE laisse regarder le cookie", async (ctx) => {
+    // Trouvé en conduisant l'écran dans un vrai navigateur, pas en relisant le code. Une
+    // page ouverte par un LIEN n'a plus le jeton dans son adresse ; le script y lit une
+    // chaîne vide et la pose telle quelle dans l'en-tête. Or `""` n'est pas `undefined` :
+    // `??` s'arrêtait dessus, le cookie — qui portait pourtant le bon jeton — n'était
+    // jamais regardé, et une page dont tout était en ordre recevait un 403.
+    //
+    // Troisième fois que cette distinction mord dans ce dépôt : `?langue=` rendait 500,
+    // `--page ""` échouait sur un CHECK de la base.
+    const { service } = await monter(ctx);
+    const biscuit = `ibid_${service.port}=${service.jeton}`;
+    const r = await brut(service.port, "/api/etat", { "Ibid-Jeton": "", Cookie: biscuit });
+    assert.equal(r.statut, 200, "l'en-tête vide ne doit pas masquer le cookie");
+    // Et un en-tête FAUX, lui, reste faux : ce n'est pas une porte ouverte.
+    assert.equal((await brut(service.port, "/api/etat",
+                             { "Ibid-Jeton": "x".repeat(43), Cookie: biscuit })).statut, 403);
+  });
+
+  test("POST ne sert que l'API, et les autres méthodes rien du tout", async (ctx) => {
+    // L'écran écrit depuis qu'il sait réviser. Ce qui s'ouvre s'ouvre juste : POST pour
+    // l'API, et rien d'autre ailleurs — laisser passer une méthode sur un chemin qui
+    // l'ignore est une surface d'entrée de plus pour rien.
+    const { service } = await monter(ctx);
+    const jeton = { "Ibid-Jeton": service.jeton };
+
+    const surUnFichier = await brut(service.port, "/index.html", jeton, "POST");
+    assert.equal(surUnFichier.statut, 405);
+
+    for (const methode of ["PUT", "DELETE", "PATCH"]) {
+      const r = await brut(service.port, "/api/memo/repondre", jeton, methode);
+      assert.equal(r.statut, 405, `${methode} devait être refusée`);
+    }
+  });
+
+  test("un POST sans jeton, ou d'une autre origine, ne passe pas", async (ctx) => {
+    // Les quatre gardes valent pour l'écriture comme pour la lecture, et c'est là
+    // qu'elles comptent le plus : une page quelconque qui saurait écrire dans la base
+    // serait une tout autre affaire qu'une page qui saurait la lire.
+    const { service } = await monter(ctx);
+    const corps = JSON.stringify({ carte: "X", note: 3 });
+
+    assert.equal((await brut(service.port, "/api/memo/repondre", {}, "POST", corps)).statut, 403);
+    assert.equal((await brut(service.port, "/api/memo/repondre",
+                             { "Ibid-Jeton": service.jeton, Origin: "https://ailleurs.example" },
+                             "POST", corps)).statut, 403);
+    assert.equal((await brut(service.port, "/api/memo/repondre",
+                             { "Ibid-Jeton": service.jeton, Host: "ibid.example" },
+                             "POST", corps)).statut, 403);
+  });
+
+  test("un corps démesuré est refusé PENDANT la lecture, pas après", async (ctx) => {
+    // Compter les octets une fois qu'ils sont en mémoire ne protège de rien. Et
+    // `Content-Length` ne sert pas de garde : il est déclaré par celui qui envoie.
+    const { service } = await monter(ctx);
+    const enorme = JSON.stringify({ carte: "X".repeat(200_000), note: 3 });
+    const r = await brut(service.port, "/api/memo/repondre",
+                         { "Ibid-Jeton": service.jeton, "Content-Type": "application/json" },
+                         "POST", enorme);
+    assert.equal(r.statut, 413);
+    assert.match(r.corps, /plafond/);
+  });
+
+  test("un corps qui n'est pas du JSON se dit", async (ctx) => {
+    const { service } = await monter(ctx);
+    const r = await brut(service.port, "/api/memo/repondre",
+                         { "Ibid-Jeton": service.jeton, "Content-Type": "application/json" },
+                         "POST", "{pas du json");
+    assert.equal(r.statut, 413);
+    assert.match(r.corps, /JSON/);
   });
 
   test("rien n'est mis en cache, et aucune page ne nous encadre", async (ctx) => {

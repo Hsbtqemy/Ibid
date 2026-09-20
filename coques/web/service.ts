@@ -88,6 +88,42 @@ function memeJeton(donne: string, attendu: string): boolean {
  *  il l'empêche d'être écrasé, et c'est ce qui manquait. */
 const nomDuCookie = (port: number) => `ibid_${port}`;
 
+/** Ce qu'un POST a le droit de porter. Une requête de l'écran tient en quelques
+ *  centaines d'octets ; ce plafond n'est pas une optimisation, c'est la borne qui
+ *  empêche qu'une page quelconque — ou un doigt sur une touche — fasse grossir la
+ *  mémoire du service sans fin. */
+const CORPS_MAX = 64 * 1024;
+
+export class CorpsTropGros extends Error {}
+
+/** Le corps d'un POST, en JSON, ou un refus lisible.
+ *
+ *  Le plafond se vérifie PENDANT la lecture et non après : compter les octets une fois
+ *  qu'ils sont en mémoire ne protège de rien. Et `Content-Length` ne sert pas de garde —
+ *  il est déclaré par celui qui envoie, donc il ment quand on lui demande de mentir. */
+async function lireLeCorps(req: IncomingMessage): Promise<unknown> {
+  const morceaux: Buffer[] = [];
+  let taille = 0;
+  let deborde = false;
+  for await (const m of req) {
+    taille += (m as Buffer).length;
+    // Au-delà du plafond, on cesse de GARDER mais on continue de LIRE, et c'est l'essai
+    // qui l'a appris : couper la connexion avec des octets encore en route donne au
+    // client un « ECONNRESET » là où il attendait un refus lisible — il n'aura jamais vu
+    // le 413 qu'on venait pourtant de lui écrire. Vider le tuyau coûte le temps de le
+    // vider, et rien en mémoire.
+    if (taille > CORPS_MAX) { deborde = true; morceaux.length = 0; continue; }
+    morceaux.push(m as Buffer);
+  }
+  if (deborde)
+    throw new CorpsTropGros(
+      `corps de requête trop gros : le plafond est ${CORPS_MAX} octets, ${taille} reçus`);
+  const texte = Buffer.concat(morceaux).toString("utf8");
+  if (!texte.trim()) return undefined;
+  try { return JSON.parse(texte); }
+  catch { throw new CorpsTropGros("corps de requête illisible : attendu du JSON"); }
+}
+
 function cookie(req: IncomingMessage, port: number): string | null {
   const attendu = nomDuCookie(port);
   for (const part of (req.headers.cookie ?? "").split(";")) {
@@ -166,7 +202,13 @@ export async function demarrer(
     // ensuite, parce qu'un navigateur ne met aucun en-tête sur les sous-ressources qu'il
     // va chercher lui-même ; l'EN-TÊTE pour ce qui appelle sans navigateur.
     const parAdresse = url.searchParams.get("jeton");
-    const donne = String(req.headers["ibid-jeton"] ?? parAdresse ?? cookie(req, ecoute) ?? "");
+    // `||` et non `??`, et c'est l'écran qui l'a appris : une page ouverte par un LIEN
+    // n'a plus le jeton dans son adresse, et le code qui lit `?jeton=` y trouve une
+    // chaîne vide. Posée telle quelle dans l'en-tête, elle n'est pas `undefined` — donc
+    // `??` s'arrêtait dessus et le cookie, qui portait pourtant le bon jeton, n'était
+    // jamais regardé. Un 403 sur une page dont tout était en ordre. Troisième fois que
+    // cette distinction mord dans ce dépôt.
+    const donne = String(req.headers["ibid-jeton"] || parAdresse || cookie(req, ecoute) || "");
     if (!memeJeton(donne, jeton))
       return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
 
@@ -176,13 +218,25 @@ export async function demarrer(
       res.setHeader("Set-Cookie",
         `${nomDuCookie(ecoute)}=${jeton}; Path=/; HttpOnly; SameSite=Strict`);
 
-    if (req.method !== "GET" && req.method !== "HEAD")
+    if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "POST")
       return refuser(res, 405, `méthode ${req.method} non servie`);
 
+    // Un POST ne sert QUE l'API. Les fichiers de l'écran se lisent ; leur poster quelque
+    // chose n'a aucun sens, et laisser passer une méthode sur un chemin qui l'ignore est
+    // une surface d'entrée de plus pour rien.
+    if (req.method === "POST" && !url.pathname.startsWith("/api/"))
+      return refuser(res, 405, "POST ne sert que l'API");
+
     if (url.pathname.startsWith("/api/")) {
+      let corpsRecu: unknown;
+      if (req.method === "POST") {
+        try { corpsRecu = await lireLeCorps(req); }
+        catch (e) { return refuser(res, 413, (e as Error).message); }
+      }
       try {
         const { statut, corps } = await traiter(db, {
           methode: req.method, chemin: url.pathname, parametres: url.searchParams,
+          ...(corpsRecu === undefined ? {} : { corps: corpsRecu }),
         });
         res.writeHead(statut, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify(corps));

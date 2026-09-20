@@ -36,6 +36,21 @@ import { lire, dues, masque, Introuvable, CarteSansAncrage, type Mode } from "./
 
 export class Perimee extends Error {}
 
+/** Comment les cinq modes se NOMMENT, et dans quel ordre on les propose.
+ *
+ *  Dans le noyau parce que c'est du vocabulaire du domaine, et pas une décoration
+ *  d'écran : la commande et la coque doivent dire la même chose, et deux listes de
+ *  libellés divergent comme tout le reste. */
+export const MODES = {
+  cloze: "texte à trous",
+  claim_to_quote: "thème → citation",
+  quote_to_source: "citation → source",
+  source_to_quote: "source → citation",
+  version_confrontation: "version contre version",
+} as const satisfies Record<Mode, string>;
+
+export const TOUS_LES_MODES = Object.keys(MODES) as Mode[];
+
 /** Ce qui remplit un trou. Ni la longueur du mot ni le nombre de mots ne transparaissent :
  *  un indice qu'on n'a pas choisi de donner est un indice donné quand même. */
 export const TROU = "[…]";

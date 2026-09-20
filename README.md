@@ -209,6 +209,11 @@ domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant cour
 npm run coque -- --base ma-base.db
 ```
 
+Deux écrans : **citer** — chercher, lire, copier — et **réviser**, qui sert les cartes dues,
+les retourne et prend la note. Le second est le premier écran qui écrit dans la base ; le
+service accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes et un
+plafond de corps.
+
 Un service sur la boucle locale, qui imprime une adresse portant le jeton de la session.
 Elle ne vaut que pour elle et s'éteint avec le service. Une seule coque par base à la
 fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
