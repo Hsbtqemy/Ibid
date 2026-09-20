@@ -35,6 +35,31 @@ export const demande = (nom) => arrivee.searchParams.get(nom) ?? "";
  * « voici mon jeton, il est vide » — là où son absence laisse le service regarder le
  * cookie. La page était refusée alors qu'elle avait le droit d'entrer.
  */
+/** Un appel qui porte des OCTETS — une image, et rien d'autre à ce jour.
+ *
+ *  Ici et non dans l'écran qui s'en sert, parce que c'est le même jeton, le même en-tête
+ *  et la même lecture de refus : l'écran d'océrisation s'en était refait une copie, qui
+ *  n'envoyait pas l'en-tête du tout et ne marchait que par le cookie. C'est exactement la
+ *  divergence réparée le matin même, en train de se reformer l'après-midi.
+ *
+ *  Le corps part tel quel : transformer une image en base64 pour la faire entrer dans un
+ *  objet JSON coûterait un tiers de sa taille pour rien. */
+export async function envoyerDesOctets(chemin, octets, parametres = {}) {
+  const url = new URL(chemin, location.origin);
+  for (const [cle, valeur] of Object.entries(parametres)) if (valeur) url.searchParams.set(cle, valeur);
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {
+      ...(jeton ? { "Ibid-Jeton": jeton } : {}),
+      "Content-Type": "application/octet-stream",
+    },
+    body: octets,
+  });
+  const rendu = await r.json();
+  if (!r.ok) throw new Error(rendu.erreur ?? `erreur ${r.status}`);
+  return rendu;
+}
+
 export async function appeler(chemin, parametres = {}, corps) {
   const url = new URL(chemin, location.origin);
   for (const [cle, valeur] of Object.entries(parametres))

@@ -209,11 +209,22 @@ domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant cour
 npm run coque -- --base ma-base.db
 ```
 
-Trois écrans : **citer** — chercher, lire, copier —, **saisir** — entrer une citation,
-avec sa langue, sa page et son adresse dans l'œuvre — et **réviser**, qui sert les cartes
-dues, les retourne et prend la note. Les deux derniers écrivent dans la base ; le service
-accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes et un plafond de
-corps.
+Quatre écrans : **citer** — chercher, lire, copier —, **saisir** — entrer une citation,
+avec sa langue, sa page et son adresse dans l'œuvre —, **océriser** — la photo d'une page,
+le texte que la machine en tire, le passage qu'on y coupe — et **réviser**, qui sert les
+cartes dues, les retourne et prend la note. Les trois derniers écrivent dans la base ; le
+service accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes et un
+plafond de corps.
+
+```
+npm run coque -- --base ma-base.db --executant tesseract.json
+```
+
+**L'écran d'océrisation demande un exécutant**, donné au lancement comme la base : c'est un
+programme qu'on invoque, et le désigner depuis une page servie reviendrait à laisser cette
+page lancer ce qu'elle veut. Sans lui, les trois autres écrans marchent et celui-là dit ce
+qui manque. La page reste sous les yeux pendant qu'on coupe le passage — affichée par le
+navigateur, depuis le fichier choisi : côté service, elle ne survit pas à la lecture.
 
 L'écran de saisie ne dit pas « enregistré » : il relit la citation depuis la base et
 montre ce qui y est entré, **clé de tri comprise**. C'est la seule chose qui distingue une

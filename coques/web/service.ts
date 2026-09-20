@@ -45,6 +45,8 @@ import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
 import { traiter } from "./api.ts";
 import { verrouiller } from "./verrou.ts";
+import { creerAttente } from "../../noyau/modele/oceriser.ts";
+import type { Executant } from "../../outils/ocr/contrat.ts";
 
 const PUBLIC = join(fileURLToPath(new URL(".", import.meta.url)), "public");
 /** Avec le séparateur : sans lui, `startsWith` laisserait passer un dossier VOISIN dont
@@ -93,6 +95,15 @@ const nomDuCookie = (port: number) => `ibid_${port}`;
  *  empêche qu'une page quelconque — ou un doigt sur une touche — fasse grossir la
  *  mémoire du service sans fin. */
 const CORPS_MAX = 64 * 1024;
+/** Le plafond d'une IMAGE, qui n'est pas celui d'un corps JSON. Une photo de page prise
+ *  à la main fait trois à huit mégaoctets ; soixante-quatre kilooctets refuseraient le
+ *  cas normal. Un plafond quand même : le service lit le corps en mémoire, et un plafond
+ *  qu'on n'a pas posé est un plafond qu'on découvrira le jour où la mémoire manque. */
+const IMAGE_MAX = 25 * 1024 * 1024;
+/** Les chemins dont le corps est des OCTETS et non du JSON. Par le CHEMIN et non par
+ *  l'en-tête `Content-Type` : un en-tête se choisit par l'appelant, et ce qui décide de
+ *  la façon dont on lit un corps ne doit pas se décider dehors. */
+const EN_OCTETS = new Set(["/api/ocr/lire"]);
 
 export class CorpsTropGros extends Error {}
 
@@ -101,7 +112,8 @@ export class CorpsTropGros extends Error {}
  *  Le plafond se vérifie PENDANT la lecture et non après : compter les octets une fois
  *  qu'ils sont en mémoire ne protège de rien. Et `Content-Length` ne sert pas de garde —
  *  il est déclaré par celui qui envoie, donc il ment quand on lui demande de mentir. */
-async function lireLeCorps(req: IncomingMessage): Promise<unknown> {
+async function lireLeCorps(req: IncomingMessage, plafond = CORPS_MAX,
+                           octets = false): Promise<unknown> {
   const morceaux: Buffer[] = [];
   let taille = 0;
   let deborde = false;
@@ -112,12 +124,16 @@ async function lireLeCorps(req: IncomingMessage): Promise<unknown> {
     // client un « ECONNRESET » là où il attendait un refus lisible — il n'aura jamais vu
     // le 413 qu'on venait pourtant de lui écrire. Vider le tuyau coûte le temps de le
     // vider, et rien en mémoire.
-    if (taille > CORPS_MAX) { deborde = true; morceaux.length = 0; continue; }
+    if (taille > plafond) { deborde = true; morceaux.length = 0; continue; }
     morceaux.push(m as Buffer);
   }
   if (deborde)
     throw new CorpsTropGros(
-      `corps de requête trop gros : le plafond est ${CORPS_MAX} octets, ${taille} reçus`);
+      `corps de requête trop gros : le plafond est ${plafond} octets, ${taille} reçus`);
+  if (octets) {
+    const tout = Buffer.concat(morceaux);
+    return tout.length ? new Uint8Array(tout) : undefined;
+  }
   const texte = Buffer.concat(morceaux).toString("utf8");
   if (!texte.trim()) return undefined;
   try { return JSON.parse(texte); }
@@ -146,9 +162,18 @@ const NOTRE_HOTE = (hote: string | undefined, port: number): boolean => {
 
 export async function demarrer(
   db: DatabaseSync,
-  o: { base: string; port?: number } = { base: ":memory:" },
+  o: { base: string; port?: number; executant?: Executant } = { base: ":memory:" },
 ): Promise<Service> {
   const jeton = randomBytes(32).toString("base64url");
+  // L'exécutant se choisit au LANCEMENT, comme la base, et non dans un champ de l'écran :
+  // c'est un programme qu'on invoque, et le désigner depuis une page servie serait donner
+  // à cette page le droit de lancer ce qu'elle veut. Absent, l'écran d'océrisation le dit
+  // et nomme la manœuvre.
+  //
+  // L'attente vit ici, pour la durée du service : une lecture retenue meurt avec lui, et
+  // c'est correct — rien n'a été écrit, rien n'a fui, et la page est toujours chez celui
+  // qui la regarde.
+  const contexte = { executant: o.executant ?? null, attente: creerAttente() };
 
   const serveur = createServer((req, res) => { void repondre(req, res); });
 
@@ -230,14 +255,15 @@ export async function demarrer(
     if (url.pathname.startsWith("/api/")) {
       let corpsRecu: unknown;
       if (req.method === "POST") {
-        try { corpsRecu = await lireLeCorps(req); }
+        const brut = EN_OCTETS.has(url.pathname);
+        try { corpsRecu = await lireLeCorps(req, brut ? IMAGE_MAX : CORPS_MAX, brut); }
         catch (e) { return refuser(res, 413, (e as Error).message); }
       }
       try {
         const { statut, corps } = await traiter(db, {
           methode: req.method, chemin: url.pathname, parametres: url.searchParams,
           ...(corpsRecu === undefined ? {} : { corps: corpsRecu }),
-        });
+        }, contexte);
         res.writeHead(statut, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify(corps));
       } catch (e) {
@@ -294,8 +320,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Le service n'écoute que sur 127.0.0.1, refuse une origine ou un hôte qui ne\n" +
       "  sont pas les siens, et ne s'ouvre pas deux fois sur la même base — un seul\n" +
       "  écrivain, c'est ce qui fait tenir les garanties du noyau.\n\n" +
-      "  --base FICHIER   défaut : ibid.db\n" +
-      "  --port N         défaut : un port libre, tiré par le système");
+      "  --base FICHIER      défaut : ibid.db\n" +
+      "  --port N            défaut : un port libre, tiré par le système\n" +
+      "  --executant CHEMIN  le programme qui océrise, décrit en JSON. Sans lui,\n" +
+      "                      l'écran de saisie marche et celui d'océrisation le dit.");
     process.exit(2);
   }
 
@@ -317,9 +345,25 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
 
+  // L'exécutant est lu ICI, au lancement, et un fichier de travers arrête la commande
+  // plutôt que de se découvrir à la première page — devant une image et une salle de
+  // lecture qu'on va quitter.
+  let executant: Executant | undefined;
+  if (arg("executant")) {
+    const { executant: lireExecutant, ExecutantIllisible } =
+      await import("../../outils/ocr/contrat.ts");
+    try { executant = lireExecutant(arg("executant")!); }
+    catch (e) {
+      if (!(e instanceof ExecutantIllisible)) throw e;
+      console.error((e as Error).message);
+      db.close();
+      process.exit(2);
+    }
+  }
+
   let service;
   try {
-    service = await demarrer(db, { base, port });
+    service = await demarrer(db, { base, port, ...(executant ? { executant } : {}) });
   } catch (e) {
     if (!(e instanceof DejaOuverte)) throw e;
     console.error(e.message);

@@ -17,6 +17,11 @@ import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { creerCloze, creerClaim, creerSource, lire } from "../../noyau/memo/cartes.ts";
 import { traiter, type Reponse } from "../../coques/web/api.ts";
+import { creerAttente } from "../../noyau/modele/oceriser.ts";
+import { validerExecutant, type Executant } from "../../outils/ocr/contrat.ts";
+import { dossierTemporaire } from "../temporaire.ts";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const q = (chemin: string, params = "") =>
   ({ methode: "GET", chemin, parametres: new URLSearchParams(params) });
@@ -419,5 +424,163 @@ describe("saisir une citation depuis l'écran", () => {
     const r = await poste(db, { texte: "un texte", langue: "fr", page: "" });
     assert.equal(r.statut, 200);
     assert.equal((r.corps as Record<string, string | null>).page, null);
+  });
+});
+
+describe("océriser depuis l'écran", () => {
+  const BOITE = dossierTemporaire("ibid-coque-ocr-");
+
+  /** Un vrai programme sur le disque, lancé comme l'utilisateur le lancerait. */
+  const moteurQui = (nom: string, rend: string, declare: Partial<Executant> = {}): Executant => {
+    const script = join(BOITE, `${nom}.mjs`);
+    writeFileSync(script, `
+import { readFileSync, writeFileSync } from "node:fs";
+const travail = JSON.parse(readFileSync(process.argv[2], "utf8"));
+${rend}
+`, "utf8");
+    return validerExecutant({ nom, commande: [process.execPath, script], ...declare }, `<${nom}>`);
+  };
+
+  const LIT = `
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: travail.pages.map((p) => ({
+    id: p.id, texte: "EN-TÊTE COURANT\\nμῆνιν ἄειδε θεά\\nοὐλομένην\\n514", confiance: 0.82 })),
+}));
+`;
+
+  const image = () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+
+  const avecMoteur = (ctx: TestContext, exe?: Executant) => {
+    const db = neuve(ctx);
+    const ctxService = { executant: exe ?? moteurQui(`m${Math.random().toString(36).slice(2)}`, LIT),
+                         attente: creerAttente() };
+    return { db, ctxService };
+  };
+
+  const lire = (db: ReturnType<typeof ouvrir>, c: object, corps: unknown, params = "langue=grc") =>
+    traiter(db, { methode: "POST", chemin: "/api/ocr/lire",
+                  parametres: new URLSearchParams(params), corps }, c);
+
+  const citer = (db: ReturnType<typeof ouvrir>, c: object, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: "/api/ocr/citer",
+                  parametres: new URLSearchParams(), corps }, c);
+
+  test("sans exécutant, l'écran le dit et nomme la manœuvre", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await traiter(db, q("/api/ocr"), {});
+    assert.equal(r.statut, 200);
+    const c = r.corps as { executant: null; pourquoi: string };
+    assert.equal(c.executant, null);
+    assert.match(c.pourquoi, /--executant/);
+    // Et la lecture refuse, plutôt que de tomber.
+    const l = await lire(db, {}, image());
+    assert.equal(l.statut, 400);
+    assert.match((l.corps as { erreur: string }).erreur, /aucun exécutant/);
+  });
+
+  test("le geste en deux temps : l'image d'un côté, le passage de l'autre", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const l = await lire(db, ctxService, image());
+    assert.equal(l.statut, 200);
+    const lu = l.corps as { lecture: string; texte: string; lignes: string[]; confiance: number };
+    assert.ok(lu.lecture, "la lecture est retenue, et désignée par un jeton");
+    assert.equal(lu.lignes.length, 4);
+    assert.equal(lu.confiance, 0.82);
+
+    // Le passage retenu : on coupe l'en-tête courant et la pagination, ce qui EST la
+    // relecture.
+    const r = await citer(db, ctxService, {
+      lecture: lu.lecture, texte: "μῆνιν ἄειδε θεά\nοὐλομένην",
+      systeme: "book-line", composantes: "1 1", "jusqu-a": "1 2",
+    });
+    assert.equal(r.statut, 200);
+    const ecrit = r.corps as Record<string, string>;
+    assert.equal(ecrit.texte, "μῆνιν ἄειδε θεά\nοὐλομένην");
+    assert.equal(ecrit.adresse, "1 1–1 2");
+
+    // La PROVENANCE est celle du moteur qui a lu, et la marque « à vérifier » est posée.
+    const prov = db.prepare(`SELECT engine, engine_version, language, confidence, reviewed_at
+                               FROM ocr_reading WHERE version_id = ?`).get(String(ecrit.version)) as
+      Record<string, unknown>;
+    assert.equal(prov.engine, "essai");
+    assert.equal(prov.engine_version, "1.0");
+    assert.equal(prov.language, "grc");
+    assert.equal(prov.confidence, 0.82);
+    assert.equal(prov.reviewed_at, null, "personne ne l'a relue tant qu'on ne le dit pas");
+  });
+
+  test("l'écran ne dicte pas la provenance : elle vient de la lecture gardée", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    // Un écran fautif — ou malveillant — qui prétendrait un autre moteur : ce qu'il dit
+    // du moteur n'est pas lu. Sans l'image, ce nom est le seul recours pour retrouver un
+    // jour ce qu'un moteur fautif a produit.
+    const r = await citer(db, ctxService, {
+      lecture: lu.lecture, texte: "un passage coupé",
+      moteur: "un-autre", versionMoteur: "9.9", confiance: 1,
+    });
+    const v = (r.corps as { version: string }).version;
+    const prov = db.prepare("SELECT engine, engine_version FROM ocr_reading WHERE version_id = ?")
+      .get(v) as Record<string, unknown>;
+    assert.equal(prov.engine, "essai");
+    assert.equal(prov.engine_version, "1.0");
+  });
+
+  test("une lecture ne s'enregistre qu'une fois", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    assert.equal((await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage" })).statut, 200);
+    // Rejouer le même jeton écrirait une seconde citation que rien ne distingue.
+    const encore = await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage" });
+    assert.equal(encore.statut, 400);
+    assert.match((encore.corps as { erreur: string }).erreur, /plus en attente/);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+  });
+
+  test("écrire exige de choisir : la page entière se dit", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string; texte: string };
+    // Le texte non touché, c'est la page entière — en-tête courant et pagination compris.
+    const nu = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte });
+    assert.equal(nu.statut, 400);
+    assert.match((nu.corps as { erreur: string }).erreur, /page entière/);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    // Mais la page EST parfois le passage, et le dire suffit.
+    const dit = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte, tout: true });
+    assert.equal(dit.statut, 200);
+  });
+
+  test("la langue n'a pas de défaut, et une image absente n'est pas une page", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const sansLangue = await lire(db, ctxService, image(), "");
+    assert.equal(sansLangue.statut, 400);
+    assert.match((sansLangue.corps as { erreur: string }).erreur, /langue/);
+    const vide = await lire(db, ctxService, new Uint8Array(0));
+    assert.equal(vide.statut, 400);
+    assert.match((vide.corps as { erreur: string }).erreur, /aucune image/);
+  });
+
+  test("un exécutant distant ne reçoit rien sans un geste qui le dit", async (ctx) => {
+    const exe = moteurQui("distant", LIT, { distant: true });
+    const { db, ctxService } = avecMoteur(ctx, exe);
+    const sans = await lire(db, ctxService, image());
+    assert.equal(sans.statut, 400);
+    assert.match((sans.corps as { erreur: string }).erreur, /sortir|consent/i);
+    const avec = await lire(db, ctxService, image(), "langue=grc&jAccepteQueCaSorte=oui");
+    assert.equal(avec.statut, 200);
+  });
+
+  test("un moteur qui ne lit rien est un refus, pas une proposition vide", async (ctx) => {
+    const muet = moteurQui("muet", `
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: travail.pages.map((p) => ({ id: p.id, echec: "page trop floue" })) }));
+`);
+    const { db, ctxService } = avecMoteur(ctx, muet);
+    const r = await lire(db, ctxService, image());
+    assert.equal(r.statut, 400);
+    assert.match((r.corps as { erreur: string }).erreur, /page trop floue/);
+    assert.match((r.corps as { erreur: string }).erreur, /l'image ne reste pas/);
   });
 });

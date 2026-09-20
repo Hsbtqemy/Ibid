@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une page s'océrise depuis l'écran, sans éditeur de texte.** C'était le dernier geste qui
+demandait autre chose que la fenêtre du navigateur : en ligne de commande, `oceriser`
+ouvre `$VISUAL` pour qu'on y coupe le passage. Un quatrième écran le fait — la photo d'un
+côté, le texte que la machine en a tiré de l'autre, et la correction qu'on y fait EST la
+relecture, exactement comme au terminal.
+
+La page ne quitte pas le navigateur qui l'affiche, et le service ne la garde pas : l'atelier
+s'ouvre et se referme dans l'appel qui la lit. C'est plus tenu que la ligne de commande, où
+la page vit jusqu'à la fermeture de l'éditeur.
+
+**L'exécutant se donne au lancement** — `npm run coque -- --executant tesseract.json` —,
+comme la base. Sans lui, les trois autres écrans marchent et celui-là dit ce qui manque.
+
 **Une citation s'entre depuis l'écran.** C'était le dernier geste courant qui demandait
 encore un terminal : entrer une citation voulait dire taper
 `npm run citer -- --systeme stephanus --composantes "514 a" --page 273 --texte "…"`. Un

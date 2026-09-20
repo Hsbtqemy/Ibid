@@ -23,6 +23,14 @@ import {
   CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
+import {
+  lire as lireLaPage, ecrireRetenu, RienAEnregistrer, ChoixInvalide,
+  LectureOubliee, type Attente,
+} from "../../noyau/modele/oceriser.ts";
+import {
+  ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
+} from "../../outils/ocr/invoquer.ts";
+import { ContratRompu, type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
@@ -50,6 +58,13 @@ export type Requete = {
 };
 
 export type Reponse = { statut: number; corps: unknown };
+
+/** Ce que le SERVICE apporte et que la requête ne dit pas : l'exécutant choisi au
+ *  lancement, et les lectures en attente entre les deux temps du geste d'océrisation.
+ *
+ *  Un paramètre et non un module d'état : la couture reste une fonction de ses entrées,
+ *  et les essais peuvent lui donner un exécutant de leur fabrication. */
+export type Contexte = { executant?: Executant | null; attente?: Attente };
 
 export class Refus extends Error {}
 
@@ -126,7 +141,7 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
   });
 }
 
-export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
+export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}): Promise<Reponse> {
   const { chemin, parametres: p } = r;
 
   try {
@@ -347,6 +362,94 @@ export async function traiter(db: DatabaseSync, r: Requete): Promise<Reponse> {
         };
       } catch (e) {
         if (e instanceof CitationVide || e instanceof LocatorSansType
+            || e instanceof SystemeInconnu || e instanceof EditionInconnue
+            || e instanceof AdresseIncomplete || e instanceof RangeError)
+          throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // ─── océriser depuis l'écran ─────────────────────────────────────────────
+    //
+    // Le geste en deux temps. Le premier prend l'image et rend ce que la machine a lu ;
+    // l'image ne lui survit pas. Le second prend le passage qu'un humain a retenu, et la
+    // PROVENANCE vient de la lecture gardée, jamais de ce que l'écran raconte.
+
+    if (r.methode === "GET" && chemin === "/api/ocr") {
+      const e = ctx.executant;
+      return {
+        statut: 200,
+        corps: {
+          executant: e ? { nom: e.nom, langues: e.langues, distant: e.distant } : null,
+          // Le dire ICI plutôt que de laisser l'écran deviner : un service lancé sans
+          // exécutant n'est pas en panne, il n'en a pas reçu, et la manœuvre se nomme.
+          pourquoi: e ? null
+            : "aucun exécutant n'a été donné au service.\n" +
+              "Le relancer avec : npm run coque -- --executant tesseract.json",
+        },
+      };
+    }
+
+    if (r.methode === "POST" && chemin === "/api/ocr/lire") {
+      const exe = ctx.executant;
+      if (!exe) throw new Refus(
+        "aucun exécutant n'a été donné au service : rien ne peut océriser.\n" +
+        "Le relancer avec : npm run coque -- --executant tesseract.json");
+      if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
+      const image = r.corps;
+      if (!(image instanceof Uint8Array) || image.length === 0)
+        throw new Refus("aucune image reçue : le corps de la requête est vide.");
+      // La langue est OBLIGATOIRE et sans défaut, ici comme en ligne de commande. Une
+      // page de grec lue en croyant lire du français ne rend pas d'erreur : elle rend du
+      // latin plausible, et la faute se découvre au moment de citer.
+      const langue = p.get("langue") || "";
+      if (!langue) throw new Refus(
+        "la langue attendue n'est pas dite. Aucun moteur ne la devine, et une page de " +
+        "grec lue en croyant lire du français rend du texte plausible et faux.");
+      // Le nom sert à l'extension, dont un moteur peut avoir besoin. Ce qui vient de
+      // l'écran ne devient jamais un chemin : `deposer` refuse tout ce qui sort de
+      // l'atelier, et on ne lui donne ici qu'un nom sans dossier.
+      const nom = (p.get("nom") || "page").replace(/[^\w.-]/g, "_").slice(0, 60);
+      try {
+        const proposition = lireLaPage(exe, langue, [{ id: "p1", nom, contenu: image }],
+          p.get("jAccepteQueCaSorte") === "oui" ? { jAccepteQueCaSorte: true } : {});
+        const { jeton } = ctx.attente.retenir(proposition, langue);
+        return { statut: 200, corps: { lecture: jeton, ...proposition } };
+      } catch (e) {
+        for (const c of [ExecutantAbsent, LangueNonPrise, SortieNonConsentie,
+                         ExecutantEnPanne, ContratRompu, RienAEnregistrer, ChoixInvalide])
+          if (e instanceof c) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/ocr/citer") {
+      if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
+      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const champ = (n: string): string | undefined => {
+        const v = dit[n];
+        return typeof v === "string" ? v : undefined;
+      };
+      const edition = champ("edition") || undefined;
+      try {
+        const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
+          champ("texte") ?? "", {
+            ...(champ("langue") ? { langue: champ("langue")! } : {}),
+            ...(edition ? { edition } : {}),
+            ...adresseDemandee(champ),
+          }, dit["tout"] === true);
+        const ecrit = recu(db, pose);
+        return {
+          statut: 200,
+          corps: {
+            ...ecrit,
+            sens: estDroiteAGauche(ecrit.langue) ? "rtl" : "ltr",
+            avisMuette: ecrit.repli === "" ? AVIS_MUETTE : null,
+          },
+        };
+      } catch (e) {
+        if (e instanceof LectureOubliee || e instanceof RienAEnregistrer
+            || e instanceof CitationVide || e instanceof LocatorSansType
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
             || e instanceof AdresseIncomplete || e instanceof RangeError)
           throw new Refus((e as Error).message);

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ibid — océriser</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header>
+  <h1>ibid</h1>
+  <nav><a href="/">citer</a> · <a href="/saisir.html">saisir</a> ·
+       <strong>océriser</strong> · <a href="/reviser.html">réviser</a></nav>
+  <p id="etat" class="discret">…</p>
+</header>
+
+<p class="alerte" id="alerte" hidden></p>
+
+<form id="lecture">
+  <div class="facettes">
+    <label>page <input type="file" id="image" accept="image/*" capture="environment"></label>
+    <label>langue <input id="langue" size="6" placeholder="grc" list="langues-connues"></label>
+    <datalist id="langues-connues">
+      <option value="grc"><option value="la"><option value="hbo"><option value="fr"><option value="en"><option value="de">
+    </datalist>
+    <button id="lire">Lire la page</button>
+  </div>
+  <p class="discret" id="moteur">…</p>
+  <p class="alerte" id="sortie" hidden>
+    <label><input type="checkbox" id="consentement"> Cet exécutant est <strong>distant</strong> :
+    la page quittera cette machine. Rien ne part sans cette case.</label>
+  </p>
+</form>
+
+<div id="atelier" hidden>
+  <p class="discret" id="lu"></p>
+  <p class="alerte" id="echecs" hidden></p>
+
+  <div class="cote-a-cote">
+    <figure id="cadre">
+      <img id="page" alt="la page océrisée">
+      <figcaption class="discret">La page reste sous les yeux pendant qu'on coupe.
+        Elle n'a pas quitté ce navigateur.</figcaption>
+    </figure>
+
+    <div>
+      <p><label for="retenu">le passage à garder — ce qu'on y corrige EST la relecture</label></p>
+      <textarea id="retenu" rows="14"></textarea>
+      <p class="discret"><label><input type="checkbox" id="tout"> la page EST le passage</label></p>
+    </div>
+  </div>
+
+  <form id="ecriture">
+    <div class="facettes">
+      <label>source <select id="edition"><option value="">sans source</option></select></label>
+      <label>page <input id="page-libelle" size="8" placeholder="273"></label>
+    </div>
+    <fieldset>
+      <legend>Adresse dans l'œuvre</legend>
+      <div class="facettes">
+        <label>système <select id="systeme"><option value="">aucune</option></select></label>
+        <label>rangs <input id="composantes" size="10" placeholder="514 a"></label>
+        <label>jusqu'à <input id="jusqu-a" size="10" placeholder="517 a"></label>
+        <label>libellé <input id="libelle" size="14" placeholder="Rép. 514a"></label>
+      </div>
+    </fieldset>
+    <p>
+      <button>Enregistrer</button>
+      <span class="discret">Marquée « à vérifier » si vous n'avez rien corrigé.</span>
+    </p>
+  </form>
+</div>
+
+<section id="recu" hidden>
+  <h2>Enregistrée</h2>
+  <blockquote id="recu-texte"></blockquote>
+  <dl id="recu-lignes"></dl>
+  <p id="recu-trouvable" class="discret"></p>
+  <p><a id="recu-lien" href="/">La chercher</a></p>
+</section>
+
+<script type="module" src="/oceriser.js"></script>
+</body>
+</html>

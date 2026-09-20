@@ -60,3 +60,15 @@ nav a { color: inherit; }
 .marque { font-size: .7em; opacity: .75; vertical-align: super; }
 button.note { margin-right: .4rem; }
 
+
+/* La page et le texte proposé côte à côte : c'est la forme du geste. Sur un écran
+   étroit, l'un sous l'autre — mais l'image d'abord, parce qu'on coupe en la regardant. */
+.cote-a-cote { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.cote-a-cote > * { flex: 1 1 18rem; min-width: 0; }
+#cadre { margin: 0; }
+#page { max-width: 100%; border: 1px solid; }
+textarea { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; margin: .6rem 0; }
+dt { opacity: .7; font-size: .9em; }
+dd { margin: 0; }
+blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }

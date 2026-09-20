@@ -35,6 +35,7 @@ import { saisir, SystemeInconnu, EditionInconnue, type Citation, type Saisie }
 import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
 import { parLot, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
 import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
+import { ulid } from "./id.ts";
 
 export class RienAEnregistrer extends Error {}
 export class ChoixInvalide extends Error {}
@@ -75,6 +76,131 @@ export function proposition(r: Resultat): Proposition {
     moteur: r.moteur.nom, versionMoteur: r.moteur.version,
     texte, lignes: texte.split("\n"), echecs, confiance,
   };
+}
+
+// ─── Le geste en DEUX temps, pour un écran ───────────────────────────────────
+//
+// `geste` fait tout d'un coup parce qu'un terminal le peut : il ouvre l'atelier, océrise,
+// appelle `choisir`, écrit, et referme. `choisir` y bloque le temps qu'un éditeur s'ouvre
+// et se ferme. Un écran ne peut pas : entre « voici ce que la machine a lu » et « voici le
+// passage que je garde », il y a un humain qui lit, et une requête HTTP ne l'attend pas.
+//
+// Le geste se coupe donc en deux, et la coupure est l'endroit où l'on pourrait perdre la
+// PROVENANCE. C'est ce que tout OCR-1 existe pour empêcher : « le moteur et sa version
+// s'enregistrent à côté du texte qu'ils ont rendu », parce que sans l'image on n'a plus
+// que ce nom-là pour retrouver ce qu'un moteur fautif a produit.
+//
+// Si le second appel apportait le nom du moteur, l'écran deviendrait la source de cette
+// vérité — et une faute d'écran écrirait une provenance fausse sans que rien ne le dise.
+// D'où cette attente : la lecture est RETENUE ici, le second appel ne la désigne que par
+// un jeton, et le moteur qu'on enregistre est celui qui a vraiment lu.
+//
+// Rien de l'image n'y entre. L'atelier se ferme à la fin du premier temps, et c'est plus
+// tenu que la ligne de commande, où la page vit jusqu'à la fermeture de l'éditeur : ici,
+// la page reste sous les yeux parce qu'elle est chez celui qui regarde, pas chez nous.
+
+export class LectureOubliee extends Error {}
+
+/** Une lecture retenue entre les deux temps du geste. */
+export type Retenue = {
+  jeton: string;
+  proposition: Proposition;
+  /** La langue DEMANDÉE au moteur, qui n'est pas forcément celle de la version. */
+  langue: string;
+};
+
+/** Au-delà, une lecture qu'on n'a pas reprise est oubliée. Deux heures : le temps de
+ *  relire une page de grec en se levant pour un café, et pas le temps d'un oubli. */
+export const OUBLI_MS = 2 * 60 * 60 * 1000;
+/** Au-delà, la plus ancienne s'en va. Une borne, parce qu'un écran qu'on laisse ouvert
+ *  et qui lit page après page sans jamais enregistrer ferait enfler la mémoire sans fin. */
+export const RETENUES_MAX = 32;
+
+/** Un carnet de lectures en attente.
+ *
+ *  Créé par l'appelant plutôt que posé à la racine du module : un état de module rend les
+ *  essais dépendants de leur ordre, et deux services dans le même processus se
+ *  marcheraient dessus. */
+export function creerAttente(maintenant: () => number = Date.now) {
+  const par = new Map<string, Retenue & { pose: number }>();
+
+  const oublier = () => {
+    const limite = maintenant() - OUBLI_MS;
+    for (const [j, r] of par) if (r.pose < limite) par.delete(j);
+    // `Map` garde l'ordre d'insertion : la première est la plus ancienne.
+    while (par.size > RETENUES_MAX) par.delete(par.keys().next().value!);
+  };
+
+  return {
+    retenir(proposition: Proposition, langue: string): Retenue {
+      oublier();
+      const jeton = ulid();
+      const r = { jeton, proposition, langue, pose: maintenant() };
+      par.set(jeton, r);
+      return r;
+    },
+    /** La lecture, ou un refus qui dit quoi faire — jamais `undefined` : un appelant qui
+     *  reçoit « rien » écrirait une citation sans provenance en croyant bien faire. */
+    reprendre(jeton: string): Retenue {
+      oublier();
+      const r = par.get(jeton);
+      if (!r)
+        throw new LectureOubliee(
+          "cette lecture n'est plus en attente : elle a expiré, ou le service a redémarré.\n" +
+          "Rien n'est perdu de la page — la relancer depuis l'image.");
+      return r;
+    },
+    /** Ce qui est enregistré l'est une fois : reprendre deux fois la même lecture écrirait
+     *  deux citations que rien ne distingue. */
+    rendre(jeton: string): void { par.delete(jeton); },
+    get taille() { return par.size; },
+  };
+}
+
+export type Attente = ReturnType<typeof creerAttente>;
+
+/** Le second temps : ce que l'humain a retenu entre en base, avec la provenance de la
+ *  lecture — celle qu'on a gardée, pas celle qu'on nous dit. */
+export function ecrireRetenu(
+  db: DatabaseSync,
+  attente: Attente,
+  jeton: string,
+  retenu: string,
+  citation: Partial<Omit<Citation, "texte" | "ocr">> = {},
+  tout = false,
+): Saisie {
+  const r = attente.reprendre(jeton);
+  const texte = retenu.trim();
+  if (!texte)
+    throw new RienAEnregistrer(
+      "aucun passage retenu : rien n'est enregistré.\n" +
+      "Une citation vide vaudrait moins que pas de citation du tout.");
+  const p = r.proposition;
+  // ÉCRIRE EXIGE DE CHOISIR, et ça vaut à l'écran comme au terminal. Une page océrisée
+  // porte son en-tête courant, sa pagination, ses appels de note et souvent la fin du
+  // paragraphe précédent : enregistrée telle quelle, elle devient une citation qu'on ne
+  // peut pas citer.
+  //
+  // Ce que le terminal ne pouvait pas départager — « je n'ai rien coupé » et « mon
+  // éditeur ne s'est pas ouvert » —, un écran le départage tout seul : le texte est sous
+  // les yeux, il n'y a pas d'éditeur qui puisse ne pas s'ouvrir. Le refus devient donc une
+  // simple demande de le DIRE, et `tout` est le geste qui le dit.
+  if (!tout && texte === p.texte.trim())
+    throw new RienAEnregistrer(
+      "le texte proposé n'a pas été touché : c'est la page entière qui entrerait.\n" +
+      "Une page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant.\n" +
+      "Couper le passage, ou dire que la page EST le passage.");
+  const saisie = saisir(db, {
+    ...citation,
+    texte,
+    langue: citation.langue ?? r.langue,
+    ocr: {
+      moteur: p.moteur, versionMoteur: p.versionMoteur, langue: r.langue,
+      ...(p.confiance !== null ? { confiance: p.confiance } : {}),
+    },
+  });
+  attente.rendre(jeton);
+  return saisie;
 }
 
 /** Un intervalle de lignes, bornes comprises, numérotées à partir de 1 — comme un éditeur
@@ -130,6 +256,28 @@ export type Geste = {
   saisie: Saisie | null;
 };
 
+/** Océriser, et rien d'autre : ce que le moteur propose, prêt à être choisi.
+ *
+ *  Sans `dans`, l'atelier s'ouvre et se referme ici — l'image ne survit donc pas à
+ *  l'appel. C'est ce dont un écran a besoin : la page reste sous les yeux parce qu'elle
+ *  est chez celui qui regarde, et nous n'en gardons rien.
+ *
+ *  Une page dont rien ne se lit est un refus et non une proposition vide : une citation
+ *  vide vaut moins que pas de citation, et le dire ici évite que chaque appelant le
+ *  redécouvre à sa façon. */
+export function lire(
+  exe: Executant, langue: string, pages: readonly Demande[], options: Options = {},
+): Proposition {
+  const p = proposition(parLot(exe, langue, pages, options));
+  if (!p.texte.trim())
+    throw new RienAEnregistrer(
+      "le moteur n'a rien lu sur " +
+      (p.echecs.length === 1 ? "cette page" : `ces ${p.echecs.length} pages`) +
+      (p.echecs.length ? ` : ${p.echecs.map((e) => e.pourquoi).join(" · ")}` : "") +
+      ".\nRien n'est enregistré, et l'image ne reste pas.");
+  return p;
+}
+
 /** Le geste entier, dans un seul atelier.
  *
  *  `choisir` reçoit ce que le moteur a proposé et rend le passage à garder. C'est là que
@@ -155,14 +303,7 @@ export function geste(
     // tronqué, une image trop grande pour sa mémoire — ne doit pas emporter les
     // trente-neuf autres. Ce qui se lit se lit, ce qui tue le moteur devient un échec
     // nommé sur sa page.
-    const r = parLot(exe, demande.langue, demande.pages, { ...options, dans: atelier });
-    const p = proposition(r);
-    if (!p.texte.trim())
-      throw new RienAEnregistrer(
-        "le moteur n'a rien lu sur " +
-        (p.echecs.length === 1 ? "cette page" : `ces ${p.echecs.length} pages`) +
-        (p.echecs.length ? ` : ${p.echecs.map((e) => e.pourquoi).join(" · ")}` : "") +
-        ".\nRien n'est enregistré, et l'image ne reste pas.");
+    const p = lire(exe, demande.langue, demande.pages, { ...options, dans: atelier });
 
     const retenu = choisir(p, atelier).trim();
     if (!options.ecrire) return { proposition: p, retenu, saisie: null };
