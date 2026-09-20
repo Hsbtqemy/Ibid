@@ -232,6 +232,37 @@ describe("le profil typographique atteint la référence", () => {
     assert.match(r.referenceHtml, /<i>Revue critique/);
   });
 
+  test("un titre qui porte du balisage ne garde pas la fine du moteur", async (ctx) => {
+    // L'essai d'à côté passait sur l'article de Bréan — dont le titre est du texte nu.
+    // Il donnait donc une confiance qu'il n'avait pas gagnée. Deux formes très
+    // ordinaires en sciences humaines font survivre la fine du moteur : un titre avec
+    // une italique juste avant le signe double, et des guillemets DANS le titre, que la
+    // locale française espace et pour lesquels ce profil n'a aucune règle.
+    const db = monterBase(ctx);
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const edition = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(edition, "Platon", "2979700", "CRATYLE0");
+    db.prepare(`INSERT INTO zotero_item_cache
+                  (zotero_library_id, zotero_item_key, zotero_item_version,
+                   fields_json, fetched_at, csljson)
+                VALUES (?,?,?,?,?,?)`)
+      .run("2979700", "CRATYLE0", 1, "{}", "2026-09-20T00:00:00Z", JSON.stringify({
+        id: 42, type: "book", author: [{ family: "Platon" }],
+        title: "Le <i>Cratyle</i> : il dit « ceci » ?",
+        issued: { "date-parts": [["2000"]] },
+      }));
+    saisir(db, { texte: "une citation marqueur", langue: "fr", edition });
+
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("francais-insecables"), styleXml: STYLE });
+    assert.equal(rendus[0]!.parStyle, true);
+    assert.ok(!rendus[0]!.reference.includes("\u202F"), "aucune fine en texte");
+    assert.ok(!rendus[0]!.referenceHtml.includes("\u202F"), "ni en HTML");
+    // Et la balise du titre est toujours une balise.
+    assert.match(rendus[0]!.referenceHtml, /<i>|font-style:normal/);
+  });
+
   test("« aucun » laisse le moteur dire ce qu'il dit", async (ctx) => {
     const db = monterBase(ctx);
     await citer(db);

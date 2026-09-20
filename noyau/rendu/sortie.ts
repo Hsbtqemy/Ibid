@@ -122,23 +122,27 @@ async function references(
 
   const { suiteDeNotes } = await import("./document.ts");
   let debut = 0;
-  const rendreLeSegment = async (fin: number) => {
-    if (fin === debut) return;
+  // `de` est capturé, et non relu après l'`await` : les appels sont séquentiels
+  // aujourd'hui, mais un segment qui lirait `debut` après avoir rendu écrirait ses
+  // références à la place de celles du segment suivant le jour où ils ne le seraient
+  // plus. Le coût de la garde est un nom.
+  const rendreLeSegment = async (de: number, fin: number) => {
+    if (fin === de) return;
     const rendues = await suiteDeNotes(
-      notices.slice(debut, fin).map((item, k) => {
-        const t = trouvees[debut + k]!;
+      notices.slice(de, fin).map((item, k) => {
+        const t = trouvees[de + k]!;
         return { item: item!, locator: t.locator, typeLocator: t.typeLocator };
       }), o.styleXml!);
     rendues.forEach((r, k) => {
-      refs[debut + k] = selonLeProfil(r, o.profil, langueDuStyle);
+      refs[de + k] = selonLeProfil(r, o.profil, langueDuStyle);
     });
   };
   for (const [rang, item] of notices.entries()) {
     if (item) continue;
-    await rendreLeSegment(rang);
+    await rendreLeSegment(debut, rang);
     debut = rang + 1;
   }
-  await rendreLeSegment(notices.length);
+  await rendreLeSegment(debut, notices.length);
   return refs;
 }
 

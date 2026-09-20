@@ -125,6 +125,24 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     }
   });
 
+  test("« --suite » sans style le dit, au lieu de ne rien faire", () => {
+    // Le mot ne porte que sur la référence : sans style, il n'y a pas de référence à
+    // reprendre, donc pas d'« Ibid. » possible. Demander une suite et recevoir des
+    // citations indépendantes sans un mot, c'est le silence qu'on chasse partout
+    // ailleurs — et il ne se voit qu'en TAPANT la commande.
+    const r = commande("noyau/rendu/rendre.ts", "--base", base, "--suite", "Représente");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /« --suite » demande un style/);
+    assert.match(r.texte, /--style NOM/, "la manœuvre à faire est nommée");
+    assert.match(r.texte, /Représente-toi/, "et la citation sort quand même");
+    assert.doesNotMatch(r.texte, PILE);
+
+    // Avec `--brut`, c'est l'autre mot qui explique : les deux s'excluent.
+    const brut = commande("noyau/rendu/rendre.ts", "--base", base, "--suite", "--brut",
+                          "Représente");
+    assert.match(brut.texte, /« --brut » ne rend que le texte/);
+  });
+
   test("un port qui n'en est pas un, et une sauvegarde absente", () => {
     const p = commande("coques/web/service.ts", "--base", base, "--port", "abc");
     assert.equal(p.code, 2);

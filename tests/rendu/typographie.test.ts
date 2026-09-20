@@ -310,6 +310,41 @@ describe("l'espacement d'une sortie HTML", () => {
     assert.equal(espacerHtml(html, RIEN, "fr"), html);
   });
 
+  test("une insécable déjà posée se convertit, même sans mot devant elle", () => {
+    // Mesuré sur la sortie de `citeproc` : un titre qui porte du balisage met une balise
+    // entre le mot et son deux-points, et la fine posée par la locale française y
+    // survivait au profil qui demandait l'insécable ordinaire. La garde de la règle sert
+    // à ne pas POSER une espace dans « 14:30 » ou « http:// » ; elle n'a aucune raison
+    // d'empêcher de CONVERTIR celle qui est là.
+    const html = "<i>Le Cratyle</i>\u202F: un dialogue";
+    assert.equal(espacerHtml(html, INS, "fr"), "<i>Le Cratyle</i>\u00A0: un dialogue");
+    // Et rien n'est posé là où il n'y avait rien.
+    assert.equal(espacerHtml("<i>Le Cratyle</i>: un dialogue", INS, "fr"),
+                 "<i>Le Cratyle</i>: un dialogue");
+    assert.equal(espacer("rendez-vous \u00E0 14:30", INS, "fr"), "rendez-vous \u00E0 14:30");
+    assert.equal(espacer("http://exemple.org", INS, "fr"), "http://exemple.org");
+
+    // Le cas que seule la règle de conversion tient : sous « francais », la promesse
+    // totale de « insecable » ne joue pas, et sans elle la fine du moteur survivrait
+    // devant le deux-points — là où l'Imprimerie nationale veut l'insécable ordinaire.
+    // Retirer la conversion et ne garder que cette promesse laisse passer CE cas-là.
+    assert.equal(espacerHtml("<i>Le Cratyle</i>\u202F: un dialogue et\u202F? encore", FR, "fr"),
+                 "<i>Le Cratyle</i>\u00A0: un dialogue et\u202F? encore");
+  });
+
+  test("« insecable » ne laisse aucune fine, où qu'elle soit", () => {
+    // Ce profil dit « l'insécable ordinaire PARTOUT au lieu de la fine », et il le dit
+    // pour les polices sans glyphe pour U+202F, où la fine sort en carré blanc. Une fine
+    // qui survit ailleurs que devant un signe double est un carré blanc aussi — dans des
+    // guillemets que la locale du moteur a espacés, par exemple, et pour lesquels ce
+    // profil n'a aucune règle. La promesse est totale ou elle ne vaut rien.
+    const avecGuillemets = "Il dit \u00AB\u202Fceci\u202F\u00BB\u202F: et alors";
+    assert.ok(!espacer(avecGuillemets, INS, "fr").includes("\u202F"));
+    // L'Imprimerie nationale, elle, VEUT la fine dans les guillemets : on ne la lui
+    // enlève pas.
+    assert.ok(espacer(avecGuillemets, FR, "fr").includes("\u202F"));
+  });
+
   test("une langue hors du profil traverse sans modification", () => {
     const html = "<i>Mimesis</i>: the representation of reality?";
     assert.equal(espacerHtml(html, INS, "en"), html);

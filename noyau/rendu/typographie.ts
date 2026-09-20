@@ -20,6 +20,11 @@ const INSECABLE = "\u00A0";
 // distinction est là, et elle ne demande aucun dictionnaire.
 const DOUBLES = /([\p{L}\p{N}»"')\]])([ \u00A0\u202F\t]*)([;!?:])(?=[\s»"')\]]|$)/gu;
 
+// La même règle, pour une insécable qui est DÉJÀ là : on ne pose rien, on convertit.
+// Sans mot devant, donc sans la garde de `DOUBLES` — une insécable devant un signe
+// double n'arrive pas dans une heure ni dans une URL.
+const DOUBLES_POSEES = /([\u00A0\u202F])([;!?:])(?=[\s»"')\]]|$)/gu;
+
 /** L'étiquette de base d'une langue : `fr-CA` et `FR` valent `fr`. */
 import { base, memeLangue } from "../typo/langue.ts";
 
@@ -41,8 +46,25 @@ export function espacer(texte: string, profil: Profil, langue: string): string {
   // partisans et ceux du tout-insécable sont d'accord. Les trois options ne se
   // distinguent que sur `; ! ?`.
   const avantLesAutres = profil.espaces === "insecable" ? INSECABLE : FINE;
-  return texte.replace(DOUBLES, (_, avant: string, __: string, signe: string) =>
-    avant + (signe === ":" ? INSECABLE : avantLesAutres) + signe);
+  const pour = (signe: string) => (signe === ":" ? INSECABLE : avantLesAutres);
+  const pose = texte
+    .replace(DOUBLES, (_, avant: string, __: string, signe: string) =>
+      avant + pour(signe) + signe)
+    // Une insécable DÉJÀ posée se convertit même sans mot devant elle. La garde de
+    // `DOUBLES` sert à ne pas en POSER une au mauvais endroit — dans « 14:30 », dans
+    // « http:// » — et elle a raison ; elle n'a aucune raison d'empêcher de convertir
+    // celle qui est là. Le cas se rencontre sur la sortie de `citeproc` : un titre qui
+    // porte du balisage, « Le <i>Cratyle</i> : un dialogue », met une balise entre le
+    // mot et son deux-points, et la fine posée par la locale française y survivait au
+    // profil qui demandait l'insécable ordinaire.
+    .replace(DOUBLES_POSEES, (_, __: string, signe: string) => pour(signe) + signe);
+  // « L'insécable ordinaire PARTOUT au lieu de la fine », dit ce profil — et il le dit
+  // pour les polices sans glyphe pour U+202F, où la fine sort en carré blanc. Une fine
+  // qui survit quelque part est donc un carré blanc, où qu'elle soit : dans des
+  // guillemets que la locale du moteur a espacés, et pour lesquels ce profil n'a aucune
+  // règle, aussi bien que devant un signe double. La promesse est totale ou elle ne
+  // vaut rien.
+  return profil.espaces === "insecable" ? pose.replaceAll(FINE, INSECABLE) : pose;
 }
 
 /** Ce qui n'est pas du texte dans une sortie HTML : une balise, ou une entité.

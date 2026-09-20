@@ -126,6 +126,17 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
 
+  // `--suite` sans style ne faisait RIEN, et ne le disait pas. Le mot ne porte que sur
+  // la référence : sans style il n'y a pas de référence à reprendre, donc pas d'« Ibid. »
+  // possible. Demander une suite et recevoir des citations indépendantes, sans un mot,
+  // c'est le silence qu'on passe son temps à chasser ailleurs.
+  if (enSuite && !styleXml)
+    console.error(
+      "« --suite » demande un style : « Ibid. » reprend une RÉFÉRENCE, et sans style il\n" +
+      "n'y en a pas à reprendre. Les citations sortent indépendantes.\n" +
+      (enBrut ? "  « --brut » ne rend que le texte : les deux mots s'excluent.\n"
+              : "  Ajouter : --style NOM   (les lister : npm run styles -- --liste)\n"));
+
   // Le montage vit dans `sortie.ts` : cette commande n'est plus qu'une façade. Une
   // coque appellera le même montage, donc rendra exactement la même chose — ce que
   // deux assemblages parallèles n'auraient jamais garanti bien longtemps.
