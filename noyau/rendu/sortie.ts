@@ -69,6 +69,9 @@ export type Sortie = {
   bibliographie?: {
     entrees: string[];
     entreesHtml: string[];
+    /** Le style prévoit-il une bibliographie ? Sans ouvrage à y mettre, la liste est
+     *  vide dans les deux cas, et les deux ne se disent pas pareil. */
+    prevue: boolean;
     /** Celle du STYLE : une bibliographie est écrite dans la langue de l'appareil
      *  critique, pas dans celle des citations. C'est elle qui décide du correcteur
      *  orthographique et de la coupure des mots dans le document. */
@@ -343,6 +346,7 @@ export async function monter(
     bibliographie: {
       entrees: brute.entrees.map((e) => espacer(e, regles, langue)),
       entreesHtml: brute.entreesHtml.map((e) => espacerHtml(e, regles, langue)),
+      prevue: brute.prevue,
       langue,
     },
   };

@@ -118,13 +118,41 @@ describe("la bibliographie des ouvrages cités", () => {
     assert.match(b.entreesHtml[0]!, /font-variant:small-caps;">Asimov/);
   });
 
-  test("un style sans bibliographie n'en rend aucune, et ce n'est pas une panne", async () => {
+  test("deux façons de ne rien rendre, et elles ne se disent pas pareil", async () => {
+    // Le défaut de la passe adverse : les confondre faisait dire à la commande « ce
+    // style ne prévoit pas de bibliographie » quand la vraie raison était qu'aucune
+    // notice n'était au cache — et qu'elle venait de le dire deux lignes plus haut.
     const SANS = STYLE.replace(/<bibliography>[\s\S]*<\/bibliography>/, "");
-    assert.deepEqual(await bibliographieDe([ARTICLE], SANS), { entrees: [], entreesHtml: [] });
+    assert.deepEqual(await bibliographieDe([ARTICLE], SANS),
+                     { entrees: [], entreesHtml: [], prevue: false });
+    // Le style en prévoit une ; il n'y a simplement aucun ouvrage à y mettre.
+    assert.deepEqual(await bibliographieDe([], STYLE),
+                     { entrees: [], entreesHtml: [], prevue: true });
   });
 
-  test("aucun ouvrage, aucune entrée — et aucun moteur monté", async () => {
-    assert.deepEqual(await bibliographieDe([], STYLE), { entrees: [], entreesHtml: [] });
+  test("un style à numéros ne colle pas de blocs dans le presse-papier", async () => {
+    // `second-field-align` — la plupart des styles numériques — fait envelopper chaque
+    // partie de l'entrée dans un `<div>` : `csl-left-margin` pour le numéro,
+    // `csl-right-inline` pour le reste. Le format ne sait pas faire deux colonnes, et ce
+    // n'est pas le problème : un `<div>` collé dans Word fait un BLOC, donc « [1] »
+    // tomberait sur sa propre ligne.
+    const ALIGNE = STYLE.replace("<bibliography>", '<bibliography second-field-align="flush">');
+    const b = await bibliographieDe([ARTICLE], ALIGNE);
+    assert.ok(!b.entreesHtml[0]!.includes("<div"), "aucun bloc dans l'entrée");
+    // Et le contenu est intact, l'italique du titre de revue comprise.
+    assert.match(b.entreesHtml[0]!, /<i>Revue critique/);
+    assert.match(b.entrees[0]!, /^Bréan Simon/);
+  });
+
+  test("un style sans bibliographie ne fait pas tomber une référence", async () => {
+    // Beaucoup de styles à notes n'ont pas de `<bibliography>`. `makeBibliography` rend
+    // alors `false`, et une déclaration écrite à la main qui l'ignorait faisait mourir
+    // TOUTE commande `rendre --style` employant un tel style, sur une pile d'appels —
+    // pas seulement quand on demandait une bibliographie.
+    const SANS = STYLE.replace(/<bibliography>[\s\S]*<\/bibliography>/, "");
+    const r = await referenceCsl(ARTICLE, SANS);
+    assert.match(r.note, /^Bréan Simon/, "la note sort normalement");
+    assert.equal(r.bibliographie, "", "et l'entrée de bibliographie est vide, pas absente");
   });
 
   test("deux ouvrages sans identifiant ne se confondent pas", async () => {

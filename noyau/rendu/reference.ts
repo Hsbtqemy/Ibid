@@ -9,8 +9,11 @@
 // Ce module ne touche jamais au texte de la citation. Il ne produit que ce qui
 // l'entoure.
 
-import { moteurCsl } from "./moteur.ts";
+import { moteurCsl, monterLeMoteur, StyleIllisible } from "./moteur.ts";
 import { locale } from "./locales.ts";
+
+// Ré-exportée : elle a longtemps vécu ici, et les appelants la nomment par ce chemin.
+export { StyleIllisible } from "./moteur.ts";
 
 export type Reference = {
   /** La note, telle qu'un style à notes la veut : c'est la forme du geste unitaire. */
@@ -24,8 +27,6 @@ export type Reference = {
   bibliographie: string;
   bibliographieHtml: string;
 };
-
-export class StyleIllisible extends Error {}
 
 /** Le locator tel que CSL le comprend, ou rien.
  *
@@ -44,11 +45,22 @@ export function lieuCsl(locator?: string | null, type?: string | null):
 
 const DIV = /^\s*<div class="csl-entry">([\s\S]*?)<\/div>\s*$/;
 
-/** L'entrée seule, sans l'enveloppe que `citeproc` met autour en HTML.
+// Les `<div>` que `citeproc` met À L'INTÉRIEUR d'une entrée quand le style demande un
+// `second-field-align` — `csl-left-margin` pour le numéro ou l'étiquette,
+// `csl-right-inline` pour le reste. C'est le cas de la plupart des styles numériques.
+//
+// Le format ne sait pas faire deux colonnes, et ce n'est pas le problème : le problème
+// est qu'un `<div>` collé dans Word fait un BLOC, donc « [1] » tomberait sur sa propre
+// ligne. Les balises partent, le contenu reste — et avec lui l'espace que `citeproc` a
+// mis à la fin de la première partie, qui est ce qui les sépare.
+const DIVS_INTERNES = /<\/?div[^>]*>/g;
+
+/** L'entrée seule, sans les enveloppes que `citeproc` met autour et dedans en HTML.
  *
  *  Exportée parce que `document.ts` en a besoin : une entrée de bibliographie rendue à
  *  deux endroits ne doit pas être nettoyée de deux façons. */
-export const nettoyer = (s: string): string => (DIV.exec(s)?.[1] ?? s).trim();
+export const nettoyer = (s: string): string =>
+  (DIV.exec(s)?.[1] ?? s).replace(DIVS_INTERNES, "").trim();
 
 /** Rend la référence d'une notice, dans le style donné.
  *
@@ -56,6 +68,13 @@ export const nettoyer = (s: string): string => (DIV.exec(s)?.[1] ?? s).trim();
  *  partagé porterait l'état d'un document — ce qui produit des « ibid. » sans document
  *  pour les justifier. Le jour où l'on rendra un document entier, c'est ce document
  *  qui tiendra son moteur. */
+/** L'entrée de bibliographie, ou la chaîne vide quand le style n'en prévoit pas.
+ *
+ *  Vide et non absente : l'appelant affiche ce qu'il a, et un style à notes sans
+ *  `<bibliography>` est un style valide, pas un style cassé. */
+const bibliographieOuRien = (faite: [unknown, string[]] | false): string =>
+  faite === false ? "" : nettoyer(faite[1].join(""));
+
 export async function referenceCsl(
   item: Record<string, unknown>,
   styleXml: string,
@@ -68,17 +87,10 @@ export async function referenceCsl(
     retrieveItem: (demande: string) => (demande === id ? item : undefined),
   };
 
-  let moteur: { updateItems: (i: string[]) => void; setOutputFormat: (f: string) => void;
-                makeCitationCluster: (c: unknown[]) => string;
-                makeBibliography: () => [unknown, string[]] };
-  try {
-    moteur = new (CSL.Engine as unknown as new (s: unknown, x: string) => typeof moteur)(sys, styleXml);
-    moteur.updateItems([id]);
-  } catch (e) {
-    // Un style illisible est une donnée de l'utilisateur, pas une panne de l'outil :
-    // le dire nommément vaut mieux qu'une pile d'appels venue du moteur.
-    throw new StyleIllisible(`style CSL illisible — ${(e as Error).message}`);
-  }
+  // La surface du moteur est décrite UNE fois, dans `moteur.ts` : elle vivait ici et en
+  // deux autres exemplaires, et ils avaient divergé sur `makeBibliography`.
+  const moteur = monterLeMoteur(CSL, sys, styleXml);
+  moteur.updateItems([id]);
 
   const lieu = lieuCsl(o.locator, o.typeLocator);
   const grappe = [{ id, ...(lieu ?? {}) }];
@@ -86,7 +98,7 @@ export async function referenceCsl(
     moteur.setOutputFormat(format);
     return {
       note: moteur.makeCitationCluster(grappe).trim(),
-      bibliographie: nettoyer(moteur.makeBibliography()[1].join("")),
+      bibliographie: bibliographieOuRien(moteur.makeBibliography()),
     };
   };
 

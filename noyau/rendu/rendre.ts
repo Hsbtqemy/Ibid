@@ -223,8 +223,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(sortie!.rendus.map((r) => (enXml ? r.html : r.plat)).join("\n\n"));
     const b = sortie!.bibliographie;
     if (b) {
-      if (b.entrees.length === 0)
+      if (!b.prevue)
         console.error("\nCe style ne prévoit pas de bibliographie : il n'y en a pas à faire.");
+      else if (b.entrees.length === 0)
+        console.error(
+          "\nAucun ouvrage à mettre en bibliographie : aucune des citations trouvées\n" +
+          "n'a sa notice en cache. Le style, lui, en prévoit bien une.");
       else console.log(`\n${(enXml ? b.entreesHtml : b.entrees).join("\n\n")}`);
     }
   }

@@ -30,9 +30,9 @@
 // `reference.ts` peut se permettre — un rendu, un moteur — devient ici un « Ibid. »
 // entre deux ouvrages différents. Chaque notice sans `id` reçoit le sien.
 
-import { moteurCsl } from "./moteur.ts";
+import { moteurCsl, monterLeMoteur, type Moteur } from "./moteur.ts";
 import { locale } from "./locales.ts";
-import { lieuCsl, nettoyer, StyleIllisible } from "./reference.ts";
+import { lieuCsl, nettoyer } from "./reference.ts";
 
 /** Une note à rendre : une notice, et le lieu qu'on cite dedans. */
 export type Note = {
@@ -42,11 +42,6 @@ export type Note = {
 };
 
 export type NoteRendue = { note: string; noteHtml: string; noteRtf?: string };
-
-/** La forme que `processCitationCluster` rend : des couples [rang, texte] qui peuvent
- *  viser une note DÉJÀ rendue — insérer une note change la position des suivantes, et
- *  parfois d'une précédente. On les applique toutes. */
-type Maj = [number, string, string];
 
 /** Les notices, avec un identifiant garanti distinct quand elles n'en portent pas. */
 function identifier(notes: readonly Note[]):
@@ -66,11 +61,6 @@ function identifier(notes: readonly Note[]):
   return { ids, notices };
 }
 
-type Moteur = {
-  setOutputFormat: (f: string) => void;
-  processCitationCluster: (g: unknown, avant: unknown[], apres: unknown[]) => [unknown, Maj[]];
-};
-
 /** Rend une suite de notes dans l'ordre du document, avec « Ibid. » là où il va.
  *
  *  L'ordre du tableau EST l'ordre des notes : le `noteIndex` en découle, et c'est lui
@@ -87,13 +77,11 @@ export async function suiteDeNotes(
     retrieveItem: (demande: string) => notices.get(demande),
   };
 
+  // `prevue` se laisse renseigner par le moteur, pas deviner par une expression
+  // régulière sur le XML : c'est lui qui décide, et lui seul.
+  let prevue = false;
   const rendre = (format: string): string[] => {
-    let moteur: Moteur;
-    try {
-      moteur = new (CSL.Engine as unknown as new (s: unknown, x: string) => Moteur)(sys, styleXml);
-    } catch (e) {
-      throw new StyleIllisible(`style CSL illisible — ${(e as Error).message}`);
-    }
+    const moteur: Moteur = monterLeMoteur(CSL, sys, styleXml);
     moteur.setOutputFormat(format);
     const sorties: string[] = new Array(notes.length).fill("");
     const avant: [string, number][] = [];
@@ -135,11 +123,15 @@ export async function suiteDeNotes(
  *  trierait pas. Un seul moteur sur tous les ouvrages, donc, où `position` n'a aucun
  *  rôle à jouer.
  *
- *  Un style sans `<bibliography>` n'en rend aucune : c'est un résultat, pas une panne. */
+ *  Deux façons de ne rien rendre, et elles ne se disent pas pareil : un style SANS
+ *  `<bibliography>` n'en prévoit aucune — le moteur répond `false` —, tandis qu'un style
+ *  qui en prévoit une mais n'a aucun ouvrage à y mettre répond une liste vide. Les
+ *  confondre faisait dire à la commande « ce style ne prévoit pas de bibliographie »
+ *  quand la vraie raison était qu'aucune notice n'était au cache, et qu'elle venait de
+ *  le dire deux lignes plus haut. D'où `prevue`, qui n'est pas une commodité. */
 export async function bibliographieDe(
   items: readonly Record<string, unknown>[], styleXml: string,
-): Promise<{ entrees: string[]; entreesHtml: string[] }> {
-  if (items.length === 0) return { entrees: [], entreesHtml: [] };
+): Promise<{ entrees: string[]; entreesHtml: string[]; prevue: boolean }> {
   const CSL = await moteurCsl();
   const notices = new Map<string, Record<string, unknown>>();
   const ids: string[] = [];
@@ -154,25 +146,22 @@ export async function bibliographieDe(
     retrieveItem: (demande: string) => notices.get(demande),
   };
 
+  // `prevue` se laisse renseigner par le moteur, pas deviner par une expression
+  // régulière sur le XML : c'est lui qui décide, et lui seul.
+  let prevue = false;
   const rendre = (format: string): string[] => {
-    let moteur: {
-      updateItems: (i: string[]) => void;
-      setOutputFormat: (f: string) => void;
-      makeBibliography: () => [unknown, string[]] | false;
-    };
-    try {
-      moteur = new (CSL.Engine as unknown as new (s: unknown, x: string) => typeof moteur)(sys, styleXml);
-      moteur.updateItems(ids);
-    } catch (e) {
-      throw new StyleIllisible(`style CSL illisible — ${(e as Error).message}`);
-    }
+    const moteur = monterLeMoteur(CSL, sys, styleXml);
+    moteur.updateItems(ids);
     moteur.setOutputFormat(format);
     const faite = moteur.makeBibliography();
-    // `false` quand le style n'a pas de `<bibliography>`. Le dire par une liste vide
-    // plutôt que par un booléen : l'appelant a une chose à faire de l'un et deux de
-    // l'autre.
-    return faite === false ? [] : faite[1].map((e) => nettoyer(e));
+    if (faite === false) return [];
+    prevue = true;
+    return faite[1].map((e) => nettoyer(e));
   };
 
-  return { entrees: rendre("text"), entreesHtml: rendre("html") };
+  // Sans aucun ouvrage, un seul moteur suffit : il n'y a rien à rendre, seulement à
+  // savoir si le style en prévoyait une.
+  if (items.length === 0) { rendre("text"); return { entrees: [], entreesHtml: [], prevue }; }
+  const entrees = rendre("text");
+  return { entrees, entreesHtml: rendre("html"), prevue };
 }
