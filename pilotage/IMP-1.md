@@ -1,12 +1,16 @@
 ---
 chantier: IMP-1
-statut: à venir
+statut: interrompu
 ---
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Point de départ** — cadrage du 19 septembre 2026. Kindle et Kobo d'abord ; une édition à
-nous quand le fichier ne nomme qu'un titre. Rien n'est écrit.
+**Arrêté sur** — l'instrument du relevé, commit `868bad8`, 20 septembre : `npm run relever`
+lit un `My Clippings.txt` et une base Kobo, rend compte de ce qu'ils portent, et n'écrit
+rien — ni en base, ni dans le fichier, ni dans l'appareil. Aucun import n'est écrit : la
+fiche demande une zone entière de relevés AVANT, et l'instrument est ce qu'il fallait pour
+les faire. Reste à le passer sur des fichiers réels, ce qui demande la machine de l'auteur.
+Avant lui, le cadrage du 19 septembre.
 
 ## Reste
 
@@ -16,6 +20,14 @@ nous quand le fichier ne nomme qu'un titre. Rien n'est écrit.
 - [ ] Trancher si la base Kobo se lit en place ou sur une copie
 - [ ] Trancher quand se propose le rapprochement d'une édition à nous avec une notice Zotero
 - [ ] Trancher si un import sans appareil branché a un sens, et lequel
+
+### L'instrument du relevé
+- [x] Une commande lit un `My Clippings.txt` et une base Kobo sans rien écrire, nulle part
+- [x] La ligne de métadonnées se réduit à sa TOURNURE, sans être reconnue par ses mots anglais
+- [x] Les chiffres de la date ne passent jamais pour une position
+- [x] La base d'une liseuse s'ouvre en lecture seule, et jamais par `ouvrir()`, qui migrerait
+- [x] Aucun texte surligné ne sort du relevé, même court, même peu nombreux
+- [x] Le relevé compte ce qu'il ne reconnaît PAS : entrées malformées, décodage manqué, champs vides
 
 ### Ce qu'il faut relever sur des fichiers réels avant d'écrire
 - [ ] Un `My Clippings.txt` réel, avec sa langue, son encodage et ses trois sortes d'entrées
@@ -149,3 +161,74 @@ révélé que les deux API n'appellent pas la bibliothèque personnelle par le m
 `My Clippings.txt` réel et un `KoboReader.sqlite` réel diront en une heure ce qu'une semaine
 de suppositions dirait mal — d'où une zone entière de cette fiche qui ne demande que de
 regarder.
+
+
+## L'instrument avant l'import
+
+La fiche demande une zone entière de RELEVÉS avant d'écrire une ligne, et la raison y est
+écrite : « un `My Clippings.txt` réel dira en une heure ce qu'une semaine de suppositions
+dirait mal ». Le dépôt a déjà fait ça une fois, pour Zotero, et ça a rapporté ce qu'aucun
+essai n'aurait donné — dont le fait que les deux API n'appellent pas la bibliothèque
+personnelle par le même nom.
+
+**Alors c'est l'instrument qui est écrit, pas l'import.** `npm run relever` lit, compte, rend
+compte. Il n'a pas de `--base`, parce qu'il n'a rien à écrire. Il reprend la règle de la
+reconnaissance Zotero : compter ce qu'on ne reconnaît PAS — un champ absent se verrait, un
+champ renommé passerait inaperçu.
+
+**Ce qu'il refuse de deviner.** La ligne de métadonnées Kindle est écrite dans la langue de
+l'appareil, et la reconnaître par ses mots anglais est la faute qui attend tout le monde ici.
+L'instrument en rend donc la TOURNURE : chaque champ réduit à ce qui précède son premier
+chiffre. Un fichier de trois mille entrées se résume à trois ou quatre formes, et c'est
+l'humain qui dit laquelle est un surlignage, une note, un signet.
+
+**Ce qu'il refuse de faire sortir.** Aucun texte surligné. Le relevé d'une liseuse est le
+relevé d'une lecture : ce que quelqu'un a surligné dans dix ans de livres dit de lui plus
+qu'il ne l'imagine. Des comptes, des longueurs, des formes. Les titres d'ouvrages, eux,
+sortent — sans eux le relevé ne dirait pas sur quoi il porte, et un titre de livre n'est pas
+une lecture.
+
+## Quatre défauts de l'instrument, tous vus en le conduisant
+
+Aucun n'était visible à la lecture, et le plus grave contredisait la promesse la plus forte
+du module.
+
+**La date passait pour une position.** `nombres()` lisait la ligne entière, et la date porte
+des chiffres. Deux surlignages du même emplacement ajoutés deux jours différents avaient donc
+deux positions distinctes — et les comptes de l'arbitrage, qui portent précisément là-dessus,
+rendaient zéro sur un fichier bâti pour les faire parler. L'horloge `14:22:31` est la
+reconnaissance qu'on peut se permettre : elle s'écrit pareil dans toutes les langues de
+l'appareil, là où « Ajouté » ne s'écrit pareil dans aucune.
+
+**Une tournure se présentait en sept formes.** Le jour de la semaine précède le premier
+chiffre : « Ajouté le mardi » et « Ajouté le jeudi » faisaient deux formes. L'instrument
+promettait de résumer trois mille entrées à trois ou quatre formes et n'en faisait rien.
+
+**Le préfixe strict ne trouvait rien.** Un surlignage étendu est réextrait du livre, et sa
+ponctuation finale bouge : « …notre nature. » n'est pas un préfixe de « …notre nature du
+côté… », alors que c'est manifestement le même surlignage allongé. On mesure le plus long
+DÉBUT COMMUN, ce qui attrape le phénomène réel au lieu de sa version idéale. Vingt caractères,
+seuil assumé.
+
+**ET LE TEXTE SURLIGNÉ SORTAIT.** La garde était fondée sur la LONGUEUR : un passage de
+cinquante-sept caractères passait sous le plafond de soixante et sortait, à peine masqué de
+ses chiffres. Un vrai Kobo en porte des centaines. La longueur était le mauvais critère : ce
+qui distingue une position d'un passage n'est pas sa taille, c'est sa STRUCTURE — une
+position, un chemin, une date ne portent pas d'espaces entre des mots. Au-delà de trois mots,
+une valeur est de la prose, et un seul mot de trop tait la colonne entière. Une position qu'on
+ne montre pas coûte un relevé moins riche ; un passage qu'on montre coûte la lecture de
+quelqu'un.
+
+**Et un cinquième, trouvé par un essai** : un fichier qui n'est pas une base SQLite
+s'ouvrait sans se plaindre, parce que SQLite n'ouvre vraiment qu'à la première requête.
+L'erreur arrivait plus loin, là où le message ne parle plus du fichier qu'on a nommé. Une
+lecture de `sqlite_master` prouve maintenant l'ouverture.
+
+## Le danger qui vaut d'être écrit en gros
+
+`ouvrir()` de ce dépôt applique nos migrations. Appliqué à la base d'un Kobo, **il y créerait
+nos tables** — dans l'appareil de quelqu'un d'autre, que son propre logiciel relira. Le
+module de relevé ouvre donc `node:sqlite` directement, en lecture seule, et ne passe par
+aucune aide de `modele/`. Un essai vérifie qu'une écriture y est refusée et qu'aucune de nos
+tables n'y est apparue : l'erreur serait invisible autrement, nos migrations s'appliquant
+sans bruit.
