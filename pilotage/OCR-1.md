@@ -5,14 +5,14 @@ statut: interrompu
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — le geste entier. Commits `4ed040f` (le contrat et l'atelier), `b4f0e8a`
-(la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un seul tenant). `oceriser`
-lit la page, affiche le texte numéroté, ouvre le passage dans `$EDITOR` si on le demande,
-et enregistre ce qu'on y a laissé — marqué « à vérifier ». Écrire exige de choisir : une
-page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant. Le point
-qui a décidé de la forme : la page doit rester sous les yeux PENDANT qu'on corrige, sans
-quoi on ne corrige pas, on devine. Restent la reprise d'un lot, la dette sur `origin`, et
-les quatre mesures qui demandent des moteurs et des pages réelles.
+**Arrêté sur** — tout ce qui se fait sans moteur réel. Commits `4ed040f` (le contrat et
+l'atelier), `b4f0e8a` (la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un
+seul tenant), `5f55a6e` et `5a0012c` (huit défauts d'une passe adverse), `ecc2c64` (la
+reprise d'un lot). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
+dans `$EDITOR` si on le demande, et enregistre ce qu'on y a laissé — marqué « à vérifier ».
+Une page qui tue le moteur ne perd plus les autres. Ne restent que la dette nommée sur
+`text_version.origin` et les quatre mesures, qui demandent des moteurs et des pages
+réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 
 ## Reste
 
@@ -29,7 +29,7 @@ les quatre mesures qui demandent des moteurs et des pages réelles.
 - [x] Un exécutant absent se dit, et nomme la manœuvre à faire — jamais une trace d'exception
 - [x] Le moteur qui a océrisé est enregistré avec sa version, à côté du texte qu'il a rendu
 - [x] La langue attendue est transmise, parce qu'aucun moteur ne devine le grec polytonique
-- [ ] Un traitement par lots reprend là où il s'est arrêté
+- [x] Un traitement par lots reprend là où il s'est arrêté
 - [ ] `text_version.origin` connaît « ocr » — le jour où la table se reconstruit
 - [x] Le noyau reste le seul écrivain : l'exécutant rend un fichier, il n'écrit pas en base
 
@@ -287,3 +287,22 @@ et celui qui ouvre ferme.
 cacherait la page douteuse derrière trois pages sûres, et c'est celle-là qu'on veut relire
 en premier. Une page illisible parmi d'autres est dite plutôt que tue — une page manquante
 au milieu d'un passage en change le sens.
+
+## La reprise d'un lot, et ce qu'elle a coûté
+
+Une invocation pour tout — le cas normal, le moins cher — et, si elle tombe, une invocation
+par page. Ce qui se lit se lit, ce qui tue le moteur devient un échec nommé sur sa page.
+**Aucun état n'est gardé d'un lancement à l'autre** : ce dépôt ne garde pas les pages, il
+n'allait pas se mettre à tenir un journal de lot.
+
+Trois refus ne se rejouent pas page par page — langue non déclarée, sortie non consentie,
+exécutant absent : ils valent pour toutes les pages. Et si rien ne passe, l'erreur
+d'origine remonte entière.
+
+**Trois pièges, dont deux créés par la reprise elle-même.** Plusieurs invocations dans le
+même atelier : avec un nom de fichier fixe, celle qui meurt sans rien écrire laisse le
+résultat de la précédente, et la relecture le prend pour le sien — la panne exacte que le
+recollement par identifiant ferme, rentrée par la porte du lot. La carte des images créée
+trop tard, donc chaque page copiée deux fois — vu en **conduisant** la commande, les noms
+sautaient de 003 à 004. Et un échec de page qui gardait la première ligne du message,
+laquelle dit « l'exécutant s'est arrêté » pendant que la seconde dit « JPEG tronqué ».
