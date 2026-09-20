@@ -198,3 +198,18 @@ describe("le document", () => {
     assert.match(lireEntree(f, "word/footnotes.xml"), /<w:i\/>/);
   });
 });
+
+describe("un saut de ligne devient un saut de ligne", () => {
+  test("`w:br` entre les lignes, et le texte reste dans ses `w:t`", () => {
+    // Dans un `w:t`, un `\n` n'est que de l'espace : Word le rendait par une espace, et
+    // une citation en vers sortait en prose. La même décision que `htmlDuTexte` porte
+    // pour le presse-papier, dite ici dans la langue du format.
+    const xml = documentXml([{ html: "μῆνιν ἄειδε θεά\nοὐλομένην", langue: "grc" }]);
+    assert.match(xml, /<w:t xml:space="preserve">μῆνιν ἄειδε θεά<\/w:t><w:br\/><w:t xml:space="preserve">οὐλομένην<\/w:t>/);
+  });
+
+  test("une prose d'un seul tenant ne gagne aucun saut", () => {
+    const xml = documentXml([{ html: "une citation sans saut", langue: "fr" }]);
+    assert.doesNotMatch(xml, /<w:br\/>/);
+  });
+});

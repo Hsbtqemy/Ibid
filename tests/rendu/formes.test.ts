@@ -94,3 +94,36 @@ describe("sortie d'une citation", () => {
     assert.ok(h.includes("&#171;&#160;") && h.includes("&#160;&#187;"));
   });
 });
+
+describe("un saut de ligne est un saut de ligne", () => {
+  // La décision du 20 septembre. `text_raw` garde les sauts — c'est l'invariant 1 —, et
+  // le rendu les perdait tous : un `\n` dans un `<p>` est une espace. Une citation en
+  // vers collée dans Word devenait de la prose, en silence, dans un projet dont les
+  // sources sont Homère et les Psaumes.
+  const vers = t({ texte: "μῆνιν ἄειδε θεά\nοὐλομένην" });
+
+  test("les trois formes HTML le disent, et la forme texte n'a rien à dire", () => {
+    assert.match(enHtml(vers), /μῆνιν ἄειδε θεά<br\/>οὐλομένην/);
+    assert.match(enBlocHtml(vers.texte, "grc", ""), /θεά<br\/>οὐλ/);
+    assert.match(enNoteHtml(vers, "<i>Il.</i>"), /θεά<br\/>οὐλ/);
+    // En texte brut, le saut est déjà un saut : rien à convertir, et surtout rien à
+    // ajouter.
+    assert.match(enTexte(vers), /θεά\nοὐλ/);
+    assert.doesNotMatch(enTexte(vers), /<br/);
+  });
+
+  test("une ligne vide entre deux strophes en fait deux, et non une", () => {
+    assert.match(enHtml(t({ texte: "a\n\nb" })), /a<br\/><br\/>b/);
+  });
+
+  test("l'étiquette de langue est échappée, et elle ne l'était pas", () => {
+    // Deux copies d'`echapper` vivaient dans ce dépôt, et celle d'ici n'échappait pas le
+    // guillemet droit. La langue vient de `--langue` et part dans un ATTRIBUT : un
+    // guillemet dedans sortait de l'attribut et cassait le balisage de la citation —
+    // dans la sortie même qui va vers Word.
+    const html = enHtml(t({ langue: 'fr" data-x="' }));
+    // L'attribut est entier : ce qui suit n'est plus du balisage, c'est du texte dans une
+    // valeur. Avant, `lang="fr"` se fermait et `data-x` devenait un attribut.
+    assert.match(html, /<p lang="fr&quot; data-x=&quot;">/);
+  });
+});

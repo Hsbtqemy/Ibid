@@ -131,7 +131,15 @@ function runsDe(morceaux: readonly Fragment[], langue: string, rtl: boolean): st
     ].join("");
     // `xml:space="preserve"` sans condition : sans lui, Word mange les espaces de
     // bordure — dont l'insécable qui précède un guillemet fermant.
-    return `<w:r><w:rPr>${rpr}</w:rPr><w:t xml:space="preserve">${echapper(f.texte)}</w:t></w:r>`;
+    //
+    // ET UN SAUT DE LIGNE DEVIENT `w:br`. Dans un `w:t`, un `\n` n'est que de l'espace :
+    // Word le rendait par une espace, et une citation en vers sortait en prose. C'est la
+    // décision du 20 septembre, dite ici dans la langue du format — la même que
+    // `htmlDuTexte` dit en HTML.
+    const contenu = f.texte.split("\n")
+      .map((m) => `<w:t xml:space="preserve">${echapper(m)}</w:t>`)
+      .join("<w:br/>");
+    return `<w:r><w:rPr>${rpr}</w:rPr>${contenu}</w:r>`;
   }).join("");
 }
 

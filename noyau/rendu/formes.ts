@@ -48,13 +48,31 @@ export function enNote(t: Trouvee, note: string): string {
   return `« ${t.texte} »\n\n${note}`;
 }
 
-const echapper = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// L'échappement vient de `docx.ts`, et n'est plus recopié ici. La copie locale avait
+// divergé — elle n'échappait pas le guillemet droit et ne retirait pas les caractères de
+// contrôle —, et le commentaire de l'original disait déjà pourquoi il était exporté : « en
+// recopier un second ferait deux règles pour une ». Les deux règles existaient quand même.
+//
+// La divergence n'était pas cosmétique : l'étiquette de langue part dans un attribut, et
+// elle vient de `--langue`. Un guillemet droit dedans sortait de l'attribut et cassait le
+// balisage de la citation — dans la sortie même qui va vers Word.
+import { echapper } from "./docx.ts";
+
+/** Le texte d'une citation, en HTML.
+ *
+ *  UN SAUT DE LIGNE DE `text_raw` EST UN SAUT DE LIGNE, et c'est la décision du
+ *  20 septembre. Un `\n` dans un `<p>` est une espace : sans cette conversion, une
+ *  citation en vers collée dans Word devenait de la prose, silencieusement, dans un projet
+ *  dont les sources sont Homère et les Psaumes.
+ *
+ *  Le docx dit la même chose dans sa langue — `w:br` —, et c'est `runsDe` qui l'écrit :
+ *  deux formats pour une règle, et non deux règles. */
+export const htmlDuTexte = (s: string) => echapper(s).replace(/\n/g, "<br/>");
 
 /** La même chose en HTML : c'est la représentation que Word, LibreOffice et Google
  *  Docs consomment tous en préservant la mise en forme. */
 export function enHtml(t: Trouvee, ref = reference(t), refEstDuHtml = false): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;` +
+  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte)}&#160;&#187;` +
          (ref ? ` <span class="reference">(${refEstDuHtml ? ref : echapper(ref)})</span>` : "") +
          "</p>";
 }
@@ -70,7 +88,7 @@ export function enBlocTexte(texte: string, ref: string): string {
 }
 
 export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuHtml = false): string {
-  return `<blockquote lang="${echapper(langue)}"><p>${echapper(texte)}</p></blockquote>` +
+  return `<blockquote lang="${echapper(langue)}"><p>${htmlDuTexte(texte)}</p></blockquote>` +
          (ref ? `\n<p class="reference">${refEstDuHtml ? ref : echapper(ref)}</p>` : "");
 }
 
@@ -81,6 +99,6 @@ export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuH
  *  détruirait ; c'est pour ça qu'il arrive par un chemin séparé du texte de la
  *  citation, qui, lui, est toujours échappé. */
 export function enNoteHtml(t: Trouvee, noteHtml: string): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${echapper(t.texte)}&#160;&#187;</p>\n` +
+  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte)}&#160;&#187;</p>\n` +
          `<p class="reference">${noteHtml}</p>`;
 }
