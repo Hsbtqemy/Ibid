@@ -1,6 +1,6 @@
 ---
 chantier: ZOT-1
-statut: clos
+statut: livré
 ---
 
 # ZOT-1 — client de lecture Zotero
@@ -10,8 +10,16 @@ Les vingt-neuf items du `Reste` sont faits ; ce qui vient ensuite — la synchro
 incrémentale employée par défaut, un second compte Zotero — sera un chantier à soi, pas la
 reprise de celui-ci.
 
-`clos` et non `livré` : le dernier commit vit sur `dev`, et `livré` parle d'intégration —
-l'écran le démentirait à juste titre. Il le deviendra quand `dev` rejoindra `main`.
+**`livré` le 20 septembre**, et par la condition que cette fiche s'était donnée à
+elle-même. Elle disait : « `clos` et non `livré` : le dernier commit vit sur `dev`, et
+`livré` parle d'intégration — l'écran le démentirait à juste titre. Il le deviendra quand
+`dev` rejoindra `main`. » `dev` a rejoint `main` ; `3ea61c8` y vit ; la fiche tient sa
+parole.
+
+C'est aussi ce qui répond à une question restée ouverte — `main` reçoit-il chaque
+séance ? Non, et c'est cette fiche qui l'avait déjà dit : si `main` suivait `dev` pas à
+pas, `livré` ne se distinguerait plus de `clos`, et le démenti de l'écran ne démentirait
+plus rien. `main` bouge quand quelque chose mérite d'être appelé livré.
 
 Avant la clôture :
 Avant lui, le compteur de synchronisation, écrit pour la première fois, commit `d371221`. Avant lui : transport, détection, temporisation et lots posés et
