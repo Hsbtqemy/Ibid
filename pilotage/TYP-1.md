@@ -24,6 +24,7 @@ accents grecs.
 ### Arbitrages
 - [x] Trancher si la clé de recherche est une colonne stockée ou un index calculé
 - [ ] Trancher si le repli des accents grecs est systématique ou optionnel à la requête
+- [ ] Trancher le périmètre linguistique : l'hébreu reste-t-il un cas porteur, ou l'effort se concentre-t-il sur les écritures européennes
 
 ### Unicode
 - [x] Un mot grec saisi en caractères combinants et le même en précomposés produisent la même clé de recherche

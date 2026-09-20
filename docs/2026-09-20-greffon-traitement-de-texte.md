@@ -122,3 +122,37 @@ plus court qu'il n'en a l'air une fois que le champ existe.
 - Fil du forum Zotero, « Exploring Zotero integration for Word Online (Word on the web) ».
 - `zotero.org` n'était pas joignable depuis l'environnement de lecture ; le blog de la
   version 10 n'a donc pas été lu directement.
+
+---
+
+## Post-scriptum du 20 septembre : un document réel
+
+Les pages ci-dessus sont écrites d'après la source du greffon. Un `.docx` produit par
+Zotero 10.0.3 est arrivé depuis, et il corrige ou précise trois choses.
+
+**Le champ est bien un `ADDIN`, et son contenu est du JSON CSL.** Le code de champ
+s'écrit `ADDIN ZOTERO_ITEM CSL_CITATION {…}`, et le JSON porte `citationID`,
+`properties`, `citationItems`, `schema`. Rien n'est écrit dans une note ni dans un
+signet quand `fieldType` vaut `Field`.
+
+**`properties.formattedCitation` est du RTF, pas du texte.** `{\scaps Bréan}` pour les
+petites capitales, `{\i{}…}` pour l'italique, `n\super o\nosupersub{}` pour l'exposant,
+et tout caractère hors ASCII en `\uc0\uNNN{}` — y compris U+00A0 et U+202F, qui sont
+donc conservés dans le code de champ et pas seulement dans le texte affiché. Un
+`plainCitation` en texte nu l'accompagne ; il aplatit l'exposant.
+
+**La notice voyage avec le document.** Chaque `citationItem` porte son `itemData`
+complet, en plus de ses `uris`. Un document se recompose donc sans la bibliothèque qui
+l'a produit — ce qui est une bonne nouvelle pour l'interopérabilité, et la raison pour
+laquelle un champ Zotero est lourd.
+
+**Les préférences sont coupées en morceaux de 255 caractères.** Elles vivent dans les
+propriétés personnalisées du document, sous `ZOTERO_PREF_1`, `ZOTERO_PREF_2`… parce
+qu'une propriété Word ne porte pas davantage. Les lire veut dire les recoller dans
+l'ordre du suffixe, et écrire un greffon veut dire les recouper. On y trouve
+`zotero-version`, l'identifiant du style, `hasBibliography`, `fieldType` et `noteType`.
+
+**Le `noteIndex` est dans le champ.** C'est lui qui permet à `position` de fonctionner :
+l'état n'est pas dans le moteur au moment de la relecture, il est dans le document. Un
+document rouvert se recompose donc intégralement, et c'est ce qui rend `Ibid.` stable
+quand on insère une note au milieu.

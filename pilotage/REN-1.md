@@ -58,6 +58,10 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
 
+### Ce que le document de Zotero a montré
+- [ ] Une suite de notes produit « Ibid. » : un document tient son moteur, là où la référence unitaire en fait un par appel
+- [ ] Le profil typographique atteint la référence, et pas seulement le texte de la citation
+
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
 
 IHM-1 pose que « l'écran ne porte aucune décision ». Le montage d'une citation rendue —
@@ -426,3 +430,44 @@ recopier un second ferait deux règles pour une ». La copie de `formes.ts` n'é
 guillemet droit. L'étiquette de langue vient de `--langue` et part dans un ATTRIBUT : un
 guillemet dedans sortait de l'attribut et cassait le balisage de la citation, dans la sortie
 même qui va vers Word.
+
+## Le document de Zotero, lu le 20 septembre 2026
+
+Un `.docx` produit par le greffon Word de Zotero 10.0.3, avec son style — six cents
+lignes, macros, conditions, petites capitales, exposant. Ce qu'il apprend, et que ni la
+lecture du code du greffon ni nos essais à seize lignes ne donnaient.
+
+**L'anatomie du champ.** Trois notes de bas de page, trois champs `ADDIN ZOTERO_ITEM
+CSL_CITATION` suivis d'un objet JSON : `citationID`, `properties`, `citationItems`,
+`schema`. `properties` porte le `formattedCitation` en **RTF** — `{\scaps …}`, `{\i{}…}`,
+`\uc0\u233{}` pour « é », `\uc0\u8239{}` pour la fine insécable —, le `plainCitation`
+en texte nu, et le `noteIndex`. Chaque `citationItem` porte son `locator`, son `label`,
+ses `uris` — et son **`itemData` complet**. La notice bibliographique voyage donc dans le
+document : il se recompose sans Zotero et sans nous.
+
+Les préférences du document vivent ailleurs, dans les propriétés personnalisées :
+`ZOTERO_PREF_1` et `ZOTERO_PREF_2`, **coupées en deux** parce qu'une propriété Word ne
+porte pas plus de 255 caractères. Les lire veut dire les recoller dans l'ordre. On y
+trouve `zotero-version`, l'identifiant du style, `fieldType` (`Field`, donc des champs et
+non des signets) et `noteType` (`1`, notes de bas de page).
+
+**La typographie vient du moteur, pas de la notice.** La notice porte « échecs : quels »
+avec une espace ordinaire et « 75-85 » avec un trait d'union ordinaire. Ce que Zotero
+affiche porte U+202F devant les signes doubles, U+00A0 dans les guillemets, U+2011 dans
+la pagination. C'est la locale française de CSL qui les pose, et elle les posera quoi que
+dise notre profil — `referenceCsl` ne reçoit pas le profil et n'a aucun moyen de le
+recevoir aujourd'hui.
+
+D'où la seconde case ci-dessus, et elle n'est pas théorique : `francais-insecables`
+existe précisément « pour les polices sans glyphe pour U+202F, où la fine sort en carré
+blanc ». Le profil qui existe pour éviter la fine ne peut pas empêcher la référence d'en
+contenir une. Une même ligne rendue porterait alors deux insécables différentes, sans que
+rien le signale.
+
+**« Ibid. » exige un document.** Les trois notes sont la référence entière, puis
+`Ibid., p. 12`, puis `Ibid.` — sans la page, parce que le locator est le MÊME qu'à la
+note précédente : `position="ibid"` et non `ibid-with-locator`. Cette suite ne se produit
+qu'avec un seul moteur portant l'état du document et un `noteIndex` par note. Le
+commentaire de `reference.ts` l'avait prévu — « le jour où l'on rendra un document
+entier, c'est ce document qui tiendra son moteur » — ; le document montre que ce jour est
+la condition du mot qui donne son nom au projet.
