@@ -5,7 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran de saisie, commits `8fc4266` et `a8cdb36`, 20 septembre. Le dernier geste
+**Arrêté sur** — l'écran d'océrisation, commit `df46a54`, 20 septembre : le dernier geste
+qui demandait autre chose que cette fenêtre. Plus rien du travail courant ne passe par la
+console. Avant lui, l'écran de saisie, commits `8fc4266` et `a8cdb36`. Le dernier geste
 courant qui demandait encore un terminal ; il reste l'océrisation, qui passe par un
 éditeur de texte. Le formulaire se branche sur la MÊME lecture d'adresse que les deux
 commandes, et l'y brancher a découvert un défaut vieux comme elles : une adresse à moitié
@@ -67,7 +69,9 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] Saisir une citation, avec sa langue, sa page et son adresse dans l'œuvre
 - [x] Ce que l'écran rend d'une saisie est RELU dans la base, clé de tri comprise
 - [x] Le reçu porte le sens d'écriture, et ne survit pas à l'appel suivant
-- [ ] Océriser depuis l'écran : la page, le texte proposé, le passage qu'on coupe — sans éditeur de texte
+- [x] Océriser depuis l'écran : la page, le texte proposé, le passage qu'on coupe — sans éditeur de texte
+- [x] La page reste sous les yeux pendant qu'on coupe, et le service n'en garde rien
+- [x] La provenance d'une océrisation vient de la lecture gardée, jamais de ce que l'écran raconte
 - [ ] Ajouter une version — traduction, translittération — à un passage déjà saisi
 - [ ] Ranger une citation dans une collection, et la classer, depuis l'écran
 
@@ -439,3 +443,56 @@ font pareil depuis le début —, et ce n'est pas corrigeable d'une ligne de CSS
 ce qu'un saut de ligne SIGNIFIE : un vers quand la citation vient d'un poème, une ligne
 imprimée quand elle vient d'une océrisation. La décision appartient à REN-1, qui perd les
 mêmes sauts dans le presse-papier et dans le docx ; la case ici suivra la sienne.
+
+
+## Océriser sans éditeur, et la coupure qui menaçait la provenance
+
+Le dernier geste qui demandait autre chose que cette fenêtre. En ligne de commande, il
+passe par `$VISUAL` : on y coupe le passage, on y corrige ce que la machine a mal lu, on
+enregistre en quittant. À l'écran, le texte proposé est dans la page, à côté de l'image, et
+**la correction qu'on y fait EST la relecture** — la même phrase qu'OCR-1 a écrite, sans
+l'éditeur.
+
+**Le geste se coupe en deux, et c'est là qu'était le risque.** Une requête HTTP n'attend pas
+qu'un humain ait lu : le premier appel envoie l'image et rend ce que la machine en a tiré,
+le second envoie le passage retenu. Entre les deux, il aurait été naturel que l'écran
+renvoie le nom du moteur avec le texte. C'est exactement ce qu'il ne fait pas.
+
+Sans l'image — et l'image ne se garde pas, c'est la décision du 19 septembre —, **le nom du
+moteur est le seul recours qui reste** pour retrouver un jour ce qu'un moteur fautif a
+produit. En faire une donnée que l'écran fournit, c'est accepter qu'une faute d'écran écrive
+une provenance fausse sans que rien ne le dise. La lecture est donc RETENUE par le noyau, le
+second appel ne la désigne que par un jeton, et un essai le prouve en faisant mentir l'écran
+sur le moteur : ce qu'il raconte n'est pas lu.
+
+**L'image ne survit pas à la lecture, côté service.** L'atelier s'ouvre et se referme dans
+l'appel — vérifié en conduisant, zéro atelier restant sur le disque. Elle reste sous les yeux
+parce que c'est le NAVIGATEUR qui l'affiche, depuis le fichier choisi. C'est plus tenu que la
+ligne de commande, où la page vit jusqu'à la fermeture de l'éditeur : ici, celui qui regarde
+la page est celui qui la détient.
+
+**« Écrire exige de choisir » vaut à l'écran, mais pas pour la même raison.** Le terminal
+refuse un texte non touché parce qu'il ne peut pas départager deux causes : « je n'ai rien
+coupé » et « mon éditeur ne s'est pas ouvert ». Un écran départage seul — le texte est là,
+aucun éditeur ne peut manquer de s'ouvrir. Le refus n'a donc plus à être un refus : il
+devient une demande de le DIRE, et la case « la page EST le passage » est ce geste, qui est
+le `--tout` de la commande.
+
+**L'exécutant se donne au lancement, comme la base.** C'est un programme qu'on invoque : le
+désigner depuis une page servie reviendrait à laisser cette page lancer ce qu'elle veut. Un
+fichier de travers arrête la commande au démarrage plutôt que de se découvrir devant une
+image, dans une salle de lecture qu'on va quitter. Et un exécutant distant demande la case
+de consentement, montrée AVANT la page : « une page part de la machine » se dit au moment où
+l'on peut encore ne pas le faire.
+
+**Conduit de bout en bout dans un vrai Chromium**, avec un vrai moteur sur le disque et un
+vrai PNG. Le moteur d'essai rend la TAILLE de l'image qu'il a reçue, pour qu'aucun essai ne
+puisse passer sur une image jamais transmise — c'est la même précaution que les exécutants
+réels de `tests/ocr/`, qui sont de vrais programmes et non des doublures.
+
+**Et la divergence du matin se reformait l'après-midi.** `appel.js` a été écrit ce matin
+parce que trois écrans avaient trois copies de l'appel, dont deux avaient déjà divergé sur
+l'en-tête de jeton. Le quatrième écran s'en était refait une quatrième, pour les octets d'une
+image — qui n'envoyait pas l'en-tête du tout et ne marchait que par le cookie. Trouvée en
+relisant, avant d'être poussée. Ce n'est pas une leçon nouvelle ; c'est la même, et elle
+montre à quelle vitesse une copie se reforme quand le besoin diffère d'un détail.

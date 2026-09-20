@@ -9,7 +9,8 @@ statut: interrompu
 l'atelier), `b4f0e8a` (la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un
 seul tenant), `5f55a6e` et `5a0012c` (huit défauts d'une passe adverse), `ecc2c64` (la
 reprise d'un lot), `c2de1a6` et `ad2280e` (l'éditeur sous Windows, trouvé par
-l'intégration continue). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
+l'intégration continue), `df46a54` (le geste à l'écran, sans éditeur — le détail est
+dans IHM-1). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
 dans `$EDITOR` si on le demande, et enregistre ce qu'on y a laissé — marqué « à vérifier ».
 Une page qui tue le moteur ne perd plus les autres. Ne restent que la dette nommée sur
 `text_version.origin` et les quatre mesures, qui demandent des moteurs et des pages
@@ -43,6 +44,8 @@ réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 
 ### Le geste, d'un seul tenant
 - [x] Photographier, océriser, prendre la citation et l'enregistrer se fait sans quitter l'écran
+- [x] Le geste existe AUSSI à l'écran, sans éditeur de texte — la page d'un côté, le texte proposé de l'autre
+- [x] Coupé en deux appels, le geste ne perd pas la provenance : le moteur enregistré est celui qui a lu
 - [x] Le texte proposé se corrige avant d'être enregistré, et cette correction EST la relecture
 - [x] Ce qu'on garde est le passage choisi, pas la page entière
 - [x] L'image est retirée une fois la citation enregistrée
