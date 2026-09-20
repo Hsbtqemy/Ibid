@@ -55,6 +55,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
 - [ ] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word
+- [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
@@ -607,3 +608,34 @@ de machine de bureau, comme le collage dans Word qui attend déjà dans ce `Rest
 `NoteRendue` dit `noteRtf`, `Ref` dit `rtf`, les deux sont optionnels, et un `...r`
 faisait donc passer le typecheck en ne transportant rien. Un essai unitaire de chaque
 module l'aurait manqué aussi : ce qui l'a montré est d'avoir ouvert le `.docx` produit.
+
+## Ce qu'un document ouvert a montré, le 20 septembre 2026
+
+Le premier `.docx` à champs a été ouvert pour de bon. Il affichait « no 23 » en romain,
+avec un nom d'auteur en casse ordinaire — là où le style demande un « o » en exposant et
+des petites capitales, et là où le CHAMP de la même note annonçait
+`{\scaps Br\uc0\u233{}an}` et `n\super o\nosupersub{}`.
+
+**Le document disait le contraire de ce qu'il déclarait de lui-même.** C'est pire qu'une
+perte de mise en forme : un traitement de texte qui compare le résultat visible au
+`formattedCitation` en conclut que quelqu'un a modifié la citation à la main, et cesse de
+la mettre à jour.
+
+`fragments` ne connaissait que `<i>` et `<b>`, et l'assumait explicitement : « perdre la
+casse d'un nom vaut mieux que perdre le nom ». C'était vrai. **Le champ a changé
+l'arbitrage**, et c'est le genre de renversement qu'un commentaire juste ne signale pas
+tout seul — il restait vrai dans ses termes, et faux dans son monde.
+
+Le plus cher des `<span>` ignorés n'était pas celui des petites capitales mais
+`font-style:normal`, par lequel un titre cité DANS un titre en italique se compose en
+romain. Un compteur ne sait qu'allumer ; il laissait le titre intérieur en italique,
+c'est-à-dire disait l'inverse de la règle typographique. D'où une pile, où une fermante
+rend l'état d'avant son ouvrante quelle qu'elle soit.
+
+Au passage, les propriétés de run étaient dans le désordre depuis le début. Word tolère ;
+un validateur non. Elles sortent maintenant dans l'ordre du schéma.
+
+**Ce qui l'a montré.** Pas un essai, pas une relecture : un document ouvert, et une
+personne qui recopie ce qu'elle voit. Les essais de ce module vérifiaient le XML qu'on
+envoie ; la case « un collage dans Word est vérifié dans Word » attendait déjà dans ce
+`Reste` pour cette raison exacte.
