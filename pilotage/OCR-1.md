@@ -10,7 +10,7 @@ l'atelier), `b4f0e8a` (la marque), `584120d` (sa visibilité), `a63af33` (le ges
 seul tenant), `5f55a6e` et `5a0012c` (huit défauts d'une passe adverse), `ecc2c64` (la
 reprise d'un lot), `c2de1a6` et `ad2280e` (l'éditeur sous Windows, trouvé par
 l'intégration continue), `df46a54` (le geste à l'écran, sans éditeur — le détail est
-dans IHM-1). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
+dans IHM-1), `b61ec1c` (la page entière repassée par la seconde forme). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
 dans `$EDITOR` si on le demande, et enregistre ce qu'on y a laissé — marqué « à vérifier ».
 Une page qui tue le moteur ne perd plus les autres. Ne restent que la dette nommée sur
 `text_version.origin` et les quatre mesures, qui demandent des moteurs et des pages
@@ -49,6 +49,7 @@ réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 - [x] Le texte proposé se corrige avant d'être enregistré, et cette correction EST la relecture
 - [x] Ce qu'on garde est le passage choisi, pas la page entière
 - [x] Ce qui entre en base est le TEXTE, pas la colonne : les lignes se joignent, `--vers` les garde
+- [x] « Écrire exige de choisir » couvre TOUTES les formes que le noyau propose, et non une seule
 - [x] L'image est retirée une fois la citation enregistrée
 
 ### Ce que l'océrisation n'a pas le droit de faire
@@ -371,3 +372,43 @@ et une seule tient :
 La recherche ne s'en émeut ni dans un cas ni dans l'autre : `plier` retire tous les tirets,
 donc les deux formes se retrouvent par les mêmes mots. On ne choisit donc qu'entre une faute
 visible et une perte invisible, ce qui n'est pas un choix.
+
+
+## La jointure du 20 septembre, et le trou qu'elle a ouvert dans un garde du matin
+
+Une passe adverse, et le premier défaut était dans un garde écrit le matin même.
+
+Le matin, « écrire exige de choisir » refusait le texte qu'on n'avait pas touché, en le
+comparant à `p.texte`. L'après-midi, la décision sur les sauts de ligne a fait que l'écran
+ne présente plus `p.texte` — il présentait la prose. **Le garde regardait donc une forme
+que plus personne ne voyait**, et la page entière est entrée en base, en-tête courant
+« HOMERI ILIAS 12 », appel de note et pagination comprises. Vu en conduisant l'écran, avant
+d'être réparé.
+
+Deux changements justes dont la JOINTURE était fausse, à quelques heures d'écart et de la
+même main. C'est une famille dont je n'avais pas encore vu d'exemplaire ici : pas une règle
+en double, pas une entrée fausse tue — **une garde dont la référence a bougé sous elle**.
+
+D'où `pageEntiere`, qui liste toutes les formes que le noyau sait présenter, et un essai
+qui l'attache à ce que la couture rend vraiment : ajouter une troisième forme sans
+l'ajouter au garde fait tomber la suite. Ce qui compte n'est pas une forme, c'est
+« l'humain n'a rien choisi ».
+
+**Et l'écran présente les LIGNES, pas la prose — c'est un essai qui m'a reprise.** J'avais
+d'abord fait ouvrir la prose à `--rediger`, par souci de cohérence ; l'essai du geste entier
+est tombé, et il avait raison contre moi. Pour COUPER, on veut les lignes : l'en-tête,
+l'appel de note et la pagination se reconnaissent à ce qu'ils occupent une ligne à eux.
+Joints en prose, ils se fondent dans le texte — l'inverse de ce qu'on demande à qui coupe.
+
+La règle, énoncée pour ne plus la redécouvrir : **là où le texte passe sous les yeux, c'est
+lui qui fait foi ; là où il ne passe pas — `--lignes`, `--tout` —, les lignes de la colonne
+se joignent, puisque personne ne les aura vues.**
+
+**Une seconde copie de `joindre`, écrite puis retirée.** Le bouton « joindre les lignes »
+de l'écran doit agir sur ce qui est là, coupes comprises — donc il ne peut pas se contenter
+de la prose calculée au moment de la lecture. Mon premier jet a donc réécrit la règle en
+JavaScript : quinze lignes sur le tiret de fin de ligne et le blanc de paragraphe, c'est-à-
+dire la seule règle non évidente de tout ce geste, recopiée le jour où ce dépôt en a réparé
+six. La jointure se demande au noyau par une route. Un aller-retour sur la boucle locale
+coûte une milliseconde, et c'est la règle de la fiche prise au mot : ce qu'un saut de ligne
+SIGNIFIE est une décision, et l'écran n'en porte aucune.
