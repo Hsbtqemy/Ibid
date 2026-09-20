@@ -5,11 +5,13 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la couture, éprouvée route par route, commit `5481e4f`, 19 septembre.
-Avant elle, le verrou, qui pouvait tenir la base en otage après une coupure de courant,
-commit `677c156`. Avant lui : la passe adverse sur la coque, après
-laquelle chercher, lire et citer fonctionnent de bout en bout et deux bases s'ouvrent côte
-à côte sans se gêner. Restent trois arbitrages ouverts, et le collage éprouvé dans Word.
+**Arrêté sur** — l'écran de révision, commit `5fabc3f`, 20 septembre. C'est le second
+verbe du produit, et la première écriture qu'une coque de ce dépôt fasse : le service
+accepte `POST`, sur l'API seulement, avec les quatre gardes inchangées et un plafond de
+corps. Trois défauts trouvés en exécutant, dont un en CONDUISANT l'écran dans un vrai
+Chromium — une page ouverte par un lien n'a plus le jeton dans son adresse, l'en-tête
+partait vide, et `??` s'arrêtait dessus au lieu de regarder le cookie. Avant lui, la
+couture éprouvée route par route, commit `5481e4f`, et le verrou, commit `677c156`.
 
 ## Reste
 
