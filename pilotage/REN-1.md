@@ -57,7 +57,8 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en note ET dans le texte
 - [x] La référence se pose là où le style la veut : en note, ou dans le corps
 - [x] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
-- [ ] Le document porte une bibliographie, et elle se reconstruit comme les citations
+- [x] Le document porte une bibliographie, dans l'ordre que le style impose
+- [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
@@ -709,3 +710,35 @@ Zotero la porte dans un champ `ADDIN ZOTERO_BIBL`, dont nous n'avons pas vu d'ex
 le document reçu n'en contenait pas. Le CONTENU, lui, ne dépend de personne :
 `makeBibliography` le produit, trié par le style, à partir des ouvrages cités. Les deux
 moitiés ne sont pas au même niveau de certitude, et il ne faut pas les traiter pareil.
+
+## La bibliographie, le 20 septembre 2026
+
+La question posée au moment de s'y mettre — « `makeBibliography`, ce serait pour ibid ? il
+ne repose pas sur Zotero ? » — méritait d'être vérifiée plutôt qu'affirmée. Elle l'a été,
+en la faisant tourner réseau coupé et Zotero fermé.
+
+`makeBibliography` est une méthode de **`citeproc`**, la seule dépendance d'exécution de
+ce dépôt. Zotero embarque la MÊME bibliothèque — c'est pourquoi notre RTF était identique
+au sien au caractère près. Ce n'est pas une dépendance à Zotero : c'est la raison pour
+laquelle nous lui ressemblons.
+
+Ce que la bibliographie demande, et où chaque chose se trouve : le **style**, un fichier
+`.csl` — une norme ouverte, qui vit dans le dossier Zotero de l'utilisateur simplement
+parce que c'est là qu'il range ses styles ; les **localisations**, versées au dépôt ; les
+**notices**, dans notre cache. Zotero n'intervient qu'en amont, comme source des notices —
+l'invariant 4 —, et le cache existe précisément pour que sa fermeture ne rende pas la base
+muette.
+
+Un moteur à part, et ce n'est pas une économie manquée. Une bibliographie est un ENSEMBLE
+trié par le style ; une suite de notes est une séquence, et elle se coupe à chaque notice
+absente. Deux segments donneraient deux bibliographies triées chacune de son côté, et les
+recoller ne les trierait pas.
+
+Trois abstentions délibérées : elle ne porte que les ouvrages vraiment cités, elle ne met
+pas de titre — « Bibliographie » ou « Œuvres citées » appartient à qui écrit —, et elle ne
+s'ajoute pas d'elle-même.
+
+**Ce qui reste dehors**, et la case ci-dessus le dit : le champ `ADDIN ZOTERO_BIBL`. Nous
+n'en avons jamais vu un — le document reçu n'en portait pas. La bibliographie sort donc en
+texte, et ne se met pas à jour toute seule là où les citations, elles, le font. Écrire ce
+champ de mémoire serait exactement ce que cette journée a passé son temps à ne pas faire.
