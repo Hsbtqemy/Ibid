@@ -8,7 +8,8 @@ statut: interrompu
 **Arrêté sur** — tout ce qui se fait sans moteur réel. Commits `4ed040f` (le contrat et
 l'atelier), `b4f0e8a` (la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un
 seul tenant), `5f55a6e` et `5a0012c` (huit défauts d'une passe adverse), `ecc2c64` (la
-reprise d'un lot). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
+reprise d'un lot), `c2de1a6` et `ad2280e` (l'éditeur sous Windows, trouvé par
+l'intégration continue). `oceriser` lit la page, affiche le texte numéroté, ouvre le passage
 dans `$EDITOR` si on le demande, et enregistre ce qu'on y a laissé — marqué « à vérifier ».
 Une page qui tue le moteur ne perd plus les autres. Ne restent que la dette nommée sur
 `text_version.origin` et les quatre mesures, qui demandent des moteurs et des pages
@@ -306,3 +307,34 @@ recollement par identifiant ferme, rentrée par la porte du lot. La carte des im
 trop tard, donc chaque page copiée deux fois — vu en **conduisant** la commande, les noms
 sautaient de 003 à 004. Et un échec de page qui gardait la première ligne du message,
 laquelle dit « l'exécutant s'est arrêté » pendant que la seconde dit « JPEG tronqué ».
+
+## Ce que Windows a trouvé, deux fois de suite
+
+L'intégration continue a repris ce geste à deux reprises, et les deux fois c'était le
+**produit** qui était fautif, pas l'essai. Une machine qu'on n'a pas sous la main est le
+seul lecteur qui n'a aucune indulgence pour ce qu'on croit savoir de son système.
+
+**`code` EST `code.cmd`**, et Node refuse depuis 2024 de lancer un `.cmd` sans shell.
+L'éditeur le plus répandu du monde aurait donc rendu « vous avez renoncé » à tout
+utilisateur de Windows, pour un fichier qu'il n'aurait jamais vu s'ouvrir. L'éditeur passe
+maintenant par le shell **sur les deux systèmes**, ce qui règle du même geste une seconde
+chose : `EDITOR` est une LIGNE DE COMMANDE et non un chemin — « code --wait »,
+« emacsclient -nw » sont ce que les gens y écrivent, et c'est ce que git accepte depuis
+toujours.
+
+**Puis le code de sortie a menti.** Un éditeur ABSENT n'est pas un renoncement, et la
+première réparation lisait la différence dans le code de sortie : 127 et 126 en POSIX,
+9009 chez `cmd`. Sous Windows, `cmd` rend **1** — exactement ce que rend `:cq` sous vim.
+La règle marchait donc sur un système et mentait sur l'autre, et c'est la famille de
+défauts que cette session poursuit depuis le début : une entrée fausse qui ne produit pas
+une erreur mais un CONTRESENS.
+
+On ne devine plus, on demande : `where` sous Windows, `command -v` sous POSIX, sur le
+premier mot de la ligne de commande. Trois précautions valent d'être notées. La question
+se pose **après l'échec seulement** — une commande qui s'est lancée n'a pas à subir notre
+avis sur son nom, et une lecture fautive du nom ne peut alors que mal nommer une panne
+déjà survenue. Elle passe **avant les codes de sortie**, pour qu'elle soit éprouvée sous
+Linux aussi et non seulement là où les codes ne suffisaient pas — vérifié en vidant le jeu
+`{126, 127, 9009}` : l'essai passe quand même. Et le mot cherché part **en argument** de
+`sh`, jamais dans le texte de la commande : il vient de l'environnement, et
+`EDITOR="vim; rm -rf ~"` ne doit rien effacer.

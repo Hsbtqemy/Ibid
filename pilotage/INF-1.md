@@ -16,7 +16,10 @@ activé et ses soixante-quatre sites repris, commit `c1a3e8a`. Avant lui, les co
 les deux défauts d'affichage trouvés en vérifiant son chemin heureux, commit `9992bc2`.
 Avant lui, le balayage de la surface d'entrée, six commandes sur seize jetant leur pile
 d'appels, commit `cbcb2a3`. Avant lui, le contrôle de types et l'intégration continue,
-commit `7ec55ec`. Restent l'empaquetage, et le renommage du dépôt sur GitHub.
+commit `7ec55ec`. Ensuite, `c2de1a6` : l'intégration continue était rouge depuis cinq poussées sans que je
+l'aie regardée une seule fois, et elle tenait deux choses — une faute de types qu'`npm test`
+ne voyait pas, et un vrai défaut du produit sous Windows. Restent l'empaquetage, et le
+renommage du dépôt sur GitHub.
 
 ## Reste
 
@@ -33,6 +36,9 @@ commit `7ec55ec`. Restent l'empaquetage, et le renommage du dépôt sur GitHub.
 - [x] Un essai qui laisse une base ouverte échoue partout, et pas seulement sur Windows
 - [x] Le contrôle de types couvre `coques/` le jour où il y en aura une
 - [x] Le contrôle de types couvre `outils/`, qui existait dans le vocabulaire et pas dans ce qui se vérifie
+- [x] `npm test` contrôle les types avant de lancer les essais — sans quoi « les essais passent »
+      ne veut pas dire ce qu'il annonce
+- [x] L'intégration continue est LUE après chaque poussée, et pas seulement lancée
 
 ### La surface d'entrée
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
@@ -272,3 +278,25 @@ L'étiquette `v0.1.0` est posée en local et n'a pas pu être poussée : le mand
 cet environnement rend 403 sur `refs/tags`, alors qu'il accepte la poussée d'une branche.
 Le commit qu'elle désigne est sur `dev` ; l'étiquette se pousse depuis une machine
 ordinaire.
+
+## Rouge pendant cinq poussées, et la leçon n'est pas de code
+
+L'intégration continue posée par ce chantier a fait son travail dès le premier jour ; je
+ne l'ai pas lue. Cinq poussées rouges de suite, découvertes parce que l'auteur l'a dit.
+Une vérification qu'on ne regarde pas coûte le prix d'une vérification et rend le service
+d'aucune — pire, elle rassure.
+
+Deux causes distinctes se cachaient derrière ce rouge, et leur différence de nature est
+l'argument de toute la fiche.
+
+**`npm test` ne vérifiait pas les types.** Node les retire pour exécuter : une faute de
+types laisse les essais verts et ne se voit que si l'on pense à lancer le contrôle
+séparément. C'est la même forme que tout ce que cette session poursuit — un état faux qui
+ne produit pas une erreur mais un SILENCE. `pretest` lance maintenant `typecheck` :
+trois secondes, et « les essais passent » veut enfin dire ce qu'il annonce. Vérifié en
+injectant une faute de types dans un fichier d'essai, laquelle arrête bien la suite.
+
+**Et un vrai défaut du produit, que seul Windows pouvait montrer** — l'éditeur d'`oceriser`,
+deux fois de suite. Le détail est dans OCR-1 ; ce qu'il prouve est ici : « Windows est dans
+la matrice, et ce n'est pas du zèle » était une décision juste, et la machine qu'on n'a pas
+sous la main est le seul lecteur sans indulgence pour ce qu'on croit savoir de son système.
