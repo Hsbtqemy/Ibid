@@ -60,7 +60,21 @@ export type Rendu = {
   aVerifier: boolean;
 };
 
-export type Sortie = { rendus: Rendu[]; avis: Avis[] };
+export type Sortie = {
+  rendus: Rendu[];
+  avis: Avis[];
+  /** Les ouvrages cités, dans l'ordre que le style impose. Absente si elle n'a pas été
+   *  demandée ; VIDE si le style n'a pas de `<bibliography>`, ce qui est un résultat et
+   *  non une panne. */
+  bibliographie?: {
+    entrees: string[];
+    entreesHtml: string[];
+    /** Celle du STYLE : une bibliographie est écrite dans la langue de l'appareil
+     *  critique, pas dans celle des citations. C'est elle qui décide du correcteur
+     *  orthographique et de la coupure des mots dans le document. */
+    langue: string;
+  };
+};
 
 type Ref = {
   note: string;
@@ -98,7 +112,7 @@ async function references(
   // Lue une fois : `entete` est une expression régulière sur l'en-tête, pas une analyse.
   // Sans `default-locale`, `citeproc` rend en `en-US` — et c'est la même absence de
   // règle française des deux côtés.
-  const langueDuStyle = (await import("./styles.ts")).entete(o.styleXml).locale ?? "en-US";
+  const langue = await langueDuStyle(o.styleXml);
 
   const { csl } = await import("../zotero/cache.ts");
   const notices = trouvees.map((t) => {
@@ -124,7 +138,7 @@ async function references(
         { locator: t.locator, typeLocator: t.typeLocator, rtf: o.champs });
       refs[rang] = selonLeProfil(
         { note: r.note, noteHtml: r.noteHtml, ...(r.noteRtf === undefined ? {} : { rtf: r.noteRtf }), item },
-        o.profil, langueDuStyle);
+        o.profil, langue);
     }
     return refs;
   }
@@ -149,7 +163,7 @@ async function references(
       refs[de + k] = selonLeProfil({
         note: r.note, noteHtml: r.noteHtml, item: notices[de + k]!,
         ...(r.noteRtf === undefined ? {} : { rtf: r.noteRtf }),
-      }, o.profil, langueDuStyle);
+      }, o.profil, langue);
     });
   };
   for (const [rang, item] of notices.entries()) {
@@ -159,6 +173,11 @@ async function references(
   }
   await rendreLeSegment(debut, notices.length);
   return refs;
+}
+
+/** La langue dans laquelle le moteur rendra, et donc celle que le profil doit juger. */
+async function langueDuStyle(styleXml: string): Promise<string> {
+  return (await import("./styles.ts")).entete(styleXml).locale ?? "en-US";
 }
 
 /** Où la référence se pose, selon ce que le style dit de lui-même. */
@@ -199,7 +218,8 @@ function selonLeProfil(ref: Ref, profil: Profil, langue: string): Ref {
 export async function monter(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
-  o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean },
+  o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean;
+       bibliographie?: boolean },
 ): Promise<Sortie> {
   const rendus: Rendu[] = [];
   const avis: Avis[] = [];
@@ -309,5 +329,21 @@ export async function monter(
     });
   }
 
-  return { rendus, avis };
+  // La bibliographie vient des ouvrages qu'on a VRAIMENT cités : ceux dont une notice
+  // était au cache. Une citation sortie en référence minimale n'a pas d'ouvrage à mettre
+  // dans une bibliographie — et l'avis qui le dit a déjà été rendu plus haut.
+  if (!o.bibliographie || !o.styleXml) return { rendus, avis };
+  const ouvrages = refs.filter((r) => r?.item).map((r) => r!.item!);
+  const { bibliographieDe } = await import("./document.ts");
+  const brute = await bibliographieDe(ouvrages, o.styleXml);
+  const langue = await langueDuStyle(o.styleXml);
+  return {
+    rendus,
+    avis,
+    bibliographie: {
+      entrees: brute.entrees.map((e) => espacer(e, regles, langue)),
+      entreesHtml: brute.entreesHtml.map((e) => espacerHtml(e, regles, langue)),
+      langue,
+    },
+  };
 }

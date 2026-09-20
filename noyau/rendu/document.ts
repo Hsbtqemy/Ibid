@@ -32,7 +32,7 @@
 
 import { moteurCsl } from "./moteur.ts";
 import { locale } from "./locales.ts";
-import { lieuCsl, StyleIllisible } from "./reference.ts";
+import { lieuCsl, nettoyer, StyleIllisible } from "./reference.ts";
 
 /** Une note à rendre : une notice, et le lieu qu'on cite dedans. */
 export type Note = {
@@ -124,4 +124,55 @@ export async function suiteDeNotes(
   return notes.map((_, i) => ({
     note: texte[i]!, noteHtml: html[i]!, ...(rtf ? { noteRtf: rtf[i]! } : {}),
   }));
+}
+
+/** La bibliographie des ouvrages cités, telle que le style la veut.
+ *
+ *  Elle ne se calcule PAS avec le moteur de la suite, et la raison n'est pas l'économie.
+ *  Une bibliographie est un ENSEMBLE d'ouvrages, trié par le style ; une suite de notes
+ *  est une séquence, et elle se coupe à chaque notice absente du cache. Deux segments
+ *  donneraient deux bibliographies triées chacune de son côté, et les recoller ne les
+ *  trierait pas. Un seul moteur sur tous les ouvrages, donc, où `position` n'a aucun
+ *  rôle à jouer.
+ *
+ *  Un style sans `<bibliography>` n'en rend aucune : c'est un résultat, pas une panne. */
+export async function bibliographieDe(
+  items: readonly Record<string, unknown>[], styleXml: string,
+): Promise<{ entrees: string[]; entreesHtml: string[] }> {
+  if (items.length === 0) return { entrees: [], entreesHtml: [] };
+  const CSL = await moteurCsl();
+  const notices = new Map<string, Record<string, unknown>>();
+  const ids: string[] = [];
+  items.forEach((item, i) => {
+    const propre = item.id;
+    const id = propre === undefined || propre === null || propre === ""
+      ? `ibid:ouvrage-${i}` : String(propre);
+    if (!notices.has(id)) { notices.set(id, { ...item, id }); ids.push(id); }
+  });
+  const sys = {
+    retrieveLocale: (etiquette: string) => locale(etiquette),
+    retrieveItem: (demande: string) => notices.get(demande),
+  };
+
+  const rendre = (format: string): string[] => {
+    let moteur: {
+      updateItems: (i: string[]) => void;
+      setOutputFormat: (f: string) => void;
+      makeBibliography: () => [unknown, string[]] | false;
+    };
+    try {
+      moteur = new (CSL.Engine as unknown as new (s: unknown, x: string) => typeof moteur)(sys, styleXml);
+      moteur.updateItems(ids);
+    } catch (e) {
+      throw new StyleIllisible(`style CSL illisible — ${(e as Error).message}`);
+    }
+    moteur.setOutputFormat(format);
+    const faite = moteur.makeBibliography();
+    // `false` quand le style n'a pas de `<bibliography>`. Le dire par une liste vide
+    // plutôt que par un booléen : l'appelant a une chose à faire de l'un et deux de
+    // l'autre.
+    return faite === false ? [] : faite[1].map((e) => nettoyer(e));
+  };
+
+  return { entrees: rendre("text"), entreesHtml: rendre("html") };
 }

@@ -362,6 +362,41 @@ describe("le champ de citation, dans le document", () => {
     assert.equal(rendus[0]!.paragraphe.champ, undefined);
   });
 
+  test("la bibliographie ne porte que les ouvrages vraiment cités", async (ctx) => {
+    // Une citation sortie en référence minimale n'a pas d'ouvrage à mettre dans une
+    // bibliographie : sa notice n'était pas au cache, et l'avis l'a déjà dit.
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const orpheline = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(orpheline, "Sans notice", "2979700", "AAAA1111");
+    saisir(db, { texte: "une autre marqueur", langue: "fr", edition: orpheline });
+
+    const { bibliographie, avis } = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: STYLE, bibliographie: true });
+    assert.equal(avis.length, 1, "la notice absente s'est signalée");
+    assert.equal(bibliographie!.entrees.length, 1);
+    assert.match(bibliographie!.entrees[0]!, /^Bréan Simon/);
+    assert.equal(bibliographie!.langue, "fr-FR", "la langue du STYLE, pas des citations");
+  });
+
+  test("la bibliographie passe par le profil, comme le reste", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { bibliographie } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("francais-insecables"), styleXml: STYLE, bibliographie: true });
+    assert.ok(!bibliographie!.entrees[0]!.includes("\u202F"));
+    assert.ok(!bibliographie!.entreesHtml[0]!.includes("\u202F"));
+  });
+
+  test("sans l'avoir demandée, aucune bibliographie", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const sortie = await monter(db, trouver(db, "marqueur"), { profil: FR, styleXml: STYLE });
+    assert.equal(sortie.bibliographie, undefined);
+  });
+
   test("c'est le STYLE qui décide où la référence se pose", async (ctx) => {
     // `styles.ts` le disait déjà dans son propre commentaire — « `note` veut des notes
     // de bas de page, `author-date` un appel dans le texte… ce n'est pas une nuance de

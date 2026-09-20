@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { suiteDeNotes } from "../../noyau/rendu/document.ts";
+import { suiteDeNotes, bibliographieDe } from "../../noyau/rendu/document.ts";
 import { referenceCsl } from "../../noyau/rendu/reference.ts";
 
 const REEL = join(dirname(fileURLToPath(import.meta.url)), "reel");
@@ -100,5 +100,40 @@ describe("une suite de notes", () => {
 
   test("une suite vide ne monte aucun moteur", async () => {
     assert.deepEqual(await suiteDeNotes([], STYLE), []);
+  });
+});
+
+describe("la bibliographie des ouvrages cités", () => {
+  test("elle dédoublonne et trie selon le style", async () => {
+    // Trois ouvrages donnés, dont un deux fois : deux entrées, et Asimov avant Bréan
+    // parce que le style trie par nom d'auteur.
+    const b = await bibliographieDe([ARTICLE, LIVRE, ARTICLE], STYLE);
+    assert.equal(b.entrees.length, 2);
+    assert.match(b.entrees[0]!, /^Asimov/);
+    assert.match(b.entrees[1]!, /^Bréan/);
+    // L'enveloppe `<div class="csl-entry">` de `citeproc` est retirée, comme pour une
+    // référence unitaire : une entrée rendue à deux endroits ne se nettoie pas de deux
+    // façons.
+    assert.ok(!b.entreesHtml[0]!.includes("csl-entry"));
+    assert.match(b.entreesHtml[0]!, /font-variant:small-caps;">Asimov/);
+  });
+
+  test("un style sans bibliographie n'en rend aucune, et ce n'est pas une panne", async () => {
+    const SANS = STYLE.replace(/<bibliography>[\s\S]*<\/bibliography>/, "");
+    assert.deepEqual(await bibliographieDe([ARTICLE], SANS), { entrees: [], entreesHtml: [] });
+  });
+
+  test("aucun ouvrage, aucune entrée — et aucun moteur monté", async () => {
+    assert.deepEqual(await bibliographieDe([], STYLE), { entrees: [], entreesHtml: [] });
+  });
+
+  test("deux ouvrages sans identifiant ne se confondent pas", async () => {
+    // Le même piège que pour la suite, et la même réponse : un identifiant de repli
+    // COMMUN fondrait deux ouvrages en un, et la bibliographie en perdrait un.
+    const sans = (titre: string, nom: string) =>
+      ({ type: "book", title: titre, author: [{ family: nom }],
+         issued: { "date-parts": [["2001"]] } });
+    const b = await bibliographieDe([sans("Premier", "Un"), sans("Second", "Deux")], STYLE);
+    assert.equal(b.entrees.length, 2);
   });
 });

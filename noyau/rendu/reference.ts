@@ -43,7 +43,12 @@ export function lieuCsl(locator?: string | null, type?: string | null):
 }
 
 const DIV = /^\s*<div class="csl-entry">([\s\S]*?)<\/div>\s*$/;
-const nettoyer = (s: string): string => (DIV.exec(s)?.[1] ?? s).trim();
+
+/** L'entrée seule, sans l'enveloppe que `citeproc` met autour en HTML.
+ *
+ *  Exportée parce que `document.ts` en a besoin : une entrée de bibliographie rendue à
+ *  deux endroits ne doit pas être nettoyée de deux façons. */
+export const nettoyer = (s: string): string => (DIV.exec(s)?.[1] ?? s).trim();
 
 /** Rend la référence d'une notice, dans le style donné.
  *

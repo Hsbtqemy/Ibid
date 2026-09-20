@@ -51,6 +51,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  qui n'est celle d'aucune discipline.\n" +
       "                  Les lister : npm run styles -- --liste\n" +
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
+      "  --bibliographie la liste des ouvrages cités, dans l'ordre que le style impose,\n" +
+      "                  à la suite des citations. Demande un style, et un style qui en\n" +
+      "                  prévoie une.\n" +
       "  --suite         les citations sont les notes d'UN document, dans l'ordre :\n" +
       "                  la seconde note du même ouvrage sort « Ibid. », comme le\n" +
       "                  veut ton style à notes. Sans ce mot, chaque citation est\n" +
@@ -90,6 +93,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const enBrut = args.includes("--brut");
   // « Ibid. » demande un document ; sans style, il n'y a pas de référence à répéter.
   const enSuite = args.includes("--suite");
+  // La bibliographie ne s'ajoute pas d'elle-même : coller UNE citation dans un chapitre
+  // ne demande pas la liste des ouvrages cités, et l'exporter sans l'avoir demandée
+  // ferait un document que personne n'a voulu.
+  const avecBiblio = args.includes("--bibliographie");
   const enXml = args.includes("--html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
@@ -130,6 +137,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // la référence : sans style il n'y a pas de référence à reprendre, donc pas d'« Ibid. »
   // possible. Demander une suite et recevoir des citations indépendantes, sans un mot,
   // c'est le silence qu'on passe son temps à chasser ailleurs.
+  if (avecBiblio && !styleXml)
+    console.error(
+      "« --bibliographie » demande un style : la liste des ouvrages cités se met en\n" +
+      "forme comme les références, et sans style il n'y a pas de forme.\n" +
+      "  Ajouter : --style NOM   (les lister : npm run styles -- --liste)\n");
+
   if (enSuite && !styleXml)
     console.error(
       "« --suite » demande un style : « Ibid. » reprend une RÉFÉRENCE, et sans style il\n" +
@@ -150,7 +163,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     sortie = await monter(db, trouvees,
       // Les champs ne servent qu'à un document : le presse-papier ne sait pas les
       // porter, et le RTF qu'ils demandent coûte un rendu de plus.
-      { profil: regles, styleXml, suite: enSuite, champs: Boolean(docxVers) });
+      { profil: regles, styleXml, suite: enSuite, champs: Boolean(docxVers),
+        bibliographie: avecBiblio });
   } catch (e) {
     if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
     console.error((e as Error).message);
@@ -168,6 +182,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const { docx } = await import("./docx.ts");
     const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
     const pages = sortie!.rendus.map((r) => r.paragraphe);
+    // La bibliographie à la suite, après un paragraphe vide. Pas de titre : Zotero n'en
+    // met pas non plus, et « Bibliographie » ou « Œuvres citées » est une décision qui
+    // appartient à qui écrit, pas à l'outil qui exporte.
+    const biblio = sortie!.bibliographie;
+    if (biblio?.entrees.length) {
+      pages.push({ html: "", langue: biblio.langue });
+      for (const e of biblio.entreesHtml) pages.push({ html: e, langue: biblio.langue });
+    }
     try {
       // `--docx ibid.db` écrasait la base, et l'écriture directe remplaçait le
       // document précédent avant d'avoir produit le nouveau. Le second cas est le pire
@@ -183,16 +205,28 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // Ce que la commande annonce doit être ce que le document contient : c'est le STYLE
     // qui décide où la référence se pose, et l'annonce le disait en note quoi qu'il
     // arrive — y compris pour un style auteur-date qui n'en met aucune.
-    const enNote = pages.filter((p) => p.note && p.placement !== "texte").length;
-    const dansLeTexte = pages.filter((p) => p.note && p.placement === "texte").length;
+    // Les CITATIONS, et non les paragraphes : la bibliographie en ajoute, et le compte
+    // annonçait « 4 citations » pour deux. C'est la deuxième fois que cette ligne ment
+    // sur le document qu'elle décrit ; elle le décrit maintenant en entier.
+    const citations = sortie!.rendus.map((r) => r.paragraphe);
+    const enNote = citations.filter((p) => p.note && p.placement !== "texte").length;
+    const dansLeTexte = citations.filter((p) => p.note && p.placement === "texte").length;
     const ou = enNote ? `${enNote} en note de bas de page`
              : dansLeTexte ? `${dansLeTexte} avec leur référence dans le texte`
              : "sans référence";
-    console.log(`${docxVers}\n  ${pages.length} citation(s), ${ou}`);
+    const nbBiblio = biblio?.entrees.length ?? 0;
+    const suite = nbBiblio ? `, et ${nbBiblio} ouvrage(s) en bibliographie` : "";
+    console.log(`${docxVers}\n  ${citations.length} citation(s), ${ou}${suite}`);
   } else {
     // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
     // qui écrit. Affiner la requête est son geste, pas le nôtre.
     console.log(sortie!.rendus.map((r) => (enXml ? r.html : r.plat)).join("\n\n"));
+    const b = sortie!.bibliographie;
+    if (b) {
+      if (b.entrees.length === 0)
+        console.error("\nCe style ne prévoit pas de bibliographie : il n'y en a pas à faire.");
+      else console.log(`\n${(enXml ? b.entreesHtml : b.entrees).join("\n\n")}`);
+    }
   }
 
   db.close();
