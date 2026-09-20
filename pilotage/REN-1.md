@@ -62,7 +62,8 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Une suite de notes produit « Ibid. » : un document tient son moteur, là où la référence unitaire en fait un par appel
 - [x] Une notice absente du cache coupe la suite au lieu d'être enjambée par elle
 - [x] Deux notices sans identifiant ne deviennent pas le même ouvrage
-- [ ] Le profil typographique atteint la référence, et pas seulement le texte de la citation
+- [x] Le profil typographique atteint la référence, et pas seulement le texte de la citation
+- [x] La règle d'espacement appliquée à une sortie HTML n'abîme ni une balise ni une entité
 
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
 
@@ -495,5 +496,30 @@ qui suit un trou désigne l'ouvrage d'AVANT le trou, pendant que le lecteur le r
 la référence minimale qu'il vient de lire. L'essai a été vérifié en cassant le code
 exprès : il échoue quand la chaîne enjambe.
 
-Reste ouvert, et c'est l'autre moitié de ce que le document de Zotero a montré : le
-profil typographique n'atteint toujours pas la référence.
+
+## Le profil atteint la référence, le 20 septembre 2026
+
+L'autre moitié de ce que le document de Zotero avait montré. La langue qui décide est
+celle du **style** et non celle de la citation : une citation grecque dans un style
+`fr-FR` a une référence française, et c'est elle qu'il faut espacer. Un style sans
+`default-locale` est rendu en `en-US` par le moteur, où la règle française ne
+s'applique pas — ce que le profil décide seul, puisqu'il dit pour quelles langues il vaut.
+
+La règle appliquée telle quelle au HTML abîmait deux choses, mesurées sur la sortie
+réelle de `citeproc` avant d'être corrigées, et aucune des deux ne se voit dans le XML.
+
+`<span style="font-variant:small-caps;">` devenait `small-caps ;`. Une insécable
+n'est pas un blanc CSS — seuls l'espace, la tabulation et les fins de ligne le sont —,
+donc la valeur cessait d'être valide, la déclaration tombait, et les **petites capitales
+disparaissaient du collage** sans qu'aucune erreur soit levée. Et `&#187;` devenait
+`&#187 ;`, c'est-à-dire plus une entité du tout : le guillemet fermant s'en allait
+avec.
+
+`espacerHtml` découpe donc sur les balises et les entités, et n'espace que le texte. Un
+signe double qu'une balise sépare de son mot n'est pas espacé : ne rien faire est le bon
+défaut quand le contexte manque.
+
+Reste la même asymétrie qu'avant, connue et laissée telle quelle : la référence
+**minimale** — celle qu'on produit sans style — ne passe pas par le profil. Elle est de
+notre main et ne porte pas de signe double en pratique, mais les deux chemins ne disent
+pas la même chose de la même règle.
