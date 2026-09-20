@@ -33,7 +33,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { saisir, SystemeInconnu, EditionInconnue, type Citation, type Saisie }
   from "./saisie.ts";
 import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
-import { oceriser as invoquer, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
+import { parLot, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
 import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
 
 export class RienAEnregistrer extends Error {}
@@ -151,7 +151,11 @@ export function geste(
     // `dans` et non `racine` : l'image doit rester sous les yeux pendant qu'on corrige le
     // texte proposé. Une océrisation qui ouvrirait et refermerait son propre atelier
     // aurait emporté la page avant qu'on ait choisi le passage.
-    const r = invoquer(exe, demande.langue, demande.pages, { ...options, dans: atelier });
+    // `parLot` et non l'invocation nue : un moteur qui meurt sur une page — un JPEG
+    // tronqué, une image trop grande pour sa mémoire — ne doit pas emporter les
+    // trente-neuf autres. Ce qui se lit se lit, ce qui tue le moteur devient un échec
+    // nommé sur sa page.
+    const r = parLot(exe, demande.langue, demande.pages, { ...options, dans: atelier });
     const p = proposition(r);
     if (!p.texte.trim())
       throw new RienAEnregistrer(

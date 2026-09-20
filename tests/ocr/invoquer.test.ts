@@ -15,7 +15,7 @@ import { dossierTemporaire } from "../temporaire.ts";
 import { validerExecutant, ExecutantIllisible, ContratRompu, type Executant }
   from "../../outils/ocr/contrat.ts";
 import {
-  oceriser, ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
+  oceriser, parLot, ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
 } from "../../outils/ocr/invoquer.ts";
 import { balayer, ouvrirAtelier, dansUnAtelier, NomHorsAtelier, NomDejaPris, PEREMPTION_MS }
   from "../../outils/ocr/atelier.ts";
@@ -372,3 +372,121 @@ describe("la déclaration d'un exécutant", () => {
                      { nom: "x", commande: ["y", "z"] });
   });
 });
+
+describe("un lot reprend là où il s'est arrêté", () => {
+  // Un moteur meurt sur une page — un JPEG tronqué, une image trop grande pour sa
+  // mémoire — et l'invocation entière ne rend rien. Sur quarante pages photographiées en
+  // salle de lecture, c'est trente-neuf pages perdues pour une.
+  const tueSur = (nom: string, quelle: string) => executantQui(nom, `
+if (travail.pages.some((p) => p.id === "${quelle}") && travail.pages.length > 1) process.exit(9);
+if (travail.pages.some((p) => p.id === "${quelle}")) { process.stderr.write("JPEG tronqué"); process.exit(9); }
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: travail.pages.map((p) => ({ id: p.id, texte: "lu " + p.id })),
+}));`);
+
+  test("une page qui tue le moteur ne perd pas les autres", (ctx) => {
+    void ctx;
+    const r = parLot(tueSur("fragile", "p3"), "fra", pages(5), { racine: ATELIERS });
+    assert.deepEqual(r.pages.map((p) => ("echec" in p ? "echec" : p.texte)),
+                     ["lu p1", "lu p2", "echec", "lu p4", "lu p5"]);
+    // L'échec est NOMMÉ : ce que l'exécutant a dit sur sa sortie d'erreur.
+    assert.match((r.pages[2] as { echec: string }).echec, /JPEG tronqué/);
+    assert.deepEqual(r.moteur, { nom: "essai", version: "1.0" });
+    assert.deepEqual(ateliersRestants(), []);
+  });
+
+  test("le cas normal ne coûte qu'une invocation", (ctx) => {
+    void ctx;
+    // La reprise ne se paie que quand elle sert : un lot qui passe passe d'un coup.
+    const compteur = join(BOITE, "invocations.txt");
+    writeFileSync(compteur, "", "utf8");
+    const exe = executantQui("compteur", `
+import { appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(compteur)}, "x");
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: travail.pages.map((p) => ({ id: p.id, texte: "lu" })),
+}));`);
+    parLot(exe, "fra", pages(4), { racine: ATELIERS });
+    assert.equal(readFileSync(compteur, "utf8").length, 1);
+  });
+
+  test("si rien ne passe, l'erreur d'origine remonte entière", (ctx) => {
+    void ctx;
+    // Quarante échecs identiques apprennent moins qu'une panne nommée une fois.
+    const exe = executantQui("mort", `process.stderr.write("modèle absent"); process.exit(4);`);
+    assert.throws(() => parLot(exe, "fra", pages(3), { racine: ATELIERS }),
+                  (e: unknown) => e instanceof ExecutantEnPanne && /modèle absent/.test(String(e)));
+    assert.deepEqual(ateliersRestants(), []);
+  });
+
+  test("ce qui est refusé AVANT l'invocation ne se rejoue pas page par page", (ctx) => {
+    void ctx;
+    // La langue, la sortie non consentie, l'exécutant absent valent pour toutes les
+    // pages : les réessayer une à une serait quarante fois le même refus.
+    const exe = executantQui("anglais", rendLeNomDuFichier, { langues: ["en"] });
+    assert.throws(() => parLot(exe, "grc", pages(5), { racine: ATELIERS }), LangueNonPrise);
+    const distant = executantQui("dehors", rendLeNomDuFichier, { distant: true });
+    assert.throws(() => parLot(distant, "fra", pages(5), { racine: ATELIERS }), SortieNonConsentie);
+    const absent = validerExecutant({ nom: "x", commande: ["rien-ici"] }, "<x>");
+    assert.throws(() => parLot(absent, "fra", pages(5), { racine: ATELIERS }), ExecutantAbsent);
+  });
+
+  test("un exécutant qui change d'identité au milieu du lot est refusé", (ctx) => {
+    void ctx;
+    // « Un texte océrisé sans savoir par quoi est un texte qu'on ne saura jamais
+    // réexaminer. » Deux moteurs dans un même lot rendraient ce savoir faux.
+    const exe = executantQui("caméléon", `
+if (travail.pages.length > 1) process.exit(9);
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: travail.pages[0].id === "p2" ? "2.0" : "1.0" },
+  pages: travail.pages.map((p) => ({ id: p.id, texte: "lu" })),
+}));`);
+    assert.throws(() => parLot(exe, "fra", pages(3), { racine: ATELIERS }),
+                  (e: unknown) => e instanceof ContratRompu && /changé d'identité/.test(String(e)));
+  });
+
+  test("une reprise ne recopie pas les images déjà posées", (ctx) => {
+    void ctx;
+    // Vu en conduisant la commande, pas en relisant : les noms affichés sautaient de 003
+    // à 004. La carte des images était créée au moment de la reprise, donc la première
+    // tentative copiait dans son coin, et chaque page finissait DEUX fois dans l'atelier.
+    let vues: string[] = [];
+    const exe = executantQui("recopie", `
+if (travail.pages.length > 1) process.exit(9);
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: [{ id: travail.pages[0].id, texte: travail.pages[0].image }],
+}));`);
+    const r = dansUnAtelier((a) => {
+      const fait = parLot(exe, "fra", pages(3), { dans: a });
+      vues = readdirSync(a.chemin).filter((f) => f.endsWith(".png"));
+      return fait;
+    }, ATELIERS);
+    assert.equal(vues.length, 3, `l'atelier portait ${vues.join(", ")}`);
+    // Et chaque page a bien été lue sur SON image.
+    for (let i = 0; i < 3; i++)
+      assert.match((r.pages[i] as { texte: string }).texte, new RegExp(`page${i + 1}\\.png$`));
+  });
+
+  test("une reprise ne mélange pas les résultats de deux invocations", (ctx) => {
+    void ctx;
+    // Le piège que la reprise crée, et qu'il fallait fermer avant de l'écrire : plusieurs
+    // invocations dans le MÊME atelier. Avec un nom de fichier fixe, celle qui meurt sans
+    // rien écrire laisse le résultat de la précédente en place, et la relecture le prend
+    // pour le sien — une page recevrait le texte d'une autre.
+    const exe = executantQui("muet", `
+if (travail.pages.length > 1) process.exit(9);
+if (travail.pages[0].id === "p2") process.exit(9);   // meurt SANS écrire
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: [{ id: travail.pages[0].id, texte: "texte de " + travail.pages[0].id }],
+}));`);
+    const r = parLot(exe, "fra", pages(3), { racine: ATELIERS });
+    assert.equal((r.pages[0] as { texte: string }).texte, "texte de p1");
+    assert.ok("echec" in r.pages[1]!, "p2 doit être un échec, pas le texte de p1");
+    assert.equal((r.pages[2] as { texte: string }).texte, "texte de p3");
+  });
+});
+

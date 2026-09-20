@@ -130,6 +130,10 @@ correction EST la relecture**. L'image ne reste pas : ni quand ça réussit, ni 
 `--langue` n'a pas de défaut, et c'est la seule option qui n'en a pas : aucun moteur ne
 devine, et celui qui suppose se trompe sans le dire.
 
+Plusieurs `--image` font un lot, dans l'ordre de lecture. **Une page qui tue le moteur** —
+un JPEG tronqué, une image trop grande pour sa mémoire — **ne perd pas les autres** : le
+lot repart page par page, l'échec est nommé sur sa page, et le reste passe.
+
 Écrire exige de choisir. Une page porte son en-tête, sa pagination, ses appels de note et
 souvent la fin du paragraphe d'avant : enregistrée telle quelle, elle donne une citation
 qu'on ne peut pas citer. `--tout` existe pour le cas où la page EST le passage, en le

@@ -25,7 +25,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dansUnAtelier, type Atelier } from "./atelier.ts";
 import {
   FORMAT, validerResultat, ContratRompu,
-  type Executant, type Page, type Resultat, type Travail,
+  type Executant, type Page, type PageRendue, type Resultat, type Travail,
 } from "./contrat.ts";
 import { memeLangue } from "../../noyau/typo/langue.ts";
 
@@ -56,6 +56,9 @@ export type Options = {
    *  seule aurait emporté l'image avant qu'on ait choisi le passage. Quand il est donné,
    *  ce module n'ouvre rien et ne ferme rien — celui qui a ouvert ferme. */
   dans?: Atelier;
+  /** Les images déjà posées dans l'atelier, par identifiant de page. Une reprise page par
+   *  page s'en sert pour ne pas recopier ce qui y est déjà. */
+  images?: Map<string, string>;
 };
 
 const PATIENCE_DEFAUT = 5 * 60 * 1000;
@@ -91,24 +94,110 @@ export function oceriser(exe: Executant, langue: string, pages: readonly Demande
       "manuscrit photographié sous condition ne partent que si on le dit.\n" +
       "Le dire explicitement pour cette océrisation, ou choisir un exécutant local.");
 
+  const images = options.images ?? new Map<string, string>();
   const faire = (atelier: Atelier): Resultat => {
-    const travail = preparer(atelier, langue, pages);
+    const travail = preparer(atelier, langue, pages, images);
     lancer(exe, travail.chemin, options.patience ?? PATIENCE_DEFAUT);
     return relire(travail);
   };
   return options.dans ? faire(options.dans) : dansUnAtelier(faire, options.racine);
 }
 
+/** Océrise un lot, et REPREND là où il s'est arrêté.
+ *
+ *  Un moteur meurt sur une page — un JPEG tronqué, une image trop grande pour sa mémoire,
+ *  un modèle de langue manquant — et l'invocation entière ne rend rien. Sur quarante
+ *  pages photographiées en salle de lecture, c'est trente-neuf pages perdues pour une.
+ *
+ *  Alors : une invocation pour tout, ce qui est le cas normal et le moins cher ; et si
+ *  elle tombe, une invocation par page. Ce qui se lit se lit, ce qui tue le moteur devient
+ *  un échec NOMMÉ sur sa page, et le reste passe. « Reprendre là où il s'est arrêté » est
+ *  alors automatique, et ne demande aucun état gardé d'un lancement à l'autre — ce dépôt
+ *  ne garde pas les pages, il n'allait pas se mettre à garder un journal de lot.
+ *
+ *  Si RIEN ne passe, l'erreur d'origine remonte entière : quarante échecs identiques
+ *  apprennent moins qu'une panne nommée une fois. */
+export function parLot(exe: Executant, langue: string, pages: readonly Demande[],
+                       options: Options = {}): Resultat {
+  // La carte des images est créée ICI et passée aux deux tentatives. Créée seulement au
+  // moment de la reprise, elle laissait la première tentative recopier les pages dans son
+  // coin : chaque image était alors copiée DEUX fois dans l'atelier, sous deux noms
+  // numérotés, et la garde « une image déjà posée ne s'y recopie pas » ne gardait rien.
+  // Vu en conduisant la commande — les noms affichés sautaient de 003 à 004.
+  const images = options.images ?? new Map<string, string>();
+  const avecImages = { ...options, images };
+  try {
+    return oceriser(exe, langue, pages, avecImages);
+  } catch (e) {
+    // Ce qui est refusé AVANT l'invocation ne se rattrape pas page par page : la langue,
+    // la sortie non consentie, l'exécutant absent valent pour toutes les pages.
+    if (pages.length < 2
+        || e instanceof LangueNonPrise || e instanceof SortieNonConsentie
+        || e instanceof ExecutantAbsent) throw e;
+
+    // Les images sont déjà dans l'atelier : la reprise ne les recopie pas.
+    const rendues: PageRendue[] = [];
+    let moteur: Resultat["moteur"] | null = null;
+
+    for (const page of pages) {
+      try {
+        const seule = oceriser(exe, langue, [page], avecImages);
+        const rendue = seule.pages[0]!;
+        if (moteur && (moteur.nom !== seule.moteur.nom
+                       || moteur.version !== seule.moteur.version))
+          throw new ContratRompu(
+            `${exe.nom} a changé d'identité au milieu du lot : ` +
+            `${moteur.nom} ${moteur.version}, puis ${seule.moteur.nom} ${seule.moteur.version}.\n` +
+            "Un texte océrisé sans savoir par quoi est un texte qu'on ne saura jamais " +
+            "réexaminer.");
+        moteur = seule.moteur;
+        rendues.push(rendue);
+      } catch (ePage) {
+        if (ePage instanceof ContratRompu && /changé d'identité/.test(ePage.message)) throw ePage;
+        // Le message ENTIER, replié sur une ligne — et non sa première ligne, qui était
+        // le premier réflexe et qui jetait le plus utile : « fragile s'est arrêté (code
+        // 9) » tient sur la première, et « JPEG tronqué », ce que le moteur a dit de sa
+        // propre panne, sur la seconde. Un échec de page se range à côté d'une citation ;
+        // il doit tenir sur une ligne, pas perdre la moitié de ce qu'il sait.
+        rendues.push({
+          id: page.id,
+          echec: (ePage as Error).message.split("\n").map((l) => l.trim())
+            .filter(Boolean).join(" — "),
+        });
+      }
+    }
+
+    if (!moteur) throw e;
+    return { format: FORMAT, moteur, pages: rendues };
+  }
+}
+
 type TravailPose = { travail: Travail; chemin: string; resultat: string };
 
-function preparer(atelier: Atelier, langue: string, pages: readonly Demande[]): TravailPose {
-  const posees: Page[] = pages.map((p) => ({
-    id: p.id,
-    image: "contenu" in p ? atelier.deposer(p.nom, p.contenu) : atelier.copier(p.chemin),
-  }));
-  const resultat = atelier.fichier("resultat.json");
+/** Le rang de l'invocation donne son nom à ses fichiers, et ce n'est pas de la coquetterie.
+ *
+ *  Un lot fait plusieurs invocations dans le MÊME atelier. Avec un nom fixe, une invocation
+ *  qui meurt sans rien écrire laisse le `resultat.json` de la précédente en place — et la
+ *  relecture le prend pour le sien. Une page recevrait le texte d'une autre, sans erreur et
+ *  sans rien qui le dise. C'est la panne que le recollement par identifiant existe pour
+ *  fermer, et elle serait rentrée par la porte du lot. */
+let rang = 0;
+
+function preparer(atelier: Atelier, langue: string, pages: readonly Demande[],
+                  images: Map<string, string>): TravailPose {
+  const n = ++rang;
+  const posees: Page[] = pages.map((p) => {
+    // Une image déjà posée dans l'atelier ne s'y recopie pas : un lot qui retombe page par
+    // page repasserait sinon sur les mêmes fichiers, sous des noms numérotés différents.
+    const dejaLa = images.get(p.id);
+    const image = dejaLa
+      ?? ("contenu" in p ? atelier.deposer(p.nom, p.contenu) : atelier.copier(p.chemin));
+    images.set(p.id, image);
+    return { id: p.id, image };
+  });
+  const resultat = atelier.fichier(`resultat-${n}.json`);
   const travail: Travail = { format: FORMAT, langue, pages: posees, resultat };
-  const chemin = atelier.fichier("travail.json");
+  const chemin = atelier.fichier(`travail-${n}.json`);
   writeFileSync(chemin, `${JSON.stringify(travail, null, 1)}\n`, "utf8");
   return { travail, chemin, resultat };
 }
