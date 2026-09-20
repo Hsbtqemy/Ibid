@@ -41,7 +41,7 @@ export type Note = {
   typeLocator?: string | null;
 };
 
-export type NoteRendue = { note: string; noteHtml: string };
+export type NoteRendue = { note: string; noteHtml: string; noteRtf?: string };
 
 /** La forme que `processCitationCluster` rend : des couples [rang, texte] qui peuvent
  *  viser une note DÉJÀ rendue — insérer une note change la position des suivantes, et
@@ -77,7 +77,7 @@ type Moteur = {
  *  que Zotero écrit dans son champ. Rendre la même suite deux fois donne le même
  *  résultat ; rendre une note seule ne donne jamais d'« Ibid. ». */
 export async function suiteDeNotes(
-  notes: readonly Note[], styleXml: string,
+  notes: readonly Note[], styleXml: string, o: { rtf?: boolean } = {},
 ): Promise<NoteRendue[]> {
   if (notes.length === 0) return [];
   const CSL = await moteurCsl();
@@ -118,5 +118,10 @@ export async function suiteDeNotes(
 
   const texte = rendre("text");
   const html = rendre("html");
-  return notes.map((_, i) => ({ note: texte[i]!, noteHtml: html[i]! }));
+  // Un moteur de plus, donc une analyse de style de plus : on ne la paie que si le
+  // format sert. Le RTF ne sert qu'à un champ de citation.
+  const rtf = o.rtf ? rendre("rtf") : null;
+  return notes.map((_, i) => ({
+    note: texte[i]!, noteHtml: html[i]!, ...(rtf ? { noteRtf: rtf[i]! } : {}),
+  }));
 }

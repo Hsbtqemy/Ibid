@@ -147,7 +147,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   let sortie;
   try {
-    sortie = await monter(db, trouvees, { profil: regles, styleXml, suite: enSuite });
+    sortie = await monter(db, trouvees,
+      // Les champs ne servent qu'à un document : le presse-papier ne sait pas les
+      // porter, et le RTF qu'ils demandent coûte un rendu de plus.
+      { profil: regles, styleXml, suite: enSuite, champs: Boolean(docxVers) });
   } catch (e) {
     if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
     console.error((e as Error).message);

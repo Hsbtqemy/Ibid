@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { referenceCsl } from "../../noyau/rendu/reference.ts";
+import { suiteDeNotes } from "../../noyau/rendu/document.ts";
 import { moteurCsl } from "../../noyau/rendu/moteur.ts";
 import { locale } from "../../noyau/rendu/locales.ts";
 import { plier } from "../../noyau/typo/regles.ts";
@@ -118,6 +119,40 @@ describe("un vrai style, contre un vrai document", () => {
     // Le locator IDENTIQUE fait `ibid` et non `ibid-with-locator` : la troisième note
     // ne répète pas la page. C'est la règle CSL, et c'est ce que le document montre.
     assert.ok(!sorties[2]!.includes("12"));
+  });
+
+  test("le RTF d'un champ est celui que Zotero écrit, caractère pour caractère",
+    async () => {
+      // Le format le plus utile de tous, et celui qu'on a failli écrire à la main :
+      // `citeproc` sait produire le RTF, et c'est exactement celui que Zotero met dans
+      // `properties.formattedCitation`. Les trois chaînes attendues sont recopiées des
+      // champs du document, comme les notes en texte plus haut.
+      const zot = JSON.parse(readFileSync(join(REEL, "champs-zotero.json"), "utf8")) as
+        { rtf: string[]; plain: string[] };
+      const notes = await suiteDeNotes([
+        { item: ARTICLE },
+        { item: ARTICLE, locator: "12", typeLocator: "page" },
+        { item: ARTICLE, locator: "12", typeLocator: "page" },
+      ], STYLE, { rtf: true });
+
+      assert.equal(notes[0]!.noteRtf, zot.rtf[0]);
+      assert.equal(notes[1]!.noteRtf, zot.rtf[1]);
+      assert.equal(notes[2]!.noteRtf, zot.rtf[2]);
+      // 393 caractères pour la première : ce n'est pas une ressemblance.
+      assert.equal(zot.rtf[0]!.length, 393);
+      // Et le RTF porte bien la mise en forme que le texte plat perd — les petites
+      // capitales, l'italique, l'exposant du « no ».
+      assert.match(notes[0]!.noteRtf!, /^\{\\scaps Br/);
+      assert.match(notes[0]!.noteRtf!, /\{\\i\{\}Revue critique/);
+      assert.match(notes[0]!.noteRtf!, /n\\super o\\nosupersub\{\}/);
+      assert.equal(notes[2]!.noteRtf, "{\\i{}Ibid.}");
+    });
+
+  test("le RTF ne sort que s'il est demandé", async () => {
+    // Un moteur de plus par format : c'est une analyse de style de plus, et elle ne
+    // sert qu'à un champ de citation.
+    const [sans] = await suiteDeNotes([{ item: ARTICLE }], STYLE);
+    assert.equal(sans!.noteRtf, undefined);
   });
 
   test("une citation recopiée du rendu de Zotero se retrouve dans notre base", () => {

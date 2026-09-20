@@ -35,6 +35,13 @@ export type Paragraphe = {
   /** Placer l'appel de note AVANT la ponctuation finale, comme le veut l'usage
    *  français : « …quelque chose de plus positif¹ » et non « … »¹. */
   appelAvantPonctuation?: boolean;
+  /** Le code d'un champ de citation, quand la note en porte un — voir `champ.ts`.
+   *
+   *  La référence cesse alors d'être du texte statique : elle devient le RÉSULTAT d'un
+   *  champ, que le traitement de texte garde à côté de son code. Changer de style la
+   *  reformate, corriger la source la met à jour. Sans code, la note reste ce qu'elle
+   *  était — un champ vide ne vaut pas mieux que pas de champ. */
+  champ?: string;
 };
 
 const ECHAPPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -191,6 +198,23 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}${corps}${appel}</w:p>`;
 }
 
+/** Le résultat, enfermé dans un champ dont `code` est le code.
+ *
+ *  Les quatre temps qu'un champ Word demande : on l'ouvre, on écrit son code, on
+ *  sépare, on met le résultat, on ferme. Ce qui est entre `separate` et `end` est ce que
+ *  le lecteur voit ; ce qui est dans `instrText` est ce qui permet de le refaire.
+ *
+ *  Sans code, on rend les runs tels quels : un champ vide ne vaut pas mieux que pas de
+ *  champ, et il ferait mentir le document sur ce qu'il sait de lui-même. */
+function enChamp(resultat: string, code: string | undefined): string {
+  if (!code) return resultat;
+  return '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+    `<w:r><w:instrText xml:space="preserve">${echapper(code)}</w:instrText></w:r>` +
+    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+    resultat +
+    '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+}
+
 const ENTETE = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 
@@ -220,7 +244,7 @@ export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
     const tete = `<w:r>${EXPOSANT}<w:footnoteRef/></w:r>` +
                  `<w:r><w:t xml:space="preserve"> </w:t></w:r>`;
     return `<w:footnote w:id="${numeros[i]}"><w:p>${tete}` +
-           `${runs(p.note, p.langue, rtl)}</w:p></w:footnote>`;
+           `${enChamp(runs(p.note, p.langue, rtl), p.champ)}</w:p></w:footnote>`;
   }).join("");
   return ENTETE + `<w:footnotes ${NS}>` +
     separateur("separator", -1, "separator") +

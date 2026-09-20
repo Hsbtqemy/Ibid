@@ -16,6 +16,10 @@ export type Reference = {
   /** La note, telle qu'un style à notes la veut : c'est la forme du geste unitaire. */
   note: string;
   noteHtml: string;
+  /** La même en RTF, quand on l'a demandée. C'est la forme que porte un champ de
+   *  citation — et, vérifié caractère pour caractère contre un document produit par
+   *  Zotero 10.0.3, c'est exactement ce que Zotero y écrit. */
+  noteRtf?: string;
   /** L'entrée de bibliographie du même ouvrage, qui n'est pas la même chose. */
   bibliographie: string;
   bibliographieHtml: string;
@@ -50,7 +54,7 @@ const nettoyer = (s: string): string => (DIV.exec(s)?.[1] ?? s).trim();
 export async function referenceCsl(
   item: Record<string, unknown>,
   styleXml: string,
-  o: { locator?: string | null; typeLocator?: string | null } = {},
+  o: { locator?: string | null; typeLocator?: string | null; rtf?: boolean } = {},
 ): Promise<Reference> {
   const CSL = await moteurCsl();
   const id = String(item.id ?? "ibid:sans-id");
@@ -83,8 +87,11 @@ export async function referenceCsl(
 
   const texte = rendre("text");
   const html = rendre("html");
+  // Le même moteur : un format de plus ne coûte qu'un rendu, pas une analyse de style.
+  const rtf = o.rtf ? rendre("rtf") : null;
   return {
     note: texte.note, bibliographie: texte.bibliographie,
     noteHtml: html.note, bibliographieHtml: html.bibliographie,
+    ...(rtf ? { noteRtf: rtf.note } : {}),
   };
 }

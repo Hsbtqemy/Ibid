@@ -22,7 +22,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Trouvee } from "../modele/saisie.ts";
 import type { Profil } from "./profils.ts";
 import { echapper, type Paragraphe } from "./docx.ts";
-import { espacer, espacerHtml, isoler, enBloc } from "./typographie.ts";
+import { espacer, espacerHtml, espacerRtf, isoler, enBloc } from "./typographie.ts";
+import { codeDeChamp } from "./champ.ts";
 import {
   annoncerLocator, reference, enTexte, enNote, enHtml, enBlocTexte, enBlocHtml, enNoteHtml,
 } from "./formes.ts";
@@ -61,7 +62,14 @@ export type Rendu = {
 
 export type Sortie = { rendus: Rendu[]; avis: Avis[] };
 
-type Ref = { note: string; noteHtml: string };
+type Ref = {
+  note: string;
+  noteHtml: string;
+  /** La même en RTF, et la notice qui l'a produite : de quoi écrire un champ de
+   *  citation. Présentes seulement quand des champs ont été demandés. */
+  rtf?: string;
+  item?: Record<string, unknown>;
+};
 
 /** Les références des citations trouvées, dans leur ordre.
  *
@@ -79,7 +87,7 @@ type Ref = { note: string; noteHtml: string };
 async function references(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
-  o: { profil: Profil; styleXml?: string | null; suite?: boolean },
+  o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean },
   avis: Avis[],
 ): Promise<(Ref | null)[]> {
   const refs: (Ref | null)[] = new Array(trouvees.length).fill(null);
@@ -113,9 +121,10 @@ async function references(
       if (!item) continue;
       const t = trouvees[rang]!;
       const r = await referenceCsl(item, o.styleXml,
-                                   { locator: t.locator, typeLocator: t.typeLocator });
-      refs[rang] = selonLeProfil({ note: r.note, noteHtml: r.noteHtml },
-                                 o.profil, langueDuStyle);
+        { locator: t.locator, typeLocator: t.typeLocator, rtf: o.champs });
+      refs[rang] = selonLeProfil(
+        { note: r.note, noteHtml: r.noteHtml, ...(r.noteRtf === undefined ? {} : { rtf: r.noteRtf }), item },
+        o.profil, langueDuStyle);
     }
     return refs;
   }
@@ -132,9 +141,15 @@ async function references(
       notices.slice(de, fin).map((item, k) => {
         const t = trouvees[de + k]!;
         return { item: item!, locator: t.locator, typeLocator: t.typeLocator };
-      }), o.styleXml!);
+      }), o.styleXml!, { rtf: o.champs });
     rendues.forEach((r, k) => {
-      refs[de + k] = selonLeProfil(r, o.profil, langueDuStyle);
+      // Nommer les deux champs plutôt que répandre : `NoteRendue` dit `noteRtf` et `Ref`
+      // dit `rtf`, les deux sont optionnels, et un `...r` faisait donc passer le
+      // typecheck en ne transportant rien. Le document sortait sans un seul champ.
+      refs[de + k] = selonLeProfil({
+        note: r.note, noteHtml: r.noteHtml, item: notices[de + k]!,
+        ...(r.noteRtf === undefined ? {} : { rtf: r.noteRtf }),
+      }, o.profil, langueDuStyle);
     });
   };
   for (const [rang, item] of notices.entries()) {
@@ -163,8 +178,12 @@ async function references(
  *  langues il vaut. */
 function selonLeProfil(ref: Ref, profil: Profil, langue: string): Ref {
   return {
+    ...ref,
     note: espacer(ref.note, profil, langue),
     noteHtml: espacerHtml(ref.noteHtml, profil, langue),
+    // Le RTF d'un champ décrit ce qui est VRAIMENT dans le document : il passe par la
+    // même règle, dans sa propre écriture.
+    ...(ref.rtf === undefined ? {} : { rtf: espacerRtf(ref.rtf, profil, langue) }),
   };
 }
 
@@ -172,13 +191,18 @@ function selonLeProfil(ref: Ref, profil: Profil, langue: string): Ref {
 export async function monter(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
-  o: { profil: Profil; styleXml?: string | null; suite?: boolean },
+  o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean },
 ): Promise<Sortie> {
   const rendus: Rendu[] = [];
   const avis: Avis[] = [];
   const regles = o.profil;
 
   const refs = await references(db, trouvees, o, avis);
+  // Le rang de la note DANS LE DOCUMENT, qui n'est pas le rang de la citation : une
+  // citation sans aucune référence n'a pas de note, et le docx ne lui en numérote pas.
+  // Le `noteIndex` d'un champ doit désigner la note que le lecteur voit, sinon
+  // « Ibid. » se recalculerait à la relecture sur une place qui n'existe pas.
+  let noteIndex = 0;
 
   for (const [rang, t] of trouvees.entries()) {
     const ref = refs[rang] ?? null;
@@ -202,6 +226,27 @@ export async function monter(
     const minimale = reference(t);
     const refTexte = ref ? ref.note + dehors : minimale;
     const refHtml = ref ? ref.noteHtml + dehors : minimale;
+
+    const noteDuDocument = ref ? refHtml : echapper(minimale);
+    if (noteDuDocument) noteIndex++;
+
+    // Le champ, quand la note peut VRAIMENT se reconstruire — et seulement alors.
+    //
+    // `dehors` est la raison du refus la plus intéressante : un emplacement Kindle ou un
+    // CFI d'EPUB n'a pas d'étiquette CSL, le moteur l'a laissé dehors, et nous l'ajoutons
+    // à la main après la référence. Un champ prétendrait alors reconstruire un texte
+    // qu'il ne porte pas, et la première mise à jour le ferait disparaître. Mieux vaut
+    // pas de champ qu'un champ qui ment : la note reste du texte, et elle est juste.
+    const champ = o.champs && ref?.rtf !== undefined && ref.item && noteDuDocument && !dehors
+      ? codeDeChamp({
+          item: ref.item,
+          locator: t.locator,
+          label: t.typeLocator === "page" ? "page" : null,
+          noteIndex,
+          rtf: ref.rtf,
+          texte: ref.note,
+        }, `${t.version}-${noteIndex}`)
+      : undefined;
 
     // « Un texte non vérifié ne se colle pas dans un travail sans que la marque soit
     // dite. » L'avis est le seul endroit possible : il se dit AU MOMENT de rendre, et il
@@ -238,7 +283,8 @@ export async function monter(
         html: bloc ? echapper(texte) : `&#171;&#160;${echapper(texte)}&#160;&#187;`,
         langue: t.langue,
         retrait: bloc,
-        note: (ref ? ref.noteHtml + dehors : echapper(minimale)) || undefined,
+        note: noteDuDocument || undefined,
+        ...(champ ? { champ } : {}),
         appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation",
       },
     });

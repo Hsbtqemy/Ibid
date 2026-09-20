@@ -95,6 +95,32 @@ export function espacerHtml(html: string, profil: Profil, langue: string): strin
     .join("");
 }
 
+/** La fine et l'insécable, telles que le RTF les écrit. */
+const FINE_RTF = "\\uc0\\u8239{}";
+const INSECABLE_RTF = "\\uc0\\u160{}";
+
+/** Le même espacement, sur du RTF.
+ *
+ *  Une troisième forme du MÊME arbitrage, et il en faut une : le RTF encode tout
+ *  caractère hors ASCII en `\uc0\uNNN{}`, donc une fine y est une SUITE DE LETTRES
+ *  ASCII et la règle appliquée au texte n'y trouverait rien. Le champ de citation porte
+ *  ce RTF, et il doit décrire ce qui est VRAIMENT dans le document : un `formattedCitation`
+ *  qui garderait la fine du moteur pendant que la note affiche une insécable ferait
+ *  croire à Zotero que quelqu'un a modifié la citation à la main.
+ *
+ *  On convertit, on ne pose rien : pour un style français, le moteur a déjà posé ses
+ *  espaces, et pour un style qui ne l'est pas le profil ne s'applique pas. */
+export function espacerRtf(rtf: string, profil: Profil, langue: string): string {
+  if (profil.espaces === "aucune") return rtf;
+  if (!profil.espacesPour.some((l) => memeLangue(l, langue))) return rtf;
+  const avantLesAutres = profil.espaces === "insecable" ? INSECABLE_RTF : FINE_RTF;
+  const pose = rtf.replace(
+    /\\uc0\\u(?:8239|160)\{\}([;!?:])/g,
+    (_, signe: string) => (signe === ":" ? INSECABLE_RTF : avantLesAutres) + signe);
+  return profil.espaces === "insecable"
+    ? pose.replaceAll(FINE_RTF, INSECABLE_RTF) : pose;
+}
+
 // Les écritures droite-à-gauche que le domaine rencontre vraiment : hébreu, araméen,
 // arabe, persan, syriaque, yiddish, judéo-espagnol. Par étiquette de langue et non par
 // détection de caractères — une citation hébraïque peut commencer par un chiffre.

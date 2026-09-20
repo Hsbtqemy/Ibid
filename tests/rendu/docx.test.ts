@@ -213,3 +213,44 @@ describe("un saut de ligne devient un saut de ligne", () => {
     assert.doesNotMatch(xml, /<w:br\/>/);
   });
 });
+
+describe("la note de bas de page devient un champ", () => {
+  const CODE = 'ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"a","properties":{}}';
+
+  test("les quatre temps d'un champ Word encadrent la référence", () => {
+    const xml = footnotesXml([
+      { html: "citation", langue: "fr", note: "Bréan Simon, <i>Revue</i>", champ: CODE },
+    ]);
+    // On ouvre, on écrit le code, on sépare, on met le résultat, on ferme. Ce qui est
+    // entre `separate` et `end` est ce que le lecteur voit ; ce qui est dans
+    // `instrText` est ce qui permet de le refaire.
+    const ordre = [...xml.matchAll(/fldCharType="(begin|separate|end)"|<w:instrText/g)]
+      .map((m) => m[1] ?? "instrText");
+    assert.deepEqual(ordre, ["begin", "instrText", "separate", "end"]);
+    // Le résultat est DEDANS, et il a gardé son italique.
+    const dedans = xml.slice(xml.indexOf('fldCharType="separate"'),
+                            xml.indexOf('fldCharType="end"'));
+    assert.match(dedans, /Bréan Simon/);
+    assert.match(dedans, /<w:i\/>/);
+  });
+
+  test("le code est échappé : son JSON porte des guillemets", () => {
+    const xml = footnotesXml([
+      { html: "c", langue: "fr", note: "réf", champ: CODE },
+    ]);
+    assert.ok(!xml.includes('"citationID"'), "un guillemet nu casserait le XML");
+    assert.match(xml, /&quot;citationID&quot;/);
+    // Et ce qui a été échappé se déséchappe en ce qu'on avait écrit : un code de champ
+    // abîmé au passage ne reconstruirait rien, et rien ne le dirait.
+    const instr = /<w:instrText[^>]*>([\s\S]*?)<\/w:instrText>/.exec(xml)?.[1] ?? "";
+    assert.equal(decoder(instr), CODE);
+  });
+
+  test("sans code, la note reste ce qu'elle était", () => {
+    // Un champ vide ne vaut pas mieux que pas de champ : il ferait mentir le document
+    // sur ce qu'il sait de lui-même.
+    const xml = footnotesXml([{ html: "c", langue: "fr", note: "réf" }]);
+    assert.ok(!xml.includes("fldChar"));
+    assert.match(xml, /réf/);
+  });
+});

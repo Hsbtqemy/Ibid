@@ -287,3 +287,86 @@ describe("le profil typographique atteint la référence", () => {
               "la règle française ne s'applique pas à une référence anglaise");
   });
 });
+
+describe("le champ de citation, dans le document", () => {
+  const STYLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "le-lyonnais-ecrituresfr.csl"),
+    "utf8");
+  const ARTICLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "brean-2021.json"), "utf8");
+
+  const citer = async (db: ReturnType<typeof ouvrir>,
+                       lieu: Pick<Parameters<typeof saisir>[1], "locator" | "typeLocator">) => {
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const edition = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
+    db.prepare(`INSERT INTO zotero_item_cache
+                  (zotero_library_id, zotero_item_key, zotero_item_version,
+                   fields_json, fetched_at, csljson)
+                VALUES (?,?,?,?,?,?)`)
+      .run("2979700", "JV96PR7W", 1, "{}", "2026-09-20T00:00:00Z", ARTICLE);
+    saisir(db, { texte: "une citation marqueur", langue: "fr", edition, ...lieu });
+  };
+
+  test("demandé, il porte de quoi reconstruire la citation", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: STYLE, champs: true });
+
+    const { lireChamp } = await import("../../noyau/rendu/champ.ts");
+    const lu = lireChamp(rendus[0]!.paragraphe.champ!);
+    assert.ok(lu, "le champ se relit");
+    assert.equal(lu.noteIndex, 1, "la PREMIÈRE note du document");
+    assert.equal(lu.texte, rendus[0]!.reference, "ce que le champ dit est ce qu'on voit");
+    assert.match(lu.rtf, /^\{\\scaps/, "et le RTF porte la mise en forme");
+    assert.equal(lu.items[0]!.locator, "80");
+  });
+
+  test("le RTF du champ obéit au profil, comme le texte visible", async (ctx) => {
+    // Sinon le document mentirait sur lui-même : Zotero compare ce qu'il voit à ce que
+    // `formattedCitation` annonce, et conclurait que quelqu'un a modifié la citation
+    // à la main.
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("francais-insecables"), styleXml: STYLE, champs: true });
+    const { lireChamp } = await import("../../noyau/rendu/champ.ts");
+    const lu = lireChamp(rendus[0]!.paragraphe.champ!)!;
+    // \u8239 est la fine, telle que le RTF l'écrit.
+    assert.ok(!lu.rtf.includes("\\uc0\\u8239{}"), "aucune fine dans le RTF non plus");
+    assert.ok(!rendus[0]!.reference.includes("\u202F"));
+  });
+
+  test("un locator que CSL ne sait pas nommer n'a pas de champ", async (ctx) => {
+    // Le refus le plus intéressant. Un emplacement Kindle n'a pas d'étiquette CSL : le
+    // moteur l'a laissé dehors, et le montage l'ajoute à la main après la référence. Un
+    // champ prétendrait alors reconstruire un texte qu'il ne porte pas, et la première
+    // mise à jour effacerait l'emplacement. Mieux vaut pas de champ qu'un champ qui ment.
+    const db = monterBase(ctx);
+    await citer(db, { locator: "4521", typeLocator: "kindle_location" });
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: STYLE, champs: true });
+
+    assert.equal(rendus[0]!.parStyle, true, "la référence vient bien du style");
+    assert.match(rendus[0]!.reference, /empl\. 4521/, "et l'emplacement est dit");
+    assert.equal(rendus[0]!.paragraphe.champ, undefined);
+  });
+
+  test("sans être demandé, aucun champ — et aucun RTF payé", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: STYLE });
+    assert.equal(rendus[0]!.paragraphe.champ, undefined);
+  });
+
+  test("sans style, aucun champ : il n'y aurait rien à reconstruire", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, champs: true });
+    assert.equal(rendus[0]!.paragraphe.champ, undefined);
+  });
+});
