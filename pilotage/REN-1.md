@@ -53,7 +53,9 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Une citation en vers collée dans Word garde ses vers
 - [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
-- [ ] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
+- [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
+- [ ] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word
+- [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
@@ -567,3 +569,41 @@ construction d'un moteur par segment et par format — deux analyses d'un style 
 cents lignes. Rien à optimiser tant qu'un document ne mélange pas des centaines de
 citations avec une notice sur deux absente du cache ; le jour venu, c'est la construction
 du moteur qu'il faudra mutualiser, pas la chaîne.
+
+## Le champ, le 20 septembre 2026
+
+`champ.ts` écrit et relit `ADDIN ZOTERO_ITEM CSL_CITATION`, `docx.ts` l'enferme dans les
+quatre temps d'un champ Word, et le montage l'assemble sur demande — `rendre --docx` le
+demande, le presse-papier non, puisqu'il ne sait pas porter un champ.
+
+**Le RTF ne s'écrit pas : il se demande.** `citeproc` a un format de sortie `rtf`, et
+c'est exactement celui que Zotero met dans `properties.formattedCitation` — vérifié
+contre les trois champs du document réel, 393, 28 et 11 caractères identiques. Le
+convertisseur HTML vers RTF qu'on s'apprêtait à écrire n'avait pas lieu d'être. C'est le
+deuxième gain du même ordre en deux jours, après les localisations : ce qui est déjà
+écrit par des spécialistes se demande avant de s'écrire.
+
+**Trois refus, tous pour la même raison.** Pas d'`uris`, parce qu'une URI Zotero
+distingue `/users/` de `/groups/` et que nous ne stockons pas le type d'une bibliothèque
+— d'où la case ouverte ci-dessus. Pas de `ZOTERO_PREF`, parce que ces propriétés sont la
+mémoire d'une session Zotero et que nous n'en sommes pas une. Et pas de champ du tout
+quand le locator est un emplacement Kindle ou un CFI d'EPUB : CSL n'a pas d'étiquette
+pour eux, le montage les ajoute à la main après la référence, et un champ prétendrait
+reconstruire un texte qu'il ne porte pas.
+
+**Une troisième écriture du même arbitrage typographique.** Le RTF encode tout caractère
+hors ASCII en `\uc0\uNNN{}` : une fine y est une suite de lettres ASCII, et la règle
+appliquée au texte n'y trouvait rien. Sans `espacerRtf`, le `formattedCitation` garderait
+la fine du moteur pendant que la note affiche une insécable, et Zotero conclurait que
+quelqu'un a modifié la citation à la main. Le champ doit décrire ce qui est VRAIMENT
+dans le document.
+
+**Ce qui n'est pas vérifié, et ne peut pas l'être d'ici.** Qu'un champ écrit par nous
+soit reconnu, rafraîchi et reformaté par le greffon de Zotero DANS Word. La forme est
+copiée d'un document réel et le document produit est analysable, mais c'est une épreuve
+de machine de bureau, comme le collage dans Word qui attend déjà dans ce `Reste`.
+
+**Le défaut du jour, trouvé en conduisant.** Le document sortait sans un seul champ.
+`NoteRendue` dit `noteRtf`, `Ref` dit `rtf`, les deux sont optionnels, et un `...r`
+faisait donc passer le typecheck en ne transportant rien. Un essai unitaire de chaque
+module l'aurait manqué aussi : ce qui l'a montré est d'avoir ouvert le `.docx` produit.
