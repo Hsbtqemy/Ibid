@@ -5,13 +5,15 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran de révision, commit `5fabc3f`, 20 septembre. C'est le second
-verbe du produit, et la première écriture qu'une coque de ce dépôt fasse : le service
-accepte `POST`, sur l'API seulement, avec les quatre gardes inchangées et un plafond de
-corps. Trois défauts trouvés en exécutant, dont un en CONDUISANT l'écran dans un vrai
-Chromium — une page ouverte par un lien n'a plus le jeton dans son adresse, l'en-tête
-partait vide, et `??` s'arrêtait dessus au lieu de regarder le cookie. Avant lui, la
-couture éprouvée route par route, commit `5481e4f`, et le verrou, commit `677c156`.
+**Arrêté sur** — l'écran de saisie, commit `8fc4266`, 20 septembre. Le dernier geste
+courant qui demandait encore un terminal ; il reste l'océrisation, qui passe par un
+éditeur de texte. Le formulaire se branche sur la MÊME lecture d'adresse que les deux
+commandes, et l'y brancher a découvert un défaut vieux comme elles : une adresse à moitié
+donnée s'écrivait sans adresse du tout, en silence. Trois défauts de plus trouvés en
+conduisant l'écran dans un vrai navigateur. Avant lui, l'écran de révision, commit
+`5fabc3f`. — le second verbe du produit, et la
+première écriture qu'une coque de ce dépôt fasse. Avant lui, la couture éprouvée route par
+route, commit `5481e4f`, et le verrou, commit `677c156`.
 
 ## Reste
 
@@ -57,6 +59,15 @@ couture éprouvée route par route, commit `5481e4f`, et le verrou, commit `677c
 - [x] Un verrou abandonné par un processus mort se reprend, au lieu de condamner la base
 - [x] Un verrou d'avant le démarrage de la machine ne tient personne, et le refus dit quel fichier effacer
 - [x] Le chemin d'un fichier servi ne sort pas du dossier public
+
+### Les deux verbes, à l'écran
+- [x] Chercher, lire et copier une citation, avec sa référence
+- [x] Réviser : la carte due, son verso, la note — et c'est la coque qui écrit
+- [x] Saisir une citation, avec sa langue, sa page et son adresse dans l'œuvre
+- [x] Ce que l'écran rend d'une saisie est RELU dans la base, clé de tri comprise
+- [ ] Océriser depuis l'écran : la page, le texte proposé, le passage qu'on coupe — sans éditeur de texte
+- [ ] Ajouter une version — traduction, translittération — à un passage déjà saisi
+- [ ] Ranger une citation dans une collection, et la classer, depuis l'écran
 
 ### Un service local est un service
 - [x] Le service n'écoute que sur la boucle locale
@@ -337,3 +348,69 @@ de rendre une liste vide qu'on prendrait pour un fait.
 prendre la longueur : trois cents tags et trois mille citations donnent 42 ms, trois grosses
 collections 70 ms. C'est du N+1 franc, qui se remplacerait par un `count` groupé, mais rien
 ne le réclame à l'échelle d'une thèse — et une mesure vaut mieux qu'une inquiétude.
+
+## Saisir, et ce que brancher un formulaire a découvert
+
+L'écran savait chercher, lire, copier et réviser. Il ne savait pas **entrer** une citation
+— c'est-à-dire la seule chose par laquelle on commence. Le geste existait, en ligne de
+commande, sous la forme
+`npm run citer -- --systeme stephanus --composantes "514 a" --page 273 --texte "…"`.
+
+**Le formulaire se branche sur la lecture d'adresse des commandes, il n'en refait pas
+une.** `adresseDemandee` prend un « comment s'appelle ce champ ? » et non une ligne de
+commande : un objet JSON s'y présente aussi bien qu'`argv`. Ce n'était pas prévu pour ça ;
+c'est ce que gagne une fonction qui ne connaît pas son appelant. Les deux premières copies
+de cette règle avaient divergé le jour de leur écriture, et la troisième n'existe pas.
+
+**Et le branchement a trouvé un défaut vieux comme les commandes.**
+`citer --composantes "514 a" --libelle "Rép. 514a"`, sans `--systeme`, écrivait la citation
+**sans adresse du tout** et sortait sur zéro. La famille qu'on poursuit depuis une semaine
+— une entrée incomplète qui ne produit pas une erreur mais un silence —, et ici elle coûte
+l'invariant 6 : sans clé de tri, « mes citations du livre VII dans l'ordre » oublie la
+citation, et rien ne dira jamais laquelle il manque. Sur un terminal, on tape la ligne
+entière ou pas du tout. **Sur un formulaire, remplir les rangs et oublier le menu déroulant
+est la faute qu'on fera le plus**, et c'est en dessinant le formulaire qu'on la voit.
+Refusée maintenant, en nommant l'option absente, pour les deux commandes et pour l'écran.
+
+**Trois refus qui étaient des `Error` nues sont nommés.** La règle est écrite en tête de la
+couture — « les refus que le noyau nomme deviennent des réponses lisibles ; ce qui n'est
+pas nommé remonte » —, et elle se retourne : ce que le noyau ne nomme pas devient une pile
+d'appels dès qu'un écran l'appelle. Un texte vide, la faute la plus ordinaire de toutes,
+serait sorti en 500.
+
+**L'écran ne répond pas « enregistré ».** `recu` relit la citation depuis la base et la
+montre, **clé de tri comprise**. C'est la seule chose qui distingue une adresse qui
+s'ordonnera comme on l'espère d'une adresse qui s'ordonnera après tous les rangs
+numériques — « 1-7 » écrit en une seule composante —, et le libellé est impeccable dans les
+deux cas. La lecture est partagée avec la commande plutôt que refaite : elle l'était déjà
+deux fois dans ce fichier avant qu'on s'en aperçoive.
+
+**Ce que l'écran ne fait pas, et le refuse.** Aller chercher une source chez Zotero. Les
+sources qu'il propose sont celles du cache local, déjà rapatriées ; rapatrier demande le
+réseau. « L'écran s'ouvre et fonctionne sans aucun accès au réseau » est une case cochée de
+cette fiche, et un champ de commodité ne la décoche pas.
+
+**Trois copies d'`appeler` pour trois écrans, et elles avaient déjà divergé.** `app.js`
+posait l'en-tête de jeton vide que `reviser.js` avait justement appris à ne plus poser — le
+défaut trouvé au navigateur la veille, réparé dans une copie sur deux. Le troisième écran
+l'aurait recopié. `appel.js` n'existe que pour ça.
+
+## Trois défauts de mon propre code, trouvés au navigateur
+
+Aucun ne se voit en lisant ; les trois se voient en conduisant.
+
+**Les rangs restaient d'une citation à la suivante.** J'avais gardé tout le formulaire sauf
+le texte, en me disant qu'on saisit plusieurs citations du même livre à la suite. C'est
+vrai de la source, du système et de la langue. C'est faux de l'adresse : la citation
+suivante héritait de l'adresse de la précédente, et deux passages se disaient tous les deux
+« Il. I, 1–7 » sans un mot. La règle est maintenant explicite — **ce qui pince la citation à
+un endroit du texte s'efface, ce qui la rattache à une source reste** — et l'écran la dit,
+parce qu'un champ rempli est sous les yeux et hors du regard.
+
+**Le lien « la chercher » ne retrouvait rien.** Il coupait la clé de repli aux quarante
+premiers caractères, donc au milieu d'un mot, donc sur un mot qui n'est dans aucun index.
+Un lien qui ment sur la seule chose qu'il vérifie est pire que pas de lien. Six mots
+entiers.
+
+**Deux clics pressés écrivaient deux citations**, identiques et indiscernables, sans que
+rien ne le dise. Le bouton se ferme le temps de l'appel.
