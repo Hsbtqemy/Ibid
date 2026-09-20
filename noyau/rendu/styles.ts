@@ -24,6 +24,10 @@ export type Style = {
   format: string | null;
   /** La localisation que le style impose, quand il en impose une. */
   locale: string | null;
+  /** `note` ou `in-text` : l'attribut que CSL rend OBLIGATOIRE sur `<style>`, là où
+   *  `citation-format` vit dans une catégorie facultative. C'est lui qui décide où la
+   *  citation se pose, et il est plus sûr que l'autre. */
+  classe: string | null;
 };
 export type Installation = {
   dossier: string;
@@ -65,7 +69,8 @@ export function entete(xml: string): Omit<Style, "fichier"> {
   const format = /<category\b[^>]*\bcitation-format\s*=\s*"([^"]*)"/i.exec(info)?.[1] ?? null;
   // `default-locale` est sur `<style>`, hors de `<info>` : il faut le chercher ailleurs.
   const locale = /<style\b[^>]*\bdefault-locale\s*=\s*"([^"]*)"/i.exec(xml)?.[1] ?? null;
-  return { id, titre, format, locale };
+  const classe = /<style\b[^>]*\bclass\s*=\s*"([^"]*)"/i.exec(xml)?.[1] ?? null;
+  return { id, titre, format, locale, classe };
 }
 
 /** Ce qu'on trouve dans un dossier de données Zotero. Un dossier absent rend `null`
@@ -83,7 +88,7 @@ export function recenser(dossier: string): Installation | null {
       try {
         styles.push({ fichier: f, ...entete(readFileSync(join(dStyles, f), "utf8")) });
       } catch {
-        styles.push({ fichier: f, id: null, titre: null, format: null, locale: null });
+        styles.push({ fichier: f, id: null, titre: null, format: null, locale: null, classe: null });
       }
     }
   }

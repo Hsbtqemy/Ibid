@@ -180,8 +180,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       db.close();
       process.exit(1);
     }
-    const avecNotes = pages.filter((p) => p.note).length;
-    console.log(`${docxVers}\n  ${pages.length} citation(s), ${avecNotes} en note de bas de page`);
+    // Ce que la commande annonce doit être ce que le document contient : c'est le STYLE
+    // qui décide où la référence se pose, et l'annonce le disait en note quoi qu'il
+    // arrive — y compris pour un style auteur-date qui n'en met aucune.
+    const enNote = pages.filter((p) => p.note && p.placement !== "texte").length;
+    const dansLeTexte = pages.filter((p) => p.note && p.placement === "texte").length;
+    const ou = enNote ? `${enNote} en note de bas de page`
+             : dansLeTexte ? `${dansLeTexte} avec leur référence dans le texte`
+             : "sans référence";
+    console.log(`${docxVers}\n  ${pages.length} citation(s), ${ou}`);
   } else {
     // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
     // qui écrit. Affiner la requête est son geste, pas le nôtre.

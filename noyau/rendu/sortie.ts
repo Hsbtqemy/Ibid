@@ -161,6 +161,14 @@ async function references(
   return refs;
 }
 
+/** Où la référence se pose, selon ce que le style dit de lui-même. */
+async function placementDuStyle(styleXml?: string | null): Promise<"note" | "texte"> {
+  if (!styleXml) return "note";
+  const e = (await import("./styles.ts")).entete(styleXml);
+  if (e.classe) return e.classe === "in-text" ? "texte" : "note";
+  return e.format === "author-date" || e.format === "numeric" ? "texte" : "note";
+}
+
 /** La référence, passée par le profil typographique.
  *
  *  Le document de Zotero l'a appris : la fine insécable des signes doubles, l'insécable
@@ -198,6 +206,16 @@ export async function monter(
   const regles = o.profil;
 
   const refs = await references(db, trouvees, o, avis);
+  // OÙ la référence se pose, et c'est le STYLE qui le dit — pas un réglage.
+  // `styles.ts` le disait déjà dans son propre commentaire : « `note` veut des notes de
+  // bas de page, `author-date` un appel dans le texte… ce n'est pas une nuance de
+  // présentation ». Le module qui lit les styles le savait ; celui qui écrit le document
+  // ne le lui avait jamais demandé, et sortait « (Bréan, 2021, p. 80) » au bas de la page.
+  //
+  // `class` plutôt que `citation-format` : CSL rend le premier obligatoire sur `<style>`
+  // et laisse le second dans une catégorie facultative. Sans l'un ni l'autre, la note —
+  // qui est le cas de la première installation réelle.
+  const placement = await placementDuStyle(o.styleXml);
   // Le rang de la note DANS LE DOCUMENT, qui n'est pas le rang de la citation : une
   // citation sans aucune référence n'a pas de note, et le docx ne lui en numérote pas.
   // Le `noteIndex` d'un champ doit désigner la note que le lecteur voit, sinon
@@ -284,6 +302,7 @@ export async function monter(
         langue: t.langue,
         retrait: bloc,
         note: noteDuDocument || undefined,
+        placement,
         ...(champ ? { champ } : {}),
         appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation",
       },

@@ -276,6 +276,25 @@ describe("la note de bas de page devient un champ", () => {
     assert.equal(decoder(instr), CODE);
   });
 
+  test("un style à références dans le texte n'ouvre aucune note", () => {
+    // Le défaut vu en conduisant : un style auteur-date sortait « (Bréan, 2021, p. 80) »
+    // AU BAS DE LA PAGE. Personne ne renvoie en bas de page pour lire un appel qui tient
+    // en huit caractères — et `styles.ts` disait déjà dans son propre commentaire que le
+    // format « change ce que copier une citation doit produire ».
+    const paras = [{ html: "citation", langue: "fr", note: "(Bréan, 2021)",
+                     placement: "texte" as const, champ: CODE }];
+    const corps = documentXml(paras);
+    assert.match(corps, /\(Bréan, 2021\)/, "la référence est dans le corps");
+    assert.ok(!corps.includes("footnoteReference"), "et aucun appel de note");
+    assert.match(corps, /fldCharType="begin"/, "le champ la suit dans le corps");
+    // Aucune note, donc aucune partie `footnotes.xml` : un document qui en embarquerait
+    // une vide mentirait sur ce qu'il contient.
+    const notes = footnotesXml(paras);
+    assert.ok(!notes.includes("(Bréan"));
+    const lire = new TextDecoder().decode(docx(paras));
+    assert.ok(!lire.includes("footnotes.xml"), "ni la partie, ni sa déclaration");
+  });
+
   test("sans code, la note reste ce qu'elle était", () => {
     // Un champ vide ne vaut pas mieux que pas de champ : il ferait mentir le document
     // sur ce qu'il sait de lui-même.

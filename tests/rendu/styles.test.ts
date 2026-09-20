@@ -115,3 +115,15 @@ describe("recenser les styles installés dans Zotero", () => {
     assert.equal(entete(piege).titre, "Le bon");
   });
 });
+
+describe("l'en-tête dit où la citation se pose", () => {
+  const entre = (attrs: string) =>
+    entete(`<?xml version="1.0"?><style xmlns="http://purl.org/net/xbiblio/csl" ${attrs}>` +
+           `<info><title>T</title><id>i</id></info></style>`);
+
+  test("« class » est lu, et il est obligatoire là où la catégorie ne l'est pas", () => {
+    assert.equal(entre('class="note" version="1.0"').classe, "note");
+    assert.equal(entre('class="in-text" version="1.0"').classe, "in-text");
+    assert.equal(entre('version="1.0"').classe, null);
+  });
+});

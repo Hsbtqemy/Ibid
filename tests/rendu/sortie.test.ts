@@ -362,6 +362,38 @@ describe("le champ de citation, dans le document", () => {
     assert.equal(rendus[0]!.paragraphe.champ, undefined);
   });
 
+  test("c'est le STYLE qui décide où la référence se pose", async (ctx) => {
+    // `styles.ts` le disait déjà dans son propre commentaire — « `note` veut des notes
+    // de bas de page, `author-date` un appel dans le texte… ce n'est pas une nuance de
+    // présentation ». Le module qui écrit le document ne le lui avait jamais demandé, et
+    // sortait « (Bréan, 2021, p. 80) » au bas de la page.
+    const EN_TEXTE = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="fr-FR">
+  <info><title>Essai</title><id>urn:e</id><category citation-format="author-date"/></info>
+  <citation><layout prefix="(" suffix=")">
+    <names variable="author"><name form="short"/></names>
+    <date variable="issued" prefix=", "><date-part name="year"/></date>
+  </layout></citation>
+  <bibliography><layout><text variable="title"/></layout></bibliography>
+</style>`;
+    const db = monterBase(ctx);
+    await citer(db, { locator: "80", typeLocator: "page" });
+
+    const enTexte = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: EN_TEXTE });
+    assert.equal(enTexte.rendus[0]!.paragraphe.placement, "texte");
+    assert.match(enTexte.rendus[0]!.reference, /^\(Bréan, 2021\)$/);
+
+    const enNote = await monter(db, trouver(db, "marqueur"),
+      { profil: FR, styleXml: STYLE });
+    assert.equal(enNote.rendus[0]!.paragraphe.placement, "note");
+
+    // Sans style, la note : c'est le cas de la forme minimale, et celui de la première
+    // installation réelle.
+    const sans = await monter(db, trouver(db, "marqueur"), { profil: FR });
+    assert.equal(sans.rendus[0]!.paragraphe.placement, "note");
+  });
+
   test("sans style, aucun champ : il n'y aurait rien à reconstruire", async (ctx) => {
     const db = monterBase(ctx);
     await citer(db, { locator: "80", typeLocator: "page" });

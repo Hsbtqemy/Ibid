@@ -25,7 +25,17 @@ export type Paragraphe = {
   /** Un bloc de citation : en retrait, et sans guillemets — ceux-ci ont déjà été
    *  retirés par le rendu, qui est seul à connaître le seuil. */
   retrait?: boolean;
-  /** La référence, en NOTE DE BAS DE PAGE, dans le même HTML restreint.
+  /** Où la référence se pose. `note` met une note de bas de page ; `texte` la met dans
+   *  le corps, à la suite de la citation.
+   *
+   *  Ce n'est pas une préférence de présentation : c'est le style qui le décide, par son
+   *  attribut `class`. Un style à notes VEUT sa référence au bas de la page ; un style
+   *  auteur-date veut « (Bréan, 2021, p. 80) » dans la phrase, et le mettre en note le
+   *  rend illisible — personne ne renvoie en bas de page pour lire un appel qui tient en
+   *  huit caractères. Le défaut est `note`, qui est le cas de la première installation
+   *  réelle. */
+  placement?: "note" | "texte";
+  /** La référence, en NOTE DE BAS DE PAGE ou dans le corps, dans le même HTML restreint.
    *
    *  C'est ce que le docx peut et que le presse-papier ne peut pas. Un style à notes —
    *  celui de la première installation réelle — veut sa référence au bas de la page, et
@@ -253,7 +263,16 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   }
 
   const corps = runs(p.html, p.langue, rtl);
-  return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}${corps}${appel}</w:p>`;
+  // La référence dans le corps : à la suite de la citation, précédée d'une espace, et
+  // dans son champ s'il y en a un. Le style fournit lui-même ses parenthèses — les
+  // ajouter ici les doublerait pour les styles qui en mettent et en donnerait aux
+  // styles numériques, qui veulent des crochets.
+  const dansLeTexte = p.placement === "texte" && p.note
+    ? `<w:r><w:t xml:space="preserve"> </w:t></w:r>` +
+      enChamp(runs(p.note, p.langue, rtl), p.champ)
+    : "";
+  return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
+    `${corps}${appel}${dansLeTexte}</w:p>`;
 }
 
 /** Le résultat, enfermé dans un champ dont `code` est le code.
@@ -281,7 +300,7 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
  *  Word exige même quand on ne les voit jamais. */
 function numeroter(paragraphes: readonly Paragraphe[]): Array<number | null> {
   let n = 0;
-  return paragraphes.map((p) => (p.note ? ++n : null));
+  return paragraphes.map((p) => (p.note && p.placement !== "texte" ? ++n : null));
 }
 
 export function documentXml(paragraphes: readonly Paragraphe[]): string {
@@ -296,7 +315,7 @@ export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
   const separateur = (type: string, id: number, balise: string) =>
     `<w:footnote w:type="${type}" w:id="${id}"><w:p><w:r><w:${balise}/></w:r></w:p></w:footnote>`;
   const notes = paragraphes.map((p, i) => {
-    if (!p.note) return "";
+    if (!p.note || p.placement === "texte") return "";
     const rtl = estRtl(p.langue);
     // Le numéro dans la note elle-même, puis une espace, puis la référence.
     const tete = `<w:r>${EXPOSANT}<w:footnoteRef/></w:r>` +
@@ -338,7 +357,10 @@ const RELS = ENTETE +
 
 /** Le document entier, prêt à écrire sur le disque. */
 export function docx(paragraphes: readonly Paragraphe[]): Uint8Array {
-  const avecNotes = paragraphes.some((p) => Boolean(p.note));
+  // La MÊME condition que `numeroter` : un document dont le style pose ses références
+  // dans le texte n'a pas de notes, et embarquer une `footnotes.xml` vide le ferait
+  // mentir sur ce qu'il contient.
+  const avecNotes = paragraphes.some((p) => p.note && p.placement !== "texte");
   return zipper([
     { chemin: "[Content_Types].xml", contenu: types(avecNotes) },
     { chemin: "_rels/.rels", contenu: RELS },
