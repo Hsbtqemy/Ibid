@@ -54,7 +54,10 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
-- [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word
+- [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en NOTE ; l'appel dans le texte reste à vérifier
+- [x] La référence se pose là où le style la veut : en note, ou dans le corps
+- [ ] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
+- [ ] Le document porte une bibliographie, et elle se reconstruit comme les citations
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
@@ -643,7 +646,9 @@ envoie ; la case « un collage dans Word est vérifié dans Word » attendait d�
 ## Zotero reconnaît le champ, le 20 septembre 2026
 
 Vérifié par l'utilisateur, dans Word, sur sa machine — le seul endroit où ça pouvait
-l'être. C'est la case que ce chantier ne pouvait pas cocher tout seul, et elle change le
+l'être. **Pour les notes de bas de page**, précise-t-il, et la précision vaut la
+vérification : c'est tout ce que nous produisions, donc tout ce qui pouvait être
+éprouvé. C'est la case que ce chantier ne pouvait pas cocher tout seul, et elle change le
 statut de tout ce qui précède : le document produit ici n'est plus seulement conforme à
 une forme recopiée, il est **pris en charge par l'outil qui fait foi**.
 
@@ -661,3 +666,29 @@ part vivre chez Zotero. Ce qu'il emporte de nous — la typographie du profil, l
 lieu cité — sera recalculé par Zotero à la première mise à jour, avec SES réglages. C'est
 le comportement juste, et il faut le dire quelque part que l'utilisateur lise : exporter
 un document à champs, c'est le confier.
+
+## « En tout cas pour les notes de bas de page », le 20 septembre 2026
+
+La précision qui accompagne la vérification désigne la limite de ce qui est acquis, et
+un défaut derrière elle.
+
+**Un style auteur-date sortait sa référence au bas de la page.** « (Bréan, 2021, p. 80) »
+en note : personne ne renvoie en bas de page pour lire un appel qui tient en huit
+caractères. Et `styles.ts` le disait dans son propre commentaire, depuis le premier
+jour — « `note` veut des notes de bas de page, `author-date` un appel dans le texte…
+ce n'est pas une nuance de présentation ». Le module qui lit les styles le savait ;
+celui qui écrit le document ne le lui avait jamais demandé.
+
+C'est le deuxième défaut de la journée de cette forme exacte : **un module sait, un autre
+ne demande pas**. Le premier était `fragments`, dont le commentaire assumait une perte
+devenue inacceptable. Les deux ont tenu parce que le seul consommateur du docx était une
+lecture humaine distraite, et que le champ a rendu chaque écart vérifiable.
+
+Trois choses suivaient le placement et mentaient chacune à sa façon : le document ouvrait
+une note dont le style ne voulait pas, la partie `footnotes.xml` était embarquée et
+déclarée pour un document sans notes, et la commande annonçait « 2 en note de bas de
+page » pour un document qui n'en portait aucune.
+
+**Ce qui reste à vérifier, et qui ne peut l'être que là-bas** : qu'un champ posé DANS LE
+CORPS soit reconnu comme les autres. La forme est la même ; la place ne l'est pas, et
+c'est justement ce que la précision de l'utilisateur apprend à ne pas supposer.
