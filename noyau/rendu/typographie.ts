@@ -45,6 +45,34 @@ export function espacer(texte: string, profil: Profil, langue: string): string {
     avant + (signe === ":" ? INSECABLE : avantLesAutres) + signe);
 }
 
+/** Ce qui n'est pas du texte dans une sortie HTML : une balise, ou une entité.
+ *
+ *  Les deux se ressemblent par ce qu'elles coûtent quand on les traite comme du texte —
+ *  elles se terminent par un caractère que la règle française croit être un signe
+ *  double, ou en contiennent un. */
+const BALISE_OU_ENTITE = /(<[^>]*>|&[#a-zA-Z0-9]+;)/g;
+
+/** Le même espacement, sur une sortie HTML, et sur son TEXTE seulement.
+ *
+ *  Mesuré sur la sortie réelle de `citeproc`, la règle appliquée à la chaîne entière
+ *  abîme deux choses, et aucune des deux ne se voit dans le XML :
+ *
+ *    · `<span style="font-variant:small-caps;">` devient `small-caps\u00A0;`. Une
+ *      insécable n'est PAS un blanc CSS — seuls l'espace, la tabulation et les fins de
+ *      ligne le sont —, donc la valeur cesse d'être valide, la déclaration tombe, et les
+ *      petites capitales disparaissent du collage sans qu'aucune erreur soit levée ;
+ *    · `&#187;` devient `&#187\u00A0;`, c'est-à-dire plus une entité du tout : le
+ *      guillemet fermant s'en va avec.
+ *
+ *  D'où la découpe. Un signe double qu'une balise sépare de son mot n'est pas espacé :
+ *  ne rien faire est le bon défaut quand le contexte manque. */
+export function espacerHtml(html: string, profil: Profil, langue: string): string {
+  if (profil.espaces === "aucune") return html;
+  return html.split(BALISE_OU_ENTITE)
+    .map((bout, i) => (i % 2 ? bout : espacer(bout, profil, langue)))
+    .join("");
+}
+
 // Les écritures droite-à-gauche que le domaine rencontre vraiment : hébreu, araméen,
 // arabe, persan, syriaque, yiddish, judéo-espagnol. Par étiquette de langue et non par
 // détection de caractères — une citation hébraïque peut commencer par un chiffre.

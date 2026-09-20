@@ -65,7 +65,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --profil NOM    règles typographiques appliquées au RENDU : espaces avant les\n" +
       "                  signes doubles, seuil de bloc, isolants bidi. Défaut :\n" +
       "                  « francais ». « aucun » ne touche à rien. Un profil reçu\n" +
-      "                  d'ailleurs se désigne par le chemin de son fichier.\n\n" +
+      "                  d'ailleurs se désigne par le chemin de son fichier.\n" +
+      "                  Il vaut AUSSI pour la référence produite par le style : sans\n" +
+      "                  quoi la fine insécable du moteur CSL contredirait la règle\n" +
+      "                  demandée, dans la même ligne. La langue qui décide est alors\n" +
+      "                  celle du style, pas celle de la citation.\n\n" +
       "  Aucune règle typographique n'est appliquée au TEXTE : le profil est un\n" +
       "  arbitrage ouvert de REN-1, et le texte source ne se modifie jamais.\n\n" +
       `  ${ATTRIBUTION}`);

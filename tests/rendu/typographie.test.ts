@@ -4,7 +4,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
 import { profil, valider, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
-import { espacer, isoler, enBloc, estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
+import {
+  espacer, espacerHtml, isoler, enBloc, estDroiteAGauche,
+} from "../../noyau/rendu/typographie.ts";
 
 const FR = profil("francais");
 const INS = profil("francais-insecables");
@@ -275,5 +277,41 @@ describe("les profils, qui sont des fichiers", () => {
       assert.match((e as Error).message, /casse\.json/);
       return true;
     });
+  });
+});
+
+describe("l'espacement d'une sortie HTML", () => {
+  test("le texte est espacé, la balise ne l'est pas", () => {
+    const html = "<i>Revue</i> Simon, « Héroïsme : quels personnages ? »";
+    assert.equal(espacerHtml(html, INS, "fr"),
+                 "<i>Revue</i> Simon, « Héroïsme\u00A0: quels personnages\u00A0? »");
+  });
+
+  test("un attribut CSS ne reçoit pas d'insécable", () => {
+    // Le défaut mesuré sur la sortie réelle de `citeproc` : `small-caps;` devenait
+    // `small-caps\u00A0;`. Une insécable n'est pas un blanc CSS — seuls l'espace, la
+    // tabulation et les fins de ligne le sont —, donc la valeur cessait d'être valide,
+    // la déclaration tombait, et les PETITES CAPITALES disparaissaient du collage sans
+    // qu'aucune erreur soit levée.
+    const html = '<span style="font-variant:small-caps;">Bréan</span>';
+    assert.equal(espacerHtml(html, INS, "fr"), html);
+    assert.equal(espacerHtml(html, FR, "fr"), html);
+  });
+
+  test("une entité n'est pas cassée par la règle", () => {
+    // `&#187;` devenait `&#187\u00A0;`, c'est-à-dire plus une entité du tout : le
+    // guillemet fermant s'en allait avec.
+    const html = "Simon, &#171;&#160;Héroïsme&#160;&#187;";
+    assert.equal(espacerHtml(html, INS, "fr"), html);
+  });
+
+  test("« aucune » ne touche à rien, pas même à ce que le moteur a posé", () => {
+    const html = "Héroïsme\u202F: quels personnages\u202F?";
+    assert.equal(espacerHtml(html, RIEN, "fr"), html);
+  });
+
+  test("une langue hors du profil traverse sans modification", () => {
+    const html = "<i>Mimesis</i>: the representation of reality?";
+    assert.equal(espacerHtml(html, INS, "en"), html);
   });
 });

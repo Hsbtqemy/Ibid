@@ -190,3 +190,69 @@ describe("le montage en suite — les citations sont les notes d'un document", (
     assert.match(rendus[2]!.reference, /^Bréan Simon, «/);
   });
 });
+
+describe("le profil typographique atteint la référence", () => {
+  const STYLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "le-lyonnais-ecrituresfr.csl"),
+    "utf8");
+  const ARTICLE = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "reel", "brean-2021.json"), "utf8");
+
+  const citer = async (db: ReturnType<typeof ouvrir>) => {
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const edition = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
+    db.prepare(`INSERT INTO zotero_item_cache
+                  (zotero_library_id, zotero_item_key, zotero_item_version,
+                   fields_json, fetched_at, csljson)
+                VALUES (?,?,?,?,?,?)`)
+      .run("2979700", "JV96PR7W", 1, "{}", "2026-09-20T00:00:00Z", ARTICLE);
+    saisir(db, { texte: "une citation marqueur", langue: "fr", edition,
+                 locator: "80", typeLocator: "page" });
+  };
+
+  test("« francais-insecables » ne laisse aucune fine dans la référence", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db);
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("francais-insecables"), styleXml: STYLE });
+    const r = rendus[0]!;
+
+    assert.equal(r.parStyle, true);
+    // Le cœur de l'affaire. La notice porte « échecs : quels » avec une espace
+    // ORDINAIRE ; c'est la locale française du moteur qui pose U+202F. Ce profil existe
+    // pour les polices sans glyphe pour U+202F, où la fine sort en carré blanc — il ne
+    // servait à rien tant qu'il n'atteignait pas la référence.
+    assert.ok(!r.reference.includes("\u202F"), "aucune fine dans la référence en texte");
+    assert.ok(!r.referenceHtml.includes("\u202F"), "ni dans la référence en HTML");
+    assert.match(r.reference, /échecs\u00A0: quels/);
+    // Et la mise en forme que le style demande survit au passage.
+    assert.match(r.referenceHtml, /font-variant:small-caps;">Bréan<\/span>/);
+    assert.match(r.referenceHtml, /<i>Revue critique/);
+  });
+
+  test("« aucun » laisse le moteur dire ce qu'il dit", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db);
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("aucun"), styleXml: STYLE });
+    // Ce profil ne touche à rien, et c'est à ça qu'il sert : vérifier qu'une règle est
+    // bien la cause de ce qu'on voit. La fine posée par la locale française du moteur
+    // doit donc rester.
+    assert.ok(rendus[0]!.reference.includes("\u202F"));
+  });
+
+  test("un style anglais ne reçoit pas la règle française", async (ctx) => {
+    const db = monterBase(ctx);
+    await citer(db);
+    // La langue de la RÉFÉRENCE est celle du style, pas celle de la citation : une
+    // citation française dans un style `en-US` a une référence anglaise, où l'espace
+    // avant les signes doubles n'a rien à faire.
+    const anglais = STYLE.replace('default-locale="fr-FR"', 'default-locale="en-US"');
+    const { rendus } = await monter(db, trouver(db, "marqueur"),
+      { profil: profil("francais-insecables"), styleXml: anglais });
+    assert.ok(!rendus[0]!.reference.includes("\u00A0: quels"),
+              "la règle française ne s'applique pas à une référence anglaise");
+  });
+});

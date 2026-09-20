@@ -22,7 +22,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Trouvee } from "../modele/saisie.ts";
 import type { Profil } from "./profils.ts";
 import { echapper, type Paragraphe } from "./docx.ts";
-import { espacer, isoler, enBloc } from "./typographie.ts";
+import { espacer, espacerHtml, isoler, enBloc } from "./typographie.ts";
 import {
   annoncerLocator, reference, enTexte, enNote, enHtml, enBlocTexte, enBlocHtml, enNoteHtml,
 } from "./formes.ts";
@@ -79,13 +79,18 @@ type Ref = { note: string; noteHtml: string };
 async function references(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
-  o: { styleXml?: string | null; suite?: boolean },
+  o: { profil: Profil; styleXml?: string | null; suite?: boolean },
   avis: Avis[],
 ): Promise<(Ref | null)[]> {
   const refs: (Ref | null)[] = new Array(trouvees.length).fill(null);
   // Chargé seulement si un style est demandé : une sortie sans style ne doit pas payer
   // le méga-octet de `citeproc`.
   if (!o.styleXml) return refs;
+
+  // Lue une fois : `entete` est une expression régulière sur l'en-tête, pas une analyse.
+  // Sans `default-locale`, `citeproc` rend en `en-US` — et c'est la même absence de
+  // règle française des deux côtés.
+  const langueDuStyle = (await import("./styles.ts")).entete(o.styleXml).locale ?? "en-US";
 
   const { csl } = await import("../zotero/cache.ts");
   const notices = trouvees.map((t) => {
@@ -109,7 +114,8 @@ async function references(
       const t = trouvees[rang]!;
       const r = await referenceCsl(item, o.styleXml,
                                    { locator: t.locator, typeLocator: t.typeLocator });
-      refs[rang] = { note: r.note, noteHtml: r.noteHtml };
+      refs[rang] = selonLeProfil({ note: r.note, noteHtml: r.noteHtml },
+                                 o.profil, langueDuStyle);
     }
     return refs;
   }
@@ -123,7 +129,9 @@ async function references(
         const t = trouvees[debut + k]!;
         return { item: item!, locator: t.locator, typeLocator: t.typeLocator };
       }), o.styleXml!);
-    rendues.forEach((r, k) => { refs[debut + k] = r; });
+    rendues.forEach((r, k) => {
+      refs[debut + k] = selonLeProfil(r, o.profil, langueDuStyle);
+    });
   };
   for (const [rang, item] of notices.entries()) {
     if (item) continue;
@@ -132,6 +140,28 @@ async function references(
   }
   await rendreLeSegment(notices.length);
   return refs;
+}
+
+/** La référence, passée par le profil typographique.
+ *
+ *  Le document de Zotero l'a appris : la fine insécable des signes doubles, l'insécable
+ *  des guillemets et le trait d'union insécable de la pagination ne viennent pas de la
+ *  notice — elle porte des espaces et un trait d'union ordinaires — mais de la LOCALE du
+ *  moteur CSL. Elle les posait donc quoi que dise le profil, et `francais-insecables`,
+ *  qui existe précisément pour les polices sans glyphe pour U+202F, ne pouvait pas
+ *  empêcher la référence d'en contenir une. La même ligne rendue portait deux insécables
+ *  différentes, et rien ne le signalait.
+ *
+ *  La langue est celle du STYLE, et non celle de la citation : une citation grecque dans
+ *  un style `fr-FR` a une référence française, et c'est elle qu'il faut espacer. Un
+ *  style sans `default-locale` est rendu en `en-US` par le moteur, où la règle française
+ *  ne s'applique pas — ce que le profil décide tout seul, puisqu'il dit pour quelles
+ *  langues il vaut. */
+function selonLeProfil(ref: Ref, profil: Profil, langue: string): Ref {
+  return {
+    note: espacer(ref.note, profil, langue),
+    noteHtml: espacerHtml(ref.noteHtml, profil, langue),
+  };
 }
 
 /** Monte les citations trouvées, selon un profil et, s'il y en a un, un style CSL. */
