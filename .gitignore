@@ -5,3 +5,6 @@ node_modules/
 *.db
 *.db-wal
 *.db-shm
+# Le verrou de la coque. `*.db` ne l'attrape pas — il s'appelle `ibid.db.verrou` —, et
+# une coque tuée net en laisse un dans le dossier d'où on l'a lancée.
+*.db.verrou
