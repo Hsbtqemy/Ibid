@@ -538,16 +538,29 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
   });
 
-  test("écrire exige de choisir : la page entière se dit", async (ctx) => {
+  test("écrire exige de choisir, et TOUTE forme proposée est la page entière", async (ctx) => {
+    // Le défaut trouvé en conduisant : le garde comparait au seul texte brut, et l'écran
+    // avait cessé de présenter le texte brut — il présente la prose. La page entière est
+    // donc entrée en base, en-tête courant et pagination comprises, sans un mot.
+    //
+    // Cet essai attache le garde à ce que la COUTURE REND : chaque forme qu'un écran peut
+    // afficher sans que personne n'y touche doit être refusée. En ajouter une troisième
+    // sans l'ajouter au garde fera tomber la suite.
     const { db, ctxService } = avecMoteur(ctx);
-    const lu = (await lire(db, ctxService, image())).corps as { lecture: string; texte: string };
-    // Le texte non touché, c'est la page entière — en-tête courant et pagination compris.
-    const nu = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte });
-    assert.equal(nu.statut, 400);
-    assert.match((nu.corps as { erreur: string }).erreur, /page entière/);
-    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    const lu = (await lire(db, ctxService, image())).corps as
+      { lecture: string; texte: string; prose: string };
+    assert.notEqual(lu.prose, lu.texte, "les deux formes diffèrent, sinon l'essai ne dit rien");
+
+    for (const forme of [lu.texte, lu.prose]) {
+      const nu = await citer(db, ctxService, { lecture: lu.lecture, texte: forme });
+      assert.equal(nu.statut, 400, JSON.stringify(forme.slice(0, 30)));
+      assert.match((nu.corps as { erreur: string }).erreur, /page entière/);
+      assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0,
+                   "un refus n'écrit rien");
+    }
+
     // Mais la page EST parfois le passage, et le dire suffit.
-    const dit = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte, tout: true });
+    const dit = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.prose, tout: true });
     assert.equal(dit.statut, 200);
   });
 
@@ -582,5 +595,69 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(r.statut, 400);
     assert.match((r.corps as { erreur: string }).erreur, /page trop floue/);
     assert.match((r.corps as { erreur: string }).erreur, /l'image ne reste pas/);
+  });
+});
+
+/** Le même moteur d'essai que la suite d'océrisation, réutilisé pour la jointure. */
+const avecMoteurPourJointure = (ctx: TestContext) => {
+  const BOITE = dossierTemporaire("ibid-coque-joint-");
+  const script = join(BOITE, "m.mjs");
+  writeFileSync(script, `
+import { readFileSync, writeFileSync } from "node:fs";
+const travail = JSON.parse(readFileSync(process.argv[2], "utf8"));
+writeFileSync(travail.resultat, JSON.stringify({
+  format: 1, moteur: { nom: "essai", version: "1.0" },
+  pages: travail.pages.map((p) => ({
+    id: p.id, texte: "EN-TÊTE\\nμῆνιν ἄειδε θεὰ Πηληϊά-\\nδεω\\n\\nοὐλομένην" })),
+}));
+`, "utf8");
+  const db = ouvrir(":memory:");
+  migrer(db);
+  ctx.after(() => db.close());
+  return {
+    db,
+    ctxService: {
+      executant: validerExecutant({ nom: "j", commande: [process.execPath, script] }, "<j>"),
+      attente: creerAttente(),
+    },
+  };
+};
+
+describe("joindre les lignes se demande au noyau", () => {
+  // Une route pour trois lignes de code, et c'est un choix. La règle qu'elle porte n'est
+  // pas évidente — le tiret de fin de ligne se garde, le blanc de paragraphe sépare — et
+  // mon premier jet la réécrivait en JavaScript dans l'écran. C'était une seconde copie
+  // de la seule règle non évidente de tout le geste, le jour où ce dépôt en a réparé six.
+  const joint = (db: ReturnType<typeof ouvrir>, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: "/api/ocr/joindre",
+                  parametres: new URLSearchParams(), corps }, {});
+
+  test("les coupures de colonne se referment, le blanc de paragraphe reste", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await joint(db, { texte: "μῆνιν ἄειδε\nθεὰ Πηληϊά-\nδεω\n\nοὐλομένην" });
+    assert.equal(r.statut, 200);
+    assert.equal((r.corps as { prose: string }).prose,
+                 "μῆνιν ἄειδε θεὰ Πηληϊά-δεω\n\nοὐλομένην");
+  });
+
+  test("et c'est la MÊME règle que celle du texte proposé", async (ctx) => {
+    // Ce que la route rend sur le texte brut d'une lecture doit être, au caractère près,
+    // la prose que cette lecture annonçait. Deux chemins, une règle : si l'un dérive,
+    // cet essai tombe.
+    const { db, ctxService } = avecMoteurPourJointure(ctx);
+    const lu = (await traiter(db, { methode: "POST", chemin: "/api/ocr/lire",
+                                    parametres: new URLSearchParams("langue=grc"),
+                                    corps: new Uint8Array([0x89, 0x50]) }, ctxService)).corps as
+      { texte: string; prose: string };
+    const r = await joint(db, { texte: lu.texte });
+    assert.equal((r.corps as { prose: string }).prose, lu.prose);
+  });
+
+  test("un texte absent se refuse plutôt que de rendre du vide", async (ctx) => {
+    const db = neuve(ctx);
+    for (const corps of [{}, { texte: 3 }, null]) {
+      const r = await joint(db, corps);
+      assert.equal(r.statut, 400, JSON.stringify(corps));
+    }
   });
 });

@@ -40,8 +40,7 @@ function options(select, liste, vide) {
 
 let lecture = null;
 let objet = null;
-/** Les deux formes du texte proposé, telles que le noyau les rend. */
-let formes = { prose: "", vers: "" };
+
 
 async function garnir() {
   const [etat, quoi, ocr] = await Promise.all([
@@ -86,14 +85,16 @@ $("lecture").addEventListener("submit", async (e) => {
       ...($("consentement").checked ? { jAccepteQueCaSorte: "oui" } : {}),
     });
     lecture = r.lecture;
-    // LA PROSE PAR DÉFAUT : une page porte les coupures de la colonne, pas celles du
-    // texte, et le rendu respecte désormais les sauts qu'on lui donne. Les vers restent à
-    // une case de distance, pour la page qui en est.
-    formes = { prose: r.prose, vers: r.texte };
-    $("vers").checked = false;
-    $("vers").disabled = false;
-    $("fige").hidden = true;
-    $("retenu").value = formes.prose;
+    // LES LIGNES DE LA PAGE, et c'est ce que l'écran présente : pour COUPER, on veut les
+    // lignes. L'en-tête courant, l'appel de note et la pagination se reconnaissent à ce
+    // qu'ils occupent une ligne à eux ; joints en prose, ils se fondent dans le texte.
+    //
+    // La prose reste à un bouton de distance, et ce bouton est un GESTE — pas une
+    // transformation qui s'appliquerait à l'enregistrement. Ce qui est dans la zone de
+    // texte est ce qui entre en base : reformer en silence ce que quelqu'un vient de taper
+    // est précisément ce que ce dépôt refuse partout ailleurs.
+    $("retenu").value = r.texte;
+    $("joindre").disabled = false;
     $("tout").checked = false;
     dire("lu", `Lu par ${r.moteur} ${r.versionMoteur}` +
                (r.confiance !== null ? ` · confiance ${r.confiance}` : "") +
@@ -117,16 +118,28 @@ $("lecture").addEventListener("submit", async (e) => {
   }
 });
 
-// La case ne vaut que TANT QUE LE TEXTE N'A PAS ÉTÉ TOUCHÉ : basculer après une
-// correction la jetterait, et une correction perdue sans un mot est ce que tout ce dépôt
-// refuse. Elle se fige donc à la première frappe, et le dit.
-$("vers").addEventListener("change", () => {
-  $("retenu").value = $("vers").checked ? formes.vers : formes.prose;
-});
-$("retenu").addEventListener("input", () => {
-  if ($("retenu").value === formes.prose || $("retenu").value === formes.vers) return;
-  $("vers").disabled = true;
-  $("fige").hidden = false;
+// Joindre les lignes de CE QUI EST LÀ, y compris après une coupe : c'est l'ordre naturel
+// du geste — on retire l'en-tête et la note, puis on recolle ce qui reste.
+//
+// LA JOINTURE SE DEMANDE AU NOYAU, et ce n'est pas du zèle. Mon premier jet la réécrivait
+// ici en JavaScript : quinze lignes sur le tiret de fin de ligne et le blanc de
+// paragraphe, c'est-à-dire une seconde copie de la seule règle de tout ce geste qui ne
+// soit pas évidente. Ce dépôt a réparé six fois cette faute aujourd'hui. Un aller-retour
+// sur la boucle locale coûte une milliseconde et ferme la question.
+//
+// C'est d'ailleurs la règle de la fiche, prise au mot : « l'écran ne porte aucune
+// décision ». Ce qu'un saut de ligne SIGNIFIE est une décision.
+$("joindre").addEventListener("click", async () => {
+  dire("alerte", "");
+  $("joindre").disabled = true;
+  try {
+    const r = await appeler("/api/ocr/joindre", {}, { texte: $("retenu").value });
+    $("retenu").value = r.prose;
+  } catch (x) {
+    dire("alerte", x.message);
+  } finally {
+    $("joindre").disabled = false;
+  }
 });
 
 function montrerLeRecu(recu) {

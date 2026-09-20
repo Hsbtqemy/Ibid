@@ -185,7 +185,7 @@ export function ecrireRetenu(
   // éditeur ne s'est pas ouvert » —, un écran le départage tout seul : le texte est sous
   // les yeux, il n'y a pas d'éditeur qui puisse ne pas s'ouvrir. Le refus devient donc une
   // simple demande de le DIRE, et `tout` est le geste qui le dit.
-  if (!tout && texte === p.texte.trim())
+  if (!tout && pageEntiere(p).includes(texte))
     throw new RienAEnregistrer(
       "le texte proposé n'a pas été touché : c'est la page entière qui entrerait.\n" +
       "Une page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant.\n" +
@@ -272,6 +272,23 @@ export function joindre(lignes: readonly string[]): string {
   }
   return sorti;
 }
+
+/** TOUTES les formes de la page entière que le noyau sait présenter.
+ *
+ *  Le garde d'« écrire exige de choisir » comparait le passage retenu au seul `p.texte`.
+ *  Puis, le même jour, l'écran a cessé de présenter `p.texte` : il présente la PROSE,
+ *  décision de l'après-midi. Le garde du matin regardait donc une forme que plus personne
+ *  ne voyait, et la page entière est entrée en base — en-tête courant, appel de note et
+ *  pagination comprises — sans un mot. Vérifié en conduisant l'écran.
+ *
+ *  Deux changements justes dont la JOINTURE était fausse, à quelques heures d'écart et de
+ *  la même main. D'où cette liste : ce qui compte n'est pas une forme, c'est « l'humain
+ *  n'a rien choisi », et toute forme que le noyau propose en fait partie. Elle dérive de
+ *  `joindre`, la même fonction que la couture appelle — les deux ne peuvent donc pas se
+ *  contredire sur la règle de jointure, seulement sur le nombre de formes, et un essai
+ *  attache la liste à ce que la couture rend vraiment. */
+export const pageEntiere = (p: Proposition): string[] =>
+  [p.texte, joindre(p.lignes)].map((f) => f.trim());
 
 /** Le passage choisi, par ses lignes.
  *
@@ -477,6 +494,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           "En poser un, ou choisir par --lignes 4-9.");
       // Le fichier vit DANS l'atelier : il s'en va avec lui, comme l'image.
       const ou = atelier.fichier("passage.txt");
+      // LES LIGNES DE LA PAGE, et non la prose — c'est un essai qui l'a repris, et il
+      // avait raison contre moi. Pour COUPER, on veut les lignes : l'en-tête courant,
+      // l'appel de note et la pagination se reconnaissent à ce qu'ils occupent une ligne
+      // à eux. Joints en prose, ils se fondent dans le texte et deviennent difficiles à
+      // trouver — l'inverse de ce qu'on demande à qui coupe.
+      //
+      // D'où la règle, qui vaut aussi pour l'écran : LÀ OÙ LE TEXTE PASSE SOUS LES YEUX,
+      // c'est lui qui fait foi ; là où il ne passe pas — `--lignes`, `--tout` —, les
+      // lignes de la colonne se joignent, puisque personne ne les aura vues.
       const propose = `${p.texte}\n`;
       writeFileSync(ou, propose, "utf8");
       try {

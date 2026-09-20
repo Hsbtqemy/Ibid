@@ -418,11 +418,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           statut: 200,
           corps: {
             lecture: jeton, ...proposition,
-            // LES DEUX FORMES, et la règle qui les sépare vit dans le noyau. Une page
-            // porte les coupures de la COLONNE, pas celles du texte : l'écran propose donc
-            // la prose, et garde les vers sous la main pour la page qui en est. Recalculer
-            // la jointure en JavaScript aurait fait une seconde règle — celle qui décide
-            // du tiret de fin de ligne, et qui n'est pas évidente.
+            // LES DEUX FORMES de la page entière. L'écran présente `texte` — les lignes,
+            // parce que c'est ainsi qu'on repère l'en-tête et la note pour les couper — et
+            // `prose` est ce que le même texte devient joint.
+            //
+            // Elle n'est pas là pour être affichée : elle est la SECONDE FORME QUE LE GARDE
+            // DOIT CONNAÎTRE. « Écrire exige de choisir » refuse le texte qu'on n'a pas
+            // touché ; il refusait une seule forme, et la page entière est passée par
+            // l'autre. Un essai attache cette liste à ce que la couture rend ici : ajouter
+            // une troisième forme sans l'ajouter au garde fera tomber la suite.
             prose: joindre(proposition.lignes),
           },
         };
@@ -432,6 +436,17 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           if (e instanceof c) throw new Refus((e as Error).message);
         throw e;
       }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/ocr/joindre") {
+      // Joindre les lignes d'un texte que l'écran a déjà coupé. Une route pour une
+      // fonction de trois lignes, oui — parce que la règle qu'elle porte n'est pas
+      // évidente : le tiret de fin de ligne se garde, le blanc de paragraphe sépare. En
+      // la réécrivant à l'écran on en ferait une seconde copie, et ce dépôt a passé la
+      // journée à réparer des secondes copies.
+      const dit = (r.corps ?? {}) as { texte?: unknown };
+      if (typeof dit.texte !== "string") throw new Refus("aucun texte à joindre");
+      return { statut: 200, corps: { prose: joindre(dit.texte.split("\n")) } };
     }
 
     if (r.methode === "POST" && chemin === "/api/ocr/citer") {
