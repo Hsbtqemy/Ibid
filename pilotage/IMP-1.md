@@ -5,7 +5,7 @@ statut: interrompu
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — l'instrument du relevé, commit `868bad8`, 20 septembre : `npm run relever`
+**Arrêté sur** — l'instrument du relevé, commits `868bad8` et `7510396`, 20 septembre : `npm run relever`
 lit un `My Clippings.txt` et une base Kobo, rend compte de ce qu'ils portent, et n'écrit
 rien — ni en base, ni dans le fichier, ni dans l'appareil. Aucun import n'est écrit : la
 fiche demande une zone entière de relevés AVANT, et l'instrument est ce qu'il fallait pour
@@ -28,6 +28,8 @@ Avant lui, le cadrage du 19 septembre.
 - [x] La base d'une liseuse s'ouvre en lecture seule, et jamais par `ouvrir()`, qui migrerait
 - [x] Aucun texte surligné ne sort du relevé, même court, même peu nombreux
 - [x] Le relevé compte ce qu'il ne reconnaît PAS : entrées malformées, décodage manqué, champs vides
+- [x] L'encodage se lit dans les OCTETS, et un fichier UTF-16 tout en ASCII ne passe pas pour une entrée
+- [x] Le compte des malformations ne compte pas le cas normal — un signet n'en est pas une
 
 ### Ce qu'il faut relever sur des fichiers réels avant d'écrire
 - [ ] Un `My Clippings.txt` réel, avec sa langue, son encodage et ses trois sortes d'entrées
@@ -232,3 +234,42 @@ module de relevé ouvre donc `node:sqlite` directement, en lecture seule, et ne 
 aucune aide de `modele/`. Un essai vérifie qu'une écriture y est refusée et qu'aucune de nos
 tables n'y est apparue : l'erreur serait invisible autrement, nos migrations s'appliquant
 sans bruit.
+
+
+## La passe sur l'instrument, et le compte faux que rien ne signalait
+
+Trois trouvailles, et la première est de la famille exacte que ce dépôt poursuit depuis une
+semaine.
+
+**Un `My Clippings.txt` d'un livre ANGLAIS réenregistré en UTF-16 se présentait comme une
+seule entrée.** Tout y est de l'ASCII, donc chaque caractère devient « lettre, octet nul » —
+deux octets parfaitement valides en UTF-8. Aucun caractère de remplacement, aucun
+avertissement. Mais le séparateur de dix signes égal ne se reconnaît plus : six entrées
+devenaient une, et tous les comptes qui suivent étaient faux sans qu'un mot le dise.
+
+Le relevé jugeait l'encodage APRÈS l'avoir subi, en comptant les U+FFFD que laisse un
+décodage manqué. Ça marche pour un fichier français, dont les accents se cassent
+bruyamment ; ça se tait sur le cas le plus courant du monde anglophone, où il n'y a pas
+d'accent à casser. **Les octets d'abord, le texte ensuite** : un octet nul sur deux n'est
+pas une hypothèse, c'est une signature — de l'UTF-8 n'en porte jamais.
+
+Ce qui n'est ni UTF-8 ni UTF-16 se signale au lieu d'être deviné : trancher entre latin-1
+et cp1252 serait une loterie, et le relevé ne fait pas passer une loterie pour une lecture.
+L'encodage EMPLOYÉ est dit dans le relevé, parce que tout le reste en dépend.
+
+**Un signet était compté comme une malformation.** Une entrée sans texte n'a pas la ligne
+vide qui sépare la métadonnée du texte, faute de texte. Un fichier réel porte des centaines
+de signets : ils auraient noyé les vraies malformations. **Un compte de défauts qui compte
+le cas normal est pire que pas de compte — on le croit.**
+
+Deux mesures de plus, de la même discipline : les entrées dont aucun champ ne porte
+d'horloge — leur date n'est pas reconnue, donc ses chiffres ont pu passer pour une
+position — et les séparateurs d'une longueur inattendue, qui disent qu'une ligne de texte a
+peut-être été prise pour un séparateur. Dans un livre technique, une ligne de tirets est
+une chose qui existe.
+
+**Et une inquiétude écartée en mesurant plutôt qu'en réparant.** Le relevé Kobo lance trois
+requêtes par colonne plus un échantillon, et un vrai `KoboReader.sqlite` porte une centaine
+de colonnes sur des dizaines de milliers de lignes. Sur une base fabriquée à cette taille —
+14 Mo, cent colonnes, vingt mille lignes — il prend deux secondes. Aucune garde à poser, et
+c'est écrit ici pour ne pas la poser plus tard « au cas où ».
