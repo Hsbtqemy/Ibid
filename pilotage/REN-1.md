@@ -59,7 +59,9 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
 
 ### Ce que le document de Zotero a montré
-- [ ] Une suite de notes produit « Ibid. » : un document tient son moteur, là où la référence unitaire en fait un par appel
+- [x] Une suite de notes produit « Ibid. » : un document tient son moteur, là où la référence unitaire en fait un par appel
+- [x] Une notice absente du cache coupe la suite au lieu d'être enjambée par elle
+- [x] Deux notices sans identifiant ne deviennent pas le même ouvrage
 - [ ] Le profil typographique atteint la référence, et pas seulement le texte de la citation
 
 ## Ce que la préparation d'IHM-1 a changé, le 19 septembre 2026
@@ -471,3 +473,27 @@ qu'avec un seul moteur portant l'état du document et un `noteIndex` par note. L
 commentaire de `reference.ts` l'avait prévu — « le jour où l'on rendra un document
 entier, c'est ce document qui tiendra son moteur » — ; le document montre que ce jour est
 la condition du mot qui donne son nom au projet.
+
+## « Ibid. » produit, le 20 septembre 2026
+
+`document.ts` : un moteur tenu pour toute la suite, un `noteIndex` par note. `monter`
+prend `suite`, `rendre` prend `--suite`, et sans le mot rien ne change — chaque citation
+reste rendue seule, parce qu'un « Ibid. » dans un presse-papier désignerait ce qui a été
+collé avant, que ce montage ne connaît pas.
+
+Deux défauts écartés en chemin, tous deux de la famille que ce dépôt connaît trop bien :
+une sortie fausse que rien ne signale, parce qu'elle se lit au lieu de se voir.
+
+Le repli d'identifiant de `reference.ts` est une **constante** : deux notices sans `id` y
+portent le même nom. Un rendu unitaire s'en accommode — un moteur, une note, aucune suite
+à calculer. Dans une suite, la même constante fait sortir « Ibid. » entre deux livres
+d'auteurs différents. Mesuré avant d'être corrigé, et c'est la mesure qui décide : « Un,
+Premier, s.l., 2001 » puis « Ibid. » pour le livre de Deux.
+
+Et la chaîne se coupe à chaque notice absente du cache. Sans cette coupure, l'« Ibid. »
+qui suit un trou désigne l'ouvrage d'AVANT le trou, pendant que le lecteur le rapporte à
+la référence minimale qu'il vient de lire. L'essai a été vérifié en cassant le code
+exprès : il échoue quand la chaîne enjambe.
+
+Reste ouvert, et c'est l'autre moitié de ce que le document de Zotero a montré : le
+profil typographique n'atteint toujours pas la référence.
