@@ -48,7 +48,42 @@ export function espacer(texte: string, profil: Profil, langue: string): string {
 // Les écritures droite-à-gauche que le domaine rencontre vraiment : hébreu, araméen,
 // arabe, persan, syriaque, yiddish, judéo-espagnol. Par étiquette de langue et non par
 // détection de caractères — une citation hébraïque peut commencer par un chiffre.
-const DROITE_A_GAUCHE = new Set(["he", "iw", "arc", "ar", "fa", "syc", "syr", "yi", "lad", "ur"]);
+//
+// ─── Les deux systèmes de codes, et le trou qu'ils ont creusé ────────────────
+//
+// Cette liste ne portait que des codes ISO 639-1 pour les langues qui en ont un, et elle
+// a donc ignoré `hbo` — L'HÉBREU BIBLIQUE, c'est-à-dire la langue hébraïque de ce projet.
+// `hbo` est ce que l'aide de `citer` donne en exemple, ce que l'aide de `chercher`
+// répète, et ce que porte le psaume du JEU D'ESSAI, la donnée de référence du dépôt.
+// Le psaume s'affichait donc de gauche à droite sur les trois écrans, et se collait dans
+// un paragraphe français sans isolant — exactement le « défaut rageant » décrit vingt
+// lignes plus bas, contre lequel tout ce code a été écrit.
+//
+// Aucun essai ne le voyait : les essais du sens d'écriture disent tous `he`, que personne
+// n'écrit ici. La règle était éprouvée sur une étiquette que le projet n'emploie pas,
+// pendant que la donnée qu'il montre en exemple tombait dans le trou.
+//
+// D'où la forme d'aujourd'hui : chaque langue paraît sous TOUS les codes qu'un lecteur
+// peut écrire — 639-1 et 639-3 —, et les langues anciennes, qui n'ont que du 639-3,
+// paraissent enfin. Un code absent ne produit pas d'erreur, il produit un texte à
+// l'envers que personne ne signale : c'est pour ça que la liste penche vers le trop.
+const DROITE_A_GAUCHE = new Set([
+  // Hébreu : moderne (`iw` est l'ancien code de `he`), et BIBLIQUE, qui est celui d'ici.
+  "he", "iw", "heb", "hbo", "smp",
+  // Araméen : impérial, judéo-palestinien, judéo-babylonien, samaritain, syriaque.
+  "arc", "jpa", "tmr", "sam", "syr", "syc", "aii", "tru",
+  // Arabe, classique compris, et judéo-arabe.
+  "ar", "ara", "arb", "jrb", "arz", "ary",
+  // Persan, dari, pehlevi — et judéo-persan.
+  "fa", "fas", "per", "pes", "prs", "pal", "jpr",
+  // Yiddish, judéo-espagnol.
+  "yi", "yid", "ydd", "yih", "lad",
+  // Alphabets sémitiques d'épigraphie : phénicien, punique, arabique du Nord.
+  "phn", "xpu", "xna",
+  // Les autres langues modernes en écriture arabe ou thâna, pour la même raison : leur
+  // absence ne se signale pas.
+  "ur", "urd", "ps", "pus", "sd", "snd", "ug", "uig", "dv", "div", "ckb", "ks", "kas",
+]);
 
 export const estDroiteAGauche = (langue: string): boolean => DROITE_A_GAUCHE.has(base(langue));
 

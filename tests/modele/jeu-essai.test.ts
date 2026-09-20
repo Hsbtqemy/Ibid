@@ -6,6 +6,7 @@ import { migrer, ouvrir } from "../../noyau/modele/migrer.ts";
 import { charger, CAS, BaseHabitee, type Charge } from "../../noyau/modele/jeu-essai.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
+import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { cleDeTri, encoderIntervalle } from "../../noyau/modele/locus.ts";
 import { premier, a } from "../seul.ts";
@@ -128,6 +129,26 @@ describe("deux systèmes sur un même passage", () => {
     const langues = db.prepare("SELECT language FROM text_version WHERE passage_id = ? ORDER BY language")
       .all(a(jeu, "miserere").passage).map((r) => r.language);
     assert.deepEqual(langues, ["hbo", "la"]);
+  });
+
+  test("chaque langue du jeu a un sens d'écriture DÉCIDÉ, et non hérité du silence", () => {
+    // La donnée de référence est ce que le dépôt montre, et ce qu'on montre s'apprend.
+    // Elle portait un psaume en `hbo` que le sens d'écriture ignorait : il s'affichait de
+    // gauche à droite sur les trois écrans, et se collait dans un paragraphe français
+    // sans isolant. Personne ne le signalait, puisque les essais du sens d'écriture
+    // disaient tous `he` — une étiquette que ce projet n'écrit nulle part.
+    //
+    // Cet essai attache les deux : ajouter une langue au jeu sans dire de quel côté elle
+    // s'écrit fait tomber la suite, au lieu de laisser un texte à l'envers passer.
+    const SENS: Record<string, "rtl" | "ltr"> = {
+      hbo: "rtl", la: "ltr", grc: "ltr", fr: "ltr", en: "ltr", de: "ltr",
+    };
+    const langues = [...new Set(db.prepare("SELECT DISTINCT language FROM text_version")
+      .all().map((r) => String((r as { language: unknown }).language)))].sort();
+    for (const l of langues) {
+      assert.ok(SENS[l], `${l} est dans le jeu d'essai sans sens d'écriture décidé ici`);
+      assert.equal(estDroiteAGauche(l) ? "rtl" : "ltr", SENS[l], l);
+    }
   });
 });
 

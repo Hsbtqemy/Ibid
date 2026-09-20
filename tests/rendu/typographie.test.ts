@@ -168,6 +168,32 @@ describe("les isolants directionnels", () => {
     assert.ok(!estDroiteAGauche("grc"));
     assert.ok(!estDroiteAGauche(""));
   });
+
+  test("l'hébreu du projet est `hbo`, et c'est celui qui manquait", () => {
+    // `hbo` — l'hébreu biblique. C'est ce que l'aide de `citer` donne en exemple, ce que
+    // l'aide de `chercher` répète, et ce que porte le psaume du jeu d'essai. Il ne
+    // figurait pas dans la liste : le psaume s'affichait de gauche à droite sur les trois
+    // écrans et se collait sans isolant. Aucun essai ne le voyait, parce que tous
+    // disaient `he`, que personne n'écrit ici.
+    assert.ok(estDroiteAGauche("hbo"), "hébreu biblique");
+    assert.equal(isoler("חָנֵּנִי אֱלֹהִים", "hbo", FR), "\u2068חָנֵּנִי אֱלֹהִים\u2069");
+  });
+
+  test("les deux codes d'une même langue ne se contredisent pas", () => {
+    // Le trou n'était pas `hbo` en particulier : c'était une liste écrite dans un seul
+    // système de codes pendant que le domaine écrit dans les deux. ISO 639-1 d'un côté,
+    // 639-3 de l'autre, et `base()` rend ce qui a été tapé sans rien convertir. Un
+    // désaccord entre les deux codes d'une langue est donc un texte à l'envers qui ne se
+    // signale pas — d'où cet essai plutôt qu'une ligne de plus dans le précédent.
+    for (const [court, longs] of [
+      ["he", ["heb", "iw"]], ["ar", ["ara", "arb"]], ["fa", ["fas", "per", "pes"]],
+      ["yi", ["yid", "ydd"]], ["ur", ["urd"]], ["ps", ["pus"]], ["sd", ["snd"]],
+      ["ug", ["uig"]], ["dv", ["div"]], ["ks", ["kas"]],
+    ] as const)
+      for (const long of longs)
+        assert.equal(estDroiteAGauche(long), estDroiteAGauche(court),
+                     `${long} et ${court} désignent la même langue`);
+  });
 });
 
 describe("le seuil de bloc", () => {
