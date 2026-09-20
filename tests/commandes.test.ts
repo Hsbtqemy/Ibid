@@ -19,7 +19,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
@@ -51,15 +51,19 @@ type Sortie = { code: number; texte: string };
 /** Lance une commande du noyau et rend ce qu'elle a écrit, sans jamais lever : un code
  *  de retour non nul EST le résultat pour la moitié de ces cas. */
 function commande(chemin: string, ...args: string[]): Sortie {
-  try {
-    const texte = execFileSync(process.execPath, [...NODE, join(RACINE, chemin), ...args],
-                               { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-                                 env: { ...process.env, ...editeurPose } });
-    return { code: 0, texte };
-  } catch (e) {
-    const x = e as { status?: number; stdout?: string; stderr?: string };
-    return { code: x.status ?? 1, texte: `${x.stdout ?? ""}${x.stderr ?? ""}` };
-  }
+  // LES DEUX SORTIES, ET DANS LES DEUX CAS. La version d'avant se servait
+  // d'`execFileSync`, qui ne rend que `stdout` quand la commande réussit : tout ce qu'une
+  // commande dit à côté de son résultat — un avis, un avertissement, « cette base
+  // n'existait pas » — était invisible d'ici. Le harnais couvrait donc exactement ce qui
+  // échoue, et rien de ce qui alerte. Un avertissement qu'aucun essai ne peut voir est un
+  // avertissement qu'on peut perdre sans s'en apercevoir, et c'est arrivé.
+  //
+  // `stderr` D'ABORD : c'est l'ordre où ça sort à l'écran, l'avis précédant le résultat
+  // qu'il qualifie.
+  const r = spawnSync(process.execPath, [...NODE, join(RACINE, chemin), ...args],
+                      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+                        env: { ...process.env, ...editeurPose } });
+  return { code: r.status ?? 1, texte: `${r.stderr ?? ""}${r.stdout ?? ""}` };
 }
 
 /** Une base chargée du jeu d'essai et indexée, faite une fois pour toute la suite. */
@@ -132,6 +136,55 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     assert.equal(s.code, 1);
     assert.match(s.texte, /aucune sauvegarde/);
     assert.doesNotMatch(s.texte, PILE);
+  });
+});
+
+describe("créer une base ne se fait jamais en silence", () => {
+  // Le défaut tel qu'il s'est produit, sur une vraie machine : `--base ibid.db` dans un
+  // dossier où la base s'appelait encore `sitacion.db`. SQLite crée le fichier qu'on lui
+  // nomme, la commande a répondu « 0 citation(s) », et huit citations dormaient à côté.
+  // Pas d'erreur, pas de perte — seulement un outil qui a l'air de mentir.
+  //
+  // Le garde du renommage existait, et ne couvrait que le DÉFAUT ; l'avertissement pour
+  // une base NOMMÉE existait aussi, et n'était porté que par neuf commandes sur dix-sept.
+  // Une règle qui dépend de la porte empruntée n'est pas une règle.
+  const salle = () => dossierTemporaire("ibid-neuve-");
+
+  test("une base qui n'existait pas le dit, quelle que soit la commande", () => {
+    const d = salle();
+    const cas = [
+      ["noyau/modele/sauvegarde.ts", "--vers", join(d, "s.json")],
+      ["noyau/modele/trouver.ts", "quoi que ce soit"],
+      ["noyau/modele/indexer.ts"],
+    ] as const;
+    for (const [i, [chemin, ...args]] of cas.entries()) {
+      // Un nom par cas, et par son RANG : deux noms de commande de même longueur
+      // donnaient le même fichier, le second trouvait la base du premier, et l'essai
+      // tombait sur une faute qui était la sienne.
+      const r = commande(chemin, "--base", join(d, `${i}.db`), ...args);
+      assert.match(r.texte, /n'existait pas : une base VIDE/, chemin);
+      assert.doesNotMatch(r.texte, PILE, chemin);
+    }
+  });
+
+  test("et il nomme la manœuvre quand l'ancienne base est dans le même dossier", () => {
+    const d = salle();
+    writeFileSync(join(d, "sitacion.db"), "");
+    const r = commande("noyau/modele/trouver.ts", "--base", join(d, "ibid.db"), "mimèsis");
+    assert.match(r.texte, /sitacion\.db est dans ce dossier/);
+    // Dans la langue du système : `mv` n'existe pas sous `cmd`, et c'est exactement là
+    // que le cas s'est produit.
+    assert.match(r.texte, process.platform === "win32"
+      ? /ren sitacion\.db ibid\.db/ : /mv sitacion\.db ibid\.db/);
+  });
+
+  test("une base qui existe déjà ne dit rien", () => {
+    const d = salle();
+    const b = join(d, "t.db");
+    commande("noyau/modele/saisie.ts", "--base", b, "--sans-source", "--texte", "un texte");
+    const r = commande("noyau/modele/trouver.ts", "--base", b, "un texte");
+    assert.doesNotMatch(r.texte, /n'existait pas/);
+    assert.match(r.texte, /un texte/);
   });
 });
 

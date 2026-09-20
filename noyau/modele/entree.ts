@@ -61,14 +61,49 @@ export function texteEntrant(
  *  cette fonction-ci n'appartient pas au noyau calculant, elle appartient aux lignes de
  *  commande, et c'est tout ce que ce module contient. Une coque qui voudrait décider
  *  elle-même appelle `ouvrir` et rattrape `BaseIllisible`. */
+/** La manœuvre de renommage, dans la langue du système.
+ *
+ *  `mv` n'existe pas sous `cmd`, et c'est précisément là que le cas arrive : un message
+ *  qui nomme une commande introuvable laisse son lecteur plus seul qu'un message muet. */
+export const commandeDeRenommage = (de: string, vers: string) =>
+  process.platform === "win32" ? `ren ${de} ${vers}` : `mv ${de} ${vers}`;
+
+/** UNE BASE QUI N'EXISTAIT PAS SE DIT, et c'est tout ce que cette fonction ajoute à
+ *  `ouvrir`.
+ *
+ *  SQLite crée le fichier qu'on lui nomme. Une base neuve est donc indiscernable d'un
+ *  chemin mal tapé, d'un dossier où l'on n'est pas, d'une base restée sous son ancien
+ *  nom — et la commande répond « aucune citation » sans erreur et sans perte. C'est la
+ *  panne que le garde du renommage visait, mais il ne couvrait que le DÉFAUT : donner
+ *  `--base` la contournait entièrement, et c'est le chemin qu'un utilisateur a pris.
+ *
+ *  Ici plutôt que dans chaque commande : la moitié d'entre elles passaient par une aide
+ *  qui portait l'avertissement, l'autre moitié non, et personne ne pouvait dire laquelle
+ *  sans lire les dix-sept. Une seule porte, donc une seule règle.
+ *
+ *  Sur `stderr`, et sans arrêter : créer une base est légitime — c'est ce que fait la
+ *  première commande de toutes. Ce qui ne l'est pas, c'est de le faire en silence. */
 export function baseOuSortir(chemin: string): DatabaseSync {
+  const neuve = chemin !== ":memory:" && chemin !== "" && !existsSync(chemin);
+  let db: DatabaseSync;
   try {
-    return ouvrir(chemin);
+    db = ouvrir(chemin);
   } catch (e) {
     if (!(e instanceof BaseIllisible)) throw e;
     console.error((e as Error).message);
     process.exit(1);
   }
+  if (neuve) {
+    const ancien = join(dirname(resolve(chemin)), ANCIEN_DEFAUT);
+    console.error(
+      `— ${chemin} n'existait pas : une base VIDE vient d'être créée.\n` +
+      "  Si vous attendiez des citations, la vôtre est ailleurs, ou porte un autre nom." +
+      (existsSync(ancien) && resolve(chemin) !== ancien
+        ? `\n  ${ANCIEN_DEFAUT} est dans ce dossier — le projet s'appelait Sitacion.\n` +
+          `  La renommer :  ${commandeDeRenommage(ANCIEN_DEFAUT, BASE_PAR_DEFAUT)}`
+        : ""));
+  }
+  return db;
 }
 
 // ─── le nom de la base, et l'ancien nom ──────────────────────────────────────
@@ -96,24 +131,20 @@ export function baseDemandee(donne: string | undefined): string {
     "maintenant ibid.\n" +
     "Continuer sans rien dire créerait une base vide à côté de la vôtre, et toutes les\n" +
     "recherches répondraient « rien » sur dix ans de citations.\n\n" +
-    `La renommer :  mv ${ANCIEN_DEFAUT} ${BASE_PAR_DEFAUT}\n` +
+    `La renommer :  ${commandeDeRenommage(ANCIEN_DEFAUT, BASE_PAR_DEFAUT)}\n` +
     `Ou la nommer :  --base ${ANCIEN_DEFAUT}`);
   process.exit(2);
 }
 
-/** Le même garde, pour une base nommée dans un dossier quelconque — celui qui écrit
- *  `--base ~/travail/ibid.db` mérite la même phrase que celui qui n'écrit rien. */
+/** Le défaut, puis l'ouverture — la forme courte pour les commandes qui n'ont pas besoin
+ *  du CHEMIN par ailleurs.
+ *
+ *  L'avertissement qui vivait ici est descendu dans `baseOuSortir` : il n'était porté que
+ *  par les neuf commandes qui passaient par cette porte-ci, et les huit autres en étaient
+ *  privées sans que rien ne le dise. Une règle qui dépend de la porte empruntée n'est pas
+ *  une règle. */
 export function baseOuSortirNommee(donne: string | undefined): DatabaseSync {
-  const chemin = baseDemandee(donne);
-  if (donne && !existsSync(chemin)) {
-    const ancien = join(dirname(resolve(chemin)), ANCIEN_DEFAUT);
-    if (existsSync(ancien))
-      console.error(
-        `— ${chemin} n'existe pas encore, et ${ANCIEN_DEFAUT} est dans le même dossier.\n` +
-        "  Le projet s'appelait Sitacion ; si c'est votre base, la renommer plutôt que\n" +
-        "  d'en créer une vide.");
-  }
-  return baseOuSortir(chemin);
+  return baseOuSortir(baseDemandee(donne));
 }
 
 // ─── l'adresse d'une citation, lue une seule fois ────────────────────────────
