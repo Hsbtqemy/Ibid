@@ -11,7 +11,10 @@ introuvable par ses propres mots toute citation tirée d'un PDF ; puis la compar
 étiquettes de langue, réunie en un seul endroit, commit `0823816` ; puis les caractères
 sans largeur, qui cachaient le mot qui les portait, et les citations qu'aucun mot ne
 retrouve, et l'étiquette de langue mal formée qui faisait tomber la liste, commit
-`a941d7c`, 19 septembre. Ne reste que l'arbitrage sur le repli optionnel des accents grecs.
+`a941d7c`, 19 septembre ; puis `hbo`, l'hébreu du projet, qui s'écrivait de gauche à
+droite parce que la liste des écritures droite-à-gauche ne portait que de l'ISO 639-1,
+commit `d712d25`, 20 septembre. Ne reste que l'arbitrage sur le repli optionnel des
+accents grecs.
 
 ## Reste
 
@@ -29,6 +32,9 @@ retrouve, et l'étiquette de langue mal formée qui faisait tomber la liste, com
 - [x] Une requête sur « oeuvre » remonte « œuvre », et l'inverse
 - [x] Une requête en hébreu non ponctué remonte la forme ponctuée
 - [x] Les cinq finales hébraïques se replient sur leur forme médiane
+- [x] L'hébreu biblique s'écrit de droite à gauche — il a son propre code, et ce n'est pas celui de l'hébreu moderne
+- [x] Les deux codes d'une même langue ne se contredisent pas sur le sens d'écriture
+- [x] Chaque langue du jeu d'essai a un sens d'écriture décidé, et l'ajout d'une langue le redemande
 - [x] La clé porte le numéro de la règle qui l'a produite, et un changement de règle rend les lignes périmées repérables
 - [x] Un caractère sans largeur ne cache plus le mot qui le porte
 - [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
@@ -301,3 +307,36 @@ nœud —, et il refuse de supprimer un nœud dont d'autres pendent. **Une reche
 dont le tag a été supprimé s'annonce amputée à chaque rejeu**, exactement comme la migration
 011 le promettait : « la vérification se fait à l'exécution, et c'est le seul moment où elle
 est juste ». La promesse était tenue.
+
+
+## `hbo`, ou la langue qui existait en deux exemplaires
+
+L'hébreu biblique a son propre code — `hbo` —, et ce n'est pas celui de l'hébreu moderne.
+La liste des écritures droite-à-gauche ne le portait pas : elle était écrite en ISO 639-1
+pour les langues qui en ont un, et une langue ancienne n'en a pas.
+
+**Ce n'est pas un code oublié, c'est LE code de ce projet.** `hbo` est ce que l'aide de
+`citer` donne en exemple, ce que l'aide de `chercher` répète, et ce que porte le psaume du
+jeu d'essai — la donnée de référence, celle dont INF-1 écrit que « ce qu'elle montre
+s'apprend ». Le psaume s'affichait donc à l'envers sur les trois écrans, et se collait dans
+un paragraphe français sans isolant bidi, c'est-à-dire avec sa ponctuation finale de l'autre
+côté : le « défaut rageant » contre lequel tout ce module a été écrit, dans le seul cas que
+le dépôt montre en exemple.
+
+**Aucun essai ne le voyait, et c'est ça qu'il faut retenir.** Les quatre essais du sens
+d'écriture disent tous `he`. La règle était éprouvée sur une étiquette que ce projet n'écrit
+nulle part. C'est la divergence habituelle de cette semaine sous un habit nouveau : ce n'est
+pas la règle qui existait en deux exemplaires, **c'est la langue** — écrite d'un côté dans
+les essais, de l'autre dans la donnée et dans l'aide, sans que rien ne les compare.
+
+**Deux gardes plutôt qu'une ligne.** Les deux codes d'une même langue doivent s'accorder —
+un désaccord entre `he` et `heb` est un texte à l'envers qui ne se signale pas. Et chaque
+langue du jeu d'essai doit avoir un sens d'écriture décidé ici : ajouter une langue à la
+donnée de référence sans dire de quel côté elle s'écrit fait tomber la suite, au lieu de
+laisser passer.
+
+**La liste penche vers le trop, exprès.** Un code en trop ne coûte rien ; un code absent
+rend un texte à l'envers que personne ne signale. D'où les langues anciennes qui n'ont que
+du 639-3 — hébreu samaritain, araméen judéo-palestinien et judéo-babylonien, pehlevi,
+judéo-arabe, judéo-persan, phénicien, punique — et les modernes dont le 639-1 était déjà là
+sans son équivalent long.

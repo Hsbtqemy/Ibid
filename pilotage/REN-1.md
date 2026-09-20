@@ -17,6 +17,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 ## Reste
 
 ### Arbitrages
+- [ ] Trancher ce qu'un saut de ligne de `text_raw` devient au rendu : un vers, ou une coupure de page océrisée
 - [x] Trancher les options d'espace avant les signes doubles et laquelle est le défaut
 - [x] Trancher si les profils sont des enregistrements en base ou des fichiers éditables
 - [x] Trancher le point d'entrée CSL
@@ -48,6 +49,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [ ] Un export LaTeX produit un fichier qui compile sans intervention
+- [ ] Une citation en vers collée dans Word garde ses vers — `\n` dans un `<p>` est une espace, et le docx n'a pas de `w:br`
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
@@ -368,3 +370,29 @@ qu'aux caractères déjà littéraux.
 caractère dans les octets du document. Il ne l'y trouvait évidemment pas : le contenu d'un
 zip est compressé. Les essais portent donc sur `echapper`, qui est le niveau où la règle
 vit. Un essai qui cherche au mauvais endroit passe pour un essai qui ne trouve rien.
+
+
+## Le saut de ligne, constaté et non tranché
+
+Trouvé en conduisant l'écran de saisie, le 20 septembre, et laissé ouvert exprès.
+
+`text_raw` garde les sauts de ligne — c'est l'invariant 1, et il est tenu : une citation
+saisie sur quatre lignes ressort sur quatre lignes de la base. **Le rendu, lui, les perd.**
+La forme HTML du presse-papier met le texte dans un `<p>` avec ses `\n` dedans, et un `\n`
+dans un `<p>` est une espace : collée dans Word, une citation en vers devient de la prose.
+L'export docx ne connaît pas non plus `w:br`. Les écrans les collapsent de la même façon.
+
+Pour un projet dont les sources sont Homère, les Psaumes et les tragiques, c'est une perte
+qui n'est pas décorative : un vers n'est pas une unité de mise en page, c'est une unité du
+texte, et le numéro de vers est la moitié de l'adresse.
+
+**Ce n'est pourtant pas une correction évidente, et c'est pour ça que la case reste
+ouverte.** Un saut de ligne de `text_raw` n'a pas toujours le même sens. Il vaut un vers
+quand la citation vient d'un poème ; il vaut une ligne IMPRIMÉE quand elle vient d'une
+océrisation, où `oceriser` joint les lignes retenues par `\n` — une page de prose océrisée
+porterait alors ses coupures de composition, qui n'appartiennent pas au texte. Rendre tous
+les sauts en `<br/>` réglerait le premier cas et abîmerait le second.
+
+Ce qui demande une décision, donc, et probablement un réglage de profil — ou une marque
+portée par la version, comme la typographie figée en porte déjà une. Écrit ici plutôt que
+corrigé au passage.

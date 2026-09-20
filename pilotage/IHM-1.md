@@ -5,7 +5,7 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran de saisie, commit `8fc4266`, 20 septembre. Le dernier geste
+**Arrêté sur** — l'écran de saisie, commits `8fc4266` et `a8cdb36`, 20 septembre. Le dernier geste
 courant qui demandait encore un terminal ; il reste l'océrisation, qui passe par un
 éditeur de texte. Le formulaire se branche sur la MÊME lecture d'adresse que les deux
 commandes, et l'y brancher a découvert un défaut vieux comme elles : une adresse à moitié
@@ -44,6 +44,7 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
 - [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive — rien d'approchant n'existe encore, la case garde l'avenir
 - [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
+- [ ] Un saut de ligne de `text_raw` s'affiche ou non selon ce que REN-1 tranchera — aujourd'hui les trois écrans le mangent
 
 ### Ce que la passe adverse a ajouté
 - [x] Rendre une citation ne dépend plus de l'index de recherche
@@ -65,6 +66,7 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] Réviser : la carte due, son verso, la note — et c'est la coque qui écrit
 - [x] Saisir une citation, avec sa langue, sa page et son adresse dans l'œuvre
 - [x] Ce que l'écran rend d'une saisie est RELU dans la base, clé de tri comprise
+- [x] Le reçu porte le sens d'écriture, et ne survit pas à l'appel suivant
 - [ ] Océriser depuis l'écran : la page, le texte proposé, le passage qu'on coupe — sans éditeur de texte
 - [ ] Ajouter une version — traduction, translittération — à un passage déjà saisi
 - [ ] Ranger une citation dans une collection, et la classer, depuis l'écran
@@ -414,3 +416,26 @@ entiers.
 
 **Deux clics pressés écrivaient deux citations**, identiques et indiscernables, sans que
 rien ne le dise. Le bouton se ferme le temps de l'appel.
+
+
+## Deux défauts de plus, et un constat qu'on ne tranche pas
+
+Une passe de relecture le 20 septembre, conduite au navigateur.
+
+**Le reçu montrait l'hébreu à l'envers.** L'écran de recherche et les cartes prennent le
+sens d'écriture du noyau ; le reçu, écrit le matin même, ne posait que `lang`. C'est
+l'endroit où ça compte le plus : le reçu existe pour qu'on VÉRIFIE ce qui vient d'être
+écrit, et il le montrait de travers. Le défaut du dessous était plus grave et vit dans
+TYP-1 : `hbo`, l'hébreu de ce projet, manquait à la liste des écritures droite-à-gauche.
+
+**Le reçu de la citation précédente restait à l'écran pendant l'appel suivant.** Le texte,
+lui, est déjà effacé du formulaire : on lit le reçu d'une citation en croyant lire celui
+d'une autre, au seul endroit de l'écran qui serve à vérifier. Il s'en va maintenant dès la
+soumission, comme l'alerte.
+
+**Et un constat laissé ouvert : les trois écrans mangent les sauts de ligne de `text_raw`.**
+Une citation en vers s'affiche en prose. Ce n'est pas une faute de cet écran — les trois
+font pareil depuis le début —, et ce n'est pas corrigeable d'une ligne de CSS sans trancher
+ce qu'un saut de ligne SIGNIFIE : un vers quand la citation vient d'un poème, une ligne
+imprimée quand elle vient d'une océrisation. La décision appartient à REN-1, qui perd les
+mêmes sauts dans le presse-papier et dans le docx ; la case ici suivra la sienne.
