@@ -40,6 +40,7 @@ accents grecs.
 - [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
 - [x] Une citation qu'aucun mot ne peut retrouver se signale, à la saisie comme au comptage
 - [x] Une étiquette de langue mal formée ne fait pas tomber la liste, et se signale à qui l'a tapée
+- [ ] Une fraction typographique se retrouve par sa forme tapée à la barre ordinaire
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -340,3 +341,29 @@ rend un texte à l'envers que personne ne signale. D'où les langues anciennes q
 du 639-3 — hébreu samaritain, araméen judéo-palestinien et judéo-babylonien, pehlevi,
 judéo-arabe, judéo-persan, phénicien, punique — et les modernes dont le 639-1 était déjà là
 sans son équivalent long.
+
+## Ce que Zotero 10 dit de ce chantier, le 20 septembre 2026
+
+Zotero 10 annonce la recherche insensible aux accents dans toute l'application, avec deux
+exemples : « cafe » trouve « café », « h2o » trouve « H₂O ». Les deux passent déjà dans
+notre clé — vérifié. Sur le latin, nous sommes à parité et non en avance, et il faut le
+dire ainsi.
+
+Reste ce que leur annonce ne dit pas. La page développeurs montre comment ils s'y prennent :
+des **colonnes miroir normalisées** ajoutées à plusieurs tables, `nameNormalized` sur les
+tags. C'est notre architecture, et c'est la confirmation la plus utile qu'on pouvait
+recevoir : ils ont FTS5, ils s'en servent pour le plein texte, et ils ne s'en servent pas
+pour le repli des accents. Le tokenizer ne tient pas ce travail chez eux non plus.
+
+Mais une normalisation maison peut faire ce que le tokenizer ne fait pas. La mesure du 16
+septembre ne porte que sur `unicode61 remove_diacritics 2` : elle ne dit rien de leur
+fonction. Le sol de ce chantier — le grec polytonique, l'iota souscrit, le sigma final,
+l'hébreu ponctué — cesse donc d'être acquis et redevient une question à poser à Zotero 10
+lui-même. L'épreuve est celle de la mesure : un titre en grec polytonique et un en hébreu
+ponctué dans une bibliothèque, cherchés sans accents et sans points-voyelles. Elle ne peut
+pas se faire d'ici.
+
+Un défaut trouvé en vérifiant : `½` se replie en `1⁄2` avec la barre de fraction U+2044,
+et la requête tapée `1/2`, à la barre ordinaire, ne le retrouve pas. NFKD décompose la
+fraction mais garde son séparateur, qui n'est pas celui du clavier. Silence, pas erreur —
+la famille habituelle. Cas ouvert ci-dessus.

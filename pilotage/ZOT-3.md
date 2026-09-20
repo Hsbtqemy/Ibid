@@ -21,6 +21,10 @@ statut: différé
 - [ ] Aucune écriture ne touche un champ que l'utilisateur n'a pas modifié
 - [ ] Une écriture qui échoue laisse la base locale cohérente et signale l'écart
 
+### Le serveur local de Zotero 10
+- [ ] Toute écriture porte l'en-tête `Zotero-Server-ID` rendu par une lecture précédente, que l'API exige des écritures et pas des lectures
+- [ ] Une instance de Zotero qui a changé fait renoncer à l'écriture et le dire, plutôt que d'écrire contre une version qui ne désigne rien
+
 ## Contexte
 
 Décision de cadrage : la lecture d'abord, l'écriture beaucoup plus tard. Les requêtes
@@ -48,3 +52,27 @@ attribue à Zotero ; l'arbitrage reste ouvert, mais il n'est plus à égalité, 
 en faveur de la remontée demanderait de rouvrir l'invariant plutôt que de l'ignorer.
 
 La mise en attente reste décidée au cadrage, avant le premier commit.
+
+## Ce que la page développeurs de Zotero 10 ajoute, le 20 septembre 2026
+
+Trois faits qui n'existaient pas au cadrage de ce chantier.
+
+**L'API locale accepte désormais les écritures.** L'arbitrage « l'écriture web est-elle
+dans le périmètre, ou reste-t-elle locale » change de nature : la voie locale, qui était
+la plus sûre et la moins outillée, est maintenant la mieux dotée des deux.
+
+**Chaque réponse porte un `Zotero-Server-ID`**, identifiant stable de l'instance de
+Zotero. Il se garde et se repasse en en-tête de requête : facultatif en lecture, **exigé
+en écriture**. La consigne qui l'accompagne est la raison d'être des deux cases ci-dessus
+— si l'identifiant change, jeter ou rapprocher les données gardées, parce que les numéros
+de version d'une instance n'ont aucun rapport avec ceux d'une autre.
+
+**Le serveur local s'est durci**, et d'une façon qui produit un silence plutôt qu'une
+erreur. Une requête dont l'en-tête `Host` n'est ni `localhost`, ni `127.0.0.1`, ni `[::1]`
+reçoit un 400. Mais une requête qui a l'air de venir d'un navigateur — un `User-Agent` qui
+commence par `Mozilla/`, ou un en-tête `Origin`, quel qu'il soit — est **abandonnée sans
+réponse** faute d'un en-tête `Zotero-Allowed-Request`. Abandonnée sans réponse : pas un
+refus, une attente qui ne finit pas. Notre client passe — mesuré le 20 septembre, le
+`fetch` de Node envoie `Host: 127.0.0.1:23119`, `User-Agent: node`, et pas d'`Origin`.
+Ce qui ne passerait pas, c'est une coque qui appellerait le port 23119 depuis le
+navigateur : le navigateur met un `Origin` d'office, et la requête disparaîtrait.

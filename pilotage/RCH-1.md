@@ -163,3 +163,35 @@ en l'alimentant et en retrouvant une locution grecque. Une cible sur trois.
 
 Restent le socle sur lequel tourne un greffon Zotero, et les runtimes mobiles. La case
 ci-dessus ne se coche pas avant les trois.
+
+## Deuxième cible, le 20 septembre 2026
+
+La page « Zotero 10 for Developers » répond pour le socle du greffon, et elle donne raison
+à la prudence ci-dessus plutôt qu'à l'inférence. Zotero 10 a réécrit sa recherche plein
+texte **sur FTS5** — donc FTS5 tourne bien dans leur SQLite. Mais l'API offerte aux
+greffons est `Zotero.DB.loadExtension()`, présentée comme chargeant « une extension SQLite
+fournie, par exemple FTS5 » : FTS5 n'est pas compilé dans le moteur, c'est une extension
+que Zotero embarque et qu'un greffon charge à l'exécution. Disponible, donc, mais par un
+appel propre à Zotero et à partir de la version 10 seulement. L'inférence du cadrage — le
+lecteur PDF indexe le plein texte, donc FTS5 est là — arrivait à la bonne conclusion par
+un raisonnement faux, ce qui est la pire façon d'avoir raison.
+
+Deux cibles sur trois. Restent les runtimes mobiles, et la case ne se coche pas avant.
+
+Deux autres points de cette page touchent ce chantier.
+
+Les recherches de Zotero 10 acceptent des **groupes de conditions** imbriqués, avec un
+`resultLevel` qui dit ce que la recherche rend — item, pièce jointe, note, annotation — et,
+à l'intérieur d'un groupe, le niveau auquel les conditions du groupe s'apparient. C'est
+notre question posée sur leur modèle : une condition qui porte sur une version
+sélectionne-t-elle la version, ou le passage dont elle pend ? L'invariant 2 rend la
+question inévitable — une citation pend d'un passage, les versions pendent du passage — et
+le prédicat structuré décrit plus haut n'y répond pas encore. Leur réponse est de le faire
+dire par la requête plutôt que de le fixer dans le schéma.
+
+Et plusieurs de leurs tables ont reçu une **colonne miroir normalisée** (`nameNormalized`
+sur les tags) pour la recherche insensible aux accents. C'est l'arbitrage de TYP-1 —
+colonne stockée plutôt qu'index calculé — tranché de leur côté dans le même sens. Le point
+qui compte : ils disposent de FTS5, ils l'emploient pour le plein texte, et ils ne s'en
+servent pas pour le repli des accents. Ce que la mesure du 16 septembre disait du
+tokenizer, leur architecture le dit aussi.
