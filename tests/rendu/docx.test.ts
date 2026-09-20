@@ -4,7 +4,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dossierTemporaire } from "../temporaire.ts";
 import { lisible, lecteur, listerArchive, lireEntree } from "../archive.ts";
-import { docx, documentXml, footnotesXml, fragments, decoder, echapper } from "../../noyau/rendu/docx.ts";
+import {
+  docx, documentXml, footnotesXml, fragments, decoder, echapper, type Fragment,
+} from "../../noyau/rendu/docx.ts";
 import { zipper, crc32 } from "../../noyau/rendu/zip.ts";
 
 describe("l'archive", () => {
@@ -39,19 +41,47 @@ describe("l'archive", () => {
 });
 
 describe("le HTML restreint devient des runs", () => {
+  /** Un fragment sans mise en forme : ce qui n'est pas dit est faux. */
+  const nu = (texte: string, mis: Partial<Fragment> = {}): Fragment => ({
+    texte, italique: false, gras: false, petitesCapitales: false,
+    exposant: false, indice: false, ...mis,
+  });
+
   test("l'italique et le gras traversent, les entités sont décodées", () => {
     assert.deepEqual(fragments("Riboulet, <i>Revue &amp; co</i>, p.&#160;76"), [
-      { texte: "Riboulet, ", italique: false, gras: false },
-      { texte: "Revue & co", italique: true, gras: false },
-      { texte: ", p.\u00A076", italique: false, gras: false },
+      nu("Riboulet, "), nu("Revue & co", { italique: true }), nu(", p.\u00A076"),
     ]);
   });
 
+  test("les petites capitales et l'exposant ne se perdent plus", () => {
+    // Le défaut vu dans un document ouvert pour de bon : « no 23 » en romain, là où le
+    // style demande un « o » en exposant et un nom en petites capitales — et là où le
+    // CHAMP de la même note annonce `{\scaps …}` et `n\super o\nosupersub{}`. Le
+    // document disait le contraire de ce qu'il déclarait de lui-même.
+    assert.deepEqual(
+      fragments('<span style="font-variant:small-caps;">Bréan</span>, n<sup>o</sup> 23'),
+      [nu("Bréan", { petitesCapitales: true }), nu(", n"),
+       nu("o", { exposant: true }), nu(" 23")]);
+    assert.deepEqual(fragments("H<sub>2</sub>O"),
+                     [nu("H"), nu("2", { indice: true }), nu("O")]);
+  });
+
+  test("un span qui ÉTEINT l'italique l'éteint", () => {
+    // `citeproc` écrit `font-style:normal` pour composer en romain un titre cité dans
+    // un titre en italique. Un compteur ne sait qu'allumer ; il laissait le titre
+    // intérieur en italique, c'est-à-dire l'inverse de la règle typographique.
+    const f = fragments('<i>Le <span style="font-style:normal;">Cratyle</span> relu</i>');
+    assert.deepEqual(f.map((x) => [x.texte, x.italique]),
+                     [["Le ", true], ["Cratyle", false], [" relu", true]]);
+  });
+
   test("une balise inconnue est retirée, son contenu gardé", () => {
-    // `citeproc` produit des `<span>` pour des petites capitales qu'on ne sait pas
-    // encore rendre. Perdre la casse d'un nom vaut mieux que perdre le nom.
     assert.equal(fragments('<span style="x">Bréan</span>').map((f) => f.texte).join(""), "Bréan");
     assert.equal(fragments("a<br/>b").map((f) => f.texte).join(""), "ab");
+    // Une fermante sans ouvrante ne doit rien rendre qu'elle n'ait pris.
+    const f = fragments("<i>a</span>b</i>c");
+    assert.deepEqual(f.map((x) => [x.texte, x.italique]),
+                     [["a", true], ["b", true], ["c", false]]);
   });
 
   test("une balise jamais fermée n'emporte pas tout le reste", () => {

@@ -87,22 +87,70 @@ export function decoder(s: string): string {
   });
 }
 
-export type Fragment = { texte: string; italique: boolean; gras: boolean };
+export type Fragment = {
+  texte: string;
+  italique: boolean;
+  gras: boolean;
+  /** Ce que le style demande pour un nom d'auteur, et que `citeproc` écrit
+   *  `<span style="font-variant:small-caps;">`. */
+  petitesCapitales: boolean;
+  /** `<sup>` et `<sub>` : l'exposant du « nᵒ », l'indice d'une formule. */
+  exposant: boolean;
+  indice: boolean;
+};
+
+const NEUTRE: Omit<Fragment, "texte"> = {
+  italique: false, gras: false, petitesCapitales: false, exposant: false, indice: false,
+};
+
+/** Ce qu'une balise ouvrante change à l'état courant, ou `null` si on ne la comprend
+ *  pas.
+ *
+ *  Les `<span style="…">` de `citeproc` en font partie, et pas seulement pour les
+ *  petites capitales : il écrit `font-style:normal` pour ANNULER une italique à
+ *  l'intérieur d'une autre — un titre cité dans un titre en italique se compose en
+ *  romain. Ignorer ce span laissait le titre intérieur en italique, c'est-à-dire disait
+ *  le contraire de ce que le style demande. */
+function selonLaBalise(nom: string, attributs: string): Partial<Omit<Fragment, "texte">> | null {
+  if (nom === "i" || nom === "em") return { italique: true };
+  if (nom === "b" || nom === "strong") return { gras: true };
+  if (nom === "sup") return { exposant: true, indice: false };
+  if (nom === "sub") return { indice: true, exposant: false };
+  if (nom !== "span") return null;
+  const style = /style\s*=\s*"([^"]*)"/i.exec(attributs)?.[1]?.toLowerCase() ?? "";
+  const change: Partial<Omit<Fragment, "texte">> = {};
+  if (style.includes("font-variant:small-caps")) change.petitesCapitales = true;
+  if (style.includes("font-style:italic")) change.italique = true;
+  if (style.includes("font-style:normal")) change.italique = false;
+  if (style.includes("font-weight:bold")) change.gras = true;
+  if (style.includes("font-weight:normal")) change.gras = false;
+  return Object.keys(change).length ? change : null;
+}
 
 /** Découpe un HTML restreint en fragments portant leur mise en forme.
  *
- *  Une balise inconnue est RETIRÉE, et son contenu gardé. C'est le bon sens de la
- *  perte : `citeproc` produit des `<span>` pour des petites capitales qu'on ne sait
- *  pas encore rendre, et perdre la casse d'un nom vaut mieux que perdre le nom. */
+ *  Une balise qu'on ne comprend pas est RETIRÉE, et son contenu gardé : perdre une
+ *  décoration vaut mieux que perdre un nom.
+ *
+ *  Ce module s'est longtemps contenté de l'italique et du gras, en assumant la perte —
+ *  « perdre la casse d'un nom vaut mieux que perdre le nom ». L'arbitrage a changé le
+ *  jour où la note est devenue un CHAMP : le champ annonce `{\scaps Br\uc0\u233{}an}`
+ *  et `n\super o\nosupersub{}`, et un document qui affiche « no 23 » en romain dit le
+ *  contraire de ce que son propre champ déclare. Un traitement de texte qui compare les
+ *  deux en conclut que quelqu'un a modifié la citation à la main.
+ *
+ *  Une PILE, et non des compteurs : `font-style:normal` ÉTEINT l'italique là où un
+ *  compteur ne sait que l'allumer, et une balise fermante doit rendre l'état d'avant son
+ *  ouvrante, quelle qu'elle soit. */
 export function fragments(html: string): Fragment[] {
   const sortie: Fragment[] = [];
-  let italique = 0;
-  let gras = 0;
+  const pile: Array<{ nom: string; etat: Omit<Fragment, "texte"> }> = [];
+  let etat = { ...NEUTRE };
   let i = 0;
   const pousser = (brut: string) => {
     if (!brut) return;
     const texte = decoder(brut);
-    if (texte) sortie.push({ texte, italique: italique > 0, gras: gras > 0 });
+    if (texte) sortie.push({ texte, ...etat });
   };
   for (;;) {
     const ouvre = html.indexOf("<", i);
@@ -110,13 +158,18 @@ export function fragments(html: string): Fragment[] {
     pousser(html.slice(i, ouvre));
     const ferme = html.indexOf(">", ouvre);
     if (ferme < 0) { pousser(html.slice(ouvre)); break; }
-    const balise = html.slice(ouvre + 1, ferme).trim().toLowerCase();
-    const nom = balise.replace(/^\//, "").split(/[\s>]/)[0];
+    const balise = html.slice(ouvre + 1, ferme).trim();
     const fermante = balise.startsWith("/");
-    if (nom === "i" || nom === "em") italique += fermante ? -1 : 1;
-    if (nom === "b" || nom === "strong") gras += fermante ? -1 : 1;
-    italique = Math.max(0, italique);
-    gras = Math.max(0, gras);
+    const nom = balise.replace(/^\//, "").split(/[\s>]/)[0]!.toLowerCase();
+    if (fermante) {
+      // La dernière ouvrante de ce nom, et tout ce qui traîne par-dessus : un balisage
+      // mal fermé ne doit pas rendre l'état d'une autre balise.
+      const rang = pile.map((e) => e.nom).lastIndexOf(nom);
+      if (rang >= 0) { etat = pile[rang]!.etat; pile.length = rang; }
+    } else if (!balise.endsWith("/")) {
+      const change = selonLaBalise(nom, balise.slice(nom.length));
+      if (change) { pile.push({ nom, etat }); etat = { ...etat, ...change }; }
+    }
     i = ferme + 1;
   }
   return sortie;
@@ -128,13 +181,18 @@ const estRtl = (langue: string) => DROITE_A_GAUCHE.has(base(langue));
 /** Les runs de fragments déjà découpés. */
 function runsDe(morceaux: readonly Fragment[], langue: string, rtl: boolean): string {
   return morceaux.filter((f) => f.texte).map((f) => {
+    // L'ordre est celui du schéma de Word — `b`, `i`, `smallCaps`, `vertAlign`, `rtl`,
+    // `lang` —, et non celui où on y a pensé. Word tolère beaucoup ; un validateur non.
     const rpr = [
-      f.italique ? "<w:i/>" : "",
       f.gras ? "<w:b/>" : "",
+      f.italique ? "<w:i/>" : "",
+      f.petitesCapitales ? "<w:smallCaps/>" : "",
+      f.exposant ? '<w:vertAlign w:val="superscript"/>' : "",
+      f.indice ? '<w:vertAlign w:val="subscript"/>' : "",
+      rtl ? "<w:rtl/>" : "",
       // La langue voyage avec le texte : c'est elle qui décide du correcteur
       // orthographique de Word, et de la coupure des mots.
       `<w:lang w:val="${echapper(langue)}"/>`,
-      rtl ? "<w:rtl/>" : "",
     ].join("");
     // `xml:space="preserve"` sans condition : sans lui, Word mange les espaces de
     // bordure — dont l'insécable qui précède un guillemet fermant.
