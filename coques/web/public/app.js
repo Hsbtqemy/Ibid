@@ -105,6 +105,7 @@ function ligne(t) {
   // chiffre.
   p.lang = t.langue;
   p.dir = t.sens;
+  p.className = "citation";
   p.textContent = t.texte;
 
   const marge = document.createElement("p");

@@ -72,3 +72,9 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; m
 dt { opacity: .7; font-size: .9em; }
 dd { margin: 0; }
 blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }
+
+/* UN SAUT DE LIGNE DE `text_raw` EST UN SAUT DE LIGNE, partout où le texte d'une citation
+   s'affiche. Ce n'est pas une mise en forme refaite en CSS — celle-là vient du noyau et
+   n'a rien à faire ici : c'est le REFUS d'en défaire une. Le navigateur collapse les sauts
+   par défaut, et une citation en vers s'affichait en prose sur les quatre écrans. */
+.citation, blockquote, #recu-texte { white-space: pre-wrap; }

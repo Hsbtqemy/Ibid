@@ -237,6 +237,11 @@ Un service sur la boucle locale, qui imprime une adresse portant le jeton de la 
 Elle ne vaut que pour elle et s'éteint avec le service. Une seule coque par base à la
 fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
 
+**Les commandes, elles, restent libres** pendant que l'écran est ouvert — `indexer`,
+`importer`, `sauvegarder` sont justement ce qu'on lance sans vouloir tout fermer. Une
+commande est le noyau, et le noyau est l'écrivain ; deux écritures qui se croisent
+s'attendent.
+
 ## Quand quelque chose cloche
 
 **« N citations ont une clé périmée »** — la règle de rapprochement a changé et les listes

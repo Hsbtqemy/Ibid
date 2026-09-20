@@ -47,6 +47,19 @@ export function ouvrir(chemin: string): DatabaseSync {
   // SQLite les laisse inactives par défaut ; sans ça, la moitié des garanties du
   // schéma ne s'appliquerait qu'en théorie.
   db.exec("PRAGMA foreign_keys = ON");
+  // ATTENDRE PLUTÔT QUE TOMBER, quand une autre écriture est en cours.
+  //
+  // « Un seul écrivain, qui est le noyau » — décision du 20 septembre : le verrou de la
+  // coque ne vise qu'une SECONDE COQUE, pas les commandes. Une commande EST le noyau, et
+  // ce sont justement `indexer`, `importer` et `sauvegarder` qu'on veut lancer sans fermer
+  // l'écran. Les deux se croisent donc pour de bon.
+  //
+  // SQLite sérialise les écrivains et rend SQLITE_BUSY tout de suite si le verrou est
+  // pris. Sans ce délai, `npm run indexer` lancé pendant qu'une citation s'enregistre
+  // depuis l'écran tomberait sur une erreur brute, pour une seconde d'attente. Cinq
+  // secondes : plus qu'il n'en faut à toute transaction de ce dépôt, et assez court pour
+  // qu'un vrai blocage se voie.
+  db.exec("PRAGMA busy_timeout = 5000");
   return db;
 }
 

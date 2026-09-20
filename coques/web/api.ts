@@ -24,7 +24,7 @@ import {
 } from "../../noyau/modele/saisie.ts";
 import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
 import {
-  lire as lireLaPage, ecrireRetenu, RienAEnregistrer, ChoixInvalide,
+  lire as lireLaPage, ecrireRetenu, joindre, RienAEnregistrer, ChoixInvalide,
   LectureOubliee, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import {
@@ -414,7 +414,18 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const proposition = lireLaPage(exe, langue, [{ id: "p1", nom, contenu: image }],
           p.get("jAccepteQueCaSorte") === "oui" ? { jAccepteQueCaSorte: true } : {});
         const { jeton } = ctx.attente.retenir(proposition, langue);
-        return { statut: 200, corps: { lecture: jeton, ...proposition } };
+        return {
+          statut: 200,
+          corps: {
+            lecture: jeton, ...proposition,
+            // LES DEUX FORMES, et la règle qui les sépare vit dans le noyau. Une page
+            // porte les coupures de la COLONNE, pas celles du texte : l'écran propose donc
+            // la prose, et garde les vers sous la main pour la page qui en est. Recalculer
+            // la jointure en JavaScript aurait fait une seconde règle — celle qui décide
+            // du tiret de fin de ligne, et qui n'est pas évidente.
+            prose: joindre(proposition.lignes),
+          },
+        };
       } catch (e) {
         for (const c of [ExecutantAbsent, LangueNonPrise, SortieNonConsentie,
                          ExecutantEnPanne, ContratRompu, RienAEnregistrer, ChoixInvalide])

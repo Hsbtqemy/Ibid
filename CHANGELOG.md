@@ -11,6 +11,24 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une citation en vers reste en vers.** `text_raw` gardait les sauts de ligne — c'est
+l'invariant 1 — et le rendu les perdait tous : un `\n` dans un `<p>` est une espace. Collée
+dans Word ou lue à l'écran, une citation d'Homère ou des Psaumes devenait de la prose, sans
+que rien ne le dise. Le presse-papier écrit maintenant `<br/>`, le docx `w:br`, et les
+quatre écrans les affichent.
+
+**Et l'océrisation cesse d'en mettre.** Une page porte les coupures de la COLONNE, pas
+celles du texte : les lignes retenues se joignent désormais en prose. `--vers` les garde,
+et l'écran d'océrisation propose la case. Une ligne qui finit par un tiret se joint sans
+espace et **garde son tiret** : « porte-\nparole » redevient « porte-parole », ce qui est
+juste et irrattrapable autrement, tandis qu'une vraie césure laisse une trace visible dans
+le texte qu'on a sous les yeux au moment de le corriger.
+
+**Une commande peut travailler pendant que l'écran est ouvert.** Le verrou ne vise qu'une
+seconde coque : une commande EST le noyau, et ce sont justement `indexer`, `importer` et
+`sauvegarder` qu'on veut lancer sans fermer l'écran. Une écriture qui en croise une autre
+attend cinq secondes au lieu de tomber sur une erreur SQLite brute.
+
 **Une page s'océrise depuis l'écran, sans éditeur de texte.** C'était le dernier geste qui
 demandait autre chose que la fenêtre du navigateur : en ligne de commande, `oceriser`
 ouvre `$VISUAL` pour qu'on y coupe le passage. Un quatrième écran le fait — la photo d'un

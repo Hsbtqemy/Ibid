@@ -17,9 +17,9 @@ import { lecture } from "../../noyau/modele/ocr.ts";
 import { validerExecutant, type Executant } from "../../outils/ocr/contrat.ts";
 import {
   geste, proposition, numeroter, lireLignes, passage,
-  RienAEnregistrer, ChoixInvalide, type Proposition,
-} from "../../noyau/modele/oceriser.ts";
+  RienAEnregistrer, ChoixInvalide, type Proposition, joindre,} from "../../noyau/modele/oceriser.ts";
 import { adresseDemandee, rangs } from "../../noyau/modele/entree.ts";
+import { plier } from "../../noyau/typo/regles.ts";
 import { EditionInconnue } from "../../noyau/modele/saisie.ts";
 
 const BOITE = dossierTemporaire("ibid-geste-");
@@ -237,9 +237,30 @@ describe("choisir des lignes", () => {
       assert.throws(() => lireLignes(faux), ChoixInvalide, `« ${faux} » accepté à tort`);
   });
 
-  test("le passage est exactement ce qu'on a désigné", () => {
-    assert.equal(passage(p(), lireLignes("2-3")), "deux\ntrois");
+  test("le passage est exactement ce qu'on a désigné, et il se joint en prose", () => {
+    // Décision du 20 septembre : une page porte les coupures de la COLONNE, pas celles du
+    // texte. Depuis que le rendu respecte les sauts, les garder ferait sortir un
+    // paragraphe de prose en colonne, dans Word comme à l'écran.
+    assert.equal(passage(p(), lireLignes("2-3")), "deux trois");
+    assert.equal(passage(p(), lireLignes("2-3"), true), "deux\ntrois", "--vers garde les lignes");
+    // Deux intervalles disjoints gardent leur séparation : les joindre ferait passer pour
+    // continu ce qui ne l'est pas.
     assert.equal(passage(p(), lireLignes("1,5")), "un\ncinq");
+  });
+
+  test("le tiret de fin de ligne reste, et c'est le seul choix qui ne détruit rien", () => {
+    // « porte-\nparole » redevient « porte-parole » : juste, et irrattrapable autrement.
+    // « Ἀχι-\nλῆος » devient « Ἀχι-λῆος » : faux, mais VISIBLE dans le texte qu'on a sous
+    // les yeux au moment de le corriger. Retirer le tiret ferait l'inverse — juste pour la
+    // césure, destructeur pour le mot composé, et sans trace.
+    assert.equal(joindre(["un porte-", "parole"]), "un porte-parole");
+    assert.equal(joindre(["Πηληϊά-", "δεω"]), "Πηληϊά-δεω");
+    // Et la recherche ne s'en émeut pas : `plier` retire tous les tirets.
+    assert.equal(plier("Πηληϊά-δεω"), plier("Πηληϊάδεω"));
+  });
+
+  test("une ligne vide sépare toujours : c'est un blanc de paragraphe", () => {
+    assert.equal(joindre(["un", "deux", "", "trois"]), "un deux\n\ntrois");
   });
 
   test("des lignes hors du texte sont refusées, pas rognées", () => {

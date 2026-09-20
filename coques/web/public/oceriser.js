@@ -40,6 +40,8 @@ function options(select, liste, vide) {
 
 let lecture = null;
 let objet = null;
+/** Les deux formes du texte proposé, telles que le noyau les rend. */
+let formes = { prose: "", vers: "" };
 
 async function garnir() {
   const [etat, quoi, ocr] = await Promise.all([
@@ -84,7 +86,14 @@ $("lecture").addEventListener("submit", async (e) => {
       ...($("consentement").checked ? { jAccepteQueCaSorte: "oui" } : {}),
     });
     lecture = r.lecture;
-    $("retenu").value = r.texte;
+    // LA PROSE PAR DÉFAUT : une page porte les coupures de la colonne, pas celles du
+    // texte, et le rendu respecte désormais les sauts qu'on lui donne. Les vers restent à
+    // une case de distance, pour la page qui en est.
+    formes = { prose: r.prose, vers: r.texte };
+    $("vers").checked = false;
+    $("vers").disabled = false;
+    $("fige").hidden = true;
+    $("retenu").value = formes.prose;
     $("tout").checked = false;
     dire("lu", `Lu par ${r.moteur} ${r.versionMoteur}` +
                (r.confiance !== null ? ` · confiance ${r.confiance}` : "") +
@@ -106,6 +115,18 @@ $("lecture").addEventListener("submit", async (e) => {
   } finally {
     $("lire").disabled = false;
   }
+});
+
+// La case ne vaut que TANT QUE LE TEXTE N'A PAS ÉTÉ TOUCHÉ : basculer après une
+// correction la jetterait, et une correction perdue sans un mot est ce que tout ce dépôt
+// refuse. Elle se fige donc à la première frappe, et le dit.
+$("vers").addEventListener("change", () => {
+  $("retenu").value = $("vers").checked ? formes.vers : formes.prose;
+});
+$("retenu").addEventListener("input", () => {
+  if ($("retenu").value === formes.prose || $("retenu").value === formes.vers) return;
+  $("vers").disabled = true;
+  $("fige").hidden = false;
 });
 
 function montrerLeRecu(recu) {

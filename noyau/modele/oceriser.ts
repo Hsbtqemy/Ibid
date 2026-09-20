@@ -237,13 +237,54 @@ export function lireLignes(brut: string): Intervalle[] {
 }
 
 /** Le passage choisi dans ce que le moteur a proposé. */
-export function passage(p: Proposition, choix: Intervalle[]): string {
+/** Les lignes d'une page, jointes en PROSE.
+ *
+ *  Une page océrisée porte les coupures de la COMPOSITION, pas celles du texte : la ligne
+ *  s'arrête où la colonne s'arrête. Tant que le rendu mangeait les sauts, ça ne se voyait
+ *  pas ; depuis qu'il les respecte — décision du 20 septembre —, les garder ferait sortir
+ *  un paragraphe de prose en colonne, dans Word et à l'écran.
+ *
+ *  DEUX RÈGLES, ET LA SECONDE EST LA SEULE INTÉRESSANTE.
+ *
+ *  Une ligne vide sépare toujours : c'est un blanc de paragraphe, pas une coupure de
+ *  colonne, et le joindre collerait deux paragraphes.
+ *
+ *  Une ligne qui finit par un TIRET se joint sans espace, et **le tiret reste**. C'est le
+ *  seul choix qui ne détruit rien : « porte-\nparole » redevient « porte-parole », ce qui
+ *  est juste et irrattrapable autrement ; « Ἀχι-\nλῆος » devient « Ἀχι-λῆος », ce qui est
+ *  faux mais VISIBLE — dans le texte qu'on a sous les yeux au moment de le corriger, et
+ *  la correction qu'on y fait EST la relecture. Retirer le tiret ferait l'inverse : juste
+ *  pour la césure, destructeur pour le mot composé, et sans trace.
+ *
+ *  La recherche ne s'en émeut ni dans un cas ni dans l'autre : `plier` retire tous les
+ *  tirets, donc les deux formes se retrouvent par les mêmes mots. */
+export function joindre(lignes: readonly string[]): string {
+  let sorti = lignes[0] ?? "";
+  for (let i = 1; i < lignes.length; i++) {
+    const avant = lignes[i - 1] ?? "", ligne = lignes[i] ?? "";
+    // La décision se lit sur les deux lignes BRUTES, et non sur ce qui est déjà sorti :
+    // une première version regardait la fin de `sorti`, qui porte encore la ligne vide
+    // précédente — et le blanc de paragraphe se faisait manger.
+    if (!avant.trim() || !ligne.trim()) { sorti += `\n${ligne}`; continue; }
+    sorti = /[-\u00AD\u2010\u2011]$/.test(avant.trimEnd())
+      ? sorti.trimEnd() + ligne.trimStart()
+      : `${sorti.trimEnd()} ${ligne.trimStart()}`;
+  }
+  return sorti;
+}
+
+/** Le passage choisi, par ses lignes.
+ *
+ *  `vers` garde les lignes telles que la page les portait. Sans lui, elles se joignent en
+ *  prose : c'est le cas courant, et c'est le seul qui ne demande rien à personne. */
+export function passage(p: Proposition, choix: Intervalle[], vers = false): string {
   const pris: string[] = [];
   for (const { de, a } of choix) {
     if (de < 1 || a > p.lignes.length)
       throw new ChoixInvalide(
         `les lignes ${de}-${a} sortent du texte proposé, qui en a ${p.lignes.length}`);
-    pris.push(p.lignes.slice(de - 1, a).join("\n"));
+    const lignes = p.lignes.slice(de - 1, a);
+    pris.push(vers ? lignes.join("\n") : joindre(lignes));
   }
   return pris.join("\n").trim();
 }
@@ -371,6 +412,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                    correction EST la relecture\n" +
       "  --tout            garde la page entière. À dire, parce qu'une page porte son\n" +
       "                    en-tête, sa pagination et souvent la fin du paragraphe d'avant\n" +
+      "  --vers            garde les lignes de la page. Sans lui, elles se joignent en\n" +
+      "                    prose : une page porte les coupures de la COLONNE, pas celles\n" +
+      "                    du texte, et le rendu respecte les sauts qu'on lui donne\n" +
       "  --ecrire          enregistre. Sans lui, rien n'est touché\n" +
       "  --je-accepte-que-ca-sorte   pour un exécutant qui fait sortir les pages de cette\n" +
       "                    machine. Jamais un repli automatique\n\n" +
@@ -396,6 +440,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const rediger = args.includes("--rediger");
   const lignes = arg("lignes");
   const tout = args.includes("--tout");
+  const vers = args.includes("--vers");
   // Trois façons de choisir, et une seule à la fois. Données ensemble, l'une l'emportait
   // en silence — trois instructions contradictoires, une retenue sans un mot, et le
   // passage enregistré n'était pas celui qu'on croyait avoir demandé.
@@ -423,7 +468,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   /** Le passage choisi. Trois chemins, et le deuxième est le geste tel qu'il est décrit. */
   const choisir = (p: Proposition, atelier: Atelier): string => {
-    if (lignes) return passage(p, lireLignes(lignes));
+    if (lignes) return passage(p, lireLignes(lignes), vers);
     if (rediger) {
       const editeur = process.env.VISUAL ?? process.env.EDITOR;
       if (!editeur)
@@ -513,7 +558,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           "    plusieurs). Sans elle, la page entière serait entrée en base.");
       return rendu;
     }
-    return tout ? p.texte : "";
+    // `--tout` suit la même règle : la page entière est de la prose sauf si on dit que
+    // c'en est des vers.
+    return tout ? (vers ? p.texte : joindre(p.lignes)) : "";
   };
 
   try {
