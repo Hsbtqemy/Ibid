@@ -127,8 +127,102 @@ function ligne(t) {
   copier.addEventListener("click", () => void copierCitation(t, fait));
   actions.append(copier, fait);
 
-  li.append(p, marge, ...(note ? [note] : []), actions);
+  li.append(p, marge, ...(note ? [note] : []), actions, gestes(t));
   return li;
+}
+
+// ─── les trois gestes, sous la citation ───────────────────────────────────────
+//
+// Replié par défaut, et c'est délibéré : la liste sert d'abord à LIRE, et trois
+// formulaires dépliés sous chaque résultat noieraient le texte, qui est la seule chose
+// qu'on vient voir. Un `<details>` ne coûte rien de fermé.
+//
+// Aucune décision ici. Le travail naît côté noyau s'il n'existe pas, la forme à trier
+// part telle quelle, le rôle par défaut est « translation » : l'écran ne fait que
+// demander, comme le dit la case « l'écran ne porte aucune décision ».
+
+/** Un petit formulaire d'une ligne : des champs, un bouton, une place pour la réponse. */
+function geste(titre, champs, libelle, envoyer) {
+  const bloc = document.createElement("div");
+  bloc.className = "geste";
+  const dit = document.createElement("span");
+  dit.className = "fait";
+
+  const entrees = {};
+  for (const c of champs) {
+    const e = document.createElement(c.long ? "textarea" : "input");
+    if (!c.long) e.type = "text";
+    e.placeholder = c.invite;
+    if (c.taille) e.size = c.taille;
+    if (c.long) e.rows = 2;
+    entrees[c.nom] = e;
+    bloc.append(e);
+  }
+
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.textContent = libelle;
+  bouton.addEventListener("click", async () => {
+    dit.textContent = "…";
+    const valeurs = {};
+    for (const [nom, e] of Object.entries(entrees)) valeurs[nom] = e.value.trim();
+    try {
+      dit.textContent = await envoyer(valeurs);
+      // Les champs se vident APRÈS une réussite seulement : un refus qui effacerait ce
+      // qu'on vient de taper ferait retaper une traduction entière.
+      for (const e of Object.values(entrees)) e.value = "";
+    } catch (e) {
+      dit.textContent = "";
+      dire("alerte", e.message);
+    }
+  });
+
+  bloc.append(bouton, dit);
+  const legende = document.createElement("p");
+  legende.className = "marge";
+  legende.textContent = titre;
+  const enveloppe = document.createElement("div");
+  enveloppe.append(legende, bloc);
+  return enveloppe;
+}
+
+function gestes(t) {
+  const pli = document.createElement("details");
+  pli.className = "gestes";
+  const titre = document.createElement("summary");
+  titre.textContent = "Ranger, classer, ajouter une version";
+  pli.append(titre);
+
+  pli.append(geste("Dans quel travail, et pour établir quoi",
+    [{ nom: "collection", invite: "Chapitre I", taille: 18 },
+     { nom: "claim", invite: "ce que cette citation établit", taille: 30 }],
+    "Ranger",
+    async (v) => {
+      const r = await appeler("/api/ranger", { version: t.version, ...v });
+      return `rangée dans « ${r.collection} » — ${r.usages} usage(s)`;
+    }));
+
+  pli.append(geste("Sous quel thème, et sous quelle forme on le range",
+    [{ nom: "tag", invite: "mimèsis", taille: 18 },
+     { nom: "tri", invite: "forme à trier, si elle diffère", taille: 26 }],
+    "Classer",
+    async (v) => {
+      const r = await appeler("/api/classer", { version: t.version, ...v });
+      return `ce passage porte : ${r.themes.join(", ") || "plus aucun thème"}`;
+    }));
+
+  pli.append(geste("Une autre version du MÊME passage — la traduction, la translittération",
+    [{ nom: "langue", invite: "fr", taille: 4 },
+     { nom: "page", invite: "p.", taille: 5 },
+     { nom: "texte", invite: "le texte de cette version", long: true }],
+    "Ajouter",
+    async (v) => {
+      const r = await appeler("/api/versionner", { version: t.version, ...v });
+      return `ce passage porte ${r.versions.length} version(s) : ` +
+             r.versions.map((x) => x.langue).join(", ");
+    }));
+
+  return pli;
 }
 
 // ─── citer ────────────────────────────────────────────────────────────────────

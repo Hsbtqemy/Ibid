@@ -661,3 +661,90 @@ describe("joindre les lignes se demande au noyau", () => {
     }
   });
 });
+
+describe("les trois gestes qui restaient au terminal", () => {
+  // IHM-1 les portait en cases ouvertes depuis l'écran de recherche : ranger une citation
+  // dans un travail, la classer sous un thème, lui ajouter une version. Le noyau savait
+  // les faire ; l'écran ne savait pas les demander — et le troisième n'était pas même
+  // faisable avant que `versionner` existe.
+
+  const appel = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  /** Une citation entrée par la porte normale, comme l'écran la liste. */
+  const une = (db: ReturnType<typeof ouvrir>) => saisir(db, {
+    texte: "Μῆνιν ἄειδε, θεά", langue: "grc",
+    adresse: { systeme: "book-line", libelle: "Il. I, 1–7", debut: [1, 1], fin: [1, 7] },
+  });
+
+  test("ranger crée le travail s'il manque, et rend son compte", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    const r = await appel(db, "/api/ranger", {
+      version: v.version, collection: "Chapitre I", claim: "ce que l'ouverture établit",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.equal(corps(r).collection, "Chapitre I");
+    assert.equal(corps(r).claim, "ce que l'ouverture établit");
+    assert.equal(corps(r).usages, 1);
+
+    // Une seconde fois : deux USAGES du même passage, ce que le domaine permet.
+    const encore = await appel(db, "/api/ranger", {
+      version: v.version, collection: "Chapitre I", claim: "et une seconde fois",
+    });
+    assert.equal(corps(encore).usages, 2);
+  });
+
+  test("classer pose un thème, le retire, et peut lui donner sa forme à trier", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    const pose = await appel(db, "/api/classer", {
+      version: v.version, tag: "La Rhétorique", tri: "Rhétorique, La",
+    });
+    assert.equal(pose.statut, 200, JSON.stringify(pose.corps));
+    assert.equal(corps(pose).tri, "Rhétorique, La",
+                 "la forme à trier décide de la place dans un index : l'écran doit pouvoir la donner");
+    assert.deepEqual(corps(pose).themes, ["La Rhétorique"]);
+
+    const retire = await appel(db, "/api/classer", {
+      version: v.version, tag: "La Rhétorique", retirer: true,
+    });
+    assert.equal(corps(retire).retire, true);
+    assert.deepEqual(corps(retire).themes, []);
+  });
+
+  test("versionner ajoute une traduction, et rend ce que le passage porte", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    const r = await appel(db, "/api/versionner", {
+      version: v.version, langue: "fr", texte: "Chante, déesse, la colère", page: "31",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const portees = corps(r).versions as unknown as Array<Record<string, unknown>>;
+    assert.deepEqual(portees.map((x) => [x.langue, x.role, x.base]), [
+      ["grc", "original", true],
+      ["fr", "translation", false],
+    ]);
+    // Le SENS D'ÉCRITURE vient du noyau, comme partout ailleurs dans cette couture : le
+    // navigateur devinerait d'après les caractères.
+    assert.deepEqual(portees.map((x) => x.sens), ["ltr", "ltr"]);
+  });
+
+  test("les trois refusent lisiblement, et ne devinent rien", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    for (const [chemin, corpsEnvoye, motif] of [
+      ["/api/ranger", { version: v.version }, /travail où ranger/],
+      ["/api/ranger", { version: "PASUNE", collection: "x" }, /aucune version/],
+      ["/api/classer", { version: v.version }, /thème à poser/],
+      ["/api/versionner", { version: v.version, texte: "x" }, /langue manque/],
+      ["/api/versionner", { version: v.version, langue: "fr", texte: "  " }, /sans texte/],
+      ["/api/versionner", { version: v.version, langue: "fr", texte: "x",
+                            edition: "PASUNE" }, /aucune édition/],
+    ] as const) {
+      const r = await appel(db, chemin, corpsEnvoye);
+      assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(corpsEnvoye)}`);
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    }
+  });
+});

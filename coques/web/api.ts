@@ -16,7 +16,17 @@ import type { DatabaseSync } from "node:sqlite";
 import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
-import { collections, contenu } from "../../noyau/modele/collections.ts";
+import {
+  collections, contenu, citer as citerDans, creerCollection, parLibelle as collectionDite,
+  Introuvable as CollectionIntrouvable, DejaPris, HorsDuPassage,
+} from "../../noyau/modele/collections.ts";
+import {
+  creer as creerConcept, affecter, retirer, conceptsDe,
+} from "../../noyau/modele/concepts.ts";
+import { designer, Aucune, Ambigue } from "../../noyau/modele/designer.ts";
+import {
+  versionner, versionsDe, TexteVide, PassageInconnu, AutoriteInconnue, type Role,
+} from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
   parVersion, saisir, systemes, editions, recu,
@@ -366,6 +376,114 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
             || e instanceof RangeError)
           throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // ─── les deux gestes qui restaient au terminal ───────────────────────────
+    //
+    // Ranger une citation dans un travail, la classer sous un thème, lui ajouter une
+    // version : trois gestes que le noyau savait faire et que l'écran ne savait pas
+    // demander. La fiche IHM-1 les portait en cases ouvertes, et la dernière n'était même
+    // pas faisable avant `versionner`, écrit le 21 septembre.
+    //
+    // La citation visée se désigne par SON IDENTIFIANT DE VERSION — l'écran l'a, il vient
+    // de la lister. On passe quand même par `designer`, pour que le refus se lise pareil
+    // qu'au terminal et pour que le passage ne se déduise pas ici d'une requête écrite
+    // une seconde fois.
+
+    if (r.methode === "POST" && chemin === "/api/ranger") {
+      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const version = typeof dit.version === "string" ? dit.version : "";
+      const libelle = typeof dit.collection === "string" ? dit.collection.trim() : "";
+      const claim = typeof dit.claim === "string" ? dit.claim.trim() : "";
+      if (!libelle) throw new Refus("il faut un travail où ranger la citation");
+      try {
+        const d = designer(db, { version });
+        // Le travail naît s'il n'existe pas : c'est le geste de l'écran — on range dans
+        // le chapitre qu'on écrit, et exiger de l'avoir créé d'abord ferait un
+        // aller-retour pour rien. La commande `ranger` fait déjà ainsi.
+        const col = collectionDite(db, libelle) ?? creerCollection(db, libelle);
+        const u = citerDans(db, {
+          passage: d.passage, collection: col.id,
+          ...(claim ? { claim } : {}),
+          versions: [d.version],
+        });
+        return {
+          statut: 200,
+          corps: {
+            usage: u.id, collection: col.label, claim: u.claim,
+            usages: contenu(db, col.id).length,
+          },
+        };
+      } catch (e) {
+        if (e instanceof Aucune || e instanceof Ambigue || e instanceof CollectionIntrouvable
+            || e instanceof DejaPris || e instanceof HorsDuPassage)
+          throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/classer") {
+      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const version = typeof dit.version === "string" ? dit.version : "";
+      const tag = typeof dit.tag === "string" ? dit.tag.trim() : "";
+      const tri = typeof dit.tri === "string" ? dit.tri.trim() : "";
+      if (!tag) throw new Refus("il faut un thème à poser");
+      try {
+        const d = designer(db, { version });
+        // La forme à trier passe si l'écran la donne : c'est elle qui décide de la place
+        // dans un index, et la refuser ici obligerait à repasser par le terminal pour
+        // ranger « La Rhétorique » sous R.
+        const c = creerConcept(db, tag, ...(tri ? [{ sortLabel: tri }] : []));
+        if (dit.retirer === true) retirer(db, d.passage, c.id);
+        else affecter(db, d.passage, c.id);
+        return {
+          statut: 200,
+          corps: {
+            tag: c.label, tri: c.sortLabel, retire: dit.retirer === true,
+            themes: conceptsDe(db, d.passage).map((x) => x.label),
+          },
+        };
+      } catch (e) {
+        if (e instanceof Aucune || e instanceof Ambigue || e instanceof DejaPris)
+          throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/versionner") {
+      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
+      const version = mot("version") ?? "";
+      const langue = (mot("langue") ?? "").trim();
+      if (!langue)
+        throw new Refus("--langue manque : une version sans langue rend infaisable « une " +
+                        "requête restreinte à une langue ignore les autres versions ».");
+      try {
+        const d = designer(db, { version });
+        const ajoutee = versionner(db, {
+          passage: d.passage, texte: mot("texte") ?? "", langue,
+          ...(mot("role") ? { role: mot("role") as Role } : {}),
+          ...(mot("edition") ? { edition: mot("edition") } : {}),
+          ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
+          // Tirée de la version DÉSIGNÉE, comme au terminal : « la traduction de ce
+          // texte-là », et non une supposition.
+          derivedeDe: d.version,
+        });
+        return {
+          statut: 200,
+          corps: {
+            version: ajoutee,
+            versions: versionsDe(db, d.passage).map((v) => ({
+              ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr",
+            })),
+          },
+        };
+      } catch (e) {
+        if (e instanceof Aucune || e instanceof Ambigue || e instanceof TexteVide
+            || e instanceof PassageInconnu || e instanceof AutoriteInconnue
+            || e instanceof EditionInconnue) throw new Refus((e as Error).message);
         throw e;
       }
     }

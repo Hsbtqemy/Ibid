@@ -78,3 +78,10 @@ blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }
    n'a rien à faire ici : c'est le REFUS d'en défaire une. Le navigateur collapse les sauts
    par défaut, et une citation en vers s'affichait en prose sur les quatre écrans. */
 .citation, blockquote, #recu-texte { white-space: pre-wrap; }
+
+/* Les trois gestes sous une citation. Replié, ça ne coûte rien ; déplié, ça reste
+   au-dessous du texte, qui est la seule chose qu'on vient lire. */
+.gestes { margin: .3rem 0 0; font-size: .95em; }
+.gestes summary { cursor: pointer; opacity: .7; }
+.geste { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; margin: .2rem 0 .6rem; }
+.geste textarea { flex: 1 1 18rem; min-width: 12rem; }
