@@ -55,7 +55,8 @@ renommage du dépôt sur GitHub.
 - [x] Le paquet, la base par défaut, le jeton de la coque et l'écran portent le nom d'aujourd'hui
 - [x] Une base sous l'ancien nom fait refuser la commande, au lieu d'en créer une vide à côté
 - [x] L'ancien nom de la variable qui porte la clé Zotero reste lu
-- [ ] Le dépôt est renommé sur GitHub — un geste à faire là-bas, et GitHub redirige
+- [x] Le dépôt est renommé sur GitHub — fait ; la poussée du 21 septembre reçoit « This
+      repository moved », et la redirection fonctionne
 
 ### Empaquetage
 - [x] Le noyau se monte sur une machine qui a Node — cloner, `npm install`, `npm start`,
