@@ -112,7 +112,7 @@ describe("l'index des passages cités", () => {
 
 describe("l'index du document : notre ordre, ses pages", () => {
   const cite = (o: Partial<Cite> & { passage: string; signet: string }): Cite => ({
-    libelle: null, tri: null, oeuvre: null, triOeuvre: null, apercu: "", ...o,
+    libelle: null, tri: null, chemins: [], apercu: "", ...o,
   });
 
   test("l'ordre est le nôtre, et Word ne pourrait pas le donner", () => {
@@ -121,11 +121,11 @@ describe("l'index du document : notre ordre, ses pages", () => {
     // la faute que l'invariant 6 existe pour empêcher.
     const pages = indexDuDocument([
       cite({ passage: "p2", signet: "s2", libelle: "Rép. 10a", tri: "00000010.a",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
       cite({ passage: "p1", signet: "s1", libelle: "Rép. 9a", tri: "00000009.a",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
       cite({ passage: "p3", signet: "s3", libelle: "Rép. 514a", tri: "00000514.a",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
     ]);
     const entrees = pages.map((p) => p.html).filter((h) => h.startsWith("Rép"));
     assert.deepEqual(entrees, ["Rép. 9a", "Rép. 10a", "Rép. 514a"]);
@@ -135,9 +135,9 @@ describe("l'index du document : notre ordre, ses pages", () => {
     // L'usage français ignore l'article initial : « La République » se range sous R.
     const pages = indexDuDocument([
       cite({ passage: "a", signet: "s1", libelle: "Rép. 1a", tri: "1",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
       cite({ passage: "b", signet: "s2", libelle: "Ps 1, 1", tri: "1",
-             oeuvre: "Psaumes", triOeuvre: "Psaumes" }),
+             chemins: [[{ axe: "oeuvre", libelle: "Psaumes", tri: "Psaumes" }]] }),
     ]);
     const oeuvres = pages.map((p) => p.html).filter((h) => h.startsWith("<i>"));
     assert.deepEqual(oeuvres, ["<i>Psaumes</i>", "<i>La République</i>"]);
@@ -146,7 +146,7 @@ describe("l'index du document : notre ordre, ses pages", () => {
   test("un passage cité trois fois porte ses trois renvois", () => {
     const pages = indexDuDocument([1, 2, 3].map((n) =>
       cite({ passage: "p", signet: signetDeCitation(n), libelle: "Rép. 514a",
-             tri: "00000514.a", oeuvre: "La République", triOeuvre: "Republique" })));
+             tri: "00000514.a", chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] })));
     const entree = pages.find((p) => p.html === "Rép. 514a");
     assert.deepEqual(entree!.renvois, ["ibid_cit_0001", "ibid_cit_0002", "ibid_cit_0003"]);
   });
@@ -156,11 +156,90 @@ describe("l'index du document : notre ordre, ses pages", () => {
     const pages = indexDuDocument([
       cite({ passage: "p1", signet: "s1", libelle: null, tri: null, apercu: "un texte nu" }),
       cite({ passage: "p2", signet: "s2", libelle: "Rép. 1a", tri: "1",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
     ]);
     const suite = pages.map((p) => p.html);
     assert.ok(suite.indexOf("Rép. 1a") < suite.findIndex((h) => h.includes("Hors de")));
     assert.ok(suite.some((h) => h.includes("(sans locus) un texte nu")));
+  });
+
+  test("dans le document aussi, les paliers s'empilent — et Word a un style par niveau", () => {
+    const palier = (axe: "auteur" | "oeuvre" | "concept", libelle: string) =>
+      ({ axe, libelle, tri: libelle });
+    const pages = indexDuDocument([
+      cite({ passage: "p1", signet: "s1", libelle: "Rép. 514a", tri: "00000514.a",
+             chemins: [[palier("concept", "Mythe de la caverne"), palier("auteur", "Platon"),
+                        palier("oeuvre", "La République")]] }),
+      cite({ passage: "p2", signet: "s2", libelle: "Tim. 24e", tri: "00000024.e",
+             chemins: [[palier("concept", "Mythe de l’Atlantide"), palier("auteur", "Platon"),
+                        palier("oeuvre", "Timée")]] }),
+      cite({ passage: "p3", signet: "s3", libelle: "Crit. 113c", tri: "00000113.c",
+             chemins: [[palier("concept", "Mythe de l’Atlantide"), palier("auteur", "Platon"),
+                        palier("oeuvre", "Critias")]] }),
+    ]);
+
+    // Un style par profondeur, et le feuillet un cran sous son dernier palier.
+    assert.deepEqual(pages.slice(1).map((p) => [p.style, p.html]), [
+      ["Index1", "Mythe de l’Atlantide"],
+      ["Index2", "Platon"],
+      ["Index3", "<i>Critias</i>"],
+      ["Index4", "Crit. 113c"],
+      ["Index3", "<i>Timée</i>"],
+      ["Index4", "Tim. 24e"],
+      ["Index1", "Mythe de la caverne"],
+      ["Index2", "Platon"],
+      ["Index3", "<i>La République</i>"],
+      ["Index4", "Rép. 514a"],
+    ]);
+    // « Platon » ne se réécrit pas entre le Critias et le Timée ; il se réécrit sous
+    // l'autre thème, parce qu'un palier plus haut a changé.
+    assert.equal(pages.filter((p) => p.html === "Platon").length, 2);
+    // L'italique est sur l'ŒUVRE seule : elle dit « titre d'ouvrage », pas « palier ».
+    assert.ok(!pages.some((p) => p.html === "<i>Platon</i>"));
+  });
+
+  test("les paliers se rangent par COLLATION, et non par code de caractère", () => {
+    // Un nom d'auteur, un titre, un thème sont de la langue : `<` place « Épicure »
+    // après « Zénon ». `concept.sort_label` l'écrit dans son propre commentaire —
+    // « ordonner en SQL placerait Étude après Zèbre » — et comparer par `<` ici faisait
+    // exactement la même faute un étage plus haut.
+    //
+    // La preuve la plus nette n'est pas l'accent, c'est l'APOSTROPHE : par `<`, l'ordre
+    // dépendait de la touche qu'on avait frappée. « Mythe de l'Atlantide » avec
+    // l'apostrophe droite passait AVANT « Mythe de la caverne », et avec l'apostrophe
+    // courbe APRÈS. Deux index différents pour le même corpus, selon le clavier.
+    const theme = (libelle: string) => ({ axe: "concept" as const, libelle, tri: libelle });
+    const rendu = (apostrophe: string) => indexDuDocument([
+      cite({ passage: "p1", signet: "s1", libelle: "Tim. 24e", tri: "00000024.e",
+             chemins: [[theme(`Mythe de l${apostrophe}Atlantide`)]] }),
+      cite({ passage: "p2", signet: "s2", libelle: "Rép. 514a", tri: "00000514.a",
+             chemins: [[theme("Mythe de la caverne")]] }),
+    ]).filter((p) => p.style === "Index1").map((p) => p.html);
+
+    for (const apostrophe of ["\u2019", "'"])
+      assert.deepEqual(rendu(apostrophe),
+                       [`Mythe de l${apostrophe}Atlantide`, "Mythe de la caverne"],
+                       `l'ordre a changé avec l'apostrophe ${JSON.stringify(apostrophe)}`);
+
+    // Et l'accent, tant qu'on y est.
+    const auteurs = indexDuDocument(["Zénon", "Épicure"].map((nom, i) =>
+      cite({ passage: `p${i}`, signet: `s${i}`, libelle: `L. ${i}`, tri: `0000000${i}`,
+             chemins: [[{ axe: "auteur" as const, libelle: nom, tri: nom }]] })))
+      .filter((p) => p.style === "Index1").map((p) => p.html);
+    assert.deepEqual(auteurs, ["Épicure", "Zénon"]);
+  });
+
+  test("un passage sous deux thèmes porte ses renvois SOUS LES DEUX", () => {
+    const theme = (libelle: string) => ({ axe: "concept" as const, libelle, tri: libelle });
+    const pages = indexDuDocument([1, 2].map((n) =>
+      cite({ passage: "p", signet: signetDeCitation(n), libelle: "Rép. 514a",
+             tri: "00000514.a",
+             chemins: [[theme("Critique de la mimèsis")], [theme("Mythe de la caverne")]] })));
+    const feuillets = pages.filter((p) => p.html === "Rép. 514a");
+    assert.equal(feuillets.length, 2, "une entrée par thème");
+    // Et chacune porte les DEUX occurrences : l'entrée se dédouble, pas les renvois.
+    for (const f of feuillets)
+      assert.deepEqual(f.renvois, ["ibid_cit_0001", "ibid_cit_0002"]);
   });
 
   test("l'index nomme les styles d'index de Word, plutôt que de se mettre en forme", () => {
@@ -170,7 +249,7 @@ describe("l'index du document : notre ordre, ses pages", () => {
     // le champ `INDEX` de Word appliquait ces styles-là.
     const pages = indexDuDocument([
       cite({ passage: "p", signet: "s1", libelle: "Rép. 514a", tri: "00000514.a",
-             oeuvre: "La République", triOeuvre: "Republique" }),
+             chemins: [[{ axe: "oeuvre", libelle: "La République", tri: "Republique" }]] }),
     ]);
     assert.deepEqual(pages.map((p) => p.style), ["IndexHeading", "Index1", "Index2"]);
     // Rien de posé à la main par-dessus : un retrait direct reprendrait au document

@@ -446,21 +446,39 @@ export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
 // Un niveau de retrait, un `keepNext` pour qu'un titre d'œuvre ne reste pas seul en bas
 // d'une page, et une tabulation à DROITE avec des points de conduite — « Rép. 514a
 // ......... 12, 47 », ce que le rendu en texte fait déjà avec ses points.
-const STYLES = ENTETE +
-  `<w:styles ${NS}>` +
-  '<w:style w:type="paragraph" w:styleId="IndexHeading">' +
-  '<w:name w:val="index heading"/><w:next w:val="Index1"/>' +
-  "<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>" +
-  '<w:style w:type="paragraph" w:styleId="Index1">' +
-  '<w:name w:val="index 1"/><w:next w:val="Index2"/>' +
-  "<w:pPr><w:keepNext/></w:pPr></w:style>" +
-  '<w:style w:type="paragraph" w:styleId="Index2">' +
-  '<w:name w:val="index 2"/>' +
-  // 9360 twips = la largeur du texte d'une page aux marges par défaut. Un document
-  // collé ailleurs prendra la tabulation du style d'accueil, qui connaît ses marges.
-  '<w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9360"/></w:tabs>' +
-  '<w:ind w:left="284"/></w:pPr></w:style>' +
-  "</w:styles>";
+/** Les définitions des styles que le document NOMME, et d'eux seuls.
+ *
+ *  Un index à trois paliers nomme `Index1` à `Index4` ; à un seul, `Index1` et
+ *  `Index2`. Définir les neuf d'office embarquerait dans chaque document des styles
+ *  dont il ne se sert pas.
+ *
+ *  Le dernier palier nommé est le FEUILLET : c'est le seul qui ne porte pas
+ *  `keepNext`. Un palier de groupement le porte, pour qu'un titre d'œuvre ne reste pas
+ *  seul en bas d'une page ; le mettre aussi sur les feuillets collerait tout l'index en
+ *  un bloc insécable. */
+function stylesXml(nommes: ReadonlySet<string>): string {
+  const niveaux = [...nommes]
+    .map((n) => /^Index(\d)$/.exec(n)?.[1])
+    .filter((n): n is string => Boolean(n)).map(Number).sort((a, b) => a - b);
+  const feuillet = niveaux[niveaux.length - 1];
+  const def = (n: number) =>
+    `<w:style w:type="paragraph" w:styleId="Index${n}">` +
+    `<w:name w:val="index ${n}"/>` +
+    "<w:pPr>" + (n === feuillet ? "" : "<w:keepNext/>") +
+    // 9360 twips = la largeur du texte d'une page aux marges par défaut. Un document
+    // collé ailleurs prendra la tabulation du style d'accueil, qui connaît ses marges.
+    '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9360"/></w:tabs>' +
+    (n > 1 ? `<w:ind w:left="${284 * (n - 1)}"/>` : "") +
+    "</w:pPr></w:style>";
+  return ENTETE + `<w:styles ${NS}>` +
+    (nommes.has("IndexHeading")
+      ? '<w:style w:type="paragraph" w:styleId="IndexHeading">' +
+        '<w:name w:val="index heading"/><w:next w:val="Index1"/>' +
+        "<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>"
+      : "") +
+    niveaux.map(def).join("") +
+    "</w:styles>";
+}
 
 const OFFICE = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 
@@ -504,13 +522,14 @@ export function docx(paragraphes: readonly Paragraphe[]): Uint8Array {
   // Le MÊME raisonnement pour les styles : une `styles.xml` embarquée dans un document
   // qui ne nomme aucun style serait une mise en forme offerte à un document qui n'en
   // demandait pas.
-  const avecStyles = paragraphes.some((p) => p.style);
+  const nommes = new Set(paragraphes.map((p) => p.style).filter((x): x is string => Boolean(x)));
+  const avecStyles = nommes.size > 0;
   return zipper([
     { chemin: "[Content_Types].xml", contenu: types(avecNotes, avecStyles) },
     { chemin: "_rels/.rels", contenu: RELS },
     { chemin: "word/_rels/document.xml.rels", contenu: relsDocument(avecNotes, avecStyles) },
     { chemin: "word/document.xml", contenu: documentXml(paragraphes) },
     ...(avecNotes ? [{ chemin: "word/footnotes.xml", contenu: footnotesXml(paragraphes) }] : []),
-    ...(avecStyles ? [{ chemin: "word/styles.xml", contenu: STYLES }] : []),
+    ...(avecStyles ? [{ chemin: "word/styles.xml", contenu: stylesXml(nommes) }] : []),
   ]);
 }

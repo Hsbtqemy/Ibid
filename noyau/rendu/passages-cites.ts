@@ -27,6 +27,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { contenu, orphelins } from "../modele/collections.ts";
 import { conceptsDe } from "../modele/concepts.ts";
+import { comparateur } from "../typo/collation.ts";
 
 // ─── Les paliers de l'index ──────────────────────────────────────────────────
 //
@@ -168,7 +169,7 @@ const APERCU = 60;
  *  un index — ce qui n'est pas ordonnable ne se mêle pas à ce qui l'est. */
 export function passagesCites(
   db: DatabaseSync, collectionId: string | null,
-  niveaux: readonly Niveau[] = ["oeuvre"],
+  niveaux: readonly Niveau[] = ["oeuvre"], langue = "fr",
 ): Entree[] {
   // `null` : les usages détachés, ceux dont la collection a été supprimée. Ils ne
   // s'ajoutent à AUCUNE collection — c'est l'invariant 7 — mais ils doivent rester
@@ -206,7 +207,7 @@ export function passagesCites(
 
   const entrees = [...par.values()].flatMap((e) =>
     cheminsDe(db, e.passage, niveaux).map((chemin) => ({ ...e, chemin })));
-  return entrees.sort(comparerEntrees);
+  return entrees.sort(comparerEntrees(langue));
 }
 
 // Les nuls en DERNIER, dans toutes les clés : un palier vide et un locus sans clé ne se
@@ -214,15 +215,35 @@ export function passagesCites(
 const apres = (a: string | null, b: string | null) =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
 
-/** L'ordre de l'index : les paliers d'abord, dans l'ordre demandé, puis la clé du
- *  locus — l'ordre du TEXTE, qui est l'invariant 6. */
-const comparerEntrees = (a: Entree, b: Entree): number => {
-  for (let i = 0; i < Math.max(a.chemin.length, b.chemin.length); i++) {
-    const rang = apres(a.chemin[i]?.tri ?? null, b.chemin[i]?.tri ?? null);
-    if (rang) return rang;
-  }
-  return apres(a.tri, b.tri) || apres(a.libelle, b.libelle)
-    || (a.passage < b.passage ? -1 : 1);
+/** L'ordre des PALIERS, et il n'est pas celui des locus.
+ *
+ *  Un nom d'auteur, un titre, un thème sont de la langue : ils s'ordonnent par
+ *  collation, sinon « Épicure » passe après « Zénon » — `concept.sort_label` l'écrit
+ *  dans son propre commentaire, « ordonner en SQL placerait Étude après Zèbre », et
+ *  comparer par `<` fait exactement la même faute un étage plus haut.
+ *
+ *  Une clé de locus, elle, reste lexicographique : elle est FABRIQUÉE pour ça —
+ *  « composantes numériques cadrées à gauche par des zéros, de sorte que l'ordre
+ *  lexicographique soit l'ordre du texte ». La passer au collateur serait remplacer un
+ *  ordre construit par un ordre deviné. */
+const comparerPaliers = (langue: string) => {
+  const collate = comparateur(langue);
+  return (a: string | null, b: string | null) =>
+    a === b ? 0 : a === null ? 1 : b === null ? -1 : collate(a, b);
+};
+
+/** L'ordre de l'index : les paliers d'abord, par collation, dans l'ordre demandé ; puis
+ *  la clé du locus — l'ordre du TEXTE, qui est l'invariant 6. */
+const comparerEntrees = (langue: string) => {
+  const paliers = comparerPaliers(langue);
+  return (a: Entree, b: Entree): number => {
+    for (let i = 0; i < Math.max(a.chemin.length, b.chemin.length); i++) {
+      const rang = paliers(a.chemin[i]?.tri ?? null, b.chemin[i]?.tri ?? null);
+      if (rang) return rang;
+    }
+    return apres(a.tri, b.tri) || apres(a.libelle, b.libelle)
+      || (a.passage < b.passage ? -1 : 1);
+  };
 };
 
 /** L'index, mis en forme pour être lu — ou collé dans une annexe.
@@ -395,8 +416,10 @@ export type Cite = {
   passage: string;
   libelle: string | null;
   tri: string | null;
-  oeuvre: string | null;
-  triOeuvre: string | null;
+  /** Les paliers sous lesquels cette citation se range — plusieurs chemins quand un
+   *  axe est multiple. Calculés par `cheminsDe`, la même fonction que l'index depuis
+   *  la base : deux copies d'une règle divergent. */
+  chemins: Palier[][];
   /** Les premiers mots, pour reconnaître un passage qu'aucun locus ne nomme. */
   apercu: string;
   /** Le signet posé sur cette occurrence, dont l'index donnera la page. */
@@ -419,18 +442,31 @@ const ordonner = (a: string | null, b: string | null) =>
  *  Groupé par œuvre, trié par les clés de tri, et chaque entrée donne les pages de ses
  *  occurrences par des renvois que Word résout. Ce qui n'a pas de clé vient après, sous
  *  son propre titre : l'invariant 7 appliqué à un index. */
-export function indexDuDocument(cites: readonly Cite[], titre = "Index des passages cités"): Paragraphe[] {
+export function indexDuDocument(
+  cites: readonly Cite[], titre = "Index des passages cités", langue = "fr",
+): Paragraphe[] {
   if (cites.length === 0) return [];
 
-  const par = new Map<string, Cite & { signets: string[] }>();
-  for (const c of cites) {
-    const vu = par.get(c.passage);
-    if (vu) { vu.signets.push(c.signet); continue; }
-    par.set(c.passage, { ...c, signets: [c.signet] });
-  }
-  const entrees = [...par.values()].sort((a, b) =>
-    ordonner(a.triOeuvre, b.triOeuvre) || ordonner(a.tri, b.tri)
-    || ordonner(a.libelle, b.libelle) || (a.passage < b.passage ? -1 : 1));
+  // La clé groupe le passage ET son chemin : le même passage rangé sous deux thèmes
+  // fait deux entrées, chacune portant tous ses signets.
+  type Groupe = Omit<Cite, "chemins"> & { chemin: Palier[]; signets: string[] };
+  const par = new Map<string, Groupe>();
+  for (const c of cites)
+    for (const chemin of c.chemins.length ? c.chemins : [[]]) {
+      const cle = `${chemin.map((x) => x.libelle ?? "\u0000").join("\u0001")}\u0002${c.passage}`;
+      const vu = par.get(cle);
+      if (vu) { vu.signets.push(c.signet); continue; }
+      par.set(cle, { ...c, chemin, signets: [c.signet] });
+    }
+  const ordrePaliers = comparerPaliers(langue);
+  const entrees = [...par.values()].sort((a, b) => {
+    for (let i = 0; i < Math.max(a.chemin.length, b.chemin.length); i++) {
+      const rang = ordrePaliers(a.chemin[i]?.tri ?? null, b.chemin[i]?.tri ?? null);
+      if (rang) return rang;
+    }
+    return ordonner(a.tri, b.tri) || ordonner(a.libelle, b.libelle)
+      || (a.passage < b.passage ? -1 : 1);
+  });
 
   // Les styles d'index de Word plutôt que du gras et du retrait posés à la main. Ce
   // sont ceux que son propre champ `INDEX` appliquait — `Index 1` pour l'œuvre,
@@ -442,27 +478,42 @@ export function indexDuDocument(cites: readonly Cite[], titre = "Index des passa
   const pages: Paragraphe[] = [
     { html: echapper(titre), langue: "und", style: "IndexHeading", sautDePage: true },
   ];
-  // L'italique de l'œuvre reste posée à la main : elle ne dit pas « ceci est un titre
-  // d'index », elle dit « ceci est un titre d'ouvrage ». Ça relève du domaine, pas de
-  // la mise en page, et aucun style d'accueil n'a à en décider.
-  const tete = (html: string): Paragraphe => ({ html, langue: "und", style: "Index1" });
-  const entree = (e: Cite & { signets: string[] }): Paragraphe => ({
+  // L'italique du titre d'œuvre reste posée à la main : elle ne dit pas « ceci est un
+  // titre d'index », elle dit « ceci est un titre d'ouvrage ». Ça relève du domaine, pas
+  // de la mise en page, et aucun style d'accueil n'a à en décider. Les autres paliers —
+  // un auteur, un thème — n'en portent pas.
+  // Word définit `Index 1` à `Index 9`. Au-delà, le palier se range au dernier niveau
+  // plutôt que de nommer un style qui n'existe pas et d'être ignoré sans un mot.
+  const niveau = (i: number) => `Index${Math.min(i + 1, 9)}`;
+  const tete = (p: Palier, i: number): Paragraphe => ({
+    html: p.axe === "oeuvre" && p.libelle
+      ? `<i>${echapper(p.libelle)}</i>`
+      : echapper(libelleDuPalier(p)),
+    langue: "und", style: niveau(i),
+  });
+  const entree = (e: Groupe): Paragraphe => ({
     html: echapper(e.libelle ?? `(sans locus) ${e.apercu}`),
-    langue: "und", style: "Index2", renvois: e.signets,
+    langue: "und", style: niveau(e.chemin.length), renvois: e.signets,
   });
 
-  let oeuvre: string | null | undefined;
-  for (const e of entrees.filter((x) => x.tri !== null)) {
-    if (e.oeuvre !== oeuvre) {
-      pages.push(tete(`<i>${echapper(e.oeuvre ?? "(ouvrage non identifié)")}</i>`));
-      oeuvre = e.oeuvre;
-    }
-    pages.push(entree(e));
-  }
+  // Un palier ne se réécrit que s'il CHANGE — et il change aussi quand un palier plus
+  // haut a changé, sinon deux œuvres homonymes de deux auteurs se confondraient.
+  let precedent: Palier[] = [];
+  const paliers = (e: Groupe) => {
+    let depuis = 0;
+    while (depuis < e.chemin.length && depuis < precedent.length
+           && e.chemin[depuis]!.libelle === precedent[depuis]!.libelle) depuis++;
+    for (let i = depuis; i < e.chemin.length; i++) pages.push(tete(e.chemin[i]!, i));
+    precedent = e.chemin;
+  };
+
+  for (const e of entrees.filter((x) => x.tri !== null)) { paliers(e); pages.push(entree(e)); }
   const sansOrdre = entrees.filter((x) => x.tri === null);
   if (sansOrdre.length) {
-    pages.push(tete("<i>Hors de l\u2019ordre du texte</i>"));
-    for (const e of sansOrdre) pages.push(entree(e));
+    pages.push({ html: "<i>Hors de l\u2019ordre du texte</i>", langue: "und", style: "Index1" });
+    precedent = [];
+    // Sous ce titre-là, les paliers repartent d'un cran : le titre occupe le premier.
+    for (const e of sansOrdre) { paliers(e); pages.push(entree(e)); }
   }
   return pages;
 }

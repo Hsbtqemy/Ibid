@@ -33,6 +33,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Le document d'un TRAVAIL, par opposition au résultat d'une recherche : ses usages,
   // dans l'ordre, un passage autant de fois qu'il est cité.
   let travail: string | null = null;
+  let niveauxDonnes: string | null = null;
   const mots: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") { base = args[++i] ?? base; continue; }
@@ -41,6 +42,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
     if (args[i] === "--docx") { docxVers = args[++i] ?? null; continue; }
     if (args[i] === "--collection") { travail = args[++i] ?? null; continue; }
+    if (args[i] === "--niveaux") { niveauxDonnes = args[++i] ?? null; continue; }
     if (args[i]!.startsWith("--")) continue;
     mots.push(args[i]!);
   }
@@ -69,6 +71,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  tout sélectionner d'abord. Les pages viennent de lui, l'ordre\n" +
       "                  vient de nous : son propre index trie alphabétiquement sur ce\n" +
       "                  qui s'affiche, et met « Rép. 10a » avant « Rép. 9a ».\n" +
+      "  --niveaux LISTE les paliers de l'index, dans l'ordre — auteur, oeuvre,\n" +
+      "                  concept. Défaut : « oeuvre ». Le feuillet reste le passage,\n" +
+      "                  nommé par son locus.\n" +
+      "                    --niveaux auteur,oeuvre,concept   l'index classique\n" +
+      "                    --niveaux concept,auteur,oeuvre   l'index des motifs\n" +
       "  --bibliographie la liste des ouvrages cités, dans l'ordre que le style impose,\n" +
       "                  à la suite des citations. Demande un style, et un style qui en\n" +
       "                  prévoie une.\n" +
@@ -160,6 +167,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // le cas pour lequel un index locorum existe, parce qu'un travail cite un passage
   // autant de fois qu'il veut.
   const avecIndex = args.includes("--index");
+  let niveaux;
+  {
+    const { niveauxDemandes, NiveauInconnu } = await import("./passages-cites.ts");
+    try { niveaux = niveauxDemandes(niveauxDonnes ?? undefined); }
+    catch (e) {
+      if (!(e instanceof NiveauInconnu)) throw e;
+      console.error((e as Error).message);
+      db.close();
+      process.exit(1);
+    }
+  }
+  // Demander des paliers sans demander d'index ne ferait rien, en silence.
+  if (niveauxDonnes && !avecIndex) {
+    console.error("--niveaux ne vaut que pour l'index : ajoute --index, sinon il ne se " +
+                  "passe rien.");
+    db.close();
+    process.exit(2);
+  }
   const enXml = args.includes("--html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
@@ -227,7 +252,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       // Les champs ne servent qu'à un document : le presse-papier ne sait pas les
       // porter, et le RTF qu'ils demandent coûte un rendu de plus.
       { profil: regles, styleXml, suite: enSuite, champs: Boolean(docxVers),
-        bibliographie: avecBiblio, index: avecIndex });
+        bibliographie: avecBiblio, index: avecIndex, niveaux: niveaux! });
   } catch (e) {
     if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
     console.error((e as Error).message);

@@ -24,7 +24,7 @@ import type { Profil } from "./profils.ts";
 import { echapper, type Paragraphe } from "./docx.ts";
 import { espacer, espacerHtml, espacerRtf, isoler, enBloc } from "./typographie.ts";
 import { codeDeChamp } from "./champ.ts";
-import type { Cite } from "./passages-cites.ts";
+import type { Cite, Niveau } from "./passages-cites.ts";
 import {
   annoncerLocator, reference, enTexte, enNote, enHtml, enBlocTexte, enBlocHtml, enNoteHtml,
 } from "./formes.ts";
@@ -227,7 +227,7 @@ export async function monter(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
   o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean;
-       bibliographie?: boolean; index?: boolean },
+       bibliographie?: boolean; index?: boolean; niveaux?: readonly Niveau[] },
 ): Promise<Sortie> {
   const rendus: Rendu[] = [];
   const avis: Avis[] = [];
@@ -251,8 +251,9 @@ export async function monter(
   let noteIndex = 0;
   // Chargé seulement si un index est demandé : une sortie qui n'en veut pas n'a pas à
   // connaître le nom d'un signet d'index.
-  const { signetDeCitation } = o.index
-    ? await import("./passages-cites.ts") : { signetDeCitation: null };
+  const { signetDeCitation, cheminsDe } = o.index
+    ? await import("./passages-cites.ts")
+    : { signetDeCitation: null, cheminsDe: null };
   const cites: Cite[] = [];
 
   for (const [rang, t] of trouvees.entries()) {
@@ -284,7 +285,7 @@ export async function monter(
     if (signet)
       cites.push({
         passage: t.passage, libelle: t.adresse, tri: t.tri,
-        oeuvre: t.titreOeuvre, triOeuvre: t.triOeuvre,
+        chemins: cheminsDe!(db, t.passage, o.niveaux ?? ["oeuvre"]),
         apercu: t.texte.length > 60 ? `${t.texte.slice(0, 59)}…` : t.texte,
         signet,
       });
