@@ -72,8 +72,11 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Une archive qui n'est pas un document Word se dit, et ne se relève pas comme un document vide
 - [x] Un champ simple — `w:fldSimple` — est lu comme un champ complexe
 - [x] Les préférences du document sont recollées avant d'être lues, tranche par tranche
-- [ ] Les citations relues entrent en base, et un `--ecrire` est un geste séparé
-- [ ] Un document dont une citation n'a pas sa notice embarquée se dit avant d'importer
+- [x] Les ouvrages d'un document se rapprochent de ceux que la base connaît, par leur clé Zotero
+- [x] Un ouvrage que la base ne connaît pas se distingue d'un ouvrage qu'on n'a pas cherché
+- [x] L'URI d'un champ est gardée à la lecture : c'est la seule identité qui ne bouge pas
+- [ ] Trancher ce qu'un champ relu peut devenir en base, puisqu'il ne porte pas de texte cité
+- [ ] Une bibliothèque Zotero porte son type, et une `uris` peut s'écrire dans nos champs
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
@@ -858,3 +861,31 @@ préférences vient de leur SUFFIXE et non de leur place, je permutais les suffi
 je permutais aussi le contenu, et j'éprouvais le contraire de ce que j'annonçais. Le code
 avait raison, l'essai non. Un essai qu'on écrit après avoir vu passer le code est un essai
 qu'il faut éprouver comme le code.
+
+## Ce qu'un document relu donne, le 21 septembre 2026
+
+La case écrite hier — « les citations relues entrent en base » — **supposait quelque chose
+de faux**, et il a suffi de le vérifier pour le voir. Un champ porte la référence, la
+notice et le lieu cité, et **jamais le texte cité** : celui-ci est dans la phrase du
+document, à côté du champ, et rien ne dit où il commence. Or `text_raw` est `NOT NULL`, et
+l'invariant 1 dit pourquoi. Une citation sans texte n'existe pas ici, et en fabriquer une
+au texte vide mettrait dans la base quelque chose que personne ne pourrait ni relire, ni
+mémoriser, ni citer — c'est-à-dire ni l'un ni l'autre des deux verbes du produit.
+
+La case est donc remplacée par un arbitrage, qui est ce qu'elle aurait dû être : décider
+ce qu'un champ relu peut devenir. Trois voies au moins, et aucune n'est évidente — un
+`passage_use` sans version, une édition seule, ou rien du tout.
+
+**Ce qui se fait sans arbitrage, et qui est fait.** Les ouvrages cités, et ce que la base
+en sait. « Quels ouvrages de ce chapitre ma base ne connaît-elle pas ? » est une vraie
+question pour qui a dix ans de chapitres, et elle se répond sans rien écrire.
+
+**L'URI nous rend ce que notre schéma ne sait pas.** `users/2979700/items/JV96PR7W` porte
+le TYPE de la bibliothèque, celui dont l'absence nous empêchait d'écrire une `uris` dans
+nos propres champs. Un document produit par Zotero nous l'apprend — et la case sur le type
+d'une bibliothèque en devient plus facile qu'elle n'en avait l'air.
+
+**Trois défauts de ma main, tous vus en conduisant.** Le chemin de la base passait dans la
+liste des documents. Un ouvrage inconnu ne disait rien, faute de distinguer « la base ne le
+connaît pas » de « on ne lui a rien demandé » — c'était le cas même pour lequel la commande
+existe. Et l'en-tête du module annonçait encore qu'un document relu donne ses citations.
