@@ -63,7 +63,15 @@ export function parLibelle(db: DatabaseSync, label: string): Concept | null {
  *
  *  Idempotent à dessein : la saisie rapide est le cas d'usage du tag libre, et
  *  s'interrompre parce qu'il existe déjà serait un obstacle là où l'on veut une
- *  soupape. */
+ *  soupape.
+ *
+ *  UNE FORME À TRIER DONNÉE S'APPLIQUE, même si la ligne existe déjà. Elle était
+ *  silencieusement jetée : `--tri "Rhétorique, La"` sur un thème déjà posé ne faisait
+ *  rien, et l'index continuait de le ranger sous L sans qu'un mot le dise. Or personne
+ *  n'écrit une forme à trier par accident — c'est une correction, et c'est le geste le
+ *  plus fréquent puisqu'on ne découvre la forme fausse qu'une fois l'index rendu.
+ *
+ *  Le libellé, lui, ne bouge pas : renommer est un autre geste, qui a sa fonction. */
 export function creer(
   db: DatabaseSync, label: string,
   o: { nature?: Nature; parent?: string | null; sortLabel?: string } = {},
@@ -71,7 +79,12 @@ export function creer(
   const propre = label.trim();
   if (!propre) throw new DejaPris("un concept sans libellé n'en est pas un");
   const deja = parLibelle(db, propre);
-  if (deja) return deja;
+  if (deja) {
+    const tri = o.sortLabel?.trim();
+    if (!tri || tri === deja.sortLabel) return deja;
+    db.prepare("UPDATE concept SET sort_label = ? WHERE id = ?").run(tri, deja.id);
+    return concept(db, deja.id);
+  }
 
   const nature = o.nature ?? "free";
   const parent = o.parent ?? null;

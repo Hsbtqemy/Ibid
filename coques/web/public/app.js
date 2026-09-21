@@ -195,6 +195,7 @@ function gestes(t) {
 
   pli.append(geste("Dans quel travail, et pour établir quoi",
     [{ nom: "collection", invite: "Chapitre I", taille: 18 },
+     { nom: "tri", invite: "forme à trier, si elle diffère", taille: 22 },
      { nom: "claim", invite: "ce que cette citation établit", taille: 30 }],
     "Ranger",
     async (v) => {

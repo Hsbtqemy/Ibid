@@ -14,7 +14,7 @@ import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
-import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import { creerCollection, citer, collections } from "../../noyau/modele/collections.ts";
 import { creerCloze, creerClaim, creerSource, lire } from "../../noyau/memo/cartes.ts";
 import { traiter, type Reponse } from "../../coques/web/api.ts";
 import { creerAttente } from "../../noyau/modele/oceriser.ts";
@@ -730,6 +730,32 @@ describe("les trois gestes qui restaient au terminal", () => {
     assert.deepEqual(portees.map((x) => x.sens), ["ltr", "ltr"]);
   });
 
+  test("une forme à trier donnée s'applique, même sur une ligne déjà là", async (ctx) => {
+    // Elle était silencieusement jetée : « Rhétorique, La » sur un thème déjà posé ne
+    // faisait rien, et l'index continuait de le ranger sous L. Or personne n'écrit une
+    // forme à trier par accident — on ne la découvre fausse qu'une fois l'index rendu,
+    // donc c'est toujours une correction sur une ligne qui existe.
+    //
+    // Trois fonctions posaient la même question et y répondaient de deux façons : deux
+    // la jetaient, `oeuvreDeTitre` l'appliquait. Elles s'accordent maintenant.
+    const db = neuve(ctx);
+    const v = une(db);
+    await appel(db, "/api/classer", { version: v.version, tag: "La Rhétorique" });
+    const corrige = await appel(db, "/api/classer", {
+      version: v.version, tag: "La Rhétorique", tri: "Rhétorique, La",
+    });
+    assert.equal(corps(corrige).tri, "Rhétorique, La");
+
+    // La même chose pour un travail, dont le libellé prend aussi un article.
+    await appel(db, "/api/ranger", { version: v.version, collection: "La Cité antique" });
+    const rangee = await appel(db, "/api/ranger", {
+      version: v.version, collection: "La Cité antique", tri: "Cité antique, La",
+    });
+    assert.equal(rangee.statut, 200, JSON.stringify(rangee.corps));
+    assert.equal(collections(db).find((c) => c.label === "La Cité antique")!.sortLabel,
+                 "Cité antique, La");
+  });
+
   test("les trois refusent lisiblement, et ne devinent rien", async (ctx) => {
     const db = neuve(ctx);
     const v = une(db);
@@ -741,6 +767,17 @@ describe("les trois gestes qui restaient au terminal", () => {
       ["/api/versionner", { version: v.version, langue: "fr", texte: "  " }, /sans texte/],
       ["/api/versionner", { version: v.version, langue: "fr", texte: "x",
                             edition: "PASUNE" }, /aucune édition/],
+      // Le rôle était contrôlé par la ligne de commande et PAS par la couture : un rôle
+      // inventé par l'écran sortait en `CHECK constraint failed`, hors de `traiter`. La
+      // règle vit maintenant dans `versionner`, donc les deux portes en héritent.
+      ["/api/versionner", { version: v.version, langue: "fr", texte: "x",
+                            role: "paraphrase" }, /rôle inconnu/],
+      // Un champ que la route ne LIT pas est refusé, comme une option inconnue au
+      // terminal : l'écran qui l'envoie croirait avoir posé une autorité.
+      ["/api/versionner", { version: v.version, langue: "fr", texte: "x",
+                            autorite: "published" }, /champ inconnu : autorite/],
+      ["/api/ranger", { version: v.version, collection: "x", note: "…" },
+       /champ inconnu : note/],
     ] as const) {
       const r = await appel(db, chemin, corpsEnvoye);
       assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(corpsEnvoye)}`);

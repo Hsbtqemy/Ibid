@@ -31,12 +31,21 @@ export class PassageInconnu extends Error {}
 export class VersionEtrangere extends Error {}
 export class TexteVide extends Error {}
 export class AutoriteInconnue extends Error {}
+export class RoleInconnue extends Error {}
+
+/** Les quatre rôles que le schéma admet, et le seul endroit qui les liste.
+ *
+ *  La ligne de commande les contrôlait, la couture web non : un rôle inventé par l'écran
+ *  sortait en `CHECK constraint failed`, avec la pile, hors de `traiter`. Troisième fois
+ *  dans la journée que la même règle tient à un endroit sur deux — d'où le contrôle DANS
+ *  la fonction, que toutes les portes héritent. */
+export const ROLES = ["original", "translation", "transliteration", "modernized"] as const;
 
 /** Les trois autorités que le schéma admet. Écrites ici plutôt que devinées d'un CHECK :
  *  un refus doit pouvoir les NOMMER. */
 export const AUTORITES = ["published", "own", "unpublished_other"] as const;
 
-export type Role = "original" | "translation" | "transliteration" | "modernized";
+export type Role = (typeof ROLES)[number];
 
 export type Ajout = {
   passage: string;
@@ -78,6 +87,9 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
       "Les éditions viennent de Zotero : les rapatrier avec `npm run importer`, ou " +
       "ajouter la version sans édition.");
   }
+  if (a.role && !ROLES.includes(a.role))
+    throw new RoleInconnue(
+      `rôle inconnu : ${a.role}\nCeux qui existent : ${ROLES.join(", ")}`);
   if (a.autorite && !AUTORITES.includes(a.autorite))
     throw new AutoriteInconnue(
       `autorité inconnue : ${a.autorite}\nCelles qui existent : ${AUTORITES.join(", ")}`);
@@ -158,7 +170,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const ROLES = ["original", "translation", "transliteration", "modernized"];
   let texte = "";
   try { texte = texteEntrant(arg); } catch (e) {
     if (!(e instanceof EntreeIllisible)) throw e;
@@ -197,11 +208,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
                   "restreinte à une langue ignore les autres versions du passage ».");
     process.exit(2);
   }
-  const role = arg("role");
-  if (role && !ROLES.includes(role)) {
-    console.error(`rôle inconnu : ${role}\nCeux qui existent : ${ROLES.join(", ")}`);
-    process.exit(2);
-  }
 
   const db = baseOuSortir(baseDemandee(arg("base")));
   migrer(db);
@@ -216,7 +222,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   try {
     ajoutee = versionner(db, {
       passage: d!.passage, texte, langue,
-      ...(role ? { role: role as Role } : {}),
+      ...(arg("role") ? { role: arg("role") as Role } : {}),
       ...(arg("edition") ? { edition: arg("edition") } : {}),
       ...(arg("page") ? { locator: arg("page"), typeLocator: "page" as const } : {}),
       ...(arg("autorite") ? { autorite: arg("autorite") as Ajout["autorite"] } : {}),
@@ -226,7 +232,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } catch (e) {
     if (!(e instanceof TexteVide) && !(e instanceof PassageInconnu)
         && !(e instanceof VersionEtrangere) && !(e instanceof EditionInconnue)
-        && !(e instanceof AutoriteInconnue)) throw e;
+        && !(e instanceof AutoriteInconnue) && !(e instanceof RoleInconnue)) throw e;
     console.error((e as Error).message);
     fin(1);
   }

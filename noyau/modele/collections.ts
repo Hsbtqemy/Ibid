@@ -59,7 +59,17 @@ export function creerCollection(
   const propre = label.trim();
   if (!propre) throw new DejaPris("une collection sans libellé n'en est pas une");
   const deja = parLibelle(db, propre);
-  if (deja) return deja;
+  if (deja) {
+    // La MÊME règle que pour un concept et pour une œuvre : une forme à trier donnée
+    // s'applique, même sur une ligne déjà là. Les trois posaient la même question et y
+    // répondaient de deux façons — deux la jetaient en silence, `oeuvreDeTitre`
+    // l'appliquait. Un seul de ces comportements laisse corriger un tri qu'on ne
+    // découvre faux qu'une fois l'index rendu.
+    const tri = o.sortLabel?.trim();
+    if (!tri || tri === deja.sortLabel) return deja;
+    db.prepare("UPDATE collection SET sort_label = ? WHERE id = ?").run(tri, deja.id);
+    return collection(db, deja.id);
+  }
 
   const id = ulid();
   db.prepare("INSERT INTO collection (id, label, sort_label, note) VALUES (?,?,?,?)")

@@ -17,7 +17,7 @@ import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
-  collections, contenu, citer as citerDans, creerCollection, parLibelle as collectionDite,
+  collections, contenu, citer as citerDans, creerCollection,
   Introuvable as CollectionIntrouvable, DejaPris, HorsDuPassage,
 } from "../../noyau/modele/collections.ts";
 import {
@@ -25,7 +25,8 @@ import {
 } from "../../noyau/modele/concepts.ts";
 import { designer, Aucune, Ambigue } from "../../noyau/modele/designer.ts";
 import {
-  versionner, versionsDe, TexteVide, PassageInconnu, AutoriteInconnue, type Role,
+  versionner, versionsDe, TexteVide, PassageInconnu, AutoriteInconnue, RoleInconnue,
+  type Role,
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
@@ -128,6 +129,27 @@ function predicat(p: URLSearchParams): Predicat {
     langues: p.getAll("langue"),
     editions: p.getAll("edition"),
   };
+}
+
+/** Les champs qu'une route LIT, et le refus de tout autre.
+ *
+ *  Les commandes refusent une option inconnue depuis ce matin, parce qu'une option
+ *  ignorée fait entrer la citation sans ce qu'elle portait en annonçant que tout va bien.
+ *  La couture, elle, acceptait n'importe quel champ et n'en lisait que les siens — même
+ *  défaut, quatrième fois dans la journée, et de l'autre côté du même noyau.
+ *
+ *  Ce n'est pas de la rigueur pour la rigueur : un écran qui envoie `autorite` à une route
+ *  qui ne la lit pas croit avoir posé une autorité. Le silence est ici, pas dans le
+ *  noyau. */
+function seulement(corps: unknown, lus: readonly string[]): Record<string, unknown> {
+  const dit = (corps ?? {}) as Record<string, unknown>;
+  const hors = Object.keys(dit).filter((k) => !lus.includes(k));
+  if (hors.length)
+    throw new Refus(
+      `champ inconnu : ${hors.join(", ")}\n` +
+      "Ignoré, il aurait laissé croire qu'il portait quelque chose.\n" +
+      `Ceux que cette demande lit : ${lus.join(", ")}`);
+  return dit;
 }
 
 const entier = (v: string | null, defaut: number): number => {
@@ -393,17 +415,20 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // une seconde fois.
 
     if (r.methode === "POST" && chemin === "/api/ranger") {
-      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const dit = seulement(r.corps, ["version", "collection", "tri", "claim"]);
       const version = typeof dit.version === "string" ? dit.version : "";
       const libelle = typeof dit.collection === "string" ? dit.collection.trim() : "";
       const claim = typeof dit.claim === "string" ? dit.claim.trim() : "";
+      const tri = typeof dit.tri === "string" ? dit.tri.trim() : "";
       if (!libelle) throw new Refus("il faut un travail où ranger la citation");
       try {
         const d = designer(db, { version });
         // Le travail naît s'il n'existe pas : c'est le geste de l'écran — on range dans
         // le chapitre qu'on écrit, et exiger de l'avoir créé d'abord ferait un
         // aller-retour pour rien. La commande `ranger` fait déjà ainsi.
-        const col = collectionDite(db, libelle) ?? creerCollection(db, libelle);
+        // La forme à trier passe aussi ici, comme pour un thème : un travail « La
+        // Cité antique » se rangerait sous L, et c'est la seule occasion de le dire.
+        const col = creerCollection(db, libelle, ...(tri ? [{ sortLabel: tri }] : []));
         const u = citerDans(db, {
           passage: d.passage, collection: col.id,
           ...(claim ? { claim } : {}),
@@ -425,7 +450,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     if (r.methode === "POST" && chemin === "/api/classer") {
-      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const dit = seulement(r.corps, ["version", "tag", "tri", "retirer"]);
       const version = typeof dit.version === "string" ? dit.version : "";
       const tag = typeof dit.tag === "string" ? dit.tag.trim() : "";
       const tri = typeof dit.tri === "string" ? dit.tri.trim() : "";
@@ -453,7 +478,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     if (r.methode === "POST" && chemin === "/api/versionner") {
-      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const dit = seulement(r.corps,
+                            ["version", "texte", "langue", "role", "edition", "page"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
       const langue = (mot("langue") ?? "").trim();
@@ -483,7 +509,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       } catch (e) {
         if (e instanceof Aucune || e instanceof Ambigue || e instanceof TexteVide
             || e instanceof PassageInconnu || e instanceof AutoriteInconnue
-            || e instanceof EditionInconnue) throw new Refus((e as Error).message);
+            || e instanceof RoleInconnue || e instanceof EditionInconnue)
+          throw new Refus((e as Error).message);
         throw e;
       }
     }
