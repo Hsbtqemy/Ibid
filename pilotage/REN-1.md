@@ -60,6 +60,16 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le document porte une bibliographie, dans l'ordre que le style impose
 - [x] Un style sans `<bibliography>` ne fait tomber aucune commande
 - [x] La surface du moteur CSL est décrite à un seul endroit
+
+### Relire un document
+- [x] Une commande retrouve les citations d'un `.docx` et n'écrit rien, nulle part
+- [x] Un code de champ réparti sur plusieurs runs est recollé avant d'être lu
+- [x] Un champ imbriqué dans le résultat d'un autre ne lui vole pas son code
+- [x] Le code entouré d'espaces, comme Word l'écrit, se lit — et s'écrit
+- [x] Une archive abîmée, chiffrée ou ZIP64 se dit au lieu de rendre des octets faux
+- [x] Les citations, les autres champs et les champs illisibles se comptent à part
+- [ ] Les citations relues entrent en base, et un `--ecrire` est un geste séparé
+- [ ] Un document dont une citation n'a pas sa notice embarquée se dit avant d'importer
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
 - [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
@@ -778,3 +788,36 @@ et « [1] » serait tombé sur sa propre ligne dans Word.
 
 Cinq cents ouvrages : 730 ms. Deux cents : 410 ms. Zéro : 8 ms — un seul moteur, monté
 pour savoir si le style en prévoyait une, ce qui ne se devine pas depuis le XML.
+
+## Relire, le 21 septembre 2026
+
+La moitié du plan de cadrage du greffon qui restait. `npm run relire chapitre.docx` rend
+compte des citations qu'un document porte, et n'écrit rien. C'est la posture de `relever`
+pour les liseuses, et pour la même raison : on ne sait pas ce qu'on trouvera dans les
+documents réels de l'auteur.
+
+**Ce que ça vaut.** Un champ porte la notice entière, donc un document se relit sans la
+bibliothèque qui l'a produit. Dix ans de chapitres deviennent une base — et c'est
+exactement la position de ce projet : l'unité est la citation, pas le document. Aucun
+gestionnaire de sources ne le propose, parce que leur unité est la source.
+
+**Trois choses qu'un champ Word oblige à faire, et qui ne se devinent pas.** Son code est
+réparti sur plusieurs `<w:instrText>`, Word coupant où il veut — lu morceau par morceau,
+il n'est jamais du JSON. Les champs s'imbriquent, un champ pouvant vivre dans le résultat
+d'un autre — d'où une pile. Et Word ENTOURE le code d'espaces.
+
+Ce dernier point est le défaut du jour, et seule l'épreuve contre un document réel pouvait
+le montrer : nos trois essais unitaires employaient nos propres champs, écrits sans
+espaces, et passaient tous. Contre le document de Zotero 10.0.3, les trois champs étaient
+trouvés et tous les trois déclarés illisibles. **Un essai qui n'emploie que sa propre
+sortie ne mesure que sa propre cohérence.** L'écriture prend maintenant la convention de
+Word, parce qu'un lecteur strict — comme le nôtre l'était — ne lit que celle-là.
+
+Le lecteur de ZIP passe par le répertoire central et jamais par les en-têtes locaux, qui
+peuvent porter des tailles nulles quand l'écrivain s'est servi d'un descripteur de
+données. Le CRC de chaque partie est vérifié : c'est la seule chose qui distingue une
+archive intacte d'une archive abîmée dont le contenu s'inflate quand même.
+
+**Ce qui reste**, et les deux cases le disent : faire ENTRER en base ce qui a été relu. Le
+relevé est là pour qu'on décide ce qu'on en fait après l'avoir regardé — sur des documents
+de l'auteur, pas sur les nôtres.
