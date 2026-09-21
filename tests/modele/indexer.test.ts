@@ -75,7 +75,7 @@ describe("clés de rapprochement", () => {
     assert.equal(perimees(db), 1);
     indexer(db);
     assert.equal(db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id)!.fold_key,
-                 "l'oeuvre au noir");
+                 "l oeuvre au noir");
     assert.ok(chercher(db, "oeuvre").includes(id));
     assert.ok(chercher(db, "ŒUVRE").includes(id));
   });

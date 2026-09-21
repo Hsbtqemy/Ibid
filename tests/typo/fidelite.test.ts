@@ -71,6 +71,9 @@ describe("fidélité de `text_raw`", () => {
     assert.equal(db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id)!.text_raw, source);
     const cle = db.prepare("SELECT fold_key FROM text_version_fold WHERE version_id = ?").get(id)!.fold_key;
     assert.notEqual(cle, source);
-    assert.equal(cle, "κοσμοσ, oeuvre");
+    // La virgule est devenue une espace en version 5 : « chante, déesse » ne retrouvait
+    // pas « chante déesse », et quatre façons normales de chercher sur cinq étaient
+    // muettes. L'essai épingle la clé, donc il suit la règle.
+    assert.equal(cle, "κοσμοσ oeuvre");
   });
 });

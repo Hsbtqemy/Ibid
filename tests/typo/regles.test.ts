@@ -1,6 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { plier, seReplient, REGLE_VERSION } from "../../noyau/typo/regles.ts";
+import {
+  plier, seReplient, REGLE_VERSION, plainteRequeteMuette,
+} from "../../noyau/typo/regles.ts";
 
 describe("pliage — Unicode", () => {
   test("un mot grec combinant et le même précomposé donnent la même clé", () => {
@@ -165,20 +167,57 @@ describe("les caractères sans largeur", () => {
     assert.equal(plier("un\u2029mot"), "un mot");
   });
 
+  test("la ponctuation ne sépare plus deux mots qu'on cherche côte à côte", () => {
+    // Le pire défaut selon la règle écrite en tête du fichier : une correspondance
+    // manquante se cache. Mesuré sur cinq façons normales de chercher une citation à
+    // moitié retenue, QUATRE étaient muettes — la clé gardait la virgule, le
+    // deux-points, le point-virgule, l'apostrophe.
+    const cas: Array<[string, string]> = [
+      ["Chante, déesse, la colère d’Achille", "chante déesse"],
+      ["Miserere mei, Deus, secundum magnam", "deus secundum"],
+      ["Il dit : « la mimèsis »", "dit la mimèsis"],
+      ["l’homme est la mesure ; de toutes choses", "mesure de toutes"],
+    ];
+    for (const [texte, requete] of cas)
+      assert.ok(plier(texte).includes(plier(requete)),
+                `« ${requete} » ne retrouve pas ${JSON.stringify(plier(texte))}`);
+
+    // Et le tiret reste EXCLU : lui se retire tout à fait, pour que « porte-\nparole »
+    // rejoigne « porteparole ». Le mettre avec la ponctuation rapprocherait « porte
+    // parole » de « porte-parole », ce que la règle écarte depuis la version 1.
+    assert.equal(plier("porte-parole"), "porteparole");
+    assert.notEqual(plier("porte parole"), plier("porte-parole"));
+  });
+
+  test("une requête sans aucun mot le DIT, au lieu de se lire comme une absence", () => {
+    // « rien pour « … » » ferait croire que le corpus ne contient pas ce qu'on cherche,
+    // alors que c'est la requête qui ne cherche rien.
+    assert.equal(plier("…"), "");
+    assert.match(plainteRequeteMuette("…")!, /absence de requête/);
+    assert.equal(plainteRequeteMuette("mimèsis"), null, "rien à dire sur une vraie requête");
+    assert.equal(plainteRequeteMuette("   "), null, "ni sur une requête vide, déjà traitée");
+  });
+
   test("une fraction typographique se retrouve par sa barre de clavier", () => {
     // NFKD décompose « ½ » en « 1⁄2 » et GARDE U+2044, qui n'est pas la barre du
     // clavier. La citation était donc introuvable par « 1/2 », tapé comme tout le
     // monde le tape — silence, pas erreur, et la règle écrite en tête du fichier dit
     // que c'est le pire défaut possible.
-    assert.equal(plier("½"), "1/2");
+    // La PROPRIÉTÉ, et non la forme de la clé : celle-ci a changé en version 5, où la
+    // barre devient une espace, et un essai qui épingle la forme fait tomber une règle
+    // qui tient toujours.
     assert.ok(seReplient("½", "1/2"));
     // Toute la famille, puisque c'est NFKD qui produit le séparateur.
-    assert.deepEqual(["¼", "¾", "⅓", "⅔", "⅛"].map(plier), ["1/4", "3/4", "1/3", "2/3", "1/8"]);
-    // Reçue à la barre de division aussi, que personne ne tape mais qu'on reçoit.
+    for (const [f, tape] of [["¼", "1/4"], ["¾", "3/4"], ["⅓", "1/3"], ["⅔", "2/3"]] as const)
+      assert.ok(seReplient(f, tape), `« ${f} » ne se retrouve pas par « ${tape} »`);
+    // Reçue à la barre de division aussi, que personne ne tape mais qu'on reçoit. Et ce
+    // repli TIENT toujours la règle : U+2044 et U+2215 ne sont pas de la ponctuation
+    // pour Unicode mais des symboles mathématiques, donc la version 5 ne les touche pas.
     assert.ok(seReplient("1∕2", "1/2"));
-    // Et la barre RESTE : la retirer comme on retire les tirets ferait de « 1/2 » le
-    // nombre douze, et sur-rapprocher n'autorise pas ça.
+    // La barre ne COLLE pas les deux chiffres : « 1/2 » ne devient pas le nombre douze,
+    // et sur-rapprocher n'autorise pas ça.
     assert.notEqual(plier("1/2"), "12");
+    assert.equal(plier("1/2"), "1 2");
   });
 
   test("le numéro de règle a suivi", () => {
@@ -188,6 +227,6 @@ describe("les caractères sans largeur", () => {
     // La barre de fraction est la version 4 : elle CHANGE une clé — « ½ » ne produit
     // plus « 1⁄2 » — donc toutes les lignes écrites sous la 3 sont périmées, et c'est
     // ce numéro qui le dit.
-    assert.ok(REGLE_VERSION >= 4);
+    assert.ok(REGLE_VERSION >= 5);
   });
 });

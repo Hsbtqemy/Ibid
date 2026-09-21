@@ -26,7 +26,7 @@
 /** Numéro de la règle. Il est écrit à côté de chaque clé produite : c'est ce qui rend
  *  les lignes périmées repérables le jour où la règle s'améliore. Une modification de
  *  ce fichier qui change une clé DOIT l'incrémenter. */
-export const REGLE_VERSION = 4;
+export const REGLE_VERSION = 5;
 
 /** Ce que ni la normalisation ni la mise en minuscules ne font. */
 const REPLIS: ReadonlyArray<readonly [string, string]> = [
@@ -64,8 +64,14 @@ const REPLIS: ReadonlyArray<readonly [string, string]> = [
   //
   // Une seule ligne couvre toute la famille, puisque c'est NFKD qui produit le
   // séparateur : ¼ ½ ¾ ⅓ ⅔ ⅛ et leurs sœurs passent toutes par là.
-  ["⁄", "/"], // U+2044, ce que NFKD laisse des fractions
-  ["∕", "/"], // U+2215, la barre de division, tapée par personne mais reçue
+  //
+  // ET ELLE N'EST PAS RENDUE INUTILE par la ponctuation de la version 5, contre toute
+  // attente : U+2044 et U+2215 ne sont PAS de la ponctuation pour Unicode, mais des
+  // symboles mathématiques — catégorie `Sm`. La classe `\p{P}` ne les voit pas. On l'a
+  // cru, on a retiré ces deux lignes pour vérifier, et la fraction a cessé de se
+  // retrouver. Raisonner sur une catégorie Unicode de mémoire ne vaut rien.
+  ["⁄", "/"], // U+2044, ce que NFKD laisse des fractions — catégorie Sm, pas P
+  ["∕", "/"], // U+2215, la barre de division — Sm aussi
   // Le i sans point du turc. Le replier fait perdre au turc une distinction de
   // lettres ; ne pas le replier ferait manquer des résultats. Entre sur-rapprocher
   // et sous-rapprocher, la règle du chantier tranche.
@@ -124,6 +130,27 @@ const INVISIBLES = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]
 const CESURE = /(\p{L})[-\u00AD\u2010\u2011]\s*[\r\n]\s*(\p{L})/gu;
 const TIRETS = /[-\u00AD\u2010\u2011\u2012\u2013\u2014]/gu;
 
+// ── La ponctuation, arrivée en version 5 ─────────────────────────────────────
+//
+// « Chante, déesse » ne retrouvait pas « Chante, déesse, la colère » : la clé gardait la
+// virgule, donc deux mots que le texte sépare d'une ponctuation ne se retrouvaient jamais
+// côte à côte. Mesuré sur cinq façons normales de chercher une citation à moitié retenue,
+// quatre étaient MUETTES — « deus secundum », « mesure de toutes », « dit la mimèsis ».
+//
+// C'est le pire défaut selon la règle écrite en tête de ce fichier : une correspondance
+// manquante se cache, et l'utilisateur conclut que le mot n'est pas dans sa base. Et le
+// remède est du côté permis — la ponctuation devient une ESPACE, donc on sur-rapproche :
+// « chante déesse » attrape aussi un texte où les deux mots sont séparés d'un point.
+//
+// LES TIRETS SONT EXCLUS, et c'est délibéré : eux se retirent tout à fait, deux lignes
+// plus bas, pour que « porte-\nparole » rejoigne « porteparole ». Les mettre ici
+// rapprocherait « porte parole » de « porte-parole », ce que la note de fin de fichier
+// écarte exprès depuis la version 1.
+// Les six catégories de ponctuation d'Unicode SAUF `Pd`, les tirets. Écrit ainsi et non
+// par une soustraction d'ensembles : celle-ci demande le drapeau `v`, donc une cible
+// ES2024, et le noyau n'a pas à déplacer sa cible pour une classe de caractères.
+const PONCTUATION = /[\p{Pc}\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}]/gu;
+
 /** La clé de rapprochement. À appliquer au texte enregistré comme à la requête : les
  *  deux côtés doivent passer par la même règle, sinon la comparaison est un hasard. */
 export function plier(texte: string): string {
@@ -143,8 +170,25 @@ export function plier(texte: string): string {
     .replace(MARQUES, "")
     .toLowerCase();
   for (const [de, vers] of REPLIS) s = s.replaceAll(de, vers);
-  return s.replace(TIRETS, "").replace(ESPACES, " ").trim();
+  // La ponctuation devient une espace AVANT que les tirets disparaissent : l'ordre
+  // inverse ferait de « porte-parole » un « porte parole », que la note de fin de
+  // fichier refuse de rapprocher.
+  return s.replace(PONCTUATION, " ").replace(TIRETS, "").replace(ESPACES, " ").trim();
 }
+
+/** La plainte d'une requête qui ne contient AUCUN mot cherchable — « … », « ; », « ?! ».
+ *  `null` quand il n'y a rien à dire, pour que l'appelant n'ait pas à savoir se taire.
+ *
+ *  Elle existe parce que « rien pour « … » » est un message faux : il fait croire que le
+ *  corpus ne contient pas ce qu'on cherche, alors que c'est la requête qui ne cherche
+ *  rien. La ponctuation étant devenue une espace en version 5, une requête faite de la
+ *  seule ponctuation se plie sur le vide — et le vide ne se cherche pas. */
+export const plainteRequeteMuette = (requete: string): string | null =>
+  requete.trim() && !plier(requete)
+    ? `« ${requete.trim()} » ne contient aucun mot à chercher : la ponctuation ne compte `
+      + "pas comme un mot.\n  Ce n'est donc pas une absence de résultat, c'est une "
+      + "absence de requête."
+    : null;
 
 /** Vrai si les deux textes se rapprochent sous la règle courante. */
 export const seReplient = (a: string, b: string): boolean => plier(a) === plier(b);

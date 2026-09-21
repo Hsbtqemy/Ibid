@@ -17,6 +17,7 @@
 // Ce qui ne part jamais : l'édition et l'œuvre. Elles viennent de Zotero, elles sont
 // partagées, et l'invariant 4 dit que nous n'en sommes pas propriétaires.
 
+import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { ecarter } from "../zotero/ecarter.ts";
 
@@ -184,7 +185,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const alerte = (await import("./indexer.ts")).avertirIndex(db);
     if (alerte) console.error(`${alerte}\n`);
     const candidates = retrouver(db, trouve!);
-    if (candidates.length === 0) { console.error(`Rien pour « ${trouve} ».`); db.close(); process.exit(1); }
+    if (candidates.length === 0) {
+      console.error(plainteRequeteMuette(trouve!) ?? `Rien pour « ${trouve} ».`);
+      db.close(); process.exit(1);
+    }
     if (candidates.length > 1) {
       // Supprimer « la première qui répond » effacerait la mauvaise sans le dire, et
       // c'est le geste le moins rattrapable de l'outil.

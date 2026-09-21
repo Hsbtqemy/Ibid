@@ -3,6 +3,7 @@
 // La contrepartie de la saisie : une citation qu'on ne peut pas ressortir n'a pas
 // été enregistrée, du point de vue de qui l'a écrite.
 
+import { plainteRequeteMuette } from "../typo/regles.ts";
 import { migrer } from "./migrer.ts";
 import { baseOuSortir, baseDemandee } from "./entree.ts";
 import { retrouver } from "./saisie.ts";
@@ -43,7 +44,8 @@ const trouvees = retrouver(db, requete);
 if (total === 0) {
   console.log(`Aucune citation dans ${base}. En saisir une : npm run citer -- --help`);
 } else if (trouvees.length === 0) {
-  console.log(`Rien pour « ${requete} » parmi ${total} citation(s).`);
+  console.log(plainteRequeteMuette(requete)
+    ?? `Rien pour « ${requete} » parmi ${total} citation(s).`);
 } else {
   for (const t of trouvees) {
     // Par `annoncerLocator`, et non par le locator nu : une position EPUB ou un

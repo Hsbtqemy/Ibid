@@ -162,10 +162,20 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     // défini » sans que rien ici ne s'en aperçoive. Aucun essai ne tenait cette couture.
     const d = dossierTemporaire("ibid-index-");
     const doc = join(d, "annexe.docx");
-    // « … » attrape les trois versions de la caverne : le même PASSAGE, trois fois,
-    // qui est le cas pour lequel un index locorum existe.
-    const r = commande("noyau/rendu/rendre.ts", "--base", base, "--index", "--docx", doc, "…");
+    // « e » attrape cinq citations du jeu d'essai. Avant la version 5 de la règle de
+    // pliage, cet essai cherchait « … », qui attrapait les trois versions de la
+    // caverne ; la ponctuation étant devenue une espace, une requête faite de la seule
+    // ponctuation ne cherche plus rien — et la commande le DIT désormais. Le cas du même
+    // passage plusieurs fois est tenu par l'essai de `--collection`, plus haut, et par
+    // les essais de fonctions.
+    const r = commande("noyau/rendu/rendre.ts", "--base", base, "--index", "--docx", doc, "e");
     assert.equal(r.code, 0, r.texte);
+
+    // Et la requête qui ne cherche rien se distingue de l'absence de résultat.
+    const muette = commande("noyau/rendu/rendre.ts", "--base", base, "…");
+    assert.notEqual(muette.code, 0);
+    assert.match(muette.texte, /absence de requête/);
+    assert.doesNotMatch(muette.texte, PILE);
 
     // Notre propre lecteur : ce qu'on éprouve ici est la COUTURE, pas le format — et un
     // essai sauté sur une machine sans `unzip` ne garde rien.
@@ -179,11 +189,10 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     assert.deepEqual(vises.filter((n) => !poses.includes(n)), [],
                      "un renvoi désigne un signet que le document ne pose pas");
 
-    // Le passage cité trois fois porte ses trois renvois, sur UNE entrée. On compte
-    // ceux qui s'AFFICHENT, marqués `\h` : les renvois suivants sont des champs `IF`
-    // qui comparent deux pages, et leurs opérandes sont des PAGEREF sans lien.
-    const entree = /Rép\. 514a<\/w:t>(.*?)<\/w:p>/s.exec(xml)?.[1] ?? "";
-    assert.equal([...entree.matchAll(/PAGEREF \S+ \\h/g)].length, 3, entree);
+    // Autant de renvois AFFICHÉS que de citations dans le document. On compte ceux qui
+    // portent `\h` : les renvois suivants sont des champs `IF` comparant deux pages, et
+    // leurs opérandes sont des PAGEREF sans lien.
+    assert.equal([...xml.matchAll(/PAGEREF \S+ \\h/g)].length, poses.length);
 
     // L'annexe commence sur une page, et tout style qu'elle nomme est défini.
     assert.match(xml, /<w:pageBreakBefore\/>/);

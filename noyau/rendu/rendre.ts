@@ -10,6 +10,7 @@
 // vrai le jour où les profils sont arrivés. Un commentaire faux se lit comme un vrai,
 // et il vieillit là où personne ne le relit.
 
+import { plainteRequeteMuette } from "../typo/regles.ts";
 import { migrer } from "../modele/migrer.ts";
 import { baseOuSortir, baseDemandee } from "../modele/entree.ts";
 import { retrouver } from "../modele/saisie.ts";
@@ -141,14 +142,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const dedans = new Set(retrouver(db, requete).map((t) => t.version));
       trouvees = trouvees.filter((t) => dedans.has(t.version));
       if (trouvees.length === 0) {
-        console.error(`Rien pour « ${requete} » dans « ${quelle!.label} ».`);
+        console.error(plainteRequeteMuette(requete)
+          ?? `Rien pour « ${requete} » dans « ${quelle!.label} ».`);
         process.exit(1);
       }
     }
   } else {
     trouvees = retrouver(db, requete);
     if (trouvees.length === 0) {
-      console.error(`Rien pour « ${requete} » dans ${base}.`);
+      console.error(plainteRequeteMuette(requete)
+        ?? `Rien pour « ${requete} » dans ${base}.`);
       process.exit(1);
     }
   }

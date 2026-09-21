@@ -16,6 +16,7 @@
 // écrite avant celle-ci ; elles la reprendront quand on y touchera, pas avant — une
 // commande qui marche ne se réécrit pas pour la symétrie.
 
+import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { retrouver, type Trouvee } from "./saisie.ts";
 import { avertirIndex } from "./indexer.ts";
@@ -59,7 +60,8 @@ export function designer(
   }
 
   const candidates = retrouver(db, o.trouve);
-  if (candidates.length === 0) throw new Aucune(`Rien pour « ${o.trouve} ».`);
+  if (candidates.length === 0)
+    throw new Aucune(plainteRequeteMuette(o.trouve) ?? `Rien pour « ${o.trouve} ».`);
   if (candidates.length > 1)
     throw new Ambigue(
       `${candidates.length} citations répondent à « ${o.trouve} ». Préciser --version :`,

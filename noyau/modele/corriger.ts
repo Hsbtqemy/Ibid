@@ -15,7 +15,7 @@
 // reconnaîtra la correction au lieu de l'écraser.
 
 import type { DatabaseSync } from "node:sqlite";
-import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { plier, REGLE_VERSION, plainteRequeteMuette } from "../typo/regles.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 
 export type Correction = { avant: string; apres: string; importe: string | null };
@@ -153,7 +153,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (alerte) console.error(`${alerte}\n`);
     const candidates = retrouver(db, trouve!);
     if (candidates.length === 0) {
-      console.error(`Rien pour « ${trouve} ».`);
+      console.error(plainteRequeteMuette(trouve!) ?? `Rien pour « ${trouve} ».`);
       process.exit(1);
     }
     if (candidates.length > 1) {
