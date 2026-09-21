@@ -5,10 +5,11 @@ statut: interrompu
 
 # MOD-4 — la porte d'entrée d'une version
 
-**Arrêté sur** — la porte ouverte, `npm run versionner`, commit `e2c2ba5`,
-21 septembre : une traduction s'ajoute au passage d'un original déjà saisi, et les deux
-comptent comme deux occurrences du même lieu textuel. Reste à faire passer le jeu d'essai
-par cette porte, et à trancher ce qu'une version entrante peut porter d'une adresse.
+**Arrêté sur** — la passe adverse sur la porte et ses voisines, commit `1416881`,
+21 septembre : six défauts dans ce qui venait d'être écrit, dont deux piles SQLite, deux
+options acceptées puis ignorées, une phrase qui décrivait une règle morte et une personne
+que plus aucune commande ne montrait. Reste à faire passer le jeu d'essai par cette porte,
+et à trancher ce qu'une version entrante peut porter d'une adresse.
 
 ## Reste
 
@@ -17,6 +18,13 @@ par cette porte, et à trancher ce qu'une version entrante peut porter d'une adr
 - [x] La même porte sert la première traduction et une seconde dans la même langue : deux traducteurs diffèrent
 - [ ] Trancher si une version entrante peut porter une adresse, et ce qu'il advient quand elle contredit celle du passage
 - [ ] Trancher si changer la BASE d'un passage est un geste à offrir, et ce qu'il advient de `derived_from_id`
+
+### La passe adverse du 21 septembre
+- [x] Une édition inconnue et une autorité inventée sont NOMMÉES, et ne laissent plus parler SQLite
+- [x] Une option que le MODE ne lit pas est refusée — un nom connu ne suffit pas
+- [x] Deux modes exclusifs donnés ensemble se refusent, au lieu que l'un soit ignoré
+- [x] Une personne reste visible quand sa dernière œuvre a disparu — ce qu'`oublier` produit
+- [x] Deux signets d'un même document n'ont jamais le même identifiant, mesuré sur 20 000
 
 ### La porte
 - [x] Une traduction s'ajoute à un passage déjà saisi, sans passer par le SQL
@@ -78,6 +86,35 @@ déesse » dans « Chante, déesse, la colère » — et ne trouvait rien. Ce n'
 la clé de pliage gardait la virgule, donc deux mots séparés par une ponctuation ne se
 retrouvaient jamais côte à côte. Quatre façons normales de chercher sur cinq étaient
 muettes. Réglé en TYP-1, version 5 de la règle.
+
+## Ce que la passe adverse a trouvé, et la forme que ça prend
+
+Six défauts, tous dans ce qui venait d'être écrit, tous trouvés en TAPANT les commandes.
+Trois familles, et chacune se répète :
+
+**Ce que la base contrôle, la commande doit le nommer.** `--edition` inconnue et
+`--autorite` inventée sortaient en `ERR_SQLITE_ERROR` avec la pile. `saisir` nommait déjà
+l'édition ; la porte écrite après l'avait oublié, et personne ne contrôlait l'autorité
+alors que le rôle l'était, dans la même commande. Une règle appliquée à un endroit sur
+deux n'est pas une règle.
+
+**Un nom d'option connu ne protège que de la faute de frappe.** `--tri` existe, mais ne
+vaut que pour `--renommer` ; donné avec `--auteur`, il était accepté et ignoré. C'est le
+défaut corrigé le matin dans `citer`, reparu l'après-midi. Les modes déclarent maintenant
+ce qu'ils lisent.
+
+**Une phrase qui nomme une cause vieillit avec la règle.** Le refus d'une requête
+imprononçable énumérait « tirets, marques, espaces », faux depuis que la ponctuation est
+entrée dans la règle le matin même. Et la phrase de remplacement accusait « la
+ponctuation », faux d'un tiret cadratin. Celle qui reste nomme l'EFFET — « il n'en reste
+rien après le repli » — et un essai vérifie qu'elle n'énumère rien.
+
+**Et une leçon sur les essais eux-mêmes.** Le premier essai écrit pour la personne
+invisible ne couvrait pas le cas que son nom annonçait : sa base gardait une œuvre, donc
+retirer le correctif ne le faisait pas tomber. C'est le troisième essai de la journée à ne
+rien prouver — après celui du thésaurus, écrit avec un seul ancêtre, et celui des
+ancêtres, qui triait avant de comparer. **Retirer le code pour voir l'essai tomber est le
+seul moyen de savoir qu'il éprouve quelque chose.**
 
 **Pourquoi c'est MOD et pas REN.** Ajouter une traduction à un passage déjà saisi est le
 geste central de l'invariant 2, et il touche `text_version`, l'édition, la page et
