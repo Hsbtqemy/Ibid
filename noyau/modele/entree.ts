@@ -10,7 +10,7 @@
 // à qui s'en sert, et le corriger à un seul endroit vaut mieux qu'à deux.
 
 import { readFileSync, existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { ouvrir, BaseIllisible } from "./migrer.ts";
 
@@ -83,7 +83,111 @@ export const commandeDeRenommage = (de: string, vers: string) =>
  *
  *  Sur `stderr`, et sans arrêter : créer une base est légitime — c'est ce que fait la
  *  première commande de toutes. Ce qui ne l'est pas, c'est de le faire en silence. */
-export function baseOuSortir(chemin: string): DatabaseSync {
+// ─── la base dans un dossier synchronisé ─────────────────────────────────────
+//
+// Le geste que quelqu'un fera, parce qu'il est évident : mettre `ibid.db` dans Dropbox,
+// iCloud ou OneDrive pour la retrouver sur l'autre machine. Et c'est celui qui détruit.
+//
+// Ces services synchronisent des FICHIERS ENTIERS et ne connaissent rien au journal de
+// SQLite. Une base est un fichier plus son journal ; les copier séparément, ou copier
+// l'un pendant que l'autre s'écrit, donne une base incohérente — ou une version qui
+// écrase silencieusement le travail fait sur l'autre machine. Aucune erreur ne se
+// produit : c'est la famille de défauts que ce dépôt poursuit, appliquée à vingt ans de
+// lectures.
+//
+// Et le verrou de la coque n'y voit rien : il est DANS le dossier synchronisé, et le pid
+// qu'il porte ne désigne rien sur l'autre machine.
+//
+// On REFUSE donc, comme `verrou.ts` refuse un second écrivain — et non « on avertit ».
+// Un avertissement documente le risque, il ne l'empêche pas, et celui-ci se paie une
+// seule fois pour toujours. Mais la reconnaissance est une HEURISTIQUE : un dossier peut
+// s'appeler Dropbox sans l'être. D'où un mot pour passer outre, qui est un choix
+// conscient et non un défaut.
+
+export class BaseSynchronisee extends Error {}
+
+/** Ce qu'on reconnaît, et comment. Les noms d'abord — ce sont ceux que les services
+ *  posent eux-mêmes dans le chemin —, les marques ensuite, qui valent mieux : un nom
+ *  peut être une coïncidence, un `.stfolder` est une preuve. */
+const SERVICES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Dropbox( \(.+\))?$/i, "Dropbox"],
+  [/^OneDrive([ -].*)?$/i, "OneDrive"],
+  [/^(Google ?Drive|My Drive|GoogleDrive-.*)$/i, "Google Drive"],
+  [/^Mobile Documents$/i, "iCloud"],
+  [/^com~apple~CloudDocs$/i, "iCloud"],
+  // macOS range depuis Ventura tous les services montés sous ce dossier.
+  [/^CloudStorage$/i, "un service de synchronisation"],
+  [/^(Nextcloud|ownCloud|pCloudDrive|MEGA|Seafile|Yandex\.Disk|Creative Cloud Files)$/i,
+   "un service de synchronisation"],
+];
+
+/** Les marques qu'un service laisse à la RACINE du dossier qu'il synchronise. */
+const MARQUES: ReadonlyArray<readonly [string, string]> = [
+  [".dropbox", "Dropbox"],
+  [".dropbox.cache", "Dropbox"],
+  [".stfolder", "Syncthing"],
+  [".stversions", "Syncthing"],
+];
+
+/** Le service qui synchronise ce chemin, ou `null`.
+ *
+ *  On remonte les dossiers parents : la base est rarement à la racine du dossier
+ *  synchronisé, elle est dans un sous-dossier de travail. */
+export function serviceDeSynchro(chemin: string): string | null {
+  if (!chemin || chemin === ":memory:") return null;
+  let ici = dirname(resolve(chemin));
+  // Borné par la racine, que `dirname` finit par rendre identique à elle-même.
+  for (let garde = 0; garde < 64; garde++) {
+    const nom = basename(ici);
+    for (const [motif, service] of SERVICES) if (motif.test(nom)) return service;
+    for (const [marque, service] of MARQUES)
+      if (existsSync(join(ici, marque))) return service;
+    const dessus = dirname(ici);
+    if (dessus === ici) return null;
+    ici = dessus;
+  }
+  return null;
+}
+
+/** Le mot qui passe outre, lu sur la ligne de commande.
+ *
+ *  Lu ICI et non passé par chacun des appelants : `baseOuSortir` est LA porte — son
+ *  propre commentaire dit pourquoi l'avertissement du renommage y est descendu, « une
+ *  règle qui dépend de la porte empruntée n'est pas une règle ». Vingt-six commandes
+ *  auraient eu à transmettre ce mot, et la première qui l'aurait oublié aurait perdu le
+ *  garde-fou sans que rien le dise. */
+export const MOT_DE_PASSAGE = "--malgre-la-synchro";
+
+/** Les options que LA PORTE lit, sans les tirets — pour les commandes qui refusent une
+ *  option inconnue.
+ *
+ *  Écrites ici parce que c'est ici qu'elles sont lues. `--malgre-la-synchro` a été refusé
+ *  par les quatre commandes qui tiennent une liste de noms connus, le jour même de son
+ *  arrivée : un garde-fou global refusé par un garde-fou local. Une liste par commande
+ *  aurait redivergé au prochain mot. */
+export const OPTIONS_DE_LA_PORTE = ["base", MOT_DE_PASSAGE.replace(/^--/, "")] as const;
+
+export function baseOuSortir(
+  chemin: string,
+  o: { malgreLaSynchro?: boolean } = {},
+): DatabaseSync {
+  const service = o.malgreLaSynchro || process.argv.includes(MOT_DE_PASSAGE)
+    ? null : serviceDeSynchro(chemin);
+  if (service) {
+    console.error(
+      `cette base est dans un dossier synchronisé par ${service}.\n` +
+      `  ${resolve(chemin)}\n\n` +
+      "Ces services copient des fichiers ENTIERS et ne connaissent pas le journal de\n" +
+      "SQLite. Une base ouverte ici, ou ouverte sur deux machines à tour de rôle, se\n" +
+      "corrompt ou perd en silence le travail de l'autre poste — sans erreur, sans\n" +
+      "message, et sans retour. Le verrou n'y voit rien : il est dans le même dossier.\n\n" +
+      "Deux issues :\n" +
+      "  · déplacer la base hors du dossier synchronisé, et transporter le travail d'une\n" +
+      "    machine à l'autre par  npm run sauvegarder\n" +
+      `  · si ce dossier n'est PAS synchronisé, le dire :  ${MOT_DE_PASSAGE}`);
+    process.exit(2);
+  }
+
   const neuve = chemin !== ":memory:" && chemin !== "" && !existsSync(chemin);
   let db: DatabaseSync;
   try {

@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { dossierTemporaire, baseDEssai } from "../temporaire.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { texteEntrant, EntreeIllisible, baseDemandee } from "../../noyau/modele/entree.ts";
+import {
+  texteEntrant, EntreeIllisible, baseDemandee, serviceDeSynchro, MOT_DE_PASSAGE,
+} from "../../noyau/modele/entree.ts";
+import { mkdirSync } from "node:fs";
 import { ouvrir, migrer, BaseIllisible } from "../../noyau/modele/migrer.ts";
 import { saisir, SystemeInconnu, LocusSansOrdre } from "../../noyau/modele/saisie.ts";
 import { lire, SourceIntrouvable } from "../../noyau/modele/sauvegarde.ts";
@@ -147,6 +150,53 @@ describe("ce qu'une commande fait d'une option fautive", () => {
       });
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0,
                  "un refus n'écrit rien");
+  });
+
+  test("un dossier synchronisé se reconnaît par son nom, et depuis un sous-dossier", () => {
+    // Le geste que quelqu'un fera, parce qu'il est évident : mettre la base dans Dropbox
+    // pour la retrouver sur l'autre machine. Et c'est celui qui détruit — ces services
+    // copient des fichiers entiers et ne connaissent pas le journal de SQLite.
+    //
+    // La base est rarement à la racine du dossier synchronisé : elle est dans un
+    // sous-dossier de travail, d'où la remontée des parents.
+    const d = dossierTemporaire("ibid-synchro-");
+    for (const [dossier, attendu] of [
+      ["Dropbox", "Dropbox"],
+      ["Dropbox (Personnel)", "Dropbox"],
+      ["OneDrive - Université", "OneDrive"],
+      ["Google Drive", "Google Drive"],
+      ["Mobile Documents", "iCloud"],
+      ["Nextcloud", "un service de synchronisation"],
+    ] as const) {
+      const sous = join(d, dossier, "Thèse", "chapitre II");
+      mkdirSync(sous, { recursive: true });
+      assert.equal(serviceDeSynchro(join(sous, "ibid.db")), attendu,
+                   `« ${dossier} » n'est pas reconnu`);
+    }
+  });
+
+  test("une MARQUE vaut mieux qu'un nom, et un dossier ordinaire passe", () => {
+    // Un nom peut être une coïncidence ; un `.stfolder` est une preuve. Syncthing ne
+    // nomme pas ses dossiers, c'est l'utilisateur qui le fait — sans la marque, il
+    // serait invisible.
+    const d = dossierTemporaire("ibid-marque-");
+    const travail = join(d, "mes citations", "chapitre II");
+    mkdirSync(travail, { recursive: true });
+    assert.equal(serviceDeSynchro(join(travail, "ibid.db")), null,
+                 "un dossier ordinaire ne doit pas être refusé");
+
+    mkdirSync(join(d, "mes citations", ".stfolder"), { recursive: true });
+    assert.equal(serviceDeSynchro(join(travail, "ibid.db")), "Syncthing");
+
+    // Et la base en mémoire n'est dans aucun dossier.
+    assert.equal(serviceDeSynchro(":memory:"), null);
+    assert.equal(serviceDeSynchro(""), null);
+  });
+
+  test("le mot de passage existe, et il se lit dans l'aide qu'on donne", () => {
+    // La reconnaissance est une HEURISTIQUE : un dossier peut s'appeler Dropbox sans
+    // l'être. Refuser sans issue serait enfermer quelqu'un dehors de sa propre base.
+    assert.match(MOT_DE_PASSAGE, /^--/);
   });
 
   test("une sauvegarde absente se dit, au lieu de rendre la pile de node:fs", () => {

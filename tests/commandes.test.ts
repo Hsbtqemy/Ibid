@@ -20,7 +20,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
 import { readFileSync } from "node:fs";
@@ -403,6 +403,56 @@ describe("le chemin heureux des commandes qui écrivent", () => {
       assert.doesNotMatch(r.texte, PILE, `${option} jette sa pile`);
       assert.doesNotMatch(r.texte, /ERR_SQLITE/, `${option} laisse parler SQLite`);
     }
+  });
+
+  test("toutes les commandes refusent une base dans un dossier synchronisé", () => {
+    // La porte est UNE : `baseOuSortir`. Son propre commentaire dit pourquoi
+    // l'avertissement du renommage y est descendu — « une règle qui dépend de la porte
+    // empruntée n'est pas une règle ». Le garde-fou y vit pour la même raison, et cet
+    // essai vérifie qu'il vaut pour les commandes qui écrivent ET pour celles qui lisent.
+    const d = dossierTemporaire("ibid-cmd-synchro-");
+    const dans = join(d, "Dropbox", "Thèse");
+    mkdirSync(dans, { recursive: true });
+    const base = join(dans, "ibid.db");
+
+    // Les arguments propres à chaque commande : une commande qui ne sait pas quoi faire
+    // imprime son usage AVANT d'ouvrir la base, et c'est juste — mais il faut alors lui
+    // donner de quoi aller jusqu'à la porte.
+    for (const [chemin, ...args] of [
+      ["noyau/modele/saisie.ts", "--sans-source", "--texte", "x"],
+      ["noyau/modele/trouver.ts", "x"],
+      ["noyau/rendu/rendre.ts", "x"],
+      ["noyau/modele/collections.ts", "--liste"],
+      ["noyau/rendu/passages-cites.ts", "--detaches"],
+      ["noyau/modele/versionner.ts", "--trouve", "x", "--langue", "fr", "--texte", "y"],
+      ["noyau/modele/oeuvres.ts", "--liste"],
+    ] as const) {
+      const r = commande(chemin, "--base", base, ...args);
+      assert.notEqual(r.code, 0, `${chemin} a laissé passer`);
+      assert.match(r.texte, /synchronisé par Dropbox/, chemin);
+      // Le refus est ACTIONNABLE : il nomme les deux issues.
+      assert.match(r.texte, /npm run sauvegarder/, chemin);
+      assert.match(r.texte, /--malgre-la-synchro/, chemin);
+      assert.doesNotMatch(r.texte, PILE, chemin);
+    }
+
+    // Et rien n'a été créé : un refus n'ouvre pas la base qu'il refuse.
+    assert.ok(!existsSync(base), "la base refusée ne doit pas exister");
+
+    // Le mot de passage lève le refus — la reconnaissance est une heuristique, et un
+    // dossier peut s'appeler Dropbox sans l'être. Il est arrivé refusé par les quatre
+    // commandes qui tiennent une liste de noms d'options connus : un garde-fou global
+    // refusé par un garde-fou local, le jour même. Les listes reprennent maintenant
+    // celle de la porte.
+    for (const [chemin, ...args] of [
+      ["noyau/modele/saisie.ts", "--sans-source", "--texte", "malgré tout"],
+      ["noyau/modele/oeuvres.ts", "--liste"],
+    ] as const) {
+      const outre = commande(chemin, "--base", base, "--malgre-la-synchro", ...args);
+      assert.equal(outre.code, 0, `${chemin} : ${outre.texte}`);
+      assert.doesNotMatch(outre.texte, /option inconnue/, chemin);
+    }
+    assert.ok(existsSync(base));
   });
 
   test("un style CSL se rend par le CHEMIN de son fichier, sans Zotero", () => {

@@ -409,9 +409,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // elle-même.
   //
   // Un mot mal tapé coûte donc une erreur, jamais une perte silencieuse.
+  const { OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
   const CONNUES = [
-    "base", "bibliotheque", "source", "texte", "fichier", "langue", "page",
-    "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
+    ...OPTIONS_DE_LA_PORTE, "bibliotheque", "source", "texte", "fichier", "langue",
+    "page", "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
     "auteur", "auteur-tri", "sans-source", "help", "aide",
   ];
   const inconnues = args.filter((a) => a.startsWith("--"))

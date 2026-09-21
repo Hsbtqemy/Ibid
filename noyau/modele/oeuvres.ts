@@ -172,8 +172,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
 
-  const CONNUES = ["base", "liste", "renommer", "en", "tri", "auteur", "auteur-tri",
-                   "a", "retirer", "help", "aide"];
+  const { OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  const CONNUES = [...OPTIONS_DE_LA_PORTE, "liste", "renommer", "en", "tri", "auteur",
+                   "auteur-tri", "a", "retirer", "help", "aide"];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
     .filter((n) => !CONNUES.includes(n));
