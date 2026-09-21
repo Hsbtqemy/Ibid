@@ -75,7 +75,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Les ouvrages d'un document se rapprochent de ceux que la base connaît, par leur clé Zotero
 - [x] Un ouvrage que la base ne connaît pas se distingue d'un ouvrage qu'on n'a pas cherché
 - [x] L'URI d'un champ est gardée à la lecture : c'est la seule identité qui ne bouge pas
-- [ ] Trancher ce qu'un champ relu peut devenir en base, puisqu'il ne porte pas de texte cité
+- [ ] Trancher ce qu'un champ relu peut devenir en base, puisqu'il ne porte pas de texte cité — REN-2 en dépend
 - [ ] Une bibliothèque Zotero porte son type, et une `uris` peut s'écrire dans nos champs
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
@@ -889,3 +889,22 @@ d'une bibliothèque en devient plus facile qu'elle n'en avait l'air.
 liste des documents. Un ouvrage inconnu ne disait rien, faute de distinguer « la base ne le
 connaît pas » de « on ne lui a rien demandé » — c'était le cas même pour lequel la commande
 existe. Et l'en-tête du module annonçait encore qu'un document relu donne ses citations.
+
+## Ce que REN-2 fait de ce chantier, le 21 septembre 2026
+
+Une question de l'utilisateur — « on n'est pas en train de refaire Zotero ? » — a fait
+mesurer la dérive : sur trente-six heures, douze commits de code sur quatorze portaient ce
+chantier, et trois des cinq choses construites étaient sur le terrain de Zotero — la
+référence CSL, le champ, la bibliographie.
+
+La question suivante a retourné le tableau. Un index des passages cités — plusieurs
+occurrences du même passage, et en annexe les pages du document où il sert — est
+l'appareil que Zotero **ne peut pas** produire : son unité est la source. **Le champ et la
+relecture cessent d'être de la conformité : ce sont les rails de REN-2.** Le champ marque
+l'occurrence dans le document ; la relecture permet l'index d'un chapitre qu'on n'a pas
+écrit avec l'outil.
+
+La bibliographie, elle, reste ce qu'on n'aurait pas dû faire ici. Et l'`uris` — faire
+porter à une bibliothèque son type pour que nos champs soient indiscernables des siens —
+est abandonnée : c'est de la conformité pure, qui ne sert ni *mémoriser* ni *citer*.
+La case reste ouverte pour mémoire, sans être un travail à faire.
