@@ -17,7 +17,7 @@ attend un vrai chapitre indexé.
 ### Arbitrages
 - [ ] Trancher si un usage porte sa place dans le document, ou si elle se recalcule à chaque export
 - [ ] Trancher ce qui fait entrée d'index quand un passage n'a pas de locus : rien, ou une entrée nommée autrement
-- [ ] Trancher si l'index sort aussi en annexe de notre main, avec les rangs, en plus du champ que Word assemble
+- [ ] Trancher si l'index sort AUSSI en annexe avec les rangs — l'arbitrage a perdu son objet, voir le contexte
 
 ### L'index depuis la base
 - [x] Une commande rend l'index des passages cités par une collection
@@ -48,6 +48,7 @@ attend un vrai chapitre indexé.
 - [x] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — vérifié DANS Word
 - [x] Comparer avec le seul renvoi précédent suffit, puisque les pages d'une entrée sont croissantes
 - [x] La virgule est dans le champ : une page taie n'y laisse pas « 12, » suivi de rien
+- [x] Quand les pages DIFFÈRENT, le champ est transparent : la ligne s'écrit comme avant — vérifié DANS Word
 
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
@@ -103,6 +104,27 @@ jamais ce pour quoi il existe. `rendre --collection` rend les usages d'un travai
 leur ordre, et la même caverne y sort autant de fois qu'elle est citée. Le schéma le
 prévoyait depuis MOD-1 — `passage_use` est l'acte de citer, `passage_use_version` dit
 quelles versions un usage rend — et la fonction ne fait que lire.
+
+**Le contrôle négatif, et pourquoi il compte.** Le champ `IF` a été essayé deux fois. La
+première sur un cas fabriqué, où deux occurrences tombaient sur la même page : « 1, 2 »
+contre « 1, 1, 2 », la collecte marche. La seconde sur le chapitre d'épreuve, où les neuf
+occurrences tombent toutes sur des pages distinctes — et la ligne s'est écrite exactement
+comme avant, `Rép. 514a → 1, 2, 3`.
+
+Ce second essai ne montre rien de neuf, et c'est précisément sa valeur : **il montre que
+le champ ne fait rien quand il n'a rien à faire.** Un mécanisme conditionnel qui mange une
+page légitime serait bien plus grave qu'une ligne « 12, 12 », et rien dans le premier essai
+ne l'aurait dit. Les deux ensemble couvrent le cas ; aucun ne suffit seul.
+
+**Un arbitrage qui a perdu son objet.** « L'index sort-il aussi en annexe de notre main,
+avec les rangs, en plus du champ que Word assemble ? » — la question a été écrite quand
+Word assemblait l'index lui-même. Il n'y a plus de champ `INDEX` : l'index est de notre
+main de bout en bout, et Word ne fournit que les pages. Il ne reste donc rien à doubler.
+Ce qui resterait de la question, si on la reposait : le rendu en texte avec les rangs
+(`passages --collection`) a-t-il sa place DANS le document, à côté de celui qui porte les
+pages ? La réponse penche vers non — les pages sont strictement meilleures que les rangs,
+et elles sont maintenant éprouvées —, mais c'est un arbitrage, pas une évidence, et il
+reste ouvert.
 
 **Ce qu'un usage ne sait pas encore.** Où il tombe dans le document. Aujourd'hui l'index
 se recalcule à chaque export, depuis l'ordre de création des usages — ce qui suffit pour
