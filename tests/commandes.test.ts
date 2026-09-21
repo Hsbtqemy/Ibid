@@ -405,6 +405,44 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     }
   });
 
+  test("une personne sans œuvre reste visible, y compris quand la dernière œuvre a disparu", () => {
+    // La survie nominale, reparue dans la commande écrite pour la corriger : le
+    // raccourci « aucune œuvre, on sort » rendait invisible toute personne restante.
+    //
+    // ET L'ÉTAT EST ATTEIGNABLE, ce qu'il a fallu vérifier avant de croire le défaut
+    // réel : `npm run oublier` supprime les œuvres d'une bibliothèque Zotero, et
+    // `work_creator` part en CASCADE avec elles tandis que les personnes SURVIVENT
+    // — `person_id` est en RESTRICT. Oublier une bibliothèque laissait donc tous ses
+    // auteurs invisibles.
+    const b = join(dossierTemporaire("ibid-cmd-orphe-"), "t.db");
+    commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+             "--texte", "une demeure souterraine", "--oeuvre", "Les Lois", "--auteur", "Platon");
+
+    // D'abord le cas doux : la personne n'est plus auteur, l'œuvre reste.
+    const det = commande("noyau/modele/oeuvres.ts", "--base", b,
+                         "--auteur", "Platon", "--a", "Les Lois", "--retirer");
+    assert.equal(det.code, 0, det.texte);
+    const avec = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.match(avec.texte, /Personnes sans œuvre : Platon/);
+    assert.match(avec.texte, /sans auteur/, "et l'œuvre dit qu'elle n'en a plus");
+
+    // Puis le cas dur : PLUS AUCUNE œuvre. Posé en SQL parce que c'est une AUTRE
+    // commande qui le produit — `oublier`, qui demande une bibliothèque Zotero — et
+    // parce que le dire vaut mieux que de le cacher : une fixture qui contourne la
+    // porte d'entrée n'éprouve pas la porte d'entrée, mais elle éprouve celle-ci.
+    const db = ouvrir(b);
+    migrer(db);
+    db.prepare("UPDATE passage SET work_id = NULL").run();
+    db.prepare("DELETE FROM work").run();
+    db.close();
+
+    const sans = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.equal(sans.code, 0, sans.texte);
+    assert.match(sans.texte, /Aucune œuvre/);
+    assert.match(sans.texte, /Personnes sans œuvre : Platon/,
+                 "la personne a survécu à l'œuvre, et doit rester lisible");
+  });
+
   test("une option que le MODE ne lit pas est refusée, et pas seulement un nom inconnu", () => {
     // Le défaut, reparu l'après-midi dans une commande écrite après celle du matin :
     // `--tri` EXISTE, mais il ne vaut que pour `--renommer`. Donné avec `--auteur`, il

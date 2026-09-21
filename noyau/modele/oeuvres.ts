@@ -291,9 +291,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
 
   const liste = oeuvres(db);
+  // Les personnes détachées D'ABORD lues, et affichées même quand il n'y a aucune
+  // œuvre. Le raccourci « aucune œuvre, on sort » les rendait invisibles : une personne
+  // dont on vient de retirer la seule œuvre existait en base et aucune commande ne la
+  // montrait. C'est exactement la survie nominale que `passages --detaches` a corrigée
+  // ce jour-là — reparue dans la commande écrite pour la corriger.
+  const sans = personnes(db).filter((p) => !liste.some((o) => o.auteurs.includes(p.nom)));
+  const orphelines = () => {
+    if (sans.length)
+      console.log(`${liste.length ? "\n" : ""}Personnes sans œuvre : ` +
+                  `${sans.map((p) => p.nom).join(", ")}`);
+  };
+
   if (liste.length === 0) {
     console.log("Aucune œuvre. Il en naît une avec une citation :" +
                 '\n  npm run citer -- --sans-source --oeuvre "La République" --texte "…"');
+    orphelines();
     fin();
   }
   for (const o of liste) {
@@ -301,8 +314,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`${o.titre}${tri}`);
     console.log(`  ${o.auteurs.length ? o.auteurs.join(", ") : "— sans auteur"}`);
   }
-  const sans = personnes(db).filter((p) => !liste.some((o) => o.auteurs.includes(p.nom)));
-  if (sans.length)
-    console.log(`\nPersonnes sans œuvre : ${sans.map((p) => p.nom).join(", ")}`);
+  orphelines();
   fin();
 }

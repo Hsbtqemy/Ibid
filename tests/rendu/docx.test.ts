@@ -8,6 +8,7 @@ import {
   docx, documentXml, footnotesXml, fragments, decoder, echapper, type Fragment,
 } from "../../noyau/rendu/docx.ts";
 import { zipper, crc32, lireZip } from "../../noyau/rendu/zip.ts";
+import { signetDeCitation } from "../../noyau/rendu/passages-cites.ts";
 
 describe("l'archive", () => {
   test("elle se relit avec un outil qui n'est pas le nôtre",
@@ -444,6 +445,26 @@ describe("le signet et les renvois de page, dans les deux sorties du paragraphe"
     // ouvert, et l'imbrication multiplie les occasions de se tromper.
     assert.equal((xml.match(/fldCharType="begin"/g) ?? []).length,
                  (xml.match(/fldCharType="end"/g) ?? []).length);
+  });
+
+  test("deux signets d'un même document n'ont jamais le même identifiant", () => {
+    // Word exige des identifiants de signet UNIQUES dans un document. Le nôtre se
+    // dérive du NOM par un djb2 modulo 2^30 — dérivé, pour que deux documents rendus
+    // dans le même processus aient les mêmes octets. Un hachage peut collisionner ;
+    // avec les noms que nous produisons vraiment, il ne collisionne pas, et c'est ce
+    // qu'il faut garder plutôt que de le supposer.
+    //
+    // 20 000 citations : bien au-delà d'une thèse, qui en porte quelques milliers.
+    const vus = new Map<string, string>();
+    for (let n = 1; n <= 20000; n++) {
+      const nom = signetDeCitation(n);
+      const xml = documentXml([{ html: "x", langue: "fr", signet: nom }]);
+      const id = /bookmarkStart w:id="(\d+)"/.exec(xml)![1]!;
+      const deja = vus.get(id);
+      assert.equal(deja, undefined,
+                   `« ${nom} » et « ${deja} » partagent l'identifiant ${id}`);
+      vus.set(id, nom);
+    }
   });
 
   test("l'identifiant d'un signet ne dépend pas de l'ordre des appels", () => {
