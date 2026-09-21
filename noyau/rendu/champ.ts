@@ -65,7 +65,12 @@ const SCHEMA =
 export function codeDeChamp(c: Citation, cle: string): string {
   const item = { ...c.item };
   const lieu = c.locator ? { locator: String(c.locator), label: c.label ?? "page" } : {};
-  return `ADDIN ZOTERO_ITEM CSL_CITATION ${JSON.stringify({
+  // Les espaces qui entourent le code sont la convention de Word, et nos documents en
+  // étaient dépourvus. Zotero les lit dans les deux formes — vérifié dans Word sur un
+  // document sans elles —, mais un lecteur qui s'ancre strictement, comme le nôtre le
+  // faisait encore il y a dix lignes, ne lirait que la forme conventionnelle. On écrit
+  // donc ce que Word écrit.
+  return ` ADDIN ZOTERO_ITEM CSL_CITATION ${JSON.stringify({
     citationID: cle,
     properties: {
       formattedCitation: c.rtf,
@@ -74,7 +79,7 @@ export function codeDeChamp(c: Citation, cle: string): string {
     },
     citationItems: [{ id: item.id, ...lieu, itemData: item }],
     schema: SCHEMA,
-  })}`;
+  })} `;
 }
 
 export type ChampLu = {
@@ -90,7 +95,12 @@ export type ChampLu = {
   }>;
 };
 
-const PREFIXE = /^ADDIN\s+ZOTERO_ITEM\s+CSL_CITATION\s+/;
+// Le code d'un champ est ENTOURÉ D'ESPACES dans un document Word : ce que l'API rend
+// est « ADDIN ZOTERO_ITEM CSL_CITATION {…} », espace au début et à la fin. Notre
+// lecture s'ancrait sur le premier caractère, et rejetait donc TOUTES les citations
+// d'un document réel — mesuré contre celui de Zotero 10.0.3, trois champs trouvés,
+// trois déclarés illisibles.
+const PREFIXE = /^\s*ADDIN\s+ZOTERO_ITEM\s+CSL_CITATION\s+/;
 
 /** Le champ relu, ou `null` si ce n'en est pas un.
  *

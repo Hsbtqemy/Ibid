@@ -125,6 +125,34 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     }
   });
 
+  test("« relire » retrouve les citations d'un document, et refuse lisiblement", () => {
+    const d = dossierTemporaire("ibid-relire-");
+    const doc = join(d, "chapitre.docx");
+    // Un document écrit par nous, relu par la commande : le tour complet, en processus.
+    const r0 = commande("noyau/rendu/rendre.ts", "--base", base, "--docx", doc, "Représente");
+    assert.equal(r0.code, 0, r0.texte);
+
+    const r = commande("noyau/rendu/relire.ts", doc);
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /citation\(s\)/);
+    assert.doesNotMatch(r.texte, PILE);
+
+    // Sans style, la référence est minimale et ne porte aucun champ : le relevé doit le
+    // dire par un compte nul, et non par une erreur.
+    assert.match(r.texte, /0 citation\(s\)/);
+
+    // Et un fichier qui n'est pas une archive se dit, sans pile d'appels.
+    const pas = commande("noyau/rendu/relire.ts", join(RACINE, "package.json"));
+    assert.equal(pas.code, 1);
+    assert.match(pas.texte, /n'est pas une archive ZIP/);
+    assert.doesNotMatch(pas.texte, PILE);
+
+    // Sans argument, l'usage.
+    const nu = commande("noyau/rendu/relire.ts");
+    assert.equal(nu.code, 2);
+    assert.match(nu.texte, /usage : relire/);
+  });
+
   test("« --suite » sans style le dit, au lieu de ne rien faire", () => {
     // Le mot ne porte que sur la référence : sans style, il n'y a pas de référence à
     // reprendre, donc pas d'« Ibid. » possible. Demander une suite et recevoir des

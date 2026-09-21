@@ -33,7 +33,8 @@
     "relibeller": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/zotero/libelles.ts",
     "reviser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/memo/reviser.ts",
     "oceriser": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/oceriser.ts",
-    "relever": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/import/relever.ts"
+    "relever": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/import/relever.ts",
+    "relire": "node --disable-warning=ExperimentalWarning noyau/rendu/relire.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",

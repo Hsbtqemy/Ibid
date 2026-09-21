@@ -1,0 +1,137 @@
+// REN-1 — relire un document et y retrouver ses citations.
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { relire, codesDeChamp } from "../../noyau/rendu/relire.ts";
+import { docx } from "../../noyau/rendu/docx.ts";
+import { codeDeChamp } from "../../noyau/rendu/champ.ts";
+import { zipper, lireZip, ArchiveIllisible, crc32 } from "../../noyau/rendu/zip.ts";
+
+const ARTICLE = {
+  id: 1766, type: "article-journal", title: "Héroïsme contrarié",
+  author: [{ family: "Bréan", given: "Simon" }], issued: { "date-parts": [["2021"]] },
+};
+
+const citation = (noteIndex: number, locator: string) => codeDeChamp({
+  item: ARTICLE, locator, label: "page", noteIndex,
+  rtf: "{\\scaps Br\\uc0\\u233{}an}", texte: `Bréan Simon, p. ${locator}`,
+}, `essai-${noteIndex}`);
+
+/** Un `.docx` minimal, écrit à la main, où le champ a la forme que WORD lui donne. */
+const commeWord = (code: string) => zipper([
+  { chemin: "[Content_Types].xml", contenu: "<Types/>" },
+  { chemin: "word/document.xml", contenu:
+      '<?xml version="1.0"?><w:document xmlns:w="w"><w:body><w:p>' +
+      '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+      `<w:r><w:instrText xml:space="preserve">${code}</w:instrText></w:r>` +
+      '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+      "<w:r><w:t>le résultat</w:t></w:r>" +
+      '<w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+      "</w:p></w:body></w:document>" },
+]);
+
+describe("relire un document", () => {
+  test("ce qu'on écrit se retrouve, dans l'ordre et avec sa notice", () => {
+    const octets = docx([
+      { html: "première", langue: "fr", note: "Bréan Simon", champ: citation(1, "80") },
+      { html: "seconde", langue: "fr", note: "Ibid.", champ: citation(2, "81") },
+    ]);
+    const r = relire(octets);
+    assert.equal(r.citations.length, 2);
+    assert.equal(r.illisibles, 0);
+    assert.deepEqual(r.citations.map((c) => c.noteIndex), [1, 2]);
+    assert.deepEqual(r.citations.map((c) => c.items[0]!.locator), ["80", "81"]);
+    // La notice ENTIÈRE voyage : le document se relit sans la bibliothèque qui l'a fait.
+    assert.deepEqual(r.citations[0]!.items[0]!.itemData, ARTICLE);
+    assert.equal(r.citations[0]!.partie, "word/footnotes.xml");
+  });
+
+  test("le code entouré d'espaces, comme Word l'écrit, se lit", () => {
+    // Le défaut mesuré contre un document de Zotero 10.0.3 : ses trois champs étaient
+    // trouvés et tous les trois déclarés illisibles, parce que la lecture s'ancrait sur
+    // le premier caractère et que Word entoure le code d'espaces.
+    const r = relire(commeWord(` ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"a",` +
+      `"properties":{"noteIndex":7},"citationItems":[{"id":1}]} `));
+    assert.equal(r.illisibles, 0, "aucun champ perdu");
+    assert.equal(r.citations.length, 1);
+    assert.equal(r.citations[0]!.noteIndex, 7);
+  });
+
+  test("un champ qui n'est pas une citation, et un qu'on ne sait pas lire", () => {
+    // Les deux se comptent à part, et c'est la distinction qui compte : une table des
+    // matières n'est pas une anomalie, une citation perdue en est une.
+    const autre = relire(commeWord('TOC \\o "1-3" \\h'));
+    assert.deepEqual([autre.citations.length, autre.autresChamps, autre.illisibles], [0, 1, 0]);
+
+    const casse = relire(commeWord(" ADDIN ZOTERO_ITEM CSL_CITATION {ceci n'est pas du JSON"));
+    assert.deepEqual([casse.citations.length, casse.autresChamps, casse.illisibles], [0, 0, 1]);
+  });
+
+  test("un code réparti sur plusieurs runs est recollé", () => {
+    // Word coupe `instrText` où il veut : un code lu morceau par morceau ne serait
+    // jamais du JSON, et toutes les citations d'un document réel seraient perdues.
+    const xml = '<w:fldChar w:fldCharType="begin"/>' +
+      "<w:instrText> ADDIN ZOTERO_ITEM </w:instrText>" +
+      "<w:instrText>CSL_CITATION {&quot;a&quot;:</w:instrText>" +
+      "<w:instrText>1} </w:instrText>" +
+      '<w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/>';
+    assert.deepEqual(codesDeChamp(xml),
+                     [' ADDIN ZOTERO_ITEM CSL_CITATION {"a":1} ']);
+  });
+
+  test("un champ dans le résultat d'un autre ne lui vole pas son code", () => {
+    // Word imbrique les champs. Sans pile, le code de l'intérieur s'ajouterait à celui
+    // de l'extérieur, et les deux seraient illisibles.
+    const xml = '<w:fldChar w:fldCharType="begin"/><w:instrText>DEHORS</w:instrText>' +
+      '<w:fldChar w:fldCharType="separate"/>' +
+      '<w:fldChar w:fldCharType="begin"/><w:instrText>DEDANS</w:instrText>' +
+      '<w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/>' +
+      '<w:fldChar w:fldCharType="end"/>';
+    assert.deepEqual(codesDeChamp(xml), ["DEHORS", "DEDANS"]);
+  });
+
+  test("un champ jamais calculé, donc sans « separate », garde son code", () => {
+    const xml = '<w:fldChar w:fldCharType="begin"/><w:instrText>PAGE</w:instrText>' +
+      '<w:fldChar w:fldCharType="end"/>';
+    assert.deepEqual(codesDeChamp(xml), ["PAGE"]);
+  });
+});
+
+describe("l'archive, relue", () => {
+  test("ce que l'on zippe se dézippe, comprimé ou non", () => {
+    // Un contenu que la compression fait grossir est rangé tel quel : les deux chemins
+    // doivent se relire.
+    const gros = "une phrase répétée pour que la compression serve. ".repeat(40);
+    const parts = lireZip(zipper([
+      { chemin: "a.txt", contenu: "x" },
+      { chemin: "dossier/b.txt", contenu: gros },
+    ]));
+    const lire = (n: string) => new TextDecoder().decode(parts.get(n)!);
+    assert.equal(parts.size, 2);
+    assert.equal(lire("a.txt"), "x");
+    assert.equal(lire("dossier/b.txt"), gros);
+  });
+
+  test("un fichier qui n'est pas une archive se dit, et ne rend pas d'octets faux", () => {
+    const e = new TextEncoder().encode("ceci n'est pas un zip");
+    assert.throws(() => lireZip(e), ArchiveIllisible);
+  });
+
+  test("une archive abîmée ne passe pas pour intacte", () => {
+    // Le CRC est la seule chose qui distingue une archive intacte d'une archive abîmée
+    // dont le contenu s'inflate quand même.
+    const octets = zipper([{ chemin: "a.txt", contenu: "x" }]);
+    // La charge suit l'en-tête locale de 30 octets et le nom : la chercher par sa valeur
+    // trouverait le « x » du NOM du fichier, et l'essai ne prouverait rien de la charge.
+    const i = 30 + "a.txt".length;
+    assert.equal(octets[i], 0x78, "la charge est bien là où le format la met");
+    const abime = Uint8Array.from(octets);
+    abime[i] = 0x79;
+    assert.throws(() => lireZip(abime), /somme de contrôle/);
+  });
+
+  test("la somme de contrôle est bien celle du ZIP", () => {
+    // Le repère qui rend l'essai d'à côté crédible : une valeur connue.
+    assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  });
+});

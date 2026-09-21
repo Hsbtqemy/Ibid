@@ -24,8 +24,11 @@ const CITATION = {
 describe("le champ de citation", () => {
   test("il s'écrit dans la forme que Zotero lit", () => {
     const code = codeDeChamp(CITATION, "essai-1");
-    assert.ok(code.startsWith("ADDIN ZOTERO_ITEM CSL_CITATION {"));
-    const d = JSON.parse(code.replace(/^ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as
+    // Entouré d'espaces, comme Word écrit les siens : un lecteur qui s'ancre
+    // strictement, comme le nôtre le faisait, ne lit que cette forme-là.
+    assert.ok(code.startsWith(" ADDIN ZOTERO_ITEM CSL_CITATION {"));
+    assert.ok(code.endsWith("} "));
+    const d = JSON.parse(code.replace(/^\s*ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as
       Record<string, any>;
     assert.equal(d.citationID, "essai-1");
     assert.equal(d.properties.noteIndex, 3);
@@ -45,7 +48,7 @@ describe("le champ de citation", () => {
     // stockons que l'identifiant, jamais son type. Deviner désignerait l'item de
     // quelqu'un d'autre ; omettre laisse la citation se reconstruire sur `itemData`.
     const d = JSON.parse(
-      codeDeChamp(CITATION, "x").replace(/^ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as
+      codeDeChamp(CITATION, "x").replace(/^\s*ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as
       Record<string, any>;
     assert.equal("uris" in d.citationItems[0], false);
   });
@@ -53,7 +56,7 @@ describe("le champ de citation", () => {
   test("sans locator, le champ n'en invente pas", () => {
     const d = JSON.parse(
       codeDeChamp({ ...CITATION, locator: null }, "x")
-        .replace(/^ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as Record<string, any>;
+        .replace(/^\s*ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as Record<string, any>;
     assert.equal("locator" in d.citationItems[0], false);
     assert.equal("label" in d.citationItems[0], false);
   });
