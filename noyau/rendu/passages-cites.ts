@@ -25,7 +25,7 @@
 // index faux est pire qu'un index absent — personne ne vérifie un renvoi de page.
 
 import type { DatabaseSync } from "node:sqlite";
-import { contenu } from "../modele/collections.ts";
+import { contenu, orphelins } from "../modele/collections.ts";
 
 export type Occurrence = {
   usage: string;
@@ -58,8 +58,11 @@ const APERCU = 60;
  *  APRÈS, et se reconnaît à son `tri` nul : le rendu doit le dire plutôt que de le
  *  glisser dans une liste qui prétend être dans l'ordre. C'est l'invariant 7 appliqué à
  *  un index — ce qui n'est pas ordonnable ne se mêle pas à ce qui l'est. */
-export function passagesCites(db: DatabaseSync, collectionId: string): Entree[] {
-  const usages = contenu(db, collectionId);
+export function passagesCites(db: DatabaseSync, collectionId: string | null): Entree[] {
+  // `null` : les usages détachés, ceux dont la collection a été supprimée. Ils ne
+  // s'ajoutent à AUCUNE collection — c'est l'invariant 7 — mais ils doivent rester
+  // lisibles quelque part, sinon leur survie ne sert à rien.
+  const usages = collectionId === null ? orphelins(db) : contenu(db, collectionId);
 
   const fiche = db.prepare(`
     SELECT w.title AS ouvrage, w.sort_title AS ouvrageTri,
@@ -106,7 +109,9 @@ export function passagesCites(db: DatabaseSync, collectionId: string): Entree[] 
  *  qui ne l'est pas : c'est l'invariant 7, appliqué à un index. */
 export function rendreIndex(entrees: readonly Entree[], titre: string): string {
   if (entrees.length === 0)
-    return `Index des passages cités — ${titre}\n\n  Cette collection ne cite aucun passage.`;
+    // Sans nommer une collection : le même rendu sert aux usages détachés, qui n'en
+    // ont plus.
+    return `Index des passages cités — ${titre}\n\n  Rien n'est cité ici.`;
 
   const ligne = (e: Entree) => {
     const nom = e.libelle ?? `(sans locus) ${e.apercu}`;
@@ -131,7 +136,9 @@ export function rendreIndex(entrees: readonly Entree[], titre: string): string {
 
   const occurrences = entrees.reduce((n, e) => n + e.occurrences.length, 0);
   l.push("", `  ${entrees.length} passage(s), ${occurrences} occurrence(s).`,
-         "  Les nombres sont les rangs des usages dans la collection, et NON des pages :",
+         // « dans cette liste », et non « dans la collection » : les usages détachés
+         // n'en ont plus.
+         "  Les nombres sont les rangs des usages dans cette liste, et NON des pages :",
          "  un .docx ne stocke aucune pagination.");
   return l.join("\n");
 }
@@ -143,16 +150,23 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     return i >= 0 ? args[i + 1] : undefined;
   };
   const demandee = valeur("--collection");
+  // Les usages détachés : ceux dont la collection a été supprimée. Une survie que rien
+  // ne sait montrer est une survie nominale.
+  const detaches = args.includes("--detaches");
 
-  if (!demandee) {
+  if (!demandee && !detaches) {
     console.error(
-      "usage : passages --collection LIBELLE|ID [--base FICHIER] [--json]\n\n" +
+      "usage : passages --collection LIBELLE|ID [--base FICHIER] [--json]\n" +
+      "        passages --detaches [les mêmes options]\n\n" +
       "  L'index des passages cités par un travail, dans l'ordre du texte : pour chaque\n" +
       "  passage, les occurrences où il sert. C'est l'index locorum d'une monographie.\n\n" +
       "  Les collections : npm run ranger -- --liste\n\n" +
-      "  Les nombres rendus sont les rangs des usages dans la collection, et non des\n" +
+      "  Les nombres rendus sont les rangs des usages dans la liste, et non des\n" +
       "  pages : un .docx ne stocke aucune pagination, et un renvoi de page faux est\n" +
       "  pire qu'un renvoi absent.\n\n" +
+      "  --detaches      les usages qui n'appartiennent plus à aucun travail, parce que\n" +
+      "                  leur collection a été supprimée. Ils survivent — un claim est\n" +
+      "                  du travail de chercheur — et c'est ici qu'on les relit.\n" +
       "  --json          la même chose en JSON");
     process.exit(2);
   }
@@ -162,24 +176,30 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const db = baseOuSortir(baseDemandee(valeur("--base")));
   migrer(db);
 
-  const { collection, parLibelle, Introuvable } = await import("../modele/collections.ts");
-  let trouvee;
-  try {
-    // Par libellé d'abord : c'est ce qu'un utilisateur a sous la main. L'identifiant
-    // reste accepté, pour qu'un script n'ait pas à passer par le nom.
-    trouvee = parLibelle(db, demandee) ?? collection(db, demandee);
-  } catch (e) {
-    if (!(e instanceof Introuvable)) throw e;
-    console.error(`Aucune collection « ${demandee} ».\nLes lister : npm run ranger -- --liste`);
-    db.close();
-    process.exit(1);
+  let trouvee: { id: string; label: string } | null = null;
+  if (demandee) {
+    const { collection, parLibelle, Introuvable } = await import("../modele/collections.ts");
+    try {
+      // Par libellé d'abord : c'est ce qu'un utilisateur a sous la main. L'identifiant
+      // reste accepté, pour qu'un script n'ait pas à passer par le nom.
+      trouvee = parLibelle(db, demandee) ?? collection(db, demandee);
+    } catch (e) {
+      if (!(e instanceof Introuvable)) throw e;
+      // Et NON « cette collection ne cite aucun passage » : une liste vide donnée pour
+      // entière est ce que l'invariant 7 interdit. Une collection supprimée n'a pas un
+      // index vide, elle n'a pas d'index.
+      console.error(`Aucune collection « ${demandee} ».\nLes lister : npm run ranger -- --liste`);
+      db.close();
+      process.exit(1);
+    }
   }
 
-  const entrees = passagesCites(db, trouvee!.id);
+  const titre = trouvee ? `« ${trouvee.label} »` : "les usages détachés";
+  const entrees = passagesCites(db, trouvee?.id ?? null);
   db.close();
   console.log(args.includes("--json")
-    ? JSON.stringify({ collection: trouvee!.label, entrees }, null, 2)
-    : rendreIndex(entrees, `« ${trouvee!.label} »`));
+    ? JSON.stringify({ collection: trouvee?.label ?? null, detaches: !trouvee, entrees }, null, 2)
+    : rendreIndex(entrees, titre));
 }
 
 // ─── L'autre voie, et ce que l'épreuve dans Word en a fait ───────────────────

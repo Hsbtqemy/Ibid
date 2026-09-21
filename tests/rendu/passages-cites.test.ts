@@ -4,7 +4,9 @@ import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
-import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import {
+  creerCollection, citer, supprimerCollection, Introuvable,
+} from "../../noyau/modele/collections.ts";
 import {
   passagesCites, rendreIndex, indexDuDocument, signetDeCitation, type Cite,
 } from "../../noyau/rendu/passages-cites.ts";
@@ -87,7 +89,10 @@ describe("l'index des passages cités", () => {
     const db = base(ctx);
     const ch = creerCollection(db, "Vide");
     assert.deepEqual(passagesCites(db, ch.id), []);
-    assert.match(rendreIndex([], "« Vide »"), /ne cite aucun passage/);
+    assert.match(rendreIndex([], "« Vide »"), /Rien n'est cité ici/);
+    // Sans nommer une collection : le même rendu sert aux usages détachés, qui n'ont
+    // plus de collection à nommer.
+    assert.match(rendreIndex([], "les usages détachés"), /les usages détachés/);
   });
 
   test("le rendu dit que ses nombres ne sont pas des pages", (ctx) => {
@@ -172,6 +177,34 @@ describe("l'index du document : notre ordre, ses pages", () => {
     assert.match(pages[1]!.html, /^<i>/);
     // Et l'annexe commence sur une page — une seule fois, au titre.
     assert.deepEqual(pages.map((p) => p.sautDePage === true), [true, false, false]);
+  });
+
+  test("une collection supprimée laisse ses usages, et ils restent lisibles", (ctx) => {
+    // L'invariant 5 appliqué entre nos propres tables : ce qui contient ne détruit pas
+    // ce qu'il contenait. La migration 009 le dit — « un claim est du travail de
+    // chercheur ; il survit au chapitre qui l'a fait naître ».
+    //
+    // Mais une survie qu'aucune commande ne sait montrer est une survie nominale : le
+    // raisonnement est dans la base et personne ne peut plus le lire. C'est la seconde
+    // moitié de la règle, et elle manquait.
+    const db = base(ctx);
+    const oeuvre = oeuvreDe(db, "La République", "Republique");
+    const p = passage(db, { texte: "Représente-toi maintenant", oeuvre,
+                            systeme: "stephanus", libelle: "Rép. 514a", debut: [514] });
+    const chapitre = creerCollection(db, "chapitre II");
+    citer(db, { passage: p, collection: chapitre.id, claim: "ce que la caverne établit" });
+    citer(db, { passage: p, collection: chapitre.id, claim: "et une seconde fois" });
+    assert.equal(passagesCites(db, chapitre.id)[0]!.occurrences.length, 2);
+
+    assert.equal(supprimerCollection(db, chapitre.id), 2, "deux usages détachés");
+    // L'index de la collection n'est pas vide : il n'existe plus. Une liste vide donnée
+    // pour entière est ce que l'invariant 7 interdit.
+    assert.throws(() => passagesCites(db, chapitre.id), Introuvable);
+    // Et les usages sont là, avec leurs claims, sous la porte des détachés.
+    const detaches = passagesCites(db, null);
+    assert.equal(detaches.length, 1);
+    assert.deepEqual(detaches[0]!.occurrences.map((o) => o.claim),
+                     ["ce que la caverne établit", "et une seconde fois"]);
   });
 
   test("aucune citation, aucun index", () => {

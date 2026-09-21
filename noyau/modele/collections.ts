@@ -169,6 +169,19 @@ export function contenu(db: DatabaseSync, collectionId: string): Usage[] {
     .all(collectionId).map((l) => usage(db, String((l as { id: unknown }).id)));
 }
 
+/** Les usages qui n'appartiennent plus à aucun travail.
+ *
+ *  Supprimer une collection détache ses usages sans les détruire — `ON DELETE SET
+ *  NULL`, et la migration 009 dit pourquoi : « un `claim` est du travail de chercheur ;
+ *  il survit au chapitre qui l'a fait naître ». Mais une survie qu'aucune commande ne
+ *  sait montrer est une survie nominale : le raisonnement est dans la base et personne
+ *  ne peut plus le lire. D'où cette porte, qui est la seconde moitié de la règle. */
+export function orphelins(db: DatabaseSync): Usage[] {
+  return db.prepare(`SELECT id FROM passage_use WHERE collection_id IS NULL
+                      ORDER BY created_at, id`)
+    .all().map((l) => usage(db, String((l as { id: unknown }).id)));
+}
+
 /** Les passages cités par une collection, sans doublon. Un passage cité deux fois dans
  *  le même chapitre n'y figure qu'une fois : ce sont les usages qui se comptent, pas
  *  les textes. */
