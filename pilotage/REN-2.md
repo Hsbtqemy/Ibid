@@ -5,12 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — la page répétée qui se tait, commit `bdcd874`, 21 septembre : chaque
-renvoi après le premier est un champ `IF` comparant sa page à la précédente, essayé dans
-Word avant d'entrer dans le code. La voie du document est complète — notre ordre, ses
-pages, justes après repagination, et une ligne lisible quand deux occurrences tombent au
-même endroit. Ne restent que les trois arbitrages, dont le premier touche le schéma et
-attend un vrai chapitre indexé.
+**Arrêté sur** — l'index à plusieurs paliers, commit `1e46d3d`, 21 septembre :
+`--niveaux auteur,oeuvre,concept` donne l'index classique, `--niveaux
+concept,auteur,oeuvre` l'index des motifs, dans le rendu en texte comme dans le docx. Le
+feuillet reste le passage. Aucune migration — les trois axes portaient déjà leur forme à
+trier depuis la première migration, et deux d'entre eux n'avaient aucune porte d'entrée.
+Reste l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
 
 ## Reste
 
@@ -50,8 +50,23 @@ attend un vrai chapitre indexé.
 - [x] La virgule est dans le champ : une page taie n'y laisse pas « 12, » suivi de rien
 - [x] Quand les pages DIFFÈRENT, le champ est transparent : la ligne s'écrit comme avant — vérifié DANS Word
 
+### Les paliers de l'index
+- [x] Les niveaux s'empilent dans l'ordre demandé, et s'inversent sur les mêmes données
+- [x] Le FEUILLET reste le passage, nommé par son locus : un index dont la feuille est un thème ne dit plus où
+- [x] Un passage à deux thèmes paraît sous les deux, et le total compte les passages DISTINCTS
+- [x] Un palier vide se dit — « (sans auteur) » — et trie en dernier
+- [x] Un niveau qui n'existe pas est refusé, et nomme ceux qui existent
+- [x] Les paliers se rangent par COLLATION : par `<`, l'ordre dépendait de l'apostrophe frappée
+- [x] La clé de locus reste lexicographique : elle est fabriquée pour ça
+- [x] Le docx nomme un style par profondeur, et ne définit que les niveaux qu'il emploie
+- [x] Le feuillet est le seul style sans `keepNext` : le reste collerait l'index en un bloc
+- [ ] Trancher si un palier peut venir d'une hiérarchie du thésaurus, plutôt que du concept seul
+
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
+- [x] Une œuvre et son auteur entrent par la commande : `work` et `work_creator` n'avaient aucune porte
+- [x] Une option inconnue est refusée, au lieu d'emporter en silence ce qu'elle portait
+- [x] Un titre à article initial le dit à la saisie, plutôt que de se ranger sous son article
 - [x] Le document indexé peut venir des USAGES d'une collection, et non d'une recherche
 - [x] Un usage sans texte à rendre se dit, au lieu de raccourcir le document en silence
 - [x] Une même citation peut paraître deux fois dans le document rendu, et l'index le montre
@@ -125,6 +140,38 @@ Ce qui resterait de la question, si on la reposait : le rendu en texte avec les 
 pages ? La réponse penche vers non — les pages sont strictement meilleures que les rangs,
 et elles sont maintenant éprouvées —, mais c'est un arbitrage, pas une évidence, et il
 reste ouvert.
+
+## Les paliers, et ce que la demande a révélé
+
+La demande, le 21 septembre : « est-ce qu'on pourrait avoir une entrée dans les citations
+pour construire l'index ? Pas dans Word mais dans Ibid — niveau 1 auteur, niveau 2 œuvre,
+niveau 3 label personnalisé ; ou inverser certains niveaux. »
+
+**Rien à ajouter au schéma.** Les trois axes existent depuis la première migration, et
+chacun porte déjà sa forme à trier : `person.sort_name`, `work.sort_title`,
+`concept.sort_label`. C'est l'exigence de l'invariant 6, tenue trois fois de plus que pour
+le locus. Le « label personnalisé » est un `concept`, dont l'affectation porte sur le
+PASSAGE — la migration 008 le justifie exactement ainsi : « Mimèsis qualifie ce que le
+passage dit, pas la traduction par laquelle on le lit ».
+
+**Les deux exemples donnés ne sont pas le même objet, et c'est ce qui décide du dessin.**
+« Mythe de l'Atlantide » au premier niveau, avec Platon dessous et le Timée et le Critias
+sous lui, rassemble PLUSIEURS œuvres de plusieurs auteurs : c'est un motif. « Mythe de la
+caverne » au troisième niveau nomme UN passage. Même table, deux rôles — et c'est pour ça
+que le feuillet ne peut pas être le palier : un index dont la feuille serait « mythe de la
+caverne » ne dirait plus OÙ, et dire où est la seule chose qu'un index locorum doit faire.
+Les paliers groupent ; le passage reste la feuille, nommé par son locus.
+
+**Deux portes manquaient, et la demande les a mises au jour.** `work` et `work_creator`
+n'étaient écrites que par le jeu d'essai : un passage saisi à la main n'avait aucune
+œuvre, donc l'index par ouvrage — livré depuis des jours — ne pouvait rien grouper sur des
+données réelles. Et l'axe auteur aurait été mort-né : rien n'avait JAMAIS lu
+`work_creator`.
+
+Pire : `citer --oeuvre "La République"`, avant que l'option existe, a fait entrer quatre
+passages sans œuvre en annonçant que tout allait bien. Une option inconnue était ignorée
+sans un mot. C'est le troisième défaut de la journée de la même famille, et celui-ci est
+dans la porte d'entrée elle-même.
 
 **Ce qu'un usage ne sait pas encore.** Où il tombe dans le document. Aujourd'hui l'index
 se recalcule à chaque export, depuis l'ordre de création des usages — ce qui suffit pour
