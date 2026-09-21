@@ -17,6 +17,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { styleDuFichier, StyleIntrouvable } from "../../noyau/rendu/styles.ts";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { referenceCsl } from "../../noyau/rendu/reference.ts";
@@ -165,5 +166,30 @@ describe("un vrai style, contre un vrai document", () => {
       ["«\u00A0Héroïsme", "« Héroïsme"],
       ["n\u1D52\u00A023", "no 23"],
     ]) assert.equal(plier(pose!), plier(tape!), `${JSON.stringify(pose)} ne se replie pas sur ${JSON.stringify(tape)}`);
+  });
+});
+
+describe("un style désigné par le chemin de son fichier", () => {
+  test("il se lit sans Zotero, et un nom de style installé n'est pas un chemin", () => {
+    const chemin = join(REEL, "le-lyonnais-ecrituresfr.csl");
+    const xml = styleDuFichier(chemin);
+    assert.ok(xml, "le fichier doit se lire");
+    assert.match(xml!, /<style[\s>]/, "et rendre le XML du style, tel quel");
+
+    // `null` et non une exception : ce n'est pas une faute, c'est une désignation d'un
+    // AUTRE genre — le titre ou le nom d'un style installé dans Zotero. L'appelant
+    // enchaîne alors sur l'installation.
+    assert.equal(styleDuFichier("chicago-note-bibliography"), null);
+    assert.equal(styleDuFichier("Le Lyonnais (écritures)"), null);
+
+    // Mais un chemin qui FINIT par .csl et qu'on ne peut pas lire est une faute nommée :
+    // aller chercher un style installé qui porterait ce nom serait rendre dans un style
+    // que personne n'a demandé, et ça ne se voit qu'à la relecture du mémoire.
+    assert.throws(() => styleDuFichier(join(REEL, "pas-un-style.csl")),
+                  (e: unknown) => {
+                    assert.ok(e instanceof StyleIntrouvable, String(e));
+                    assert.match((e as Error).message, /ne se lit pas/);
+                    return true;
+                  });
   });
 });

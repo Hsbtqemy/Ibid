@@ -61,9 +61,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  occurrences d'un même passage — une recherche ne rend un\n" +
       "                  passage qu'une fois par version.\n" +
       "                  Les lister : npm run ranger -- --liste\n" +
-      "  --style NOM     un style CSL installé dans Zotero, par son fichier ou son\n" +
-      "                  titre. Sans lui, la référence sort dans une forme minimale,\n" +
-      "                  qui n'est celle d'aucune discipline.\n" +
+      "  --style NOM     un style CSL, par le CHEMIN d'un fichier .csl — qui se lit\n" +
+      "                  sans Zotero —, ou par le titre ou le nom d'un style installé\n" +
+      "                  dans Zotero. Sans lui, la référence sort dans une forme\n" +
+      "                  minimale, qui n'est celle d'aucune discipline.\n" +
       "                  Les lister : npm run styles -- --liste\n" +
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
       "  --index         ajoute en annexe l'index des passages cités, dans l'ordre du\n" +
@@ -206,17 +207,28 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // de tout l'étage CSL n'est touché — ni le moteur, ni les localisations.
   let styleXml: string | null = null;
   if (nomStyle && !enBrut) {
-    const { installation, lireStyle, StyleIntrouvable } = await import("./styles.ts");
-    const chez = dossierZotero
-      ? (await import("./styles.ts")).recenser(dossierZotero)
-      : installation();
-    if (!chez) {
-      console.error("aucun dossier de données Zotero trouvé. Le recenser : npm run styles");
-      db.close();
-      process.exit(1);
-    }
+    const { installation, lireStyle, styleDuFichier, StyleIntrouvable } =
+      await import("./styles.ts");
     try {
-      styleXml = lireStyle(nomStyle, chez);
+      // LE FICHIER D'ABORD, et Zotero seulement après. Un `.csl` qu'on a sous la main se
+      // rend sans installation : l'invariant 4 donne à Zotero les métadonnées, pas les
+      // styles, qui sont des fichiers publics. `profils.ts` suit déjà cette convention.
+      styleXml = styleDuFichier(nomStyle);
+      if (styleXml === null) {
+        const chez = dossierZotero
+          ? (await import("./styles.ts")).recenser(dossierZotero)
+          : installation();
+        if (!chez) {
+          console.error(
+            "aucun dossier de données Zotero trouvé, et « " + nomStyle + " » n'est pas " +
+            "un chemin de fichier.\n" +
+            "  Recenser l'installation : npm run styles\n" +
+            "  Ou donner le chemin d'un fichier .csl, qui se lit sans Zotero.");
+          db.close();
+          process.exit(1);
+        }
+        styleXml = lireStyle(nomStyle, chez);
+      }
     } catch (e) {
       if (!(e instanceof StyleIntrouvable)) throw e;
       console.error((e as Error).message);

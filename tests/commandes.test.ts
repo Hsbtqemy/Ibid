@@ -405,6 +405,37 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     }
   });
 
+  test("un style CSL se rend par le CHEMIN de son fichier, sans Zotero", () => {
+    // La question qui a trouvé le défaut : « on peut constituer sa base avec ou sans
+    // Zotero ? ». Pour la base, oui. Pour le rendu en style CSL, non : `--style` exigeait
+    // une installation de Zotero, et rendait « aucun dossier de données Zotero trouvé »
+    // devant un fichier `.csl` qu'on avait sous la main.
+    //
+    // Or l'invariant 4 donne à Zotero les MÉTADONNÉES ; il ne dit rien des styles, qui
+    // sont des fichiers publics. Et `profils.ts` suivait déjà la convention : « un profil
+    // reçu d'ailleurs se désigne par le chemin de son fichier ».
+    const b = join(dossierTemporaire("ibid-cmd-style-"), "t.db");
+    commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+             "--texte", "Philosopher, c’est apprendre à mourir",
+             "--systeme", "book-verse", "--composantes", "1 20",
+             "--libelle", "Essais, I, 20");
+    const csl = join(RACINE, "tests", "rendu", "reel", "le-lyonnais-ecrituresfr.csl");
+
+    const r = commande("noyau/rendu/rendre.ts", "--base", b, "--style", csl, "Philosopher");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Philosopher/);
+    assert.doesNotMatch(r.texte, /dossier de données Zotero/,
+                        "un fichier sous la main n'a pas à demander Zotero");
+
+    // Un chemin qui finit en .csl et qui manque n'est PAS pris pour un style installé :
+    // le dire vaut mieux que d'aller chercher un style qui ne s'appelle pas comme ça.
+    const absent = commande("noyau/rendu/rendre.ts", "--base", b,
+                            "--style", join(RACINE, "pas-un-style.csl"), "Philosopher");
+    assert.notEqual(absent.code, 0);
+    assert.match(absent.texte, /ne se lit pas/);
+    assert.doesNotMatch(absent.texte, PILE);
+  });
+
   test("« adresser » donne au même passage l'adresse d'un autre système", () => {
     // Le tour complet, en processus : le psaume 51 de l'hébreu est le 50 de la Vulgate,
     // et c'est le même lieu textuel.

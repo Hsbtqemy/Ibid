@@ -116,6 +116,37 @@ export function installation(dossiers = candidats()): Installation | null {
 
 export class StyleIntrouvable extends Error {}
 
+/** Le XML d'un style désigné par le CHEMIN de son fichier, ou `null` si ce n'en est pas
+ *  un. Aucune installation de Zotero n'est consultée.
+ *
+ *  Sans cette porte, `rendre --style` exigeait Zotero pour TOUT rendu en style CSL :
+ *  « aucun dossier de données Zotero trouvé » devant un fichier `.csl` qu'on avait sous
+ *  la main. Or l'invariant 4 dit que Zotero fait foi pour les MÉTADONNÉES ; il ne dit
+ *  rien des styles, qui sont des fichiers publics, échangés par courriel entre
+ *  doctorants d'un même laboratoire et distribués par le dépôt CSL.
+ *
+ *  C'est la convention que `profils.ts` suit déjà — « un profil reçu d'ailleurs se
+ *  désigne par le chemin de son fichier ». Les styles ne la suivaient pas.
+ *
+ *  Reconnu par l'extension ET par l'existence du fichier : un style de Zotero se
+ *  désigne aussi par son nom de fichier, « chicago-note-bibliography », et confondre les
+ *  deux ferait chercher un fichier dans le dossier courant au lieu du style installé. */
+export function styleDuFichier(designation: string): string | null {
+  if (!/\.csl$/i.test(designation)) return null;
+  try {
+    return readFileSync(designation, "utf8");
+  } catch {
+    // Un chemin qui finit en `.csl` et qu'on ne peut pas lire n'est PAS un style de
+    // Zotero : c'est un fichier qu'on a nommé et qui manque, et le dire vaut mieux que
+    // d'aller chercher un style installé qui ne s'appelle pas comme ça.
+    throw new StyleIntrouvable(
+      `« ${designation} » ne se lit pas.\n` +
+      "Un chemin qui finit par « .csl » est pris pour un fichier de style ; pour " +
+      "désigner un style installé dans Zotero, donner son titre ou son nom sans le " +
+      "chemin.");
+  }
+}
+
 /** Le XML d'un style, désigné par son nom de fichier ou par son titre.
  *
  *  Les deux, parce que les deux servent : le nom de fichier est ce qu'on retape, le
