@@ -1,26 +1,31 @@
 ---
 chantier: MOD-4
-statut: à venir
+statut: interrompu
 ---
 
 # MOD-4 — la porte d'entrée d'une version
 
-**Point de départ** — constat du 21 septembre, en montant une base d'épreuve pour l'index
-de REN-2 : **aucune commande ne sait ajouter une version à un passage existant**. `saisir`
-crée toujours un passage neuf. L'invariant 2 fait pourtant pendre les versions du passage,
-et le jeu d'essai en pose trois sur la caverne — en SQL, à la main.
+**Arrêté sur** — la porte ouverte, `npm run versionner`, commit `e2c2ba5`,
+21 septembre : une traduction s'ajoute au passage d'un original déjà saisi, et les deux
+comptent comme deux occurrences du même lieu textuel. Reste à faire passer le jeu d'essai
+par cette porte, et à trancher ce qu'une version entrante peut porter d'une adresse.
 
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher comment on DÉSIGNE le passage d'accueil : son identifiant, son locus, ou une recherche qui doit ne rendre qu'un résultat
+- [x] Comment on DÉSIGNE le passage d'accueil : par `designer`, comme quatre commandes le font déjà
+- [x] La même porte sert la première traduction et une seconde dans la même langue : deux traducteurs diffèrent
 - [ ] Trancher si une version entrante peut porter une adresse, et ce qu'il advient quand elle contredit celle du passage
-- [ ] Trancher si la même porte sert à poser la première traduction et à en poser une seconde dans la même langue
+- [ ] Trancher si changer la BASE d'un passage est un geste à offrir, et ce qu'il advient de `derived_from_id`
 
 ### La porte
-- [ ] Une traduction s'ajoute à un passage déjà saisi, sans passer par le SQL
-- [ ] La page de la traduction est la SIENNE, et ne touche pas à celle de l'original — invariant 3
-- [ ] Un passage d'accueil introuvable ou ambigu se dit, et n'entre rien
+- [x] Une traduction s'ajoute à un passage déjà saisi, sans passer par le SQL
+- [x] La page de la traduction est la SIENNE, et ne touche pas à celle de l'original — invariant 3
+- [x] Un passage d'accueil introuvable ou ambigu se dit, et n'entre rien
+- [x] La version ajoutée est tirée de celle qu'on a désignée : `derived_from_id` est enfin écrite
+- [x] `is_base` ne bouge pas, et la commande dit qu'elle ne sait pas changer de base
+- [x] Une version sans langue est refusée : sans elle, la facette de langue est infaisable
+- [x] La clé de pliage naît avec le texte : une version qu'aucun mot ne retrouve paraîtrait perdue
 - [ ] Le jeu d'essai passe par cette porte pour ses versions multiples, au lieu d'écrire dans `text_version`
 
 ## Contexte
@@ -56,6 +61,23 @@ un passage existant est la cinquième, et la seule encore ouverte.
 porte d'entrée. Quand un cas du schéma n'existe que dans le jeu d'essai, il faut vérifier
 qu'une commande sait le produire — sinon le schéma tient un cas que le produit ne peut pas
 atteindre, et l'écart ne se voit que le jour où quelqu'un essaie.
+
+## Ce que l'ouverture a appris
+
+**L'arbitrage sur la désignation se répondait tout seul.** `designer` existe et sert déjà
+à `classer`, `corriger`, `oceriser` et `supprimer`, avec un refus qui nomme les candidates
+quand il y en a plusieurs. Il valait mieux le vérifier que le trancher.
+
+Et il a rapporté plus que prévu : on désigne une VERSION, pas un passage. Donc
+`derived_from_id` — sixième colonne trouvée ce jour-là que rien n'avait jamais écrite —
+devient une évidence plutôt qu'une supposition : « j'ajoute la traduction DE ce texte-là ».
+Un arbitrage bien posé rend parfois une donnée gratuite.
+
+**Un essai mal posé a trouvé un vrai défaut.** L'essai de la porte cherchait « chante
+déesse » dans « Chante, déesse, la colère » — et ne trouvait rien. Ce n'était pas la porte :
+la clé de pliage gardait la virgule, donc deux mots séparés par une ponctuation ne se
+retrouvaient jamais côte à côte. Quatre façons normales de chercher sur cinq étaient
+muettes. Réglé en TYP-1, version 5 de la règle.
 
 **Pourquoi c'est MOD et pas REN.** Ajouter une traduction à un passage déjà saisi est le
 geste central de l'invariant 2, et il touche `text_version`, l'édition, la page et

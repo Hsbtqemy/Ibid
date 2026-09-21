@@ -14,9 +14,10 @@ retrouve, et l'étiquette de langue mal formée qui faisait tomber la liste, com
 `a941d7c`, 19 septembre ; puis `hbo`, l'hébreu du projet, qui s'écrivait de gauche à
 droite parce que la liste des écritures droite-à-gauche ne portait que de l'ISO 639-1,
 commit `d712d25`, 20 septembre ; puis la barre de fraction, qui rendait « ½ »
-introuvable par « 1/2 », commit `58cbf58`, 21 septembre — et qui a fait servir le numéro
-de règle pour la première fois. Ne restent que les deux arbitrages : le repli optionnel
-des accents grecs, et le périmètre linguistique.
+introuvable par « 1/2 », commit `58cbf58` — et qui a fait servir le numéro de règle pour
+la première fois ; puis la ponctuation, qui rendait muettes quatre façons normales de
+chercher sur cinq, commit `7998c1f`, 21 septembre. Ne restent que les deux arbitrages :
+le repli optionnel des accents grecs, et le périmètre linguistique.
 
 ## Reste
 
@@ -44,6 +45,10 @@ des accents grecs, et le périmètre linguistique.
 - [x] Une citation qu'aucun mot ne peut retrouver se signale, à la saisie comme au comptage
 - [x] Une étiquette de langue mal formée ne fait pas tomber la liste, et se signale à qui l'a tapée
 - [x] Une fraction typographique se retrouve par sa forme tapée à la barre ordinaire
+
+- [x] Deux mots que le texte sépare d'une ponctuation se retrouvent côte à côte
+- [x] Le tiret reste EXCLU de cette règle : « porte parole » ne rejoint pas « porte-parole »
+- [x] Une requête faite de la seule ponctuation dit qu'elle ne cherche rien, et non qu'il n'y a rien
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -375,6 +380,20 @@ la famille habituelle.
 entière suit — ¼ ½ ¾ ⅓ ⅔ ⅛ —, puisque c'est NFKD qui produit le séparateur. La barre,
 elle, RESTE là où les tirets se retirent : la supprimer ferait de « 1/2 » le nombre douze,
 et sur-rapprocher n'autorise pas ça.
+
+**La ponctuation, version 5.** « Chante, déesse » ne retrouvait pas « Chante, déesse, la
+colère ». Mesuré sur cinq façons normales de chercher une citation à moitié retenue,
+quatre étaient MUETTES. Le remède est du côté permis par la règle de ce chantier : la
+ponctuation devient une espace, donc on sur-rapproche. Les tirets restent à part — eux se
+retirent tout à fait, et les mêler rapprocherait « porte parole » de « porte-parole », que
+la note de fin de fichier écarte depuis la version 1.
+
+Deux leçons contre soi, en le faisant. U+2044 FRACTION SLASH n'est pas de la ponctuation
+pour Unicode mais un symbole mathématique : on a cru le repli des fractions rendu inutile,
+on l'a retiré pour vérifier, et la fraction a cessé de se retrouver. **Raisonner sur une
+catégorie Unicode de mémoire ne vaut rien.** Et deux essais épinglaient la FORME de la
+clé : ils ont suivi la règle, tandis que celui de la fraction a été réécrit pour éprouver
+la propriété — se retrouver — puisque c'est elle qui doit tenir.
 
 **Et le numéro de règle a servi pour la première fois.** La clé change, donc toute base
 écrite sous la règle 3 porte des lignes périmées. Éprouvé : une base ancienne annonce
