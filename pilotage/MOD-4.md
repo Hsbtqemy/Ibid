@@ -47,6 +47,11 @@ intervalle pour tous les systèmes, là où le CHECK de `locus` exige `sort_star
 et personne ne l'avait vu parce que la fixture posait le papyrus à la main. Celle-là est
 corrigée. Celle-ci ne l'est pas.
 
+**Quatre fois le même jour.** La cote de forme opaque, l'œuvre, son auteur, la forme à
+trier d'un thème : chaque fois le schéma prévoyait le cas, chaque fois aucune commande ne
+savait le produire, et chaque fois le jeu d'essai l'écrivait en SQL direct. La version sur
+un passage existant est la cinquième, et la seule encore ouverte.
+
 **La règle qu'on en tire** : une fixture qui contourne la porte d'entrée n'éprouve pas la
 porte d'entrée. Quand un cas du schéma n'existe que dans le jeu d'essai, il faut vérifier
 qu'une commande sait le produire — sinon le schéma tient un cas que le produit ne peut pas

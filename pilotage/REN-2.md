@@ -5,12 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — l'index à plusieurs paliers, commit `1e46d3d`, 21 septembre :
-`--niveaux auteur,oeuvre,concept` donne l'index classique, `--niveaux
-concept,auteur,oeuvre` l'index des motifs, dans le rendu en texte comme dans le docx. Le
-feuillet reste le passage. Aucune migration — les trois axes portaient déjà leur forme à
-trier depuis la première migration, et deux d'entre eux n'avaient aucune porte d'entrée.
-Reste l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
+**Arrêté sur** — les entrées de l'index, reprises sans SQL, commit `141912b`,
+21 septembre : `npm run oeuvres` liste et corrige œuvres, auteurs et formes à trier ;
+`classer --tri` en donne une à un thème ; et un renommage ne détruit plus une forme
+délibérée. C'est ce que les paliers demandaient pour être utilisables — une forme à trier
+ne se découvre fausse qu'une fois l'index rendu, donc après la saisie. Reste l'arbitrage
+sur ce qu'un usage doit savoir de sa place dans le document.
 
 ## Reste
 
@@ -61,6 +61,10 @@ Reste l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
 - [x] Le docx nomme un style par profondeur, et ne définit que les niveaux qu'il emploie
 - [x] Le feuillet est le seul style sans `keepNext` : le reste collerait l'index en un bloc
 - [ ] Trancher si un palier peut venir d'une hiérarchie du thésaurus, plutôt que du concept seul
+- [x] Un thème reçoit sa forme à trier, à la création comme au renommage
+- [x] Une forme à trier DÉLIBÉRÉE survit à un renommage ; celle qui suivait le libellé continue de le suivre
+- [x] Une œuvre, un auteur et leurs formes à trier se reprennent après coup, sans ouvrir le SQL
+- [x] Détacher un auteur ne supprime pas la personne — l'invariant 5, entre nos propres tables
 
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
@@ -172,6 +176,37 @@ Pire : `citer --oeuvre "La République"`, avant que l'option existe, a fait entr
 passages sans œuvre en annonçant que tout allait bien. Une option inconnue était ignorée
 sans un mot. C'est le troisième défaut de la journée de la même famille, et celui-ci est
 dans la porte d'entrée elle-même.
+
+## Jouer sur les entrées, et ce qui manquait pour ça
+
+La question, une fois les paliers vus dans Word : « on aurait la possibilité de jouer sur
+les entrées dans Ibid ? » Elle se joue à trois endroits, et deux n'avaient pas de porte.
+
+Les THÈMES, oui, et depuis MOD-2 : `classer` les crée, les affecte, les retire, les
+renomme, les promeut en nœuds de thésaurus. Rien à faire.
+
+La FORME À TRIER, non — et c'est elle qui décide de la place d'une entrée. Aucune porte ne
+la donnait à un thème, et le renommage la DÉTRUISAIT : « La Rhétorique » rangée sous R
+redevenait rangée sous L au premier renommage, et l'index changeait d'ordre sans un mot.
+Le commentaire de `renommer` promettait pourtant « sans toucher à rien d'autre ».
+
+La règle retenue ne perd rien dans les deux sens : une forme délibérée — elle ne diffère
+du libellé que si quelqu'un l'a voulue — survit ; une forme qui suivait le libellé continue
+de le suivre, sans quoi « Le Banquet » renommé « Phèdre » se rangerait sous B. Et la
+commande DIT laquelle s'est appliquée, parce que ni l'une ni l'autre n'est évidente.
+
+Les ŒUVRES et les PERSONNES, non : elles n'avaient aucun home. `work` et `work_creator`
+étaient écrites par le jeu d'essai et par l'import, jamais lues avant l'index par auteur.
+`npm run oeuvres` les liste et les reprend. Une forme à trier ne se découvre fausse
+qu'après l'index, donc après la saisie par définition : sans cette porte, la seule issue
+était le SQL.
+
+**Ce que quatre découvertes du même jour dessinent.** La cote opaque, la version sur un
+passage existant, l'œuvre et son auteur, la forme à trier : chaque fois, le schéma
+prévoyait le cas et aucune commande ne savait le produire. Et chaque fois, ce qui l'avait
+caché est le même — le jeu d'essai écrit en SQL direct, donc il éprouve des cas que la
+porte d'entrée refuse. C'est écrit dans MOD-4, et ça vaut comme règle : **quand un cas du
+schéma n'existe que dans la fixture, vérifier qu'une commande sait le produire.**
 
 **Ce qu'un usage ne sait pas encore.** Où il tombe dans le document. Aujourd'hui l'index
 se recalcule à chaque export, depuis l'ordre de création des usages — ce qui suffit pour
