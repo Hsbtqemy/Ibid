@@ -5,7 +5,10 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le renommage du projet en ibid, commit `d0d3b4c`, 19 septembre. Le seul
+**Arrêté sur** — l'empaquetage tranché par la négative et les vingt-six copies d'un drapeau
+mort, commit `bc49c58`, 21 septembre : Ibid se monte avec Node seul, le README parle enfin à
+qui veut s'en servir, et plus aucune commande ne passe `--experimental-sqlite`. Avant,
+le renommage du projet en ibid, commit `d0d3b4c`, 19 septembre. Le seul
 point qui demandait du soin est la base par défaut : renommer `sitacion.db` en `ibid.db`
 sans rien dire aurait fait répondre « aucune citation ne correspond » sur dix ans de
 citations qui dorment à côté, sans erreur et sans perte. Les dix-sept commandes passent
@@ -39,6 +42,8 @@ renommage du dépôt sur GitHub.
 - [x] `npm test` contrôle les types avant de lancer les essais — sans quoi « les essais passent »
       ne veut pas dire ce qu'il annonce
 - [x] L'intégration continue est LUE après chaque poussée, et pas seulement lancée
+- [x] Aucun script ne passe de drapeau expérimental à Node — inutile au plancher annoncé,
+      fatal le jour où Node le retire ; deux essais l'interdisent
 
 ### La surface d'entrée
 - [x] Une option fautive rend un message lisible, et non une pile d'appels
@@ -53,7 +58,11 @@ renommage du dépôt sur GitHub.
 - [ ] Le dépôt est renommé sur GitHub — un geste à faire là-bas, et GitHub redirige
 
 ### Empaquetage
-- [ ] Le noyau se lance sur une machine qui n'a pas le dépôt — DIFFÉRÉ le 20 septembre, raisons ci-dessous
+- [x] Le noyau se monte sur une machine qui a Node — cloner, `npm install`, `npm start`,
+      une seule dépendance d'exécution ; TRANCHÉ le 21 septembre, raisons ci-dessous
+- [ ] Un installeur signé — DIFFÉRÉ : on ne paie ni Apple ni Microsoft pour l'instant
+- [ ] Un exécutant d'océrisation par défaut, qui est le seul point où un paquet apporterait
+      autre chose qu'une commodité
 - [ ] L'organisation visuelle des écrans est pensée comme un tout, et non écran par écran
 - [ ] Le cheminement complet — de la source au texte cité — est éprouvé de bout en bout
 - [ ] La compatibilité Zotero est approfondie : ce qui entre, ce qui ressort, ce qui reste à nous
@@ -328,3 +337,46 @@ l'utilisateur doit trouver tesseract et écrire un JSON. C'est le seul point où
 apporterait autre chose qu'une commodité — il peut embarquer un exécutant par défaut, ce
 qu'un lanceur ne fait pas tout seul. Ça ne tranche pas entre les deux formes, mais ça dit sur
 quoi la comparaison portera.
+
+
+## Monter Ibid, le 21 septembre, et les vingt-six copies d'un drapeau mort
+
+L'arbitrage différé la veille se tranche par une contrainte, pas par une préférence : **on
+ne paie ni Apple ni Microsoft pour l'instant.** Ça retire Electron et le lanceur signé d'un
+coup — un `.dmg` non notarisé et un `.msi` non signé s'installent en passant par des écrans
+qui disent que le logiciel est dangereux, ce qui est pire que pas de paquet du tout. Node
+SEA tombe avec, pour une autre raison : il exige un bundle JavaScript unique, donc un
+empaqueteur, donc une étape de construction — que ce dépôt refuse explicitement.
+
+**Reste ce qui était déjà vrai sans qu'on l'écrive.** Mesuré sur une machine nue : une
+seule dépendance d'exécution, `citeproc`, 972 ko, 2,3 Mo avec son arborescence, aucune
+construction, et toutes les commandes plus la coque qui partent. Le public visé — un
+chercheur qui a déjà installé Zotero, souvent Pandoc, parfois LaTeX — sait cloner et taper
+`npm install`. Le README dit donc maintenant les quatre lignes, et dit **pourquoi il n'y a
+pas d'installeur**, là où la question se pose plutôt que dans une fiche qu'on ne lit pas.
+
+Ce qui répond aussi à la question laissée ouverte plus haut — « à qui il parle, à un
+contributeur ou à quelqu'un qui veut se servir de l'outil ». Aux deux, et sans se
+dédoubler : la porte existe désormais, donc la décrire ne promet plus rien de faux.
+
+**Et en mesurant, le défaut.** Vingt-quatre scripts de `package.json` et deux harnais
+d'essais passaient `--experimental-sqlite`. Node 22.18 — le plancher que le dépôt
+annonce — a été téléchargé et lancé pour de bon : `node:sqlite` s'y charge sans drapeau,
+et le TypeScript s'y dépouille sans le sien. Les vingt-six copies portaient donc une
+connaissance fausse depuis le premier jour du plancher.
+
+**Un drapeau expérimental devenu inutile n'est pas inerte.** C'est tout l'intérêt du cas.
+Node ne l'ignore pas quand il le retire : il sort sur « node: bad option », avant
+d'exécuter une ligne. Le jour venu, les vingt-quatre commandes meurent ensemble, sur un
+message qui nomme Node et pas Ibid, chez quelqu'un dont `engines: >=22.18` invite
+précisément la version récente qui vient de le retirer. Autrement dit : la décision de
+n'avoir pas d'installeur — se reposer sur le Node de l'utilisateur — rend cette fragilité
+structurelle, et c'est en prenant la décision qu'on l'a vue.
+
+C'est encore la forme que cette session poursuit partout, prise à l'envers : d'habitude
+une entrée fausse produit un silence ; ici une entrée devenue inutile produira un jour un
+refus total, et entre les deux il n'y a rien qui prévienne. Deux essais tiennent la place —
+l'un ouvre `node:sqlite` sans drapeau sur la machine qui tourne, et l'intégration continue
+en fait tourner une au plancher exactement ; l'autre relit `package.json`. Vérifiés en
+remettant le drapeau dans un script : l'essai tombe en le nommant. Les 921 essais passent
+sur 22.22 comme sur 22.18, sans aucun drapeau.
