@@ -5,7 +5,9 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — trois des quatre arbitrages bloquants tranchés le 21 septembre, et un
+**Arrêté sur** — le garde-fou contre un dossier synchronisé, commit `34e5721`,
+21 septembre : une base dans Dropbox, iCloud ou OneDrive est refusée, avec ses deux
+issues. Avant lui, trois des quatre arbitrages bloquants tranchés le même jour, et un
 défaut trouvé en vérifiant l'un d'eux plutôt qu'en y répondant : un style CSL exigeait
 Zotero, commit `9813949`. Demandé le même jour, après six jours et 300 commits : une vue de
 ce qui reste, non pas à écrire, mais à DÉCIDER et à mettre par écrit. Les quinze autres
@@ -20,7 +22,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [x] Le mobile n'est pas dans la v1, et reste au cahier des charges
 - [x] Une base par machine en v1 ; un protocole de synchronisation est une question d'échelle, à rediscuter
 - [ ] Trancher la licence du dépôt — la question ouverte est le modèle payant, et elle a une réponse précise dans le contexte
-- [ ] Trancher si la v1 garde un garde-fou contre un dossier synchronisé, ou si on l'assume sans rien dire
+- [x] La v1 refuse une base dans un dossier synchronisé, et dit les deux issues
+- [x] La reconnaissance se dit heuristique, et un mot permet de passer outre
 
 ### Ce que le modèle ne prévoit pas encore
 - [ ] Trancher s'il faut une porte pour une édition nommée en texte libre — la dernière qui manque pour que le jeu d'essai n'écrive plus de SQL ; IMP-1 la porte en case, personne ne l'a décidée
@@ -83,11 +86,19 @@ par `sauvegarder` / `restaurer`, qui existent. Un vrai protocole de synchronisat
 jugé souhaitable SI le projet trouve une autre échelle : c'est donc une question d'échelle
 et non de v1, à rediscuter, et elle n'entre pas au `Reste` comme une tâche.
 
-Le danger immédiat reste, lui, et c'est la case ouverte ci-dessus : quelqu'un mettra
+Le danger immédiat, lui, est traité : quelqu'un mettra
 `ibid.db` dans un dossier Dropbox ou iCloud, parce que c'est le geste évident. Ces services
 synchronisent des fichiers entiers sans connaître le journal de SQLite, et le verrou ne
 voit rien — il est lui aussi dans le dossier, avec un pid qui ne signifie rien sur l'autre
-machine.
+machine. Le refus vit dans `baseOuSortir`, la porte que les vingt-six commandes
+empruntent, et il nomme les deux issues : déplacer la base et transporter par
+`sauvegarder`, ou passer outre si le dossier n'est pas vraiment synchronisé.
+
+Un défaut à l'arrivée, qui dit quelque chose du dépôt : les quatre commandes qui refusent
+une option inconnue ont refusé `--malgre-la-synchro` le jour même de son arrivée. Un
+garde-fou global refusé par un garde-fou local. Les options que la porte lit sont
+maintenant exportées par la porte — c'est la même leçon que la journée entière : **une
+règle ne se tient pas aux portes, elle se tient à la porte.**
 
 ## Contexte
 
