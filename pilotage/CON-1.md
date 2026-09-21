@@ -20,6 +20,7 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [ ] Trancher ce qu'il advient d'une base ouverte sur DEUX machines : le local-first interdit le serveur, et rien n'est écrit sur ce cas
 
 ### Ce que le modèle ne prévoit pas encore
+- [ ] Trancher s'il faut une porte pour une édition nommée en texte libre — la dernière qui manque pour que le jeu d'essai n'écrive plus de SQL ; IMP-1 la porte en case, personne ne l'a décidée
 - [ ] Trancher s'il existe un contenant au-dessus de la collection : une thèse est plusieurs chapitres, et rien ne les rassemble
 - [ ] Trancher si une carte de mémorisation pend du passage ou de la version — les deux publics partagent le passage, pas le texte
 - [ ] Trancher ce qu'un index locorum devient quand la même collection sert deux documents

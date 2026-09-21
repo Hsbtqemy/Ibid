@@ -3,20 +3,20 @@ chantier: MOD-4
 statut: interrompu
 ---
 
-# MOD-4 — la porte d'entrée d'une version
+# MOD-4 — les portes d'entrée qui manquaient
 
-**Arrêté sur** — la passe adverse sur la porte et ses voisines, commit `1416881`,
-21 septembre : six défauts dans ce qui venait d'être écrit, dont deux piles SQLite, deux
-options acceptées puis ignorées, une phrase qui décrivait une règle morte et une personne
-que plus aucune commande ne montrait. Reste à faire passer le jeu d'essai par cette porte,
-et à trancher ce qu'une version entrante peut porter d'une adresse.
+**Arrêté sur** — la seconde porte, `npm run adresser`, commit `f84dd56`, 21 septembre :
+le même passage porte l'adresse d'un autre système — le psaume 51 de l'hébreu est le 50 de
+la Vulgate —, et `--preferee` déplace celle que les rendus affichent. Il ne manque plus
+qu'une édition nommée en texte libre pour que le jeu d'essai puisse passer par les portes
+au lieu du SQL, et elle est une case d'IMP-1.
 
 ## Reste
 
 ### Arbitrages
 - [x] Comment on DÉSIGNE le passage d'accueil : par `designer`, comme quatre commandes le font déjà
 - [x] La même porte sert la première traduction et une seconde dans la même langue : deux traducteurs diffèrent
-- [ ] Trancher si une version entrante peut porter une adresse, et ce qu'il advient quand elle contredit celle du passage
+- [x] Une version entrante ne porte pas d'adresse : l'adresse est du PASSAGE, et `adresser` est sa porte
 - [ ] Trancher si changer la BASE d'un passage est un geste à offrir, et ce qu'il advient de `derived_from_id`
 
 ### La passe adverse du 21 septembre
@@ -26,7 +26,7 @@ et à trancher ce qu'une version entrante peut porter d'une adresse.
 - [x] Une personne reste visible quand sa dernière œuvre a disparu — ce qu'`oublier` produit
 - [x] Deux signets d'un même document n'ont jamais le même identifiant, mesuré sur 20 000
 
-### La porte
+### La porte des versions
 - [x] Une traduction s'ajoute à un passage déjà saisi, sans passer par le SQL
 - [x] La page de la traduction est la SIENNE, et ne touche pas à celle de l'original — invariant 3
 - [x] Un passage d'accueil introuvable ou ambigu se dit, et n'entre rien
@@ -34,7 +34,14 @@ et à trancher ce qu'une version entrante peut porter d'une adresse.
 - [x] `is_base` ne bouge pas, et la commande dit qu'elle ne sait pas changer de base
 - [x] Une version sans langue est refusée : sans elle, la facette de langue est infaisable
 - [x] La clé de pliage naît avec le texte : une version qu'aucun mot ne retrouve paraîtrait perdue
-- [ ] Le jeu d'essai passe par cette porte pour ses versions multiples, au lieu d'écrire dans `text_version`
+- [ ] Le jeu d'essai passe par ces portes, au lieu d'écrire dans `text_version` et `locus` — attend l'édition en texte libre d'IMP-1
+
+### La porte des adresses
+- [x] Une adresse d'un autre système s'ajoute à un passage déjà saisi
+- [x] Une seconde adresse dans le MÊME système est refusée, en nommant celle qui occupe la place
+- [x] `--preferee` déplace la préférence, dans une transaction, et dit laquelle a cédé
+- [x] L'index suit la préférée : l'adresse sous laquelle une citation paraît se décide là
+- [x] Les mêmes règles de rangs que la saisie, par les mêmes mots
 
 ## Contexte
 
@@ -115,6 +122,12 @@ retirer le correctif ne le faisait pas tomber. C'est le troisième essai de la j
 rien prouver — après celui du thésaurus, écrit avec un seul ancêtre, et celui des
 ancêtres, qui triait avant de comparer. **Retirer le code pour voir l'essai tomber est le
 seul moyen de savoir qu'il éprouve quelque chose.**
+
+**Le troisième arbitrage s'est tranché en écrivant la seconde porte.** « Une version
+entrante peut-elle porter une adresse ? » — non, et la question était mal posée : une
+adresse appartient au PASSAGE, pas à la version. C'est l'invariant 2 qui le dit, et la
+conséquence est qu'il fallait une porte à part plutôt qu'une option de plus sur
+`versionner`. Deux gestes, deux commandes ; aucune ambiguïté sur ce qui pend de quoi.
 
 **Pourquoi c'est MOD et pas REN.** Ajouter une traduction à un passage déjà saisi est le
 geste central de l'invariant 2, et il touche `text_version`, l'édition, la page et
