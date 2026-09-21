@@ -5,11 +5,14 @@ statut: interrompu
 
 # MOD-4 — les portes d'entrée qui manquaient
 
-**Arrêté sur** — la seconde porte, `npm run adresser`, commit `f84dd56`, 21 septembre :
-le même passage porte l'adresse d'un autre système — le psaume 51 de l'hébreu est le 50 de
-la Vulgate —, et `--preferee` déplace celle que les rendus affichent. Il ne manque plus
-qu'une édition nommée en texte libre pour que le jeu d'essai puisse passer par les portes
-au lieu du SQL, et elle est une case d'IMP-1.
+**Arrêté sur** — le jeu d'essai passé par les portes, commit `24447d8`, 21 septembre : il
+n'écrit plus qu'un champ à la main, `origin`, et pour une raison qui tient. Avant lui, la
+composition des transactions, commit `0b87b7e` — seize fonctions ouvraient `BEGIN` à plat,
+donc aucune ne pouvait être appelée depuis une autre. Avant elle, la troisième porte,
+`npm run editions`, commit `85c2688` : une édition que Zotero ne connaît pas se nomme, et
+les deux portes de saisie la prennent par son libellé. Avant elles, `npm run adresser`,
+commit `f84dd56` : le même passage porte l'adresse d'un autre système — le psaume 51 de
+l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les rendus affichent.
 
 ## Reste
 
@@ -34,7 +37,27 @@ au lieu du SQL, et elle est une case d'IMP-1.
 - [x] `is_base` ne bouge pas, et la commande dit qu'elle ne sait pas changer de base
 - [x] Une version sans langue est refusée : sans elle, la facette de langue est infaisable
 - [x] La clé de pliage naît avec le texte : une version qu'aucun mot ne retrouve paraîtrait perdue
-- [ ] Le jeu d'essai passe par ces portes, au lieu d'écrire dans `text_version` et `locus` — attend l'édition en texte libre d'IMP-1
+- [x] Le jeu d'essai passe par ces portes, au lieu d'écrire dans `text_version` et `locus` ;
+      il ne pose plus à la main que `origin`, qu'aucune porte ne doit savoir écrire
+
+### La porte des éditions
+- [x] Une édition que Zotero ne connaît pas se nomme, sans SQL — le schéma la prévoyait depuis
+      la migration 015, aucune commande ne savait en produire une
+- [x] Le refus qui DÉMENTAIT le schéma — « les éditions viennent de Zotero » — est repris
+- [x] Le même libellé donné deux fois rend la MÊME édition, et ne répartit pas les citations
+      d'un livre entre deux lignes
+- [x] Le libellé d'une édition rapatriée ne se reprend pas ici : il se recalcule à chaque
+      import, et le renommer tiendrait jusqu'au suivant — invariant 4
+- [x] Les deux portes prennent l'édition par son LIBELLÉ : un identifiant ne se tape pas
+- [x] `citer --edition` existe : une citation qui a une source hors de Zotero n'a pas à se
+      dire « sans source »
+- [ ] Rapprocher une édition nommée à la main et la notice qui la rapatriera — c'est une
+      FUSION, donc MOD-3
+
+### La composition des portes
+- [x] Une porte s'appelle depuis une transaction déjà ouverte : point de reprise, et non `BEGIN`
+- [x] Le refus d'une porte défait la sienne et laisse l'englobante vivante
+- [x] Un point de reprise annulé est RETIRÉ : sans quoi tout ce qui suit se perd à la fermeture
 
 ### La porte des adresses
 - [x] Une adresse d'un autre système s'ajoute à un passage déjà saisi
@@ -56,8 +79,9 @@ même passage — et il n'y a pas de commande pour ça.
 `b0e9117`) rend les usages d'un travail, donc un passage autant de fois qu'il est cité :
 l'épreuve de REN-2 n'a plus besoin de deux versions. Le trou de MOD-4 reste entier pour
 autant — il ne portait pas sur l'index, mais sur le geste du philologue qui entre
-l'original puis sa traduction. Les essais de `collections.ts` posent encore leur seconde
-version par un `INSERT` à la main, dans un `versionner` écrit exprès pour ça.
+l'original puis sa traduction. Les essais de `collections.ts` posaient alors leur seconde
+version par un `INSERT` à la main, dans un `versionner` écrit exprès pour ça ; ils passent
+par la vraie porte depuis qu'elle existe.
 
 **Ce que ça dit de la méthode, plus que du schéma.** Le jeu d'essai pose ses trois
 versions en SQL direct. C'est légitime pour une fixture : elle doit pouvoir écrire des cas
@@ -70,7 +94,8 @@ corrigée. Celle-ci ne l'est pas.
 **Quatre fois le même jour.** La cote de forme opaque, l'œuvre, son auteur, la forme à
 trier d'un thème : chaque fois le schéma prévoyait le cas, chaque fois aucune commande ne
 savait le produire, et chaque fois le jeu d'essai l'écrivait en SQL direct. La version sur
-un passage existant est la cinquième, et la seule encore ouverte.
+un passage existant fut la cinquième ; l'édition nommée à la main, la sixième et la
+dernière — le jeu d'essai n'écrit plus rien que le produit devrait savoir écrire.
 
 **La règle qu'on en tire** : une fixture qui contourne la porte d'entrée n'éprouve pas la
 porte d'entrée. Quand un cas du schéma n'existe que dans le jeu d'essai, il faut vérifier
@@ -133,3 +158,69 @@ conséquence est qu'il fallait une porte à part plutôt qu'une option de plus s
 geste central de l'invariant 2, et il touche `text_version`, l'édition, la page et
 l'autorité. REN-2 n'en a besoin que pour une épreuve ; le besoin réel est celui du
 philologue qui entre l'original grec, puis sa traduction, puis celle d'une autre édition.
+
+
+## Le 21 septembre — les deux choses qui manquaient, et ce qu'elles ont montré
+
+**L'édition en texte libre était le sixième cas de la même famille.** Le schéma la
+prévoyait depuis la migration 015, qui l'écrit noir sur blanc ; deux chemins seulement
+écrivaient dans `edition`, le cache Zotero et le jeu d'essai en SQL. Cette fois le produit
+ne se contentait pas d'être muet : il DÉMENTAIT son schéma. Le refus qu'on lisait disait
+« Les éditions viennent de Zotero », et c'était la seule phrase qu'on pouvait trouver sur
+le sujet — quelqu'un qui cite une photocopie de salle de lecture croyait donc n'avoir pas
+d'issue.
+
+Le vrai objet de cette porte n'est pas la création, qui est triviale, mais la FRONTIÈRE de
+l'invariant 4. Le libellé d'une édition rapatriée est une métadonnée bibliographique :
+`libelles.ts` le recalcule à chaque import. Le renommer à la main ne rend pas d'erreur, il
+rend un silence à retardement — le nom tient, puis disparaît au prochain import. Refusé, et
+nommé.
+
+**Et la commande a failli conseiller un remède que le code refusait**, ce qui est le défaut
+du garde-fou de la veille, jour pour jour. Elle annonce `--edition "libellé"` ; `versionner`
+ne prenait qu'un identifiant. L'essai de commande tape maintenant la ligne conseillée telle
+qu'elle est imprimée, au lieu de la relire.
+
+**Seize `BEGIN` à plat, et aucune porte composable.** SQLite refuse une transaction dans une
+transaction. Chacune des seize marchait seule ; elles ne marchaient jamais ensemble. Ça se
+voyait sur le jeu d'essai, mais c'est la même chose pour un import par lot, une restauration,
+ou une coque qui veut deux écritures d'un coup : le geste composé qui échoue à mi-chemin
+laisse la base à moitié écrite — ce que chacune refusait pour elle-même et rendait impossible
+à qui les assemble.
+
+Un point de reprise s'imbrique. La substitution a été PRÉPARÉE, ce que cette session a appris
+à ses dépens : les seize sites avaient la même forme, le script a refusé de poser son nom là
+où il était déjà pris — ce qui est arrivé une fois —, et les 936 essais d'alors passent sans
+retouche.
+
+**La subtilité se paie après la fermeture.** Revenir à un point de reprise ne le retire pas
+de la pile : sans le `RELEASE` qui suit, la transaction reste ouverte, tout ce qu'on écrit
+ensuite s'y écrit, la commande dit que tout va bien, et fermer la base défait le tout.
+Mesuré : une ligne avant, zéro après.
+
+**Et l'essai qui gardait ça ne gardait rien.** Le premier écrit annulait par une porte qui
+refuse AVANT d'ouvrir sa transaction — donc aucun point de reprise n'était ouvert, et retirer
+le `RELEASE` ne le faisait pas tomber. Quatrième essai de la session à ne rien prouver, et su
+en le retirant. Celui qui reste appelle le point de reprise directement, écrit après
+l'annulation, ferme la base et la rouvre : une écriture perdue par une transaction restée
+ouverte ne se voit pas autrement.
+
+## Ce que le jeu d'essai gagne à passer par les portes
+
+**Ses dix versions portent leur clé de pliage.** Aucune ne la portait. La donnée de référence
+du dépôt n'était donc pas dans l'état que le produit produit : rien ne s'y retrouvait tant
+qu'on n'avait pas lancé `indexer`, alors qu'une citation entrée par la commande est trouvable
+aussitôt. L'essai qui disait « tout ce qui est chargé est à indexer » mesurait exactement cet
+écart sans le nommer.
+
+**La forme d'un locus vient du système.** Le jeu la déclarait à côté, et une donnée dite deux
+fois finit par se contredire : rien n'empêchait d'y poser une cote de papyrus en
+« canonical ».
+
+**Une écriture directe reste, et c'est la bonne.** `origin` dit d'où le texte est venu ; une
+porte de saisie à la main écrit « manual » en dur, et il faut qu'elle le fasse — lui laisser
+déclarer qu'un texte vient d'une annotation Zotero, ce serait offrir de forger une provenance.
+Le seul chemin honnête y est l'import. C'est précisément ce qu'une fixture a le droit d'écrire :
+un état que le produit ne doit PAS savoir produire. La règle de cette fiche s'en trouve
+précisée plutôt que contredite — ce n'est pas « la fixture ne doit rien écrire en propre »,
+c'est « elle ne doit rien écrire que le produit DEVRAIT savoir produire ».

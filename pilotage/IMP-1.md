@@ -57,7 +57,8 @@ Avant lui, le cadrage du 19 septembre.
 ### Identité et source
 - [ ] Une citation importée porte sa portée, qui est le fichier
 - [ ] Deux fichiers portant les mêmes identifiants internes donnent deux citations, et non une écrasée
-- [ ] Un ouvrage nommé en texte libre donne une édition à nous, sans identifiant Zotero
+- [x] Un ouvrage nommé en texte libre donne une édition à nous, sans identifiant Zotero —
+      la porte est venue de MOD-4 le 21 septembre, avant l'import : `npm run editions`
 - [ ] Deux surlignages du même ouvrage ne créent qu'une seule édition
 - [ ] Une édition à nous se rattache à une notice Zotero sans qu'aucune citation bouge
 - [ ] Un ouvrage déjà connu de Zotero est signalé comme tel, et le rapprochement reste un geste

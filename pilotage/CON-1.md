@@ -5,7 +5,10 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — la passe adverse sur le garde-fou, commit `ba15b6b`, 21 septembre : le
+**Arrêté sur** — l'édition en texte libre tranchée et bâtie, commits `85c2688` et
+`24447d8`, 21 septembre : l'arbitrage se répondait seul, et la vraie question était la
+frontière de l'invariant 4 — à qui appartient le libellé d'une édition. Avant lui, la
+passe adverse sur le garde-fou, commit `ba15b6b`, 21 septembre : le
 refus conseillait un remède que le code refusait, et un lien symbolique le contournait.
 Avant elle, le garde-fou lui-même, commit `34e5721` : une base dans Dropbox, iCloud ou
 OneDrive est refusée, avec ses deux issues. Avant lui, trois des quatre arbitrages bloquants tranchés le même jour, et un
@@ -29,7 +32,9 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [x] Un lien symbolique vers un dossier synchronisé ne cache rien
 
 ### Ce que le modèle ne prévoit pas encore
-- [ ] Trancher s'il faut une porte pour une édition nommée en texte libre — la dernière qui manque pour que le jeu d'essai n'écrive plus de SQL ; IMP-1 la porte en case, personne ne l'a décidée
+- [x] Une porte pour une édition nommée en texte libre : OUI — l'arbitrage se répondait
+      seul, le schéma la prévoyait depuis la migration 015 et le refus qu'on lisait le
+      démentait. `npm run editions`, et le jeu d'essai n'écrit plus de SQL
 - [ ] Trancher s'il existe un contenant au-dessus de la collection : une thèse est plusieurs chapitres, et rien ne les rassemble
 - [ ] Trancher si une carte de mémorisation pend du passage ou de la version — les deux publics partagent le passage, pas le texte
 - [ ] Trancher ce qu'un index locorum devient quand la même collection sert deux documents
@@ -145,3 +150,26 @@ fiches, et `docs/2026-09-20-ecart-au-cadrage.md` mesure ce qui s'en est écarté
 reste n'est pas de cadrer un projet neuf, c'est de finir de concevoir celui-ci — de
 décider les choses qu'on a pu remettre tant qu'on écrivait du code, et qui empêchent
 maintenant de dire qu'une version tient debout.
+
+
+## L'édition en texte libre, tranchée le 21 septembre
+
+**L'arbitrage se répondait seul, comme celui de la désignation dans MOD-4.** Le schéma la
+prévoyait depuis la migration 015, qui l'écrit en toutes lettres — « une édition SANS
+notice Zotero — saisie à la main, déposée en PDF seul — doit pouvoir exister en nombre ».
+Il n'y avait donc rien à décider sur le principe : il manquait une porte, et le produit
+disait le contraire du schéma à qui la cherchait.
+
+**Ce qui demandait vraiment une décision était ailleurs : à qui appartient le libellé
+d'une édition.** Invariant 4, Zotero fait foi pour les métadonnées bibliographiques — et
+le libellé d'une édition rapatriée en est une, `libelles.ts` le recalcule à chaque import.
+La réponse est donc une frontière et non une permission : ce qui vient d'une notice ne se
+renomme pas chez nous, ce qu'on a nommé soi-même nous appartient comme les personnes et
+les œuvres. Le refus le dit et renvoie à Zotero.
+
+**Et ce que ça laisse ouvert est nommé plutôt que bâclé.** Une édition nommée à la main
+aujourd'hui et rapatriée demain feront deux lignes pour un livre. Les rapprocher est une
+FUSION — repointer les versions, garder les citations, décider laquelle des deux notices
+fait foi — et la fusion est MOD-3, qui est différé. L'écrire à la va-vite sur le seul cas
+de l'édition, c'est ce que ce dépôt appelle une règle qui vit dans une fonction : elle
+tient jusqu'à la deuxième fonction.
