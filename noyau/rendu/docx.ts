@@ -283,20 +283,46 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
       enChamp(runs(p.note, p.langue, rtl), p.champ)
     : "";
 
-  // Les renvois de page : un champ par signet, séparés par une virgule. Le résultat
-  // affiché est un point d'interrogation tant que le document n'a pas été repaginé —
-  // Word le remplace au premier calcul, et un champ vide se lirait comme un bogue.
-  const renvois = (p.renvois ?? []).map((nom, i) =>
-    // Une TABULATION avant le premier, une virgule entre les suivants. Sans le premier
-    // séparateur, le libellé et la page se collaient — « Rép. 514a47 ». Et une virgule
-    // plutôt qu'une tabulation ne conviendrait pas là : un libellé de locus en contient
-    // déjà une, « Il. I, 1–7 », et « Il. I, 1–7, 47 » ne se lit plus.
-    (i ? '<w:r><w:t xml:space="preserve">, </w:t></w:r>' : "<w:r><w:tab/></w:r>") +
-    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
-    `<w:r><w:instrText xml:space="preserve"> PAGEREF ${echapper(nom)} \\h </w:instrText></w:r>` +
-    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
-    "<w:r><w:t>?</w:t></w:r>" +
-    '<w:r><w:fldChar w:fldCharType="end"/></w:r>').join("");
+  // Les renvois de page. Le résultat affiché est un point d'interrogation tant que le
+  // document n'a pas été repaginé — Word le remplace au premier calcul, et un champ
+  // vide se lirait comme un bogue.
+  //
+  // ─── Pourquoi le second renvoi et les suivants sont des champs `IF` ─────────
+  //
+  // Une suite de `PAGEREF` écrivait « 12, 12, 12 » dès que deux occurrences tombaient
+  // sur la même page, et huit occurrences dans un chapitre dense rendaient la ligne
+  // illisible. Nous ne pouvons pas dédoublonner nous-mêmes : nous ne connaissons pas
+  // les pages, c'est tout l'objet du partage. Word, lui, sait comparer deux champs.
+  //
+  // Le `IF` ne compare qu'avec le renvoi PRÉCÉDENT, et cela suffit — parce que les
+  // renvois sont dans l'ordre du DOCUMENT, par le rang des signets, donc leurs pages
+  // sont croissantes. Deux pages égales sont forcément voisines. C'est l'essai de
+  // repagination du 21 septembre qui l'a établi dans Word, et non un raisonnement :
+  // les neuf renvois y donnaient 1, 1, 1, 2, 2, 3, 3, 3, 4.
+  //
+  // Et `\h` seulement sur le renvoi qui s'AFFICHE : un opérande de comparaison n'a pas
+  // à être un lien. La syntaxe a été essayée sur une machine réelle avant d'entrer ici
+  // — un champ dans le texte entre guillemets d'un `IF` n'était pas une évidence.
+  const OUVRE = '<w:r><w:fldChar w:fldCharType="begin"/></w:r>';
+  const SEPARE = '<w:r><w:fldChar w:fldCharType="separate"/></w:r>';
+  const FERME = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  const CODE = (t: string) => `<w:r><w:instrText xml:space="preserve">${t}</w:instrText></w:r>`;
+  const pageDe = (nom: string, lien: boolean) =>
+    OUVRE + CODE(` PAGEREF ${echapper(nom)}${lien ? " \\h" : ""} `) +
+    SEPARE + "<w:r><w:t>?</w:t></w:r>" + FERME;
+
+  const listeRenvois = p.renvois ?? [];
+  const renvois = listeRenvois.map((nom, i) => {
+    // Une TABULATION avant le premier. Sans elle, le libellé et la page se collaient —
+    // « Rép. 514a47 ». Et une virgule ne conviendrait pas là : un libellé de locus en
+    // contient déjà une, « Il. I, 1–7 », et « Il. I, 1–7, 47 » ne se lit plus.
+    if (i === 0) return "<w:r><w:tab/></w:r>" + pageDe(nom, true);
+    // La virgule est DANS le champ : elle ne doit pas s'écrire quand la page ne
+    // s'écrit pas, sinon on aurait « 12, » suivi de rien.
+    return OUVRE + CODE(" IF ") + pageDe(nom, false) + CODE(" = ") +
+      pageDe(listeRenvois[i - 1]!, false) + CODE(' "" ", ') + pageDe(nom, true) +
+      CODE('" ') + SEPARE + "<w:r><w:t>?</w:t></w:r>" + FERME;
+  }).join("");
 
 
   // L'appel se glisse dans le DERNIER fragment, avant sa ponctuation finale. Découper

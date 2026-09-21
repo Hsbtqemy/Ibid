@@ -179,9 +179,11 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     assert.deepEqual(vises.filter((n) => !poses.includes(n)), [],
                      "un renvoi désigne un signet que le document ne pose pas");
 
-    // Le passage cité trois fois porte ses trois renvois, sur UNE entrée.
+    // Le passage cité trois fois porte ses trois renvois, sur UNE entrée. On compte
+    // ceux qui s'AFFICHENT, marqués `\h` : les renvois suivants sont des champs `IF`
+    // qui comparent deux pages, et leurs opérandes sont des PAGEREF sans lien.
     const entree = /Rép\. 514a<\/w:t>(.*?)<\/w:p>/s.exec(xml)?.[1] ?? "";
-    assert.equal([...entree.matchAll(/PAGEREF/g)].length, 3, entree);
+    assert.equal([...entree.matchAll(/PAGEREF \S+ \\h/g)].length, 3, entree);
 
     // L'annexe commence sur une page, et tout style qu'elle nomme est défini.
     assert.match(xml, /<w:pageBreakBefore\/>/);
@@ -404,7 +406,7 @@ describe("le document d'un travail", () => {
     // porte deux renvois.
     assert.equal([...xml.matchAll(/w:name="ibid_cit_\d+"/g)].length, 3);
     const entree = /Rép\. 514a<\/w:t>(.*?)<\/w:p>/s.exec(xml)?.[1] ?? "";
-    assert.equal([...entree.matchAll(/PAGEREF/g)].length, 2, entree);
+    assert.equal([...entree.matchAll(/PAGEREF \S+ \\h/g)].length, 2, entree);
 
     // Et le contraste qui justifie la porte : la MÊME citation, cherchée, ne sort
     // qu'une fois. Un index bâti là-dessus ne montrerait jamais deux occurrences.

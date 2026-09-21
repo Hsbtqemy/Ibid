@@ -97,6 +97,26 @@ describe("le HTML restreint devient des runs", () => {
   });
 });
 
+/** Les codes de champ de PREMIER NIVEAU, reconstitués comme Word les lira — les champs
+ *  imbriqués rendus entre accolades, à la façon dont Word les affiche.
+ *
+ *  Un instrument, et il en faut un juste : le même jour, un `<w:t[^>]*>` qui attrapait
+ *  aussi `<w:tab/>` a fait chercher un défaut dans un code qui n'en avait pas. */
+const codesDeChamp = (xml: string): string[] => {
+  const jetons = [...xml.matchAll(
+    /<w:fldChar w:fldCharType="(begin|separate|end)"\/>|<w:instrText[^>]*>(.*?)<\/w:instrText>/g)];
+  const codes: string[] = [];
+  let profondeur = 0, code = "";
+  for (const [, borne, texte] of jetons) {
+    if (borne === "begin") { profondeur++; if (profondeur > 1) code += "{"; }
+    else if (borne === "end") {
+      if (profondeur > 1) code += "}";
+      if (--profondeur === 0 && code.trim()) { codes.push(code.trim()); code = ""; }
+    } else if (borne !== "separate") code += texte;
+  }
+  return codes;
+};
+
 describe("le document", () => {
   const CITATION = { html: "&#171;&#160;une citation&#160;&#187;", langue: "fr" };
 
@@ -388,10 +408,42 @@ describe("le signet et les renvois de page, dans les deux sorties du paragraphe"
     ]);
     assert.match(xml, /PAGEREF ibid_cit_0001 \\h/);
     assert.match(xml, /PAGEREF ibid_cit_0003 \\h/);
-    // Séparés par une virgule, comme une entrée d'index.
-    assert.match(xml, /<w:t xml:space="preserve">, <\/w:t>/);
-    // Et un résultat provisoire : un champ vide se lirait comme un bogue.
+    // Une tabulation avant le premier, et un résultat provisoire : un champ vide se
+    // lirait comme un bogue.
+    assert.match(xml, /<w:tab\/>/);
     assert.match(xml, /<w:t>\?<\/w:t>/);
+  });
+
+  test("un renvoi qui répète la page précédente la TAIT, et c'est Word qui compare", () => {
+    // « 12, 12, 12 » dès que deux occurrences tombent sur la même page, et huit
+    // occurrences rendaient la ligne illisible. On ne peut pas dédoublonner ici : on ne
+    // connaît pas les pages. Word sait comparer deux champs, et la syntaxe a été
+    // essayée sur une machine réelle avant d'entrer — un champ dans le texte entre
+    // guillemets d'un `IF` n'était pas une évidence.
+    const xml = documentXml([{
+      html: "Rép. 514a", langue: "und", style: "Index2",
+      renvois: ["ibid_cit_0001", "ibid_cit_0002", "ibid_cit_0007"],
+    }]);
+
+    // Ce que WORD lira : les codes de champ de premier niveau, reconstitués.
+    assert.deepEqual(codesDeChamp(xml), [
+      "PAGEREF ibid_cit_0001 \\h",
+      'IF { PAGEREF ibid_cit_0002 } = { PAGEREF ibid_cit_0001 } "" ", { PAGEREF ibid_cit_0002 \\h }"',
+      'IF { PAGEREF ibid_cit_0007 } = { PAGEREF ibid_cit_0002 } "" ", { PAGEREF ibid_cit_0007 \\h }"',
+    ]);
+
+    // Chaque `IF` compare avec le PRÉCÉDENT, et cela suffit : les renvois sont dans
+    // l'ordre du document, donc leurs pages sont croissantes et deux pages égales sont
+    // voisines. Mesuré dans Word le 21 septembre — 1, 1, 1, 2, 2, 3, 3, 3, 4.
+    //
+    // La virgule est DANS le champ : elle ne doit pas s'écrire quand la page ne
+    // s'écrit pas, sinon la ligne finirait sur « 12, » suivi de rien.
+    assert.ok(!/<w:t xml:space="preserve">, <\/w:t>/.test(xml));
+
+    // Et tous les champs se ferment : Word refuse un document dont un champ reste
+    // ouvert, et l'imbrication multiplie les occasions de se tromper.
+    assert.equal((xml.match(/fldCharType="begin"/g) ?? []).length,
+                 (xml.match(/fldCharType="end"/g) ?? []).length);
   });
 
   test("l'identifiant d'un signet ne dépend pas de l'ordre des appels", () => {
