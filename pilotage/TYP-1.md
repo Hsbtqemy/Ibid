@@ -13,8 +13,10 @@ sans largeur, qui cachaient le mot qui les portait, et les citations qu'aucun mo
 retrouve, et l'étiquette de langue mal formée qui faisait tomber la liste, commit
 `a941d7c`, 19 septembre ; puis `hbo`, l'hébreu du projet, qui s'écrivait de gauche à
 droite parce que la liste des écritures droite-à-gauche ne portait que de l'ISO 639-1,
-commit `d712d25`, 20 septembre. Ne reste que l'arbitrage sur le repli optionnel des
-accents grecs.
+commit `d712d25`, 20 septembre ; puis la barre de fraction, qui rendait « ½ »
+introuvable par « 1/2 », commit `58cbf58`, 21 septembre — et qui a fait servir le numéro
+de règle pour la première fois. Ne restent que les deux arbitrages : le repli optionnel
+des accents grecs, et le périmètre linguistique.
 
 ## Reste
 
@@ -41,7 +43,7 @@ accents grecs.
 - [x] Une citation recopiée depuis notre propre rendu se retrouve dans notre propre base
 - [x] Une citation qu'aucun mot ne peut retrouver se signale, à la saisie comme au comptage
 - [x] Une étiquette de langue mal formée ne fait pas tomber la liste, et se signale à qui l'a tapée
-- [ ] Une fraction typographique se retrouve par sa forme tapée à la barre ordinaire
+- [x] Une fraction typographique se retrouve par sa forme tapée à la barre ordinaire
 
 ### Fidélité
 - [x] `text_raw` est identique octet pour octet avant enregistrement et après relecture
@@ -364,7 +366,18 @@ lui-même. L'épreuve est celle de la mesure : un titre en grec polytonique et u
 ponctué dans une bibliothèque, cherchés sans accents et sans points-voyelles. Elle ne peut
 pas se faire d'ici.
 
-Un défaut trouvé en vérifiant : `½` se replie en `1⁄2` avec la barre de fraction U+2044,
-et la requête tapée `1/2`, à la barre ordinaire, ne le retrouve pas. NFKD décompose la
+Un défaut trouvé en vérifiant : `½` se repliait en `1⁄2` avec la barre de fraction U+2044,
+et la requête tapée `1/2`, à la barre ordinaire, ne le retrouvait pas. NFKD décompose la
 fraction mais garde son séparateur, qui n'est pas celui du clavier. Silence, pas erreur —
-la famille habituelle. Cas ouvert ci-dessus.
+la famille habituelle.
+
+**Réglé en version 4**, par une ligne : U+2044 et U+2215 se replient sur `/`. La famille
+entière suit — ¼ ½ ¾ ⅓ ⅔ ⅛ —, puisque c'est NFKD qui produit le séparateur. La barre,
+elle, RESTE là où les tirets se retirent : la supprimer ferait de « 1/2 » le nombre douze,
+et sur-rapprocher n'autorise pas ça.
+
+**Et le numéro de règle a servi pour la première fois.** La clé change, donc toute base
+écrite sous la règle 3 porte des lignes périmées. Éprouvé : une base ancienne annonce
+d'elle-même « 6 citations ont une clé périmée et n'apparaissent dans AUCUN résultat. Cette
+liste est donc incomplète », avec la commande pour la compléter. C'est l'invariant 7 tenu
+par le mécanisme prévu, et non par la vigilance de celui qui cherche.
