@@ -11,6 +11,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Ibid se monte sur une machine qui a Node, et le README le dit.** Quatre lignes —
+cloner, `npm install`, `npm start` — et une seule dépendance d'exécution, moins d'un
+mégaoctet. Pas d'étape de construction, et pas d'installeur signé : ce que ça coûte et
+pourquoi on ne le paie pas est écrit là où on se pose la question.
+
+**Plus aucun drapeau expérimental passé à Node.** Vingt-quatre commandes passaient
+`--experimental-sqlite`, inutile depuis le plancher annoncé — et pas inoffensif : Node ne
+l'ignore pas quand il le retire, il refuse de démarrer. Toutes les commandes seraient
+mortes d'un coup, sur un message nommant Node et pas Ibid, chez qui aurait mis Node à
+jour. Elles n'en passent plus, un essai l'interdit, et l'intégration continue le vérifie
+sur la version plancher.
+
 **Une citation en vers reste en vers.** `text_raw` gardait les sauts de ligne — c'est
 l'invariant 1 — et le rendu les perdait tous : un `\n` dans un `<p>` est une espace. Collée
 dans Word ou lue à l'écran, une citation d'Homère ou des Psaumes devenait de la prose, sans

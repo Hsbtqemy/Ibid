@@ -43,10 +43,13 @@ const PILE = /^\s+at .*\(file:|^\s+at [A-Za-z]+ \(node:/m;
  *  sous-processus plutôt que dans celui-ci : un essai qui change `process.env` le change
  *  pour toute la suite, et la suite tourne en parallèle. */
 const editeurPose: Record<string, string> = {};
-const NODE = [
-  "--experimental-sqlite", "--disable-warning=ExperimentalWarning",
-  "--experimental-strip-types",
-];
+/** Les drapeaux passés aux sous-processus. `--experimental-sqlite` et
+ *  `--experimental-strip-types` n'y sont plus : sur le plancher annoncé — Node 22.18 —
+ *  `node:sqlite` se charge et le TypeScript se dépouille sans eux. Un drapeau
+ *  expérimental n'est pas gratuit quand il devient inutile : le jour où Node le retire,
+ *  il ne devient pas sans effet, il devient `node: bad option` et la commande meurt
+ *  avant d'avoir commencé. */
+const NODE = ["--disable-warning=ExperimentalWarning"];
 
 type Sortie = { code: number; texte: string };
 
@@ -1210,3 +1213,49 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
   });
 });
 
+
+describe("ce que les commandes demandent à Node", () => {
+  // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
+  // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux
+  // harnais d'essais le passaient à leur tour aux sous-processus. Vingt-six copies d'une
+  // même connaissance — et la connaissance était fausse depuis le plancher annoncé.
+  //
+  // Un drapeau expérimental devenu inutile n'est pas inerte. Node ne l'ignore pas quand
+  // il le retire : il sort sur « node: bad option: --experimental-sqlite », avant
+  // d'exécuter la moindre ligne. Le jour venu, TOUTES les commandes meurent d'un coup,
+  // sur un message qui nomme Node et pas Ibid, chez quelqu'un dont le `engines` du dépôt
+  // invite précisément la version récente qui vient de le retirer.
+  //
+  // D'où les deux essais ci-dessous. Le premier tient la promesse sur la machine qui
+  // tourne — et l'intégration continue en fait tourner une au plancher exactement, 22.18,
+  // ce qui est le seul endroit où la mesure compte. Le second interdit que la copie
+  // revienne.
+
+  test("`node:sqlite` et le TypeScript n'exigent aucun drapeau", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    const d = new DatabaseSync(":memory:");
+    try {
+      d.exec("CREATE TABLE t(a)");
+      // Et ce fichier-ci est du TypeScript, exécuté sans `--experimental-strip-types`
+      // puisque `npm test` ne le passe plus : l'essai qui tourne EST la preuve.
+      const typé: number = 1;
+      assert.equal(typé, 1);
+    } finally { d.close(); }
+  });
+
+  test("aucun script du dépôt ne passe de drapeau expérimental", () => {
+    const paquet = JSON.parse(readFileSync(join(RACINE, "package.json"), "utf8")) as
+      { scripts: Record<string, string> };
+    const fautifs = Object.entries(paquet.scripts)
+      .filter(([, ligne]) => ligne.includes("--experimental-"))
+      .map(([nom]) => nom);
+    assert.deepEqual(fautifs, [],
+      `drapeau expérimental dans : ${fautifs.join(", ")} — inutile depuis le plancher ` +
+      `annoncé, et fatal le jour où Node le retire.`);
+
+    // Le harnais de cette suite non plus : c'est lui qui lance les commandes, et une
+    // commande lancée ici avec un drapeau que l'utilisateur n'a pas ne prouve rien de
+    // ce que l'utilisateur vivra.
+    assert.deepEqual(NODE.filter((d) => d.startsWith("--experimental-")), []);
+  });
+});

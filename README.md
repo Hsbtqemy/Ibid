@@ -14,17 +14,34 @@ garde des surlignages sans appareil critique.
 > le dépôt après trois semaines. Le *pourquoi* vit ailleurs : les décisions dans
 > `pilotage/`, les raisonnements longs dans `docs/`, les règles du dépôt dans `CLAUDE.md`.
 
-## Ce qu'il faut avoir
+## Monter Ibid sur une machine
 
 Node 22.18 ou plus récent, et rien d'autre à installer que les dépendances :
 
 ```
+git clone https://github.com/Hsbtqemy/Ibid.git
+cd Ibid
 npm install
+npm start                      # l'écran, sur la boucle locale
 ```
+
+`npm install` tire **une seule dépendance d'exécution**, `citeproc` — moins d'un
+mégaoctet, sans dépendances propres. Tout le reste est Node.
 
 Le noyau tourne en TypeScript **sans compilation** — Node retire les annotations
 lui-même. Il n'y a donc pas d'étape de construction, et `npm run typecheck` est un
 contrôle, pas un préalable.
+
+**Aucun drapeau expérimental n'est passé à Node**, et c'est voulu : un drapeau devenu
+inutile n'est pas inerte, Node sort sur `bad option` le jour où il le retire. Ce qu'Ibid
+demande, `engines` le dit une fois et l'intégration continue le vérifie au plancher.
+
+**Il n'y a pas d'installeur.** Pas de `.dmg`, pas de `.msi`, pas d'icône dans le dock :
+signer un logiciel coûte un compte développeur chez Apple et un certificat chez
+Microsoft, et ce n'est pas ce qu'on achète en premier. Ibid se monte donc comme ci-dessus,
+par quelqu'un qui a Node — un chercheur qui a déjà installé Zotero et Pandoc en est
+capable, et c'est le public que ces quatre lignes visent. Un installeur signé reste
+possible plus tard ; rien dans le code ne l'empêche, et rien ne l'attend.
 
 ## La base
 
@@ -207,6 +224,7 @@ domaine va, « le », « τὸ », « γὰρ », « in », « ad » étant cour
 
 ```
 npm run coque -- --base ma-base.db
+npm start -- --base ma-base.db        # le même, pour qui arrive sans la liste
 ```
 
 Quatre écrans : **citer** — chercher, lire, copier —, **saisir** — entrer une citation,
@@ -287,7 +305,7 @@ npm run arreter
 ## Éprouver
 
 ```
-npm test               # 462 essais, dont les commandes lancées pour de bon
+npm test               # 921 essais, dont les commandes lancées pour de bon
 npm run typecheck
 ```
 

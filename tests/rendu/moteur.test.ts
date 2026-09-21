@@ -34,7 +34,7 @@ describe("le moteur CSL", () => {
     const aide = (() => {
       try {
         execFileSync(process.execPath,
-          ["--experimental-sqlite", "--disable-warning=ExperimentalWarning",
+          ["--disable-warning=ExperimentalWarning",
            fileURLToPath(new URL("../../noyau/rendu/rendre.ts", import.meta.url))],
           { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
         return "";
