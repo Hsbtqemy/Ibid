@@ -405,6 +405,39 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     }
   });
 
+  test("« adresser » donne au même passage l'adresse d'un autre système", () => {
+    // Le tour complet, en processus : le psaume 51 de l'hébreu est le 50 de la Vulgate,
+    // et c'est le même lieu textuel.
+    const b = join(dossierTemporaire("ibid-cmd-adr-"), "t.db");
+    const pose = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--langue", "hbo", "--texte", "חָנֵּנִי אֱלֹהִים",
+                          "--systeme", "masoretic", "--composantes", "51 1",
+                          "--libelle", "Ps 51, 1");
+    assert.equal(pose.code, 0, pose.texte);
+
+    const ajout = commande("noyau/modele/adresser.ts", "--base", b, "--trouve", "חָנֵּנִי",
+                           "--systeme", "vulgate", "--libelle", "Ps 50, 1",
+                           "--composantes", "50 1");
+    assert.equal(ajout.code, 0, ajout.texte);
+    assert.match(ajout.texte, /masoretic\s+Ps 51, 1/);
+    assert.match(ajout.texte, /vulgate\s+Ps 50, 1/);
+    assert.doesNotMatch(ajout.texte, PILE);
+
+    // Le même système deux fois : refusé, en nommant l'existante.
+    const deux = commande("noyau/modele/adresser.ts", "--base", b, "--trouve", "חָנֵּנִי",
+                          "--systeme", "vulgate", "--libelle", "Ps 50, 2",
+                          "--composantes", "50 2");
+    assert.notEqual(deux.code, 0);
+    assert.match(deux.texte, /déjà une adresse en « vulgate »/);
+    assert.doesNotMatch(deux.texte, PILE);
+
+    // Un libellé oublié se dit : une adresse sans écriture, aucun rendu ne la montre.
+    const nu = commande("noyau/modele/adresser.ts", "--base", b, "--trouve", "חָנֵּנִי",
+                        "--systeme", "septuagint", "--composantes", "50 1");
+    assert.notEqual(nu.code, 0);
+    assert.match(nu.texte, /--libelle manque/);
+  });
+
   test("une personne sans œuvre reste visible, y compris quand la dernière œuvre a disparu", () => {
     // La survie nominale, reparue dans la commande écrite pour la corriger : le
     // raccourci « aucune œuvre, on sort » rendait invisible toute personne restante.
