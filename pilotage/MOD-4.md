@@ -28,9 +28,16 @@ et le jeu d'essai en pose trois sur la caverne — en SQL, à la main.
 **Comment le trou s'est vu.** Il fallait, pour éprouver l'index de REN-2, un document où
 le même passage soit cité plusieurs fois. En base cela existe — `passage_use` est l'acte
 de citer, et une collection en contient plusieurs. Dans un document rendu, non : `rendre`
-produit le résultat d'une recherche, et un passage n'y paraît qu'une fois par version. La
-seule façon d'obtenir deux occurrences était donc de donner deux versions au même passage
-— et il n'y a pas de commande pour ça.
+produisait le résultat d'une recherche, et un passage n'y paraissait qu'une fois par
+version. La seule façon d'obtenir deux occurrences était donc de donner deux versions au
+même passage — et il n'y a pas de commande pour ça.
+
+**Ce que la suite a réglé, et ce qu'elle laisse.** `rendre --collection` (commit
+`b0e9117`) rend les usages d'un travail, donc un passage autant de fois qu'il est cité :
+l'épreuve de REN-2 n'a plus besoin de deux versions. Le trou de MOD-4 reste entier pour
+autant — il ne portait pas sur l'index, mais sur le geste du philologue qui entre
+l'original puis sa traduction. Les essais de `collections.ts` posent encore leur seconde
+version par un `INSERT` à la main, dans un `versionner` écrit exprès pour ça.
 
 **Ce que ça dit de la méthode, plus que du schéma.** Le jeu d'essai pose ses trois
 versions en SQL direct. C'est légitime pour une fixture : elle doit pouvoir écrire des cas

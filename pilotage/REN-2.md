@@ -5,11 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — l'index qui nomme les styles d'index de Word au lieu de se mettre en
-forme, commit `ffc9482`, 21 septembre. L'ordre reste le nôtre, par les clés de tri ; les
-pages restent celles du traitement de texte, par des champs `PAGEREF` sur des signets.
-Reste l'épreuve des pages sur un document de plusieurs pages — celle du 21 septembre
-tenait sur une seule, où tous les renvois valent « 1 » —, et l'arbitrage sur ce qu'un
+**Arrêté sur** — le document d'un TRAVAIL, `rendre --collection`, commit `b0e9117`,
+21 septembre : les usages d'une collection dans leur ordre, un passage autant de fois
+qu'il y est cité. C'était le trou de l'index, qui ne pouvait pas montrer plusieurs
+occurrences d'un même passage tant qu'il était bâti sur une recherche. Les pages sont
+vérifiées dans Word sur un document de plusieurs pages. Reste la repagination, la ligne
+« 12, 12 » quand deux occurrences tombent sur la même page, et l'arbitrage sur ce qu'un
 usage doit savoir de sa place dans le document.
 
 ## Reste
@@ -43,14 +44,15 @@ usage doit savoir de sa place dans le document.
 - [x] L'annexe commence sur une page
 - [x] Chaque `PAGEREF` désigne un signet que le document POSE — vérifié de bout en bout, par la commande
 - [x] Les propriétés du paragraphe sortent dans l'ordre du schéma, `w:bidi` avant `w:ind`
-- [ ] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word, sur un document de plusieurs pages
+- [x] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word, sur un document de plusieurs pages
 - [ ] Les pages restent justes après repagination, sans intervention
 - [ ] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — voir le contexte, on ne connaît pas les pages
 
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
-- [ ] Le document indexé peut venir des USAGES d'une collection, et non d'une recherche
-- [ ] Une même citation peut paraître deux fois dans le document rendu — voir MOD-4
+- [x] Le document indexé peut venir des USAGES d'une collection, et non d'une recherche
+- [x] Un usage sans texte à rendre se dit, au lieu de raccourcir le document en silence
+- [x] Une même citation peut paraître deux fois dans le document rendu, et l'index le montre
 
 ### Ce que l'index ne doit pas faire
 - [x] Aucune migration : l'index LIT, il n'ajoute rien au schéma
@@ -92,12 +94,13 @@ renversé la voie plutôt que de la confirmer : voir plus bas. Elle est maintena
 avec des champs `PAGEREF` sur des signets, et c'est cette forme-là qui attend encore de
 tomber sur un document de plusieurs pages.
 
-**Ce que l'index indexe.** Ce que le document PORTE — et `rendre --docx` produit le
-résultat d'une recherche, où un passage ne paraît qu'une fois par version. Les occurrences
-multiples, le cas pour lequel un index locorum existe, viennent des USAGES d'une
-collection ; `npm run passages` les compte déjà, mais le document rendu ne s'en sert pas.
-C'est la deuxième case de « la porte d'entrée des occurrences », et elle est sans
-arbitrage : la collection est déjà un contenant d'usages.
+**Ce que l'index indexe.** Ce que le document PORTE — et c'est de là que venait le trou.
+`rendre MOTS` produit le résultat d'une recherche, où un passage ne paraît qu'une fois par
+version : un index bâti là-dessus ne pouvait montrer qu'une occurrence par passage, donc
+jamais ce pour quoi il existe. `rendre --collection` rend les usages d'un travail, dans
+leur ordre, et la même caverne y sort autant de fois qu'elle est citée. Le schéma le
+prévoyait depuis MOD-1 — `passage_use` est l'acte de citer, `passage_use_version` dit
+quelles versions un usage rend — et la fonction ne fait que lire.
 
 **Ce qu'un usage ne sait pas encore.** Où il tombe dans le document. Aujourd'hui l'index
 se recalcule à chaque export, depuis l'ordre de création des usages — ce qui suffit pour
@@ -150,9 +153,28 @@ les « ? » par des numéros, les styles `Index 1` et `Index 2` s'appliquent, et
 bouge pas — il n'est plus de lui. Un signet manquant se serait vu, Word écrivant « Erreur !
 Signet non défini ».
 
-**Mais le document tenait sur une page**, et tous les renvois y valaient « 1 ». Un renvoi
-juste et un renvoi qui désigne le mauvais signet y sont indiscernables. La case reste donc
-ouverte, et elle dit maintenant ce qu'il faut pour la fermer : plusieurs pages.
+**Mais ce document-là tenait sur une page**, et tous les renvois y valaient « 1 » : un
+renvoi juste et un renvoi qui désigne le mauvais signet y sont indiscernables. D'où un
+troisième essai, sur quatre pages. Rendu :
+
+| entrée de l'index | page |
+|---|---|
+| DK 22 B 12 | 2 |
+| Il. I, 1–7 | 1 |
+| Ps 51, 1 | 1 |
+| Rép. 9a | 2 |
+| Rép. 514a | 1 |
+| P.Oxy. 1234 | 3 |
+
+**C'est juste, et la preuve est dans le désordre.** Les pages lues dans l'ordre de l'index
+font 2, 1, 1, 2, 1, 3 — elles ne sont pas triées, parce que l'index suit l'ordre du TEXTE
+des œuvres et non celui du chapitre. Remises dans l'ordre du document, par le rang des
+signets, elles font 1, 1, 1, 2, 2, 3 : croissantes, comme des pages doivent l'être. Un
+signet mal câblé aurait rompu cette monotonie.
+
+C'est aussi la première fois que le partage se voit entièrement : `Rép. 9a` est **avant**
+`Rép. 514a` dans l'index — notre clé de tri — alors qu'il est **après** dans le chapitre,
+page 2 contre page 1. Aucun des deux ordres n'aurait pu produire l'autre.
 
 L'essai a aussi montré ce que l'index affichait — `Rép. 514a` suivi de « 1, 1, 1 » — et
 c'est un cas ouvert, pas un artefact. Un passage cité huit fois dans un chapitre dense
