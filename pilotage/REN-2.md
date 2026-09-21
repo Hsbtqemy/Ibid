@@ -5,11 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — l'index construit par nous et paginé par le traitement de texte, commit
-`15034bd`, 21 septembre : nos clés de tri pour l'ordre, des champs `PAGEREF` sur des
-signets pour les pages. C'est l'épreuve dans Word qui a imposé ce partage — son propre
-index trie alphabétiquement sur ce qui s'affiche. Reste l'épreuve des renvois, et
-l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
+**Arrêté sur** — l'index qui nomme les styles d'index de Word au lieu de se mettre en
+forme, commit `ffc9482`, 21 septembre. L'ordre reste le nôtre, par les clés de tri ; les
+pages restent celles du traitement de texte, par des champs `PAGEREF` sur des signets.
+Reste l'épreuve des pages sur un document de plusieurs pages — celle du 21 septembre
+tenait sur une seule, où tous les renvois valent « 1 » —, et l'arbitrage sur ce qu'un
+usage doit savoir de sa place dans le document.
 
 ## Reste
 
@@ -36,8 +37,20 @@ l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
 - [x] Les œuvres suivent leur titre de TRI : « La République » se range sous R
 - [x] Un passage cité trois fois porte ses trois renvois, séparés par une virgule
 - [x] Une tabulation sépare le libellé de sa première page — une virgule ne convient pas, un locus en contient déjà
-- [ ] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word
+- [x] L'index nomme `IndexHeading`, `Index1`, `Index2`, au lieu de poser gras et retrait
+- [x] Tout style que le document NOMME, l'archive le DÉFINIT — un `w:pStyle` orphelin est ignoré sans un mot
+- [x] Aucune `styles.xml` quand aucun paragraphe ne nomme de style : on n'impose rien à qui n'a rien demandé
+- [x] L'annexe commence sur une page
+- [x] Chaque `PAGEREF` désigne un signet que le document POSE — vérifié de bout en bout, par la commande
+- [x] Les propriétés du paragraphe sortent dans l'ordre du schéma, `w:bidi` avant `w:ind`
+- [ ] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word, sur un document de plusieurs pages
 - [ ] Les pages restent justes après repagination, sans intervention
+- [ ] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — voir le contexte, on ne connaît pas les pages
+
+### La porte d'entrée des occurrences
+- [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
+- [ ] Le document indexé peut venir des USAGES d'une collection, et non d'une recherche
+- [ ] Une même citation peut paraître deux fois dans le document rendu — voir MOD-4
 
 ### Ce que l'index ne doit pas faire
 - [x] Aucune migration : l'index LIT, il n'ajoute rien au schéma
@@ -72,11 +85,19 @@ La première est acquise : l'index depuis la base, dans l'ordre du texte, avec l
 des usages. Exact, vérifiable ici, et utile pour travailler — mais les rangs ne sont pas
 des pages, et le rendu le dit en clair.
 
-La seconde attend une épreuve : les champs `XE` et `INDEX`, que Word sait assembler avec
-de vraies pages et recalculer à chaque repagination. La syntaxe est écrite de mémoire.
-C'est exactement le statut qu'avait le champ `ADDIN ZOTERO_ITEM` avant d'être essayé sur
-une machine réelle — et il s'est avéré juste à une convention près, les espaces qui
-l'entourent. Tant que l'essai n'a pas eu lieu, cette voie est une proposition.
+La seconde est l'index dans le document, avec de vraies pages. Elle a d'abord été écrite
+avec des champs `XE` et un champ `INDEX`, de mémoire — le statut qu'avait le champ `ADDIN
+ZOTERO_ITEM` avant d'être essayé sur une machine réelle. L'essai a eu lieu, et il a
+renversé la voie plutôt que de la confirmer : voir plus bas. Elle est maintenant écrite
+avec des champs `PAGEREF` sur des signets, et c'est cette forme-là qui attend encore de
+tomber sur un document de plusieurs pages.
+
+**Ce que l'index indexe.** Ce que le document PORTE — et `rendre --docx` produit le
+résultat d'une recherche, où un passage ne paraît qu'une fois par version. Les occurrences
+multiples, le cas pour lequel un index locorum existe, viennent des USAGES d'une
+collection ; `npm run passages` les compte déjà, mais le document rendu ne s'en sert pas.
+C'est la deuxième case de « la porte d'entrée des occurrences », et elle est sans
+arbitrage : la collection est déjà un contenant d'usages.
 
 **Ce qu'un usage ne sait pas encore.** Où il tombe dans le document. Aujourd'hui l'index
 se recalcule à chaque export, depuis l'ordre de création des usages — ce qui suffit pour
@@ -89,8 +110,9 @@ serait décider sans données.
 La voie proposée la veille était de laisser Word assembler l'index lui-même, par des
 champs `XE` et un champ `INDEX`. L'épreuve a eu lieu sur une machine réelle, et le
 mécanisme marche : Word reconnaît les entrées, les groupe par œuvre — le deux-points fait
-le sous-niveau — et applique ses styles `Index 1` et `Index 2`, que nous ne fournissons
-pas et qu'il tire de ses propres défauts.
+le sous-niveau — et applique ses styles `Index 1` et `Index 2`, qu'il tire de ses propres
+défauts. C'est de là que vient l'idée de les nommer nous-mêmes : ce sont les bons styles,
+et la question « ce n'est pas mieux que ça applique Index ? » est venue de l'essai.
 
 **Et il trie alphabétiquement sur ce qui s'affiche.** Mesuré :
 
@@ -120,6 +142,26 @@ d'essai à une page — les quatre entrées y étaient trop peu nombreuses et tr
 pour que le désordre apparaisse. Ce sont les clés de tri qui ont montré le défaut, pas la
 sortie : on a comparé ce que Word rendait à ce que l'invariant 6 exige, et les deux
 divergeaient. **Sans invariant écrit, ce défaut se découvrait à l'impression.**
+
+## Ce que le F9 a établi, et ce qu'il n'a pas pu établir
+
+Second essai le même jour, sur les renvois `PAGEREF` : **ils se résolvent**. Word remplace
+les « ? » par des numéros, les styles `Index 1` et `Index 2` s'appliquent, et l'ordre ne
+bouge pas — il n'est plus de lui. Un signet manquant se serait vu, Word écrivant « Erreur !
+Signet non défini ».
+
+**Mais le document tenait sur une page**, et tous les renvois y valaient « 1 ». Un renvoi
+juste et un renvoi qui désigne le mauvais signet y sont indiscernables. La case reste donc
+ouverte, et elle dit maintenant ce qu'il faut pour la fermer : plusieurs pages.
+
+L'essai a aussi montré ce que l'index affichait — `Rép. 514a` suivi de « 1, 1, 1 » — et
+c'est un cas ouvert, pas un artefact. Un passage cité huit fois dans un chapitre dense
+donnerait « 12, 12, 12, 12, 12, 12, 12, 12 » : la ligne devient illisible. **Et nous ne
+pouvons pas le corriger de notre côté**, puisque nous ne connaissons pas les pages — c'est
+tout l'objet du partage. Word sait comparer deux champs par un champ `IF` imbriqué ;
+l'écrire de mémoire produirait soit un document cassé, soit un numéro faux, et un renvoi de
+page faux est ce que l'en-tête de `passages-cites.ts` tient pour pire qu'un renvoi absent.
+À essayer avant d'écrire.
 
 Et un rappel de méthode, contre soi : l'instrument de mesure employé pour lire le document
 produit était faux. `<w:t[^>]*>` attrape aussi `<w:tab/>`, donc la tabulation qu'on venait
