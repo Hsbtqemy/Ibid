@@ -62,6 +62,8 @@ renommage du dépôt sur GitHub.
 - [x] Le noyau se monte sur une machine qui a Node — cloner, `npm install`, `npm start`,
       une seule dépendance d'exécution ; TRANCHÉ le 21 septembre, raisons ci-dessous
 - [ ] Un installeur signé — DIFFÉRÉ : on ne paie ni Apple ni Microsoft pour l'instant
+- [ ] `main` reçoit le travail de la semaine — la branche par défaut a 82 commits de
+      retard, et c'est elle que `git clone` donne
 - [ ] Un exécutant d'océrisation par défaut, qui est le seul point où un paquet apporterait
       autre chose qu'une commodité
 - [ ] L'organisation visuelle des écrans est pensée comme un tout, et non écran par écran
@@ -381,3 +383,26 @@ l'un ouvre `node:sqlite` sans drapeau sur la machine qui tourne, et l'intégrati
 en fait tourner une au plancher exactement ; l'autre relit `package.json`. Vérifiés en
 remettant le drapeau dans un script : l'essai tombe en le nommant. Les 921 essais passent
 sur 22.22 comme sur 22.18, sans aucun drapeau.
+
+
+## La porte décrite, et la branche qui ne l'a pas
+
+Le README venait d'être écrit ; `npm start` a répondu « Missing script » sur la machine de
+l'auteur, vingt minutes après. Le script existait. La copie était sur `main`.
+
+**`main` a quatre-vingt-deux commits de retard sur `dev`**, et c'est `main` que `git clone`
+donne. Les quatre lignes d'installation promettaient donc un Ibid qui s'installe, démarre,
+et n'a pas ce que le fichier décrit — le pire des trois états, puisque les deux premiers
+succès font croire au troisième. Le même retard est ce qui dément déjà les trois fiches
+`livré` à l'écran du journal : la cause est une, la conséquence se voit à deux endroits.
+
+Les lignes disent maintenant `-b dev`, et disent pourquoi. C'est un pansement honnête, pas
+le remède : le remède est que `main` reçoive ce travail, ce qui se décide et ne se fait pas
+en passant.
+
+**Ce qui s'éprouve là-dedans, et ce qui ne s'éprouve pas.** La topologie des branches, non :
+aucun essai ne tourne sur une branche pour en juger une autre. La forme, oui — un essai
+relit le README, relève toute commande qu'il montre et exige qu'elle existe dans les
+scripts. Vu depuis `main`, c'est exactement ce qui manquait : le README y nomme une
+commande absente, et rien ne le dit. Vérifié en retirant `start` : l'essai tombe en le
+nommant.
