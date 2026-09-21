@@ -5,9 +5,10 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — le garde-fou contre un dossier synchronisé, commit `34e5721`,
-21 septembre : une base dans Dropbox, iCloud ou OneDrive est refusée, avec ses deux
-issues. Avant lui, trois des quatre arbitrages bloquants tranchés le même jour, et un
+**Arrêté sur** — la passe adverse sur le garde-fou, commit `ba15b6b`, 21 septembre : le
+refus conseillait un remède que le code refusait, et un lien symbolique le contournait.
+Avant elle, le garde-fou lui-même, commit `34e5721` : une base dans Dropbox, iCloud ou
+OneDrive est refusée, avec ses deux issues. Avant lui, trois des quatre arbitrages bloquants tranchés le même jour, et un
 défaut trouvé en vérifiant l'un d'eux plutôt qu'en y répondant : un style CSL exigeait
 Zotero, commit `9813949`. Demandé le même jour, après six jours et 300 commits : une vue de
 ce qui reste, non pas à écrire, mais à DÉCIDER et à mettre par écrit. Les quinze autres
@@ -24,6 +25,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [ ] Trancher la licence du dépôt — la question ouverte est le modèle payant, et elle a une réponse précise dans le contexte
 - [x] La v1 refuse une base dans un dossier synchronisé, et dit les deux issues
 - [x] La reconnaissance se dit heuristique, et un mot permet de passer outre
+- [x] L'issue de secours s'ouvre D'ICI : la sauvegarde se lit depuis un dossier synchronisé
+- [x] Un lien symbolique vers un dossier synchronisé ne cache rien
 
 ### Ce que le modèle ne prévoit pas encore
 - [ ] Trancher s'il faut une porte pour une édition nommée en texte libre — la dernière qui manque pour que le jeu d'essai n'écrive plus de SQL ; IMP-1 la porte en case, personne ne l'a décidée
@@ -99,6 +102,21 @@ une option inconnue ont refusé `--malgre-la-synchro` le jour même de son arriv
 garde-fou global refusé par un garde-fou local. Les options que la porte lit sont
 maintenant exportées par la porte — c'est la même leçon que la journée entière : **une
 règle ne se tient pas aux portes, elle se tient à la porte.**
+
+**Et la passe adverse a trouvé le pire cas possible.** Le refus conseillait « transporter
+le travail par `npm run sauvegarder` » — et `sauvegarder` était refusée comme les autres.
+Le message envoyait donc vers une porte qu'il venait de fermer, et enfermait exactement
+les gens pour qui le garde-fou existe : ceux dont la base est DÉJÀ dans un dossier
+synchronisé. Un message qui conseille un remède que le code refuse est pire qu'un message
+absent, parce qu'on le suit.
+
+La sauvegarde est la SORTIE : elle passe outre, sans écriture, et elle le dit. Le second
+trou était un lien symbolique — `resolve` rend un chemin absolu, il ne traverse pas les
+liens.
+
+Vérifié aussi, et juste sans rien changer : la coque, seul écrivain de longue durée donc
+cas le plus dangereux, est bien refusée ; et une commande lancée depuis le dossier
+lui-même, sans `--base`, l'est aussi — c'est le cas le plus fréquent.
 
 ## Contexte
 
