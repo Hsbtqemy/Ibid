@@ -48,8 +48,11 @@ dissertation, prépa, agrégation) et *citer* une citation (mémoire, thèse, ar
 
 ## Vocabulaire des codes
 
-Un code = une aire ; une aire = un paquet, sauf `OCR`, qui invoque un outil externe
-plutôt que d'exporter du code. Le préfixe de commit, le préfixe de chemin dans `aires`
+Un code = une aire ; une aire = un paquet, sauf deux. `OCR` invoque un outil externe
+plutôt que d'exporter du code. `CON` n'a pas d'aire du tout : il porte les décisions qui
+surplombent les autres chantiers — la licence, ce qu'est la v1, le contenant au-dessus de
+la collection — et les documents qui les gardent. Il produira donc peu de code, et
+restera longtemps à `0 commit` sans que ce soit un retard. Le préfixe de commit, le préfixe de chemin dans `aires`
 et le dossier sur le disque portent le même mot.
 
 | Code | Aire | Périmètre |
@@ -64,6 +67,7 @@ et le dossier sur le disque portent le même mot.
 | `OCR` | `outils/ocr/` | Océrisation, hors processus |
 | `IHM` | `coques/` | Interfaces |
 | `INF` | racine, CI, packaging | Outillage |
+| `CON` | — | Conception : ce qui se décide au-dessus des aires, et les documents qui le portent |
 
 Sujet de commit : `MOD-1 : ancrage des versions sur le passage`.
 
