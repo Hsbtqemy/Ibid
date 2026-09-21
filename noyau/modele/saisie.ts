@@ -14,6 +14,7 @@ import { encoderIntervalle, type Composante } from "./locus.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
+import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 
 export type Adresse = {
   systeme: string;
@@ -94,58 +95,6 @@ export function systemes(db: DatabaseSync): Array<{ id: string; libelle: string;
  *  demande le réseau et reste une commande. Un écran qui irait chercher chez Zotero au
  *  moment de saisir échangerait « l'écran s'ouvre et fonctionne sans aucun accès au
  *  réseau » contre une commodité. */
-/** L'œuvre de ce titre, créée si elle n'existe pas.
- *
- *  `Citation.oeuvre` est un IDENTIFIANT, et rien ne savait en fabriquer un : `work`
- *  n'était écrite que par le jeu d'essai et par l'import Zotero. Un passage saisi à la
- *  main n'avait donc aucune œuvre — et l'index par ouvrage, qui existe depuis REN-2,
- *  ne pouvait rien grouper.
- *
- *  `tri` est la forme SOUS LAQUELLE ON RANGE, et non une clé de collation : « La
- *  République » se range sous R en usage français. Faute de mieux, c'est le titre — et
- *  la commande le dit plutôt que de laisser croire. */
-export function oeuvreDeTitre(db: DatabaseSync, titre: string, tri?: string): string {
-  const vue = db.prepare("SELECT id FROM work WHERE title = ?").get(titre) as
-    { id?: unknown } | undefined;
-  if (vue?.id) {
-    // Le tri se corrige sur une œuvre déjà là : il est plus souvent faux que le titre.
-    if (tri) db.prepare("UPDATE work SET sort_title = ? WHERE id = ?").run(tri, String(vue.id));
-    return String(vue.id);
-  }
-  const id = ulid();
-  db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
-    .run(id, titre, tri ?? titre);
-  return id;
-}
-
-/** L'auteur de ce nom, attaché à cette œuvre. Créé s'il n'existe pas.
- *
- *  `work_creator` porte les auteurs depuis la première migration et RIEN ne l'écrivait
- *  hors du jeu d'essai. Le rôle est `author` : un éditeur scientifique n'est pas
- *  l'auteur du texte cité, et le ranger comme tel mettrait Platon sous le nom de son
- *  éditeur. */
-export function auteurDeNom(
-  db: DatabaseSync, oeuvre: string, nom: string, tri?: string,
-): string {
-  const vue = db.prepare("SELECT id FROM person WHERE name = ?").get(nom) as
-    { id?: unknown } | undefined;
-  let id: string;
-  if (vue?.id) {
-    id = String(vue.id);
-    if (tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(tri, id);
-  } else {
-    id = ulid();
-    db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
-      .run(id, nom, tri ?? nom);
-  }
-  const rang = Number((db.prepare(
-    `SELECT coalesce(max(rank), -1) + 1 AS n FROM work_creator
-      WHERE work_id = ? AND role = 'author'`).get(oeuvre) as { n: number }).n);
-  db.prepare(`INSERT OR IGNORE INTO work_creator (work_id, person_id, role, rank)
-              VALUES (?,?,'author',?)`).run(oeuvre, id, rang);
-  return id;
-}
-
 export function editions(db: DatabaseSync): Array<{ id: string; libelle: string }> {
   return db.prepare("SELECT id, label FROM edition ORDER BY label")
     .all().map((l) => {
@@ -542,12 +491,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const tri = arg("oeuvre-tri") || undefined;
     oeuvre = oeuvreDeTitre(db, titreOeuvre, tri);
     // Dit plutôt que devine : l'article initial est LE cas où la forme à trier diffère
-    // du titre, et le deviner pour le français casserait l'anglais et l'allemand.
-    if (!tri && /^(le|la|les|l'|un|une|des)\s|^l’/i.test(titreOeuvre))
-      console.error(
-        `« ${titreOeuvre} » se rangera sous « ${titreOeuvre[0]!.toUpperCase()} ».\n` +
-        "  L'usage français ignore l'article initial. Pour le ranger autrement :\n" +
-        `    --oeuvre-tri "…"\n`);
+    // du titre, et le deviner pour le français casserait l'anglais et l'allemand. La
+    // règle vit dans `collation.ts`, parce que `classer` la veut aussi.
+    if (!tri) {
+      const { avertirArticle } = await import("../typo/collation.ts");
+      const plainte = avertirArticle(titreOeuvre, "--oeuvre-tri");
+      if (plainte) console.error(`${plainte}\n`);
+    }
   }
   const nomAuteur = arg("auteur") || undefined;
   if (nomAuteur && !oeuvre) {

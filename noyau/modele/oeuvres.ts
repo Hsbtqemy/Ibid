@@ -1,0 +1,281 @@
+// MOD — les œuvres et les personnes, et de quoi les corriger.
+//
+// UN HOME À ELLES, parce qu'elles n'en avaient aucun. `work` et `work_creator` sont dans
+// la première migration et n'étaient écrites que par le jeu d'essai et par l'import
+// Zotero : un passage saisi à la main n'avait pas d'œuvre, et rien n'avait JAMAIS lu
+// `work_creator`. L'index par auteur de REN-2 est le premier à s'en servir.
+//
+// Ce que ce module ajoute au-delà de la saisie : la CORRECTION. Une forme à trier se
+// donne au moment de la saisie — mais elle se découvre fausse plus tard, quand l'index
+// range « La République » sous L. Sans porte pour la reprendre, la seule issue était de
+// saisir une autre citation, ou d'ouvrir le SQL.
+//
+// Invariant 4 : rien ici ne touche au cache Zotero. Une œuvre et une personne nous
+// appartiennent en propre — « les personnes — auteurs, traducteurs — et tout ce qui
+// relève de la citation nous appartiennent ».
+
+import type { DatabaseSync } from "node:sqlite";
+import { ulid } from "./id.ts";
+import { trier } from "../typo/collation.ts";
+
+export class Introuvable extends Error {}
+export class DejaPris extends Error {}
+
+export type Oeuvre = { id: string; titre: string; tri: string; auteurs: string[] };
+export type Personne = { id: string; nom: string; tri: string };
+
+/** L'œuvre de ce titre, créée si elle n'existe pas.
+ *
+ *  `Citation.oeuvre` est un IDENTIFIANT, et rien ne savait en fabriquer un : `work`
+ *  n'était écrite que par le jeu d'essai et par l'import Zotero. Un passage saisi à la
+ *  main n'avait donc aucune œuvre — et l'index par ouvrage, qui existe depuis REN-2,
+ *  ne pouvait rien grouper.
+ *
+ *  `tri` est la forme SOUS LAQUELLE ON RANGE, et non une clé de collation : « La
+ *  République » se range sous R en usage français. Faute de mieux, c'est le titre — et
+ *  la commande le dit plutôt que de laisser croire. */
+export function oeuvreDeTitre(db: DatabaseSync, titre: string, tri?: string): string {
+  const vue = db.prepare("SELECT id FROM work WHERE title = ?").get(titre) as
+    { id?: unknown } | undefined;
+  if (vue?.id) {
+    // Le tri se corrige sur une œuvre déjà là : il est plus souvent faux que le titre.
+    if (tri) db.prepare("UPDATE work SET sort_title = ? WHERE id = ?").run(tri, String(vue.id));
+    return String(vue.id);
+  }
+  const id = ulid();
+  db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
+    .run(id, titre, tri ?? titre);
+  return id;
+}
+
+/** L'auteur de ce nom, attaché à cette œuvre. Créé s'il n'existe pas.
+ *
+ *  `work_creator` porte les auteurs depuis la première migration et RIEN ne l'écrivait
+ *  hors du jeu d'essai. Le rôle est `author` : un éditeur scientifique n'est pas
+ *  l'auteur du texte cité, et le ranger comme tel mettrait Platon sous le nom de son
+ *  éditeur. */
+export function auteurDeNom(
+  db: DatabaseSync, oeuvre: string, nom: string, tri?: string,
+): string {
+  const vue = db.prepare("SELECT id FROM person WHERE name = ?").get(nom) as
+    { id?: unknown } | undefined;
+  let id: string;
+  if (vue?.id) {
+    id = String(vue.id);
+    if (tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(tri, id);
+  } else {
+    id = ulid();
+    db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
+      .run(id, nom, tri ?? nom);
+  }
+  const rang = Number((db.prepare(
+    `SELECT coalesce(max(rank), -1) + 1 AS n FROM work_creator
+      WHERE work_id = ? AND role = 'author'`).get(oeuvre) as { n: number }).n);
+  db.prepare(`INSERT OR IGNORE INTO work_creator (work_id, person_id, role, rank)
+              VALUES (?,?,'author',?)`).run(oeuvre, id, rang);
+  return id;
+}
+
+
+/** Les œuvres, dans l'ordre de leur forme à trier — par COLLATION, pas par `<` : un
+ *  titre est de la langue, et `<` placerait « Éthique » après « Zohar ». */
+export function oeuvres(db: DatabaseSync, langue = "fr"): Oeuvre[] {
+  const lues = db.prepare("SELECT id, title, sort_title FROM work").all() as Record<string, unknown>[];
+  const auteurs = db.prepare(`SELECT pe.name AS nom FROM work_creator wc
+                                JOIN person pe ON pe.id = wc.person_id
+                               WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`);
+  return trier(lues.map((l) => ({
+    id: String(l.id), titre: String(l.title), tri: String(l.sort_title),
+    auteurs: (auteurs.all(String(l.id)) as Record<string, unknown>[]).map((a) => String(a.nom)),
+  })), langue, (o) => o.tri);
+}
+
+export function personnes(db: DatabaseSync, langue = "fr"): Personne[] {
+  const lues = db.prepare("SELECT id, name, sort_name FROM person").all() as Record<string, unknown>[];
+  return trier(lues.map((l) => ({
+    id: String(l.id), nom: String(l.name), tri: String(l.sort_name),
+  })), langue, (p) => p.tri);
+}
+
+export function oeuvreDeLibelle(db: DatabaseSync, titre: string): Oeuvre | null {
+  return oeuvres(db).find((o) => o.titre === titre || o.id === titre) ?? null;
+}
+
+export function personneDeLibelle(db: DatabaseSync, nom: string): Personne | null {
+  return personnes(db).find((p) => p.nom === nom || p.id === nom) ?? null;
+}
+
+/** La forme à trier qui survit à un renommage.
+ *
+ *  Elle ne diffère du libellé que quand quelqu'un l'a voulue : dans ce cas la garder est
+ *  la seule règle qui ne perd rien. Quand elle suivait le libellé, elle continue — sans
+ *  quoi renommer « Le Banquet » en « Phèdre » le rangerait sous B.
+ *
+ *  La même règle que `concepts.renommer`, et pour la même raison : une forme à trier
+ *  écrasée en silence change l'ordre d'un index sans que rien le dise. */
+const triQuiSurvit = (
+  avantLibelle: string, avantTri: string, nouveau: string, donne?: string,
+): string => (donne ?? (avantTri !== avantLibelle ? avantTri : nouveau)).trim() || nouveau;
+
+/** Renomme une œuvre, et corrige sa forme à trier. Les passages pointent l'identifiant :
+ *  aucun ne bouge. */
+export function renommerOeuvre(
+  db: DatabaseSync, id: string, titre: string, tri?: string,
+): Oeuvre {
+  const propre = titre.trim();
+  if (!propre) throw new DejaPris("une œuvre sans titre n'en est pas une");
+  const avant = oeuvres(db).find((o) => o.id === id);
+  if (!avant) throw new Introuvable(`aucune œuvre ${id}`);
+  const autre = oeuvres(db).find((o) => o.titre === propre && o.id !== id);
+  if (autre) throw new DejaPris(`« ${propre} » est déjà le titre d'une autre œuvre`);
+  db.prepare("UPDATE work SET title = ?, sort_title = ? WHERE id = ?")
+    .run(propre, triQuiSurvit(avant.titre, avant.tri, propre, tri), id);
+  return oeuvres(db).find((o) => o.id === id)!;
+}
+
+export function renommerPersonne(
+  db: DatabaseSync, id: string, nom: string, tri?: string,
+): Personne {
+  const propre = nom.trim();
+  if (!propre) throw new DejaPris("une personne sans nom n'en est pas une");
+  const avant = personnes(db).find((p) => p.id === id);
+  if (!avant) throw new Introuvable(`aucune personne ${id}`);
+  const autre = personnes(db).find((p) => p.nom === propre && p.id !== id);
+  if (autre) throw new DejaPris(`« ${propre} » est déjà le nom d'une autre personne`);
+  db.prepare("UPDATE person SET name = ?, sort_name = ? WHERE id = ?")
+    .run(propre, triQuiSurvit(avant.nom, avant.tri, propre, tri), id);
+  return personnes(db).find((p) => p.id === id)!;
+}
+
+/** Détache un auteur d'une œuvre. La personne SURVIT : elle a d'autres œuvres, et de
+ *  toute façon une personne n'est pas une ligne de liaison — c'est le même raisonnement
+ *  que l'invariant 5, entre nos propres tables. */
+export function detacherAuteur(db: DatabaseSync, oeuvre: string, personne: string): boolean {
+  const avant = db.prepare(
+    "SELECT count(*) n FROM work_creator WHERE work_id = ? AND person_id = ? AND role = 'author'")
+    .get(oeuvre, personne) as { n: number };
+  db.prepare("DELETE FROM work_creator WHERE work_id = ? AND person_id = ? AND role = 'author'")
+    .run(oeuvre, personne);
+  return Number(avant.n) > 0;
+}
+
+// ─── ligne de commande ────────────────────────────────────────────────────────
+// « Tout dans le noyau s'exerce en ligne de commande. » Sans elle, une forme à trier
+// fausse ne se reprenait qu'en SQL — et c'est justement celle qu'on découvre fausse,
+// puisqu'on ne la voit qu'une fois l'index rendu.
+
+if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
+  const { migrer } = await import("./migrer.ts");
+  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { avertirArticle } = await import("../typo/collation.ts");
+
+  const args = process.argv.slice(2);
+  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+
+  const CONNUES = ["base", "liste", "renommer", "en", "tri", "auteur", "auteur-tri",
+                   "a", "retirer", "help", "aide"];
+  const inconnues = args.filter((a) => a.startsWith("--"))
+    .map((a) => a.replace(/^--/, "").split("=")[0]!)
+    .filter((n) => !CONNUES.includes(n));
+  if (inconnues.length) {
+    console.error(`option inconnue : ${inconnues.map((n) => `--${n}`).join(", ")}\n` +
+                  `Celles qui existent : ${CONNUES.map((n) => `--${n}`).join(" ")}`);
+    process.exit(2);
+  }
+
+  if (args.includes("--help") || args.includes("--aide")) {
+    console.error(
+      "usage : oeuvres --liste\n" +
+      "        oeuvres --renommer \"La République\" --tri \"République, La\"\n" +
+      "        oeuvres --auteur \"Platon\" --a \"La République\"\n\n" +
+      "  Les œuvres et les personnes, et de quoi les corriger. Une forme à trier se\n" +
+      "  découvre fausse une fois l'index rendu — c'est là qu'on la reprend.\n\n" +
+      "  --liste                  les œuvres, leurs auteurs, leurs formes à trier\n" +
+      "  --renommer TITRE|NOM     l'œuvre ou la personne à reprendre\n" +
+      "  --en TITRE               son nouveau titre ou nom (facultatif avec --tri)\n" +
+      "  --tri FORME              la forme sous laquelle on RANGE. Une forme délibérée\n" +
+      "                           SURVIT à un renommage : elle ne s'écrase qu'ici.\n" +
+      "  --auteur NOM --a TITRE   attache cet auteur à cette œuvre\n" +
+      "  --auteur NOM --a TITRE --retirer   l'en détache ; la personne survit\n" +
+      "  --auteur-tri FORME       la forme sous laquelle on range l'auteur\n" +
+      "  --base FICHIER           défaut : ibid.db");
+    process.exit(2);
+  }
+
+  const db = baseOuSortir(baseDemandee(arg("base")));
+  migrer(db);
+  const fin = (code = 0) => { db.close(); process.exit(code); };
+
+  const repris = arg("renommer");
+  const auteur = arg("auteur");
+
+  if (auteur) {
+    const titre = arg("a");
+    if (!titre) { console.error("--auteur veut --a \"titre de l'œuvre\"."); fin(2); }
+    const o = oeuvreDeLibelle(db, titre!);
+    if (!o) { console.error(`Aucune œuvre « ${titre} ».\n  Les lister : npm run oeuvres -- --liste`); fin(1); }
+    if (args.includes("--retirer")) {
+      const p = personneDeLibelle(db, auteur);
+      if (!p) { console.error(`Aucune personne « ${auteur} ».`); fin(1); }
+      const retire = detacherAuteur(db, o!.id, p!.id);
+      console.log(retire
+        ? `« ${p!.nom} » n'est plus auteur de « ${o!.titre} ». La personne existe toujours.`
+        : `« ${p!.nom} » n'était pas auteur de « ${o!.titre} » : rien à faire.`);
+      fin();
+    }
+    auteurDeNom(db, o!.id, auteur, arg("auteur-tri"));
+    const relu = oeuvreDeLibelle(db, o!.id)!;
+    console.log(`« ${relu.titre} » : ${relu.auteurs.join(", ")}`);
+    const p = personneDeLibelle(db, auteur)!;
+    if (p.tri === p.nom && /\s/.test(p.nom) && !p.nom.includes(","))
+      console.log(`\n« ${p.nom} » se rangera sous « ${p.nom[0]!.toUpperCase()} ».` +
+                  '\n  Pour le ranger sur son nom de famille : --auteur-tri "Nom, Prénom"');
+    fin();
+  }
+
+  if (repris) {
+    const en = arg("en"), tri = arg("tri");
+    if (!en && !tri) { console.error("--renommer veut --en \"nouveau nom\" ou --tri \"forme\"."); fin(2); }
+    const o = oeuvreDeLibelle(db, repris);
+    const p = o ? null : personneDeLibelle(db, repris);
+    if (!o && !p) {
+      console.error(`Ni œuvre ni personne « ${repris} ».\n  Les lister : npm run oeuvres -- --liste`);
+      fin(1);
+    }
+    try {
+      if (o) {
+        const r = renommerOeuvre(db, o.id, en ?? o.titre, tri);
+        console.log(`« ${o.titre} » → « ${r.titre} », rangée sous « ${r.tri} ».`);
+        if (r.tri === r.titre) {
+          const plainte = avertirArticle(r.titre, "--tri");
+          if (plainte) console.log(`\n${plainte}`);
+        }
+      } else {
+        const r = renommerPersonne(db, p!.id, en ?? p!.nom, tri);
+        console.log(`« ${p!.nom} » → « ${r.nom} », rangé sous « ${r.tri} ».`);
+      }
+    } catch (e) {
+      if (!(e instanceof DejaPris) && !(e instanceof Introuvable)) throw e;
+      console.error((e as Error).message);
+      fin(1);
+    }
+    console.log("Les passages pointent un identifiant : aucun n'a bougé.");
+    fin();
+  }
+
+  const liste = oeuvres(db);
+  if (liste.length === 0) {
+    console.log("Aucune œuvre. Il en naît une avec une citation :" +
+                '\n  npm run citer -- --sans-source --oeuvre "La République" --texte "…"');
+    fin();
+  }
+  for (const o of liste) {
+    const tri = o.tri === o.titre ? "" : `  [rangée sous « ${o.tri} »]`;
+    console.log(`${o.titre}${tri}`);
+    console.log(`  ${o.auteurs.length ? o.auteurs.join(", ") : "— sans auteur"}`);
+  }
+  const sans = personnes(db).filter((p) => !liste.some((o) => o.auteurs.includes(p.nom)));
+  if (sans.length)
+    console.log(`\nPersonnes sans œuvre : ${sans.map((p) => p.nom).join(", ")}`);
+  fin();
+}

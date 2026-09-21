@@ -344,6 +344,63 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                         /un texte/);
   });
 
+  test("« oeuvres » reprend une forme à trier découverte fausse, sans SQL", () => {
+    // La forme à trier ne se découvre fausse qu'une fois l'index rendu — donc après la
+    // saisie, par définition. Sans cette commande, la seule issue était d'ouvrir le SQL
+    // ou de saisir une autre citation.
+    const b = join(dossierTemporaire("ibid-cmd-oeuvres-"), "t.db");
+    const pose = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "une demeure souterraine", "--oeuvre", "La République");
+    assert.equal(pose.code, 0, pose.texte);
+    // Le titre sert de forme à trier, et la saisie l'a dit.
+    assert.match(pose.texte, /se rangera sous « L »/);
+
+    const repris = commande("noyau/modele/oeuvres.ts", "--base", b,
+                            "--renommer", "La République", "--tri", "République, La");
+    assert.equal(repris.code, 0, repris.texte);
+    assert.match(repris.texte, /rangée sous « République, La »/);
+    assert.match(repris.texte, /aucun n'a bougé/);
+
+    const liste = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.match(liste.texte, /rangée sous « République, La »/);
+    assert.match(liste.texte, /sans auteur/, "et l'absence d'auteur se dit");
+
+    // Un auteur s'attache après coup, et se détache sans emporter la personne.
+    const att = commande("noyau/modele/oeuvres.ts", "--base", b,
+                         "--auteur", "Platon", "--a", "La République");
+    assert.equal(att.code, 0, att.texte);
+    assert.match(att.texte, /Platon/);
+    const det = commande("noyau/modele/oeuvres.ts", "--base", b,
+                         "--auteur", "Platon", "--a", "La République", "--retirer");
+    assert.match(det.texte, /La personne existe toujours/);
+
+    // Et une œuvre qu'on ne connaît pas se dit, avec le geste pour les lister.
+    const absente = commande("noyau/modele/oeuvres.ts", "--base", b,
+                             "--renommer", "Le Banquet", "--tri", "Banquet, Le");
+    assert.notEqual(absente.code, 0);
+    assert.match(absente.texte, /Ni œuvre ni personne/);
+    assert.match(absente.texte, /--liste/);
+    assert.doesNotMatch(absente.texte, PILE);
+  });
+
+  test("« classer » donne une forme à trier à un thème, et ne l'écrase plus", () => {
+    // Un thème sans forme à trier se range sous son article, comme une œuvre. Et
+    // renommer l'écrasait en silence : l'index changeait d'ordre sans un mot.
+    const b = join(dossierTemporaire("ibid-cmd-classer-"), "t.db");
+    commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+             "--texte", "une demeure souterraine");
+    const pose = commande("noyau/modele/concepts.ts", "--base", b,
+                          "--tag", "La Rhétorique", "--tri", "Rhétorique, La",
+                          "--trouve", "demeure souterraine");
+    assert.equal(pose.code, 0, pose.texte);
+
+    const renomme = commande("noyau/modele/concepts.ts", "--base", b,
+                             "--renommer", "La Rhétorique", "--en", "La Rhétorique d’Aristote");
+    assert.equal(renomme.code, 0, renomme.texte);
+    assert.match(renomme.texte, /Rangé sous « Rhétorique, La »/);
+    assert.match(renomme.texte, /forme conservée du libellé précédent/);
+  });
+
   test("une œuvre et son auteur entrent par la commande, et l'index les groupe", () => {
     // `work` et `work_creator` n'étaient écrites que par le jeu d'essai : un passage
     // saisi à la main n'avait aucune œuvre, et l'index par ouvrage ne pouvait rien

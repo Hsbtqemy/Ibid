@@ -55,6 +55,30 @@ export function comparateur(langue: string): (a: string, b: string) => number {
   return c.compare;
 }
 
+/** L'article initial d'un titre français, ou `null`. Sert à DIRE qu'une forme à trier
+ *  manque, là où quelqu'un vient de saisir le titre.
+ *
+ *  Il ne se retire pas tout seul : l'usage français ignore l'article initial — « La
+ *  République » se range sous R —, mais l'anglais et l'allemand le gardent parfois, et
+ *  une règle qui trancherait à notre place ferait le contraire de ce qu'on veut une fois
+ *  sur deux. On signale donc, et l'utilisateur donne la forme.
+ *
+ *  Une seule copie : la règle vivait en clair dans la commande `citer` et allait s'en
+ *  faire une seconde dans `classer`. Deux copies d'une règle divergent, toujours. */
+export function articleInitial(titre: string): string | null {
+  const m = /^(le|la|les|l['’]|un|une|des|the|der|die|das|il|lo|el)(\s|['’])/i.exec(titre.trim());
+  return m ? m[1]! : null;
+}
+
+/** La phrase qui le dit, avec le nom de l'option qui le corrige. `null` quand il n'y a
+ *  rien à signaler : l'appelant n'a donc pas à savoir quand se taire. */
+export function avertirArticle(titre: string, option: string): string | null {
+  if (!articleInitial(titre)) return null;
+  return `« ${titre} » se rangera sous « ${titre.trim()[0]!.toUpperCase()} ».\n` +
+    "  L'usage français ignore l'article initial. Pour le ranger autrement :\n" +
+    `    ${option} "…"`;
+}
+
 /** Vrai si cette étiquette est utilisable telle quelle. Sert à le DIRE là où quelqu'un
  *  l'a saisie — une ligne de commande peut signaler la faute de frappe que le tri, lui,
  *  se contente d'ignorer. */

@@ -24,6 +24,7 @@
     "supprimer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/supprimer.ts",
     "classer": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/concepts.ts",
     "ranger": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/collections.ts",
+    "oeuvres": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/oeuvres.ts",
     "sauvegarder": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/modele/sauvegarde.ts",
     "rendre": "node --experimental-sqlite --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts",
     "styles": "node --disable-warning=ExperimentalWarning noyau/rendu/styles.ts",

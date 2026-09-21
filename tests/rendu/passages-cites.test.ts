@@ -3,7 +3,8 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
-import { saisir, oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/saisie.ts";
+import { saisir } from "../../noyau/modele/saisie.ts";
+import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import {
   creerCollection, citer, supprimerCollection, Introuvable,
 } from "../../noyau/modele/collections.ts";

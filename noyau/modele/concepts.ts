@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
-import { trier, avertirEtiquette } from "../typo/collation.ts";
+import { trier, avertirEtiquette, avertirArticle } from "../typo/collation.ts";
 
 export type Nature = "free" | "thesaurus";
 
@@ -86,22 +86,33 @@ export function creer(
   return concept(db, id);
 }
 
-/** Renomme, sans toucher à rien d'autre.
+/** Renomme, sans toucher aux affectations.
  *
  *  Les affectations pointent l'identifiant : c'est ce qui fait que renommer ne casse
  *  rien, et ce n'est pas une précaution du code mais une propriété de la forme des
- *  données. */
+ *  données.
+ *
+ *  LA FORME À TRIER DÉLIBÉRÉE SURVIT. Elle était écrasée par le nouveau libellé, en
+ *  silence : « La Rhétorique » rangée sous R redevenait rangée sous L au premier
+ *  renommage, et l'index changeait d'ordre sans que rien le dise. Or elle ne diffère du
+ *  libellé que quand quelqu'un l'a voulue.
+ *
+ *  Quand elle suivait le libellé, elle continue de le suivre — garder l'ancienne ferait
+ *  ranger « Poétique » sous R. C'est donc la seule règle qui ne perd rien dans les deux
+ *  cas ; à la commande de DIRE laquelle s'est appliquée. */
 export function renommer(
   db: DatabaseSync, id: string, label: string, sortLabel?: string,
 ): Concept {
   const propre = label.trim();
   if (!propre) throw new DejaPris("un concept sans libellé n'en est pas un");
-  concept(db, id);
+  const avant = concept(db, id);
   const autre = parLibelle(db, propre);
   if (autre && autre.id !== id)
     throw new DejaPris(`« ${propre} » est déjà porté par un autre concept`);
+  const deliberee = avant.sortLabel !== avant.label;
+  const tri = (sortLabel ?? (deliberee ? avant.sortLabel : propre)).trim() || propre;
   db.prepare("UPDATE concept SET label = ?, sort_label = ? WHERE id = ?")
-    .run(propre, (sortLabel ?? propre).trim() || propre, id);
+    .run(propre, tri, id);
   return concept(db, id);
 }
 
@@ -282,6 +293,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --promouvoir LIBELLÉ    le fait passer au thésaurus\n" +
       "  --sous LIBELLÉ          sous quel nœud (avec --promouvoir)\n" +
       "  --renommer LIBELLÉ --en LIBELLÉ\n" +
+      "  --tri LIBELLÉ           la forme sous laquelle on RANGE ce tag, quand elle\n" +
+      "                          diffère du libellé : « Rhétorique, La » pour « La\n" +
+      "                          Rhétorique ». Vaut avec --tag comme avec --renommer.\n" +
+      "                          Sans elle, le libellé sert de forme à trier, et un\n" +
+      "                          index rangera « La Rhétorique » sous L.\n" +
       "  --citations LIBELLÉ     ce que porte ce nœud, descendants compris\n" +
       "  --supprimer LIBELLÉ     le jette ; aucune citation ne disparaît\n" +
       "  --base FICHIER          défaut : ibid.db");
@@ -316,22 +332,36 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else if (ancien) {
     const en = arg("en");
     if (!en) { console.error("--renommer veut --en \"nouveau libellé\"."); fin(2); }
-    const c = renommer(db, exigerNoeud(ancien).id, en!, arg("tri"));
+    const noeud = exigerNoeud(ancien);
+    const c = renommer(db, noeud.id, en!, arg("tri"));
     console.log(`« ${ancien} » s'appelle « ${c.label} ». ${passages(db, c.id).length} citation(s), inchangées :`);
     console.log("une affectation pointe un identifiant, jamais un libellé.");
+    // La forme à trier décide de la place dans un index. Elle était écrasée en
+    // silence ; maintenant qu'elle survit, il faut dire laquelle s'applique — sinon on
+    // range sous une lettre qu'on n'a pas choisie, et l'index le montre trop tard.
+    if (c.sortLabel !== c.label)
+      console.log(`\nRangé sous « ${c.sortLabel} »${
+        arg("tri") ? "" : ", forme conservée du libellé précédent"}.` +
+        `\n  Pour la changer : --renommer "${c.label}" --en "${c.label}" --tri "…"`);
     fin();
   } else if (tag) {
     const trouve = arg("trouve"), version = arg("version");
     if (!trouve && !version) {
       // Sans citation visée, on crée le tag et rien d'autre : c'est la soupape de 23 h.
-      const c = creer(db, tag);
+      const c = creer(db, tag, { sortLabel: arg("tri") });
       console.log(`« ${c.label} » existe (${c.nature === "free" ? "tag libre" : "thésaurus"}).`);
+      if (c.sortLabel !== c.label) console.log(`Rangé sous « ${c.sortLabel} ».`);
+      else { const p = avertirArticle(c.label, "--tri"); if (p) console.log(p); }
       fin();
     }
     let d;
     try { d = designer(db, { trouve, version }, (m) => console.error(`${m}\n`)); }
     catch (e) { console.error(expliquer(e)); fin(1); }
-    const c = creer(db, tag);
+    const c = creer(db, tag, { sortLabel: arg("tri") });
+    if (c.sortLabel === c.label) {
+      const plainte = avertirArticle(c.label, "--tri");
+      if (plainte) console.error(plainte);
+    }
     if (args.includes("--retirer")) {
       retirer(db, d!.passage, c.id);
       console.log(`« ${c.label} » retiré de : ${d!.texte.slice(0, 60)}…`);
