@@ -84,8 +84,9 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
     const l = db.prepare("SELECT 1 FROM edition WHERE id = ?").get(a.edition);
     if (!l) throw new EditionInconnue(
       `aucune édition ne porte l'identifiant ${a.edition}.\n` +
-      "Les éditions viennent de Zotero : les rapatrier avec `npm run importer`, ou " +
-      "ajouter la version sans édition.");
+      "  Les lister : npm run editions\n" +
+      "  Les rapatrier de Zotero : npm run importer\n" +
+      '  En nommer une que Zotero ne connaît pas : npm run editions -- --nommer "…"');
   }
   if (a.role && !ROLES.includes(a.role))
     throw new RoleInconnue(
@@ -153,6 +154,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { baseOuSortir, baseDemandee, texteEntrant, EntreeIllisible } =
     await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
+  const ed = await import("./editions.ts");
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
@@ -198,7 +200,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                       défaut : translation\n" +
       "  --page \"273\"         la page de CETTE version — invariant 3 : une traduction\n" +
       "                       n'a pas la pagination de l'original\n" +
-      "  --edition ID         l'édition d'où elle vient\n" +
+      "  --edition LIBELLÉ    l'édition d'où elle vient — npm run editions les liste,\n" +
+      "                       et en nomme une que Zotero ne connaît pas\n" +
       "  --autorite <published|own|unpublished_other>\n" +
       "  --base FICHIER       défaut : ibid.db");
     process.exit(2);
@@ -215,6 +218,20 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   migrer(db);
   const fin = (code = 0) => { db.close(); process.exit(code); };
 
+  // L'édition se donne par son LIBELLÉ, pas par son identifiant. Un ULID ne se tape pas,
+  // et la commande qui nomme une édition annonçait justement `--edition "libellé"` :
+  // conseiller un remède que le code refuse est le défaut du garde-fou, repris ici avant
+  // qu'il n'atteigne personne.
+  let edition: string | undefined;
+  if (arg("edition") !== undefined) {
+    try { edition = ed.designerEdition(db, arg("edition")!).id; }
+    catch (e) {
+      if (!(e instanceof ed.Introuvable) && !(e instanceof ed.Ambigue)) throw e;
+      console.error((e as Error).message);
+      fin(1);
+    }
+  }
+
   let d;
   try { d = designer(db, { trouve: arg("trouve"), version: arg("version") },
                      (m) => console.error(`${m}\n`)); }
@@ -225,7 +242,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     ajoutee = versionner(db, {
       passage: d!.passage, texte, langue,
       ...(arg("role") ? { role: arg("role") as Role } : {}),
-      ...(arg("edition") ? { edition: arg("edition") } : {}),
+      ...(edition ? { edition } : {}),
       ...(arg("page") ? { locator: arg("page"), typeLocator: "page" as const } : {}),
       ...(arg("autorite") ? { autorite: arg("autorite") as Ajout["autorite"] } : {}),
       // Tirée de la version DÉSIGNÉE : c'est ce que le geste dit, et non une supposition.

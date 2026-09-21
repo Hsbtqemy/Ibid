@@ -126,8 +126,9 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (c.edition && !ligneEdition)
     throw new EditionInconnue(
       `aucune édition ne porte l'identifiant ${c.edition}.\n` +
-      "Les éditions viennent de Zotero : les rapatrier avec `npm run importer`, ou saisir " +
-      "sans source.");
+      "  Les lister : npm run editions\n" +
+      "  Les rapatrier de Zotero : npm run importer\n" +
+      '  En nommer une que Zotero ne connaît pas : npm run editions -- --nommer "…"');
   const oeuvre = c.oeuvre ?? ligneEdition?.work_id;
 
   const passage = ulid(), version = ulid();
@@ -413,7 +414,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const CONNUES = [
     ...OPTIONS_DE_LA_PORTE, "bibliotheque", "source", "texte", "fichier", "langue",
     "page", "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
-    "auteur", "auteur-tri", "sans-source", "help", "aide",
+    "auteur", "auteur-tri", "sans-source", "edition", "help", "aide",
   ];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -439,13 +440,17 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (arg("fichier") || arg("texte")) { console.error(e.message); process.exit(2); }
   }
 
-  if (!texte || (!cleItem && !arg("sans-source")) || args.includes("--help")) {
+  if (!texte || (!cleItem && !arg("edition") && !arg("sans-source"))
+      || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.
       "usage : citer --bibliotheque ID --source CLE_ITEM [options]\n" +
-      "        citer --sans-source [options]\n\n" +
+      "        citer --sans-source [options]\n" +
+      "        citer --edition \"Les Belles Lettres, 1932\" [options]\n\n" +
       "  Le texte vient de --texte, de --fichier <chemin>, ou de l'entrée standard.\n\n" +
+      "  --edition LIBELLÉ        une édition que NOUS avons nommée, que Zotero ne\n" +
+      "                           connaît pas — npm run editions les liste\n" +
       "  --langue <étiquette>     grc, fr, hbo, la…  (défaut : fr)\n" +
       "  --page <libellé>         « 273 » — appartient à la version, jamais au passage\n" +
       "  --systeme <id>           stephanus, book-line, diels-kranz, masoretic…\n" +
@@ -473,7 +478,29 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const db = baseOuSortir(base);
   migrer(db);
 
+  // Deux sources pour une citation, c'est une de trop : `--source` rapatrie la notice
+  // Zotero, `--edition` désigne une édition que nous avons nommée. Donner les deux
+  // laisserait la seconde écraser la première en silence.
+  if (cleItem && arg("edition") !== undefined) {
+    console.error(
+      "--source et --edition désignent deux fois la source : n'en donner qu'une.\n" +
+      "  --source  la notice Zotero, rapatriée ; elle fait foi pour la bibliographie\n" +
+      "  --edition une édition que nous avons nommée, que Zotero ne connaît pas");
+    db.close();
+    process.exit(2);
+  }
+
   let edition: string | undefined;
+  if (arg("edition") !== undefined) {
+    const ed = await import("./editions.ts");
+    try { edition = ed.designerEdition(db, arg("edition")!).id; }
+    catch (e) {
+      if (!(e instanceof ed.Introuvable) && !(e instanceof ed.Ambigue)) throw e;
+      console.error((e as Error).message);
+      db.close();
+      process.exit(1);
+    }
+  }
   if (cleItem) {
     if (!bibliotheque) { console.error("--source demande --bibliotheque"); process.exit(2); }
     const { ClientZotero, verifierBibliotheque, CleAbsente, cleZotero } =

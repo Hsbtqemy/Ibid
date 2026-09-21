@@ -408,6 +408,75 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     }
   });
 
+  test("une édition que Zotero ne connaît pas se nomme, et les deux portes la prennent", () => {
+    // Sixième cas de la famille « le schéma le prévoyait, aucune commande ne savait le
+    // produire ». Et le refus de `versionner` DÉMENTAIT le schéma : « les éditions
+    // viennent de Zotero ». Quelqu'un qui cite une photocopie de salle de lecture
+    // croyait donc n'avoir aucune issue.
+    const b = join(dossierTemporaire("ibid-cmd-edition-"), "t.db");
+    const nommee = commande("noyau/modele/editions.ts", "--base", b,
+                            "--nommer", "Photocopie, salle Labrouste", "--de", "La République");
+    assert.equal(nommee.code, 0, nommee.texte);
+    assert.match(nommee.texte, /nommée/);
+
+    // LA LIGNE QUE LA COMMANDE CONSEILLE, TAPÉE TELLE QUELLE. Le garde-fou d'hier
+    // conseillait un remède que le code refusait ; ici le conseil est `--edition
+    // "libellé"`, et `versionner` ne prenait qu'un identifiant. On le vérifie en le
+    // faisant, pas en le relisant.
+    const conseil = nommee.texte.match(/--edition "([^"]+)"/);
+    assert.ok(conseil, `la commande ne conseille plus d'édition :\n${nommee.texte}`);
+
+    // La citation entre AVEC son édition, et sans `--sans-source` : elle a une source,
+    // elle n'est simplement pas dans Zotero.
+    const cite = commande("noyau/modele/saisie.ts", "--base", b,
+                          "--edition", conseil![1]!, "--langue", "grc",
+                          "--texte", "Κατέβην χθὲς εἰς Πειραιᾶ", "--page", "327");
+    assert.equal(cite.code, 0, cite.texte);
+    assert.match(cite.texte, /Photocopie, salle Labrouste/);
+
+    // L'œuvre vient de l'édition, sans qu'on la redonne : `saisir` la lisait déjà, et
+    // aucune édition saisissable à la main n'existait pour l'atteindre.
+    const oeuvres = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.match(oeuvres.texte, /La République/);
+
+    const trad = commande("noyau/modele/versionner.ts", "--base", b,
+                          "--trouve", "Κατέβην", "--langue", "fr",
+                          "--edition", conseil![1]!, "--page", "1",
+                          "--texte", "Je descendis hier au Pirée");
+    assert.equal(trad.code, 0, trad.texte);
+
+    const liste = commande("noyau/modele/editions.ts", "--base", b);
+    assert.match(liste.texte, /2 versions/);
+    assert.doesNotMatch(liste.texte, /\[Zotero\]/, "rien ici ne vient d'une notice");
+  });
+
+  test("un fragment qui désigne deux éditions refuse, au lieu d'en choisir une", () => {
+    const b = join(dossierTemporaire("ibid-cmd-edition2-"), "t.db");
+    for (const l of ["Garnier frères, 1873", "Garnier-Flammarion, 1966"])
+      assert.equal(commande("noyau/modele/editions.ts", "--base", b, "--nommer", l).code, 0);
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un texte", "--langue", "fr").code, 0);
+    const r = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "un texte",
+                       "--langue", "grc", "--edition", "Garnier", "--texte", "x");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /Garnier frères, 1873/);
+    assert.match(r.texte, /Garnier-Flammarion, 1966/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("deux sources pour une citation se refusent, au lieu que l'une écrase l'autre", () => {
+    const b = join(dossierTemporaire("ibid-cmd-edition3-"), "t.db");
+    assert.equal(commande("noyau/modele/editions.ts", "--base", b, "--nommer", "Budé").code, 0);
+    // `--source` rapatrie une notice, `--edition` désigne la nôtre. Le refus tombe AVANT
+    // le moindre aller-retour réseau : cet essai le prouve en n'ayant pas de réseau.
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--source", "ABCD1234",
+                       "--bibliotheque", "2979700", "--edition", "Budé",
+                       "--texte", "un texte", "--langue", "fr");
+    assert.equal(r.code, 2, r.texte);
+    assert.match(r.texte, /n'en donner qu'une/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
   test("toutes les commandes refusent une base dans un dossier synchronisé", () => {
     // La porte est UNE : `baseOuSortir`. Son propre commentaire dit pourquoi
     // l'avertissement du renommage y est descendu — « une règle qui dépend de la porte

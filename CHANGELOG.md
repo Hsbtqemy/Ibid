@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une édition que Zotero ne connaît pas se nomme enfin.** Une photocopie de salle de
+lecture, un tiré à part, une édition ancienne : le schéma les prévoyait depuis le premier
+jour, aucune commande ne savait en produire une, et le refus qu'on lisait disait le
+contraire — « les éditions viennent de Zotero ». `npm run editions` les liste et les
+nomme ; `citer --edition` et `versionner --edition` les prennent par leur libellé, pas par
+un identifiant. Ce qui vient d'une notice reste à Zotero, et le dire est un refus plutôt
+qu'un nom qui disparaîtrait au prochain import.
+
 **Ibid se monte sur une machine qui a Node, et le README le dit.** Quatre lignes —
 cloner, `npm install`, `npm start` — et une seule dépendance d'exécution, moins d'un
 mégaoctet. Pas d'étape de construction, et pas d'installeur signé : ce que ça coûte et

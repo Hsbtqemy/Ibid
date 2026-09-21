@@ -28,6 +28,7 @@
     "classer": "node --disable-warning=ExperimentalWarning noyau/modele/concepts.ts",
     "ranger": "node --disable-warning=ExperimentalWarning noyau/modele/collections.ts",
     "oeuvres": "node --disable-warning=ExperimentalWarning noyau/modele/oeuvres.ts",
+    "editions": "node --disable-warning=ExperimentalWarning noyau/modele/editions.ts",
     "sauvegarder": "node --disable-warning=ExperimentalWarning noyau/modele/sauvegarde.ts",
     "rendre": "node --disable-warning=ExperimentalWarning noyau/rendu/rendre.ts",
     "styles": "node --disable-warning=ExperimentalWarning noyau/rendu/styles.ts",

@@ -115,6 +115,30 @@ défaut inverse, et le rappel daté qu'affiche l'import.
 
 Un numéro de bibliothèque entré de travers se répare avec `npm run oublier`.
 
+## Une édition que Zotero ne connaît pas
+
+Une photocopie faite en salle de lecture, un tiré à part, une édition ancienne qu'aucune
+notice ne couvre. Elle se nomme ici, et les deux portes de saisie la prennent.
+
+```
+npm run editions                                       # celles qu'on a
+npm run editions -- --nommer "Photocopie, salle Labrouste" --de "La République"
+npm run citer -- --edition "Photocopie, salle Labrouste" --langue grc --texte "…"
+npm run versionner -- --trouve "…" --edition "Photocopie" --texte "…" --langue fr
+```
+
+L'édition se donne par son **libellé**, entier ou par un fragment — un fragment qui en
+désigne deux refuse en les nommant. L'œuvre suit : une citation entrée avec une édition
+rattachée à « La République » est de La République, sans qu'on le redise.
+
+**Ce qui vient d'une notice Zotero porte `[Zotero]` dans la liste, et son libellé ne se
+reprend pas ici** : il se recalcule depuis le cache à chaque import, donc un nom donné à
+la main tiendrait jusqu'au prochain `npm run importer`, puis disparaîtrait sans rien dire.
+C'est l'invariant 4. Le corriger dans Zotero, et réimporter.
+
+Une édition nommée à la main aujourd'hui et rapatriée de Zotero demain feront deux lignes
+pour un même livre. Les rapprocher est une fusion, et la fusion n'est pas écrite.
+
 ## Citer pour de bon
 
 ```
