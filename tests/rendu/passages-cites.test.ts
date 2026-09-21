@@ -154,6 +154,26 @@ describe("l'index du document : notre ordre, ses pages", () => {
     assert.ok(suite.some((h) => h.includes("(sans locus) un texte nu")));
   });
 
+  test("l'index nomme les styles d'index de Word, plutôt que de se mettre en forme", () => {
+    // Nommer plutôt que dicter : collé dans une thèse qui définit son « Index 1 », le
+    // paragraphe prend celui de la thèse. Le gras et le retrait posés à la main le lui
+    // refusaient — c'est l'essai du 21 septembre qui a posé la question, en montrant que
+    // le champ `INDEX` de Word appliquait ces styles-là.
+    const pages = indexDuDocument([
+      cite({ passage: "p", signet: "s1", libelle: "Rép. 514a", tri: "00000514.a",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+    ]);
+    assert.deepEqual(pages.map((p) => p.style), ["IndexHeading", "Index1", "Index2"]);
+    // Rien de posé à la main par-dessus : un retrait direct reprendrait au document
+    // d'accueil ce que le style vient de lui laisser.
+    assert.ok(pages.every((p) => !p.retrait));
+    assert.ok(!pages.some((p) => p.html.includes("<b>")));
+    // L'italique de l'œuvre RESTE : elle dit « titre d'ouvrage », pas « titre d'index ».
+    assert.match(pages[1]!.html, /^<i>/);
+    // Et l'annexe commence sur une page — une seule fois, au titre.
+    assert.deepEqual(pages.map((p) => p.sautDePage === true), [true, false, false]);
+  });
+
   test("aucune citation, aucun index", () => {
     assert.deepEqual(indexDuDocument([]), []);
   });

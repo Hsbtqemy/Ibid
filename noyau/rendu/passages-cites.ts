@@ -253,28 +253,36 @@ export function indexDuDocument(cites: readonly Cite[], titre = "Index des passa
     ordonner(a.triOeuvre, b.triOeuvre) || ordonner(a.tri, b.tri)
     || ordonner(a.libelle, b.libelle) || (a.passage < b.passage ? -1 : 1));
 
+  // Les styles d'index de Word plutôt que du gras et du retrait posés à la main. Ce
+  // sont ceux que son propre champ `INDEX` appliquait — `Index 1` pour l'œuvre,
+  // `Index 2` pour l'entrée — et les nommer laisse au document d'accueil le dernier mot
+  // sur leur apparence. `docx.ts` les définit, faute de quoi ils seraient ignorés sans
+  // un mot et l'index sortirait en Normal.
+  //
+  // Et un saut de page : un index est une annexe, et une annexe commence sur une page.
   const pages: Paragraphe[] = [
-    { html: "", langue: "und" },
-    { html: `<b>${echapper(titre)}</b>`, langue: "und" },
+    { html: echapper(titre), langue: "und", style: "IndexHeading", sautDePage: true },
   ];
+  // L'italique de l'œuvre reste posée à la main : elle ne dit pas « ceci est un titre
+  // d'index », elle dit « ceci est un titre d'ouvrage ». Ça relève du domaine, pas de
+  // la mise en page, et aucun style d'accueil n'a à en décider.
+  const tete = (html: string): Paragraphe => ({ html, langue: "und", style: "Index1" });
   const entree = (e: Cite & { signets: string[] }): Paragraphe => ({
     html: echapper(e.libelle ?? `(sans locus) ${e.apercu}`),
-    langue: "und", retrait: true, renvois: e.signets,
+    langue: "und", style: "Index2", renvois: e.signets,
   });
 
   let oeuvre: string | null | undefined;
   for (const e of entrees.filter((x) => x.tri !== null)) {
     if (e.oeuvre !== oeuvre) {
-      pages.push({ html: `<i>${echapper(e.oeuvre ?? "(ouvrage non identifié)")}</i>`, langue: "und" });
+      pages.push(tete(`<i>${echapper(e.oeuvre ?? "(ouvrage non identifié)")}</i>`));
       oeuvre = e.oeuvre;
     }
     pages.push(entree(e));
   }
   const sansOrdre = entrees.filter((x) => x.tri === null);
   if (sansOrdre.length) {
-    pages.push({
-      html: "<i>Hors de l\u2019ordre du texte</i>", langue: "und",
-    });
+    pages.push(tete("<i>Hors de l\u2019ordre du texte</i>"));
     for (const e of sansOrdre) pages.push(entree(e));
   }
   return pages;

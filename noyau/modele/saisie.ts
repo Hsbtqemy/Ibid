@@ -62,6 +62,9 @@ export type Lecture = {
 export type Saisie = { passage: string; version: string; locus: string | null };
 
 export class SystemeInconnu extends Error {}
+/** Des rangs donnés à une cote, ou refusés à un lieu du texte : dans les deux cas
+ *  l'adresse et son système ne parlent pas du même genre de lieu. */
+export class LocusSansOrdre extends Error {}
 export class EditionInconnue extends Error {}
 // Nommés, et c'est ce qui décide de leur sort. La règle du dépôt est écrite en tête de la
 // couture : « les refus que le noyau nomme deviennent des réponses lisibles ; ce qui n'est
@@ -132,7 +135,32 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
           `système de référence inconnu : ${c.adresse.systeme}\n` +
           "Ceux que la base connaît : " +
           systemes(db).map((x) => x.id).join(", "));
-      const bornes = encoderIntervalle(c.adresse.debut, c.adresse.fin ?? c.adresse.debut);
+      // LA FORME OPAQUE N'A PAS DE CLÉ, et c'est le schéma qui l'exige : son CHECK veut
+      // `sort_start IS NULL`. La saisie encodait pourtant un intervalle dans tous les
+      // cas, ce qui fermait la porte à un papyrus par les deux bouts — sans rangs, une
+      // `RangeError` sur « un locus ordonnable a au moins une composante » ; avec des
+      // rangs, la violation du CHECK en erreur SQL brute. Aucun des deux messages ne
+      // nommait la cause, et le système `papyrus-inventory` était dans la base depuis
+      // la première migration.
+      //
+      // Découvert en montant une base d'épreuve par la porte normale, pour l'index de
+      // REN-2 : sa section « hors de l'ordre du texte » n'existe que pour ces locus, et
+      // la fixture qui l'éprouvait les posait en SQL à la main.
+      const opaque = forme.form === "opaque";
+      if (opaque && c.adresse.debut.length)
+        throw new LocusSansOrdre(
+          `« ${c.adresse.systeme} » est une cote, pas un lieu du texte : elle ne prend ` +
+          "pas de rangs.\n" +
+          "Des rangs lui donneraient un ordre qu'elle n'a pas, et « mes citations dans " +
+          "l'ordre » mentirait.");
+      if (!opaque && !c.adresse.debut.length)
+        throw new LocusSansOrdre(
+          `« ${c.adresse.systeme} » est un lieu du texte : il demande ses rangs.\n` +
+          "Sans eux, la citation entrerait sans clé de tri, et rien ne le dirait " +
+          "— c'est l'invariant 6.");
+      const bornes = opaque
+        ? { sort_start: null, sort_end: null }
+        : encoderIntervalle(c.adresse.debut, c.adresse.fin ?? c.adresse.debut);
       locus = ulid();
       db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred)
                   VALUES (?,?,?,?,?,?,?,1)`)
@@ -429,7 +457,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const pose = ((): Saisie => {
     try { return poser(); } catch (e) {
       if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
-          || e instanceof CitationVide || e instanceof LocatorSansType)
+          || e instanceof CitationVide || e instanceof LocatorSansType || e instanceof LocusSansOrdre)
         { console.error(e.message); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme

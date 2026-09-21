@@ -250,7 +250,7 @@ export async function monter(
   // « Ibid. » se recalculerait à la relecture sur une place qui n'existe pas.
   let noteIndex = 0;
   // Chargé seulement si un index est demandé : une sortie qui n'en veut pas n'a pas à
-  // connaître la forme d'un champ `XE`.
+  // connaître le nom d'un signet d'index.
   const { signetDeCitation } = o.index
     ? await import("./passages-cites.ts") : { signetDeCitation: null };
   const cites: Cite[] = [];

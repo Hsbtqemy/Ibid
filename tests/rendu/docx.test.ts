@@ -7,7 +7,7 @@ import { lisible, lecteur, listerArchive, lireEntree } from "../archive.ts";
 import {
   docx, documentXml, footnotesXml, fragments, decoder, echapper, type Fragment,
 } from "../../noyau/rendu/docx.ts";
-import { zipper, crc32 } from "../../noyau/rendu/zip.ts";
+import { zipper, crc32, lireZip } from "../../noyau/rendu/zip.ts";
 
 describe("l'archive", () => {
   test("elle se relit avec un outil qui n'est pas le nôtre",
@@ -109,6 +109,63 @@ describe("le document", () => {
     assert.match(xml, /<w:bidi\/>/);
     assert.match(xml, /<w:rtl\/>/);
     assert.match(xml, /<w:lang w:val="he"\/>/);
+  });
+
+  test("les propriétés du paragraphe sortent dans l'ordre du schéma", () => {
+    // `CT_PPrBase` fixe la suite de ses enfants, et Word refuse d'ouvrir un document
+    // qui la donne autrement. L'ordre du schéma n'est pas celui du sens : `w:bidi`
+    // vient AVANT `w:ind`, alors qu'on pense au retrait avant la direction.
+    //
+    // Aucun essai ne croisait les deux : les blocs en retrait étaient en français, les
+    // versions RTL n'étaient pas en bloc. Le document sortait donc hors schéma pour une
+    // citation en hébreu rendue en bloc — le cas exact pour lequel `estRtl` existe.
+    const xml = documentXml([{
+      html: "שלום", langue: "he", retrait: true,
+      style: "Index2", sautDePage: true,
+    }]);
+    const pPr = /<w:pPr>(.*?)<\/w:pPr>/s.exec(xml)?.[1] ?? "";
+    const rang = ["w:pStyle", "w:pageBreakBefore", "w:bidi", "w:ind"]
+      .map((balise) => pPr.indexOf(`<${balise}`));
+    assert.ok(rang.every((i) => i >= 0), `une propriété manque : ${pPr}`);
+    assert.deepEqual(rang, [...rang].sort((a, b) => a - b),
+                     `hors de l'ordre du schéma : ${pPr}`);
+  });
+
+  test("un style nommé est un style défini, sinon Word l'ignore sans un mot", () => {
+    // Le défaut serait muet : un `w:pStyle` qui désigne un style absent est ignoré, le
+    // paragraphe sort en Normal, et rien ne le signale. Le contrôle est donc structurel
+    // — tout style que le document NOMME, l'archive doit le DÉFINIR.
+    const parties = lireZip(docx([
+      { html: "Index des passages cités", langue: "und", style: "IndexHeading" },
+      { html: "<i>La République</i>", langue: "und", style: "Index1" },
+      { html: "Rép. 514a", langue: "und", style: "Index2", renvois: ["ibid_cit_0001"] },
+    ]));
+    const texte = (nom: string) =>
+      new TextDecoder().decode(parties.get(nom) ?? new Uint8Array());
+
+    const nommes = [...texte("word/document.xml")
+      .matchAll(/<w:pStyle w:val="([^"]+)"\/>/g)].map((m) => m[1]);
+    assert.deepEqual(nommes, ["IndexHeading", "Index1", "Index2"]);
+
+    const styles = texte("word/styles.xml");
+    for (const nom of nommes)
+      assert.match(styles, new RegExp(`w:styleId="${nom}"`), `« ${nom} » n'est pas défini`);
+
+    // Et déclarée des deux côtés : une partie non déclarée fait refuser le document.
+    assert.match(texte("[Content_Types].xml"), /PartName="\/word\/styles\.xml"/);
+    assert.match(texte("word/_rels/document.xml.rels"), /Target="styles\.xml"/);
+  });
+
+  test("sans style nommé, aucune styles.xml : on n'impose rien à qui n'a rien demandé", () => {
+    // Le refus posé en tête du module. Une `styles.xml` embarquée dans un document qui
+    // ne nomme aucun style serait une mise en forme offerte à un document d'accueil qui
+    // ne la demandait pas.
+    const parties = lireZip(docx([CITATION]));
+    const texte = (nom: string) =>
+      new TextDecoder().decode(parties.get(nom) ?? new Uint8Array());
+    assert.ok(!parties.has("word/styles.xml"));
+    assert.ok(!texte("[Content_Types].xml").includes("styles"));
+    assert.equal(texte("word/_rels/document.xml.rels").includes("styles.xml"), false);
   });
 
   test("les espaces de bordure sont préservés, sans quoi l'insécable saute", () => {

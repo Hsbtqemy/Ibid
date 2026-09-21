@@ -23,6 +23,8 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
+import { readFileSync } from "node:fs";
+import { lireZip } from "../noyau/rendu/zip.ts";
 import { ouvrir, migrer } from "../noyau/modele/migrer.ts";
 import { creerCloze } from "../noyau/memo/cartes.ts";
 import { creerCollection, citer } from "../noyau/modele/collections.ts";
@@ -151,6 +153,41 @@ describe("une commande refuse lisiblement, et jamais par une pile d'appels", () 
     const nu = commande("noyau/rendu/relire.ts");
     assert.equal(nu.code, 2);
     assert.match(nu.texte, /usage : relire/);
+  });
+
+  test("« --index » écrit une annexe dont chaque renvoi désigne un signet POSÉ", () => {
+    // Le tour complet, en processus : trois modules se passent un nom de signet —
+    // `sortie.ts` le donne à la citation, `docx.ts` le pose, `passages-cites.ts` le
+    // vise —, et si l'un des trois change d'avis, Word écrit « Erreur ! Signet non
+    // défini » sans que rien ici ne s'en aperçoive. Aucun essai ne tenait cette couture.
+    const d = dossierTemporaire("ibid-index-");
+    const doc = join(d, "annexe.docx");
+    // « … » attrape les trois versions de la caverne : le même PASSAGE, trois fois,
+    // qui est le cas pour lequel un index locorum existe.
+    const r = commande("noyau/rendu/rendre.ts", "--base", base, "--index", "--docx", doc, "…");
+    assert.equal(r.code, 0, r.texte);
+
+    // Notre propre lecteur : ce qu'on éprouve ici est la COUTURE, pas le format — et un
+    // essai sauté sur une machine sans `unzip` ne garde rien.
+    const parties = lireZip(readFileSync(doc));
+    const texte = (nom: string) =>
+      new TextDecoder().decode(parties.get(nom) ?? new Uint8Array());
+    const xml = texte("word/document.xml");
+    const poses = [...xml.matchAll(/w:name="(ibid_cit_\d+)"/g)].map((m) => m[1]!);
+    const vises = [...xml.matchAll(/PAGEREF (ibid_cit_\d+)/g)].map((m) => m[1]!);
+    assert.ok(vises.length > 0, "aucun renvoi : l'annexe est vide");
+    assert.deepEqual(vises.filter((n) => !poses.includes(n)), [],
+                     "un renvoi désigne un signet que le document ne pose pas");
+
+    // Le passage cité trois fois porte ses trois renvois, sur UNE entrée.
+    const entree = /Rép\. 514a<\/w:t>(.*?)<\/w:p>/s.exec(xml)?.[1] ?? "";
+    assert.equal([...entree.matchAll(/PAGEREF/g)].length, 3, entree);
+
+    // L'annexe commence sur une page, et tout style qu'elle nomme est défini.
+    assert.match(xml, /<w:pageBreakBefore\/>/);
+    const styles = texte("word/styles.xml");
+    for (const nom of new Set([...xml.matchAll(/<w:pStyle w:val="([^"]+)"/g)].map((m) => m[1]!)))
+      assert.match(styles, new RegExp(`w:styleId="${nom}"`), `« ${nom} » n'est pas défini`);
   });
 
   test("« --suite » sans style le dit, au lieu de ne rien faire", () => {
@@ -284,6 +321,28 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     // Et rien n'est entré : un refus n'écrit pas la moitié de ce qu'on demandait.
     assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "un texte").texte,
                         /un texte/);
+  });
+
+  test("une cote de papyrus s'entre sans rangs, et un lieu du texte les réclame", () => {
+    // Deux refus différents là où il n'y en avait qu'un, faux pour la moitié des cas :
+    // la commande exigeait les rangs de tout le monde, y compris d'un système dont la
+    // base dit qu'il n'a AUCUN ordre textuel à retrouver.
+    const b = join(dossierTemporaire("ibid-cmd-opaque-"), "t.db");
+    const pose = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un jour intercalaire",
+                          "--systeme", "papyrus-inventory", "--libelle", "P.Oxy. 1234");
+    assert.equal(pose.code, 0, pose.texte);
+    assert.match(commande("noyau/modele/trouver.ts", "--base", b, "intercalaire").texte,
+                 /P\.Oxy\. 1234/);
+
+    // L'inverse : un système ordonnable sans ses rangs. Le refus nomme le système et la
+    // raison, là où la base rendait une violation de CHECK en erreur SQL brute.
+    const refus = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "autre chose",
+                           "--systeme", "stephanus", "--libelle", "Rép. 514a");
+    assert.notEqual(refus.code, 0, refus.texte);
+    assert.match(refus.texte, /demande ses rangs/);
+    assert.doesNotMatch(refus.texte, PILE);
   });
 });
 

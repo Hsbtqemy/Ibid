@@ -44,7 +44,10 @@ const CANDIDATS: Lecteur[] = [
       execFileSync("unzip", ["-t", f], { stdio: "pipe" });
       return sortie("unzip", ["-Z", "-1", f]).split(/\r?\n/).filter(Boolean);
     },
-    lire: (f, e) => sortie("unzip", ["-p", f, e]),
+    // Le nom d'entrée est un MOTIF pour unzip : `[Content_Types].xml` s'y lit comme une
+    // classe de caractères, et le fichier le plus important d'un docx ne se trouve
+    // jamais. L'échappement par contre-oblique est ce que sa page de manuel prescrit.
+    lire: (f, e) => sortie("unzip", ["-p", f, e.replace(/[[\]*?]/g, (c) => `\\${c}`)]),
   },
   {
     // Sur Windows, `tar` est bsdtar et lit le ZIP. Sur Linux, c'est celui de GNU et il

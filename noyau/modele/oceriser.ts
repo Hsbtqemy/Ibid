@@ -30,7 +30,7 @@
 // renoncement — pas une citation vide de plus dans la base.
 
 import type { DatabaseSync } from "node:sqlite";
-import { saisir, SystemeInconnu, EditionInconnue, type Citation, type Saisie }
+import { saisir, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Citation, type Saisie }
   from "./saisie.ts";
 import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
 import { parLot, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
@@ -629,7 +629,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     for (const classe of [ExecutantIllisible, ExecutantAbsent, LangueNonPrise,
                           SortieNonConsentie, ExecutantEnPanne, ContratRompu,
                           RienAEnregistrer, ChoixInvalide, SystemeInconnu, EditionInconnue,
-                          AdresseIncomplete])
+                          AdresseIncomplete, LocusSansOrdre])
       if (e instanceof classe) plaindre((e as Error).message);
     throw e;
   }

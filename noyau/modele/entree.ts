@@ -195,20 +195,32 @@ export function adresseDemandee(arg: (n: string) => string | undefined): {
   // pas `undefined`, et c'est le piège qui a mordu trois fois cette semaine.
   const systeme = arg("systeme") || undefined;
   const libelle = arg("libelle") || undefined;
+  // Un système ET de quoi écrire l'adresse : ses rangs, ou à défaut son libellé. Le
+  // libellé suffit parce qu'un système de forme OPAQUE n'a pas de rangs — une cote de
+  // papyrus n'est pas un lieu du texte, et l'invariant 6 ne lui demande pas de clé.
+  // Exiger les rangs ici fermait la porte à la moitié du cas : `--systeme
+  // papyrus-inventory --libelle "P.Oxy. 1234"` sortait « une adresse demande ses
+  // rangs », et les donner faisait échouer le CHECK de la base en erreur SQL brute.
+  //
+  // Lequel des deux manque, c'est `saisir` qui le dit : seul lui lit `locus_system`, et
+  // la forme d'un système ne se devine pas de son nom.
   const entame = [systeme, debut.length, fin.length, libelle].filter(Boolean).length;
-  if (entame && !(systeme && debut.length))
+  if (entame && !(systeme && (debut.length || libelle)))
     throw new AdresseIncomplete(
-      "adresse incomplète : une adresse demande un système ET ses rangs.\n" +
+      "adresse incomplète : une adresse demande un système ET de quoi l'écrire.\n" +
       (systeme ? "" : "  · --systeme manque — stephanus, book-line, diels-kranz…\n") +
-      (debut.length ? "" : '  · --composantes manque — les rangs dans l\'ordre, « 514 a »\n') +
-      "Sans les deux, la citation entrerait sans adresse et sans clé de tri, et rien ne " +
+      (debut.length || libelle
+        ? ""
+        : '  · --composantes manque — les rangs dans l\'ordre, « 514 a » —, ou\n' +
+          '    --libelle, si le système est une cote sans ordre textuel\n') +
+      "Sans cela, la citation entrerait sans adresse et sans clé de tri, et rien ne " +
       "le dirait.");
   return {
     // `||` et non `??` : une chaîne vide n'est pas `undefined`, et `--page ""` posait un
     // locator vide avec son type absent — que la base refusait sur un CHECK, en erreur
     // SQL brute pour une option qu'on avait laissée vide.
     ...(arg("page") || undefined ? { locator: arg("page")!, typeLocator: "page" as const } : {}),
-    ...(systeme && debut.length
+    ...(systeme && (debut.length || libelle)
       ? { adresse: {
           systeme,
           // Le libellé se déduit quand on ne le donne pas : une adresse sans écriture est

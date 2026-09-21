@@ -20,7 +20,7 @@ import { collections, contenu } from "../../noyau/modele/collections.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
   parVersion, saisir, systemes, editions, recu,
-  CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, type Trouvee,
+  CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
 import {
@@ -363,7 +363,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       } catch (e) {
         if (e instanceof CitationVide || e instanceof LocatorSansType
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
-            || e instanceof AdresseIncomplete || e instanceof RangeError)
+            || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
+            || e instanceof RangeError)
           throw new Refus((e as Error).message);
         throw e;
       }
@@ -477,7 +478,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         if (e instanceof LectureOubliee || e instanceof RienAEnregistrer
             || e instanceof CitationVide || e instanceof LocatorSansType
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
-            || e instanceof AdresseIncomplete || e instanceof RangeError)
+            || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
+            || e instanceof RangeError)
           throw new Refus((e as Error).message);
         throw e;
       }

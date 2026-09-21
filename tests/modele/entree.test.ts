@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { texteEntrant, EntreeIllisible, baseDemandee } from "../../noyau/modele/entree.ts";
 import { ouvrir, migrer, BaseIllisible } from "../../noyau/modele/migrer.ts";
-import { saisir, SystemeInconnu } from "../../noyau/modele/saisie.ts";
+import { saisir, SystemeInconnu, LocusSansOrdre } from "../../noyau/modele/saisie.ts";
 import { lire, SourceIntrouvable } from "../../noyau/modele/sauvegarde.ts";
 import { tmpdir } from "node:os";
 
@@ -93,6 +93,60 @@ describe("ce qu'une commande fait d'une option fautive", () => {
         assert.match((e as Error).message, /stephanus/);
         return true;
       });
+  });
+
+  test("une cote de papyrus entre SANS clé de tri, et par la porte normale", (ctx) => {
+    // La forme opaque est dans le schéma depuis la première migration — son CHECK exige
+    // `sort_start IS NULL` — et la saisie encodait pourtant un intervalle dans tous les
+    // cas. Un papyrus ne pouvait donc entrer par aucun bout : sans rangs, une
+    // `RangeError` sur « un locus ordonnable a au moins une composante » ; avec des
+    // rangs, la violation du CHECK en erreur SQL brute.
+    //
+    // Le jeu d'essai le posait en SQL à la main, ce qui est exactement pourquoi le
+    // défaut a tenu : la fixture éprouvait un cas que la porte d'entrée refusait.
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    const { locus } = saisir(db, {
+      texte: "Il ajouta au calendrier un jour intercalaire", langue: "fr",
+      adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234", debut: [] },
+    });
+    assert.ok(locus);
+    const l = db.prepare("SELECT label, form, sort_start, sort_end FROM locus WHERE id = ?")
+      .get(locus!) as Record<string, unknown>;
+    assert.equal(l.label, "P.Oxy. 1234");
+    assert.equal(l.form, "opaque");
+    // NULL, et non une clé quelconque : une cote d'inventaire n'est pas un lieu du
+    // texte, et lui en donner un ferait mentir « mes citations dans l'ordre ».
+    assert.equal(l.sort_start, null);
+    assert.equal(l.sort_end, null);
+  });
+
+  test("des rangs sur une cote sont refusés, et l'inverse aussi", (ctx) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    // Une cote ne prend pas de rangs : ils lui donneraient un ordre qu'elle n'a pas.
+    assert.throws(
+      () => saisir(db, { texte: "x", langue: "fr",
+                         adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1", debut: [1] } }),
+      (e: unknown) => {
+        assert.ok(e instanceof LocusSansOrdre, String(e));
+        assert.match((e as Error).message, /ne prend pas de rangs/);
+        return true;
+      });
+    // Et un lieu du texte les exige : sans eux, l'invariant 6 est perdu en silence.
+    assert.throws(
+      () => saisir(db, { texte: "x", langue: "fr",
+                         adresse: { systeme: "stephanus", libelle: "Rép. 514a", debut: [] } }),
+      (e: unknown) => {
+        assert.ok(e instanceof LocusSansOrdre, String(e));
+        assert.match((e as Error).message, /demande ses rangs/);
+        assert.match((e as Error).message, /invariant 6/);
+        return true;
+      });
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0,
+                 "un refus n'écrit rien");
   });
 
   test("une sauvegarde absente se dit, au lieu de rendre la pile de node:fs", () => {

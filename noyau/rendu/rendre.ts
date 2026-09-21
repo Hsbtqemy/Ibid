@@ -103,9 +103,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // ne demande pas la liste des ouvrages cités, et l'exporter sans l'avoir demandée
   // ferait un document que personne n'a voulu.
   const avecBiblio = args.includes("--bibliographie");
-  // L'index des passages cités, marqué dans le document pour que le traitement de texte
-  // en compte les pages. Demandé, jamais d'office : un champ `XE` dans un document qu'on
-  // colle ailleurs est du bruit.
+  // L'index des passages cités, en annexe : notre ordre, et des renvois `PAGEREF` que le
+  // traitement de texte résout en pages. Demandé, jamais d'office — une annexe dans un
+  // document qu'on colle ailleurs est du bruit.
+  //
+  // Il indexe CE QUE LE DOCUMENT PORTE, et ce document-ci est le résultat d'une
+  // recherche : un passage n'y paraît qu'une fois par version. Les occurrences
+  // multiples — le cas pour lequel un index locorum existe — viennent des USAGES d'une
+  // collection, que `npm run passages` compte déjà.
   const avecIndex = args.includes("--index");
   const enXml = args.includes("--html");
 

@@ -8,11 +8,14 @@
 // C'est donc ce chemin-là qu'on refait, comme la fiche l'exige : le banc AVANT le
 // choix, et non après.
 //
-// Ce que ce module ne fait pas : styliser. Pas de `styles.xml`, pas de thème, pas de
-// police imposée. Un document qui arrive avec sa propre mise en forme se bat avec celle
-// du document où on le colle — et c'est celle du chercheur qui doit gagner. Le retrait
-// d'un bloc est la seule chose posée, parce qu'elle porte du sens : elle dit que c'est
-// une citation.
+// Ce que ce module ne fait pas : styliser. Pas de thème, pas de police imposée, pas de
+// corps. Un document qui arrive avec sa propre mise en forme se bat avec celle du
+// document où on le colle — et c'est celle du chercheur qui doit gagner. Le retrait
+// d'un bloc est posé parce qu'il porte du sens : il dit que c'est une citation.
+//
+// Il y a bien une `styles.xml`, et seulement quand un paragraphe NOMME un style — voir
+// `STYLES` plus bas. Nommer n'est pas dicter : c'est ce qui laisse au document
+// d'accueil le dernier mot, là où le gras posé à la main le lui prend.
 
 import { zipper } from "./zip.ts";
 import { base } from "../typo/langue.ts";
@@ -25,6 +28,16 @@ export type Paragraphe = {
   /** Un bloc de citation : en retrait, et sans guillemets — ceux-ci ont déjà été
    *  retirés par le rendu, qui est seul à connaître le seuil. */
   retrait?: boolean;
+  /** L'identifiant d'un style de Word — `Index1`, `Index2`, `IndexHeading` —, plutôt
+   *  qu'une mise en forme directe.
+   *
+   *  C'est le contraire d'une entorse au refus posé en tête de ce module : un
+   *  `w:pStyle` NOMME l'apparence sans la dicter. Collé dans une thèse qui définit son
+   *  « Index 1 », le paragraphe prend celui de la thèse — c'est le document d'accueil
+   *  qui gagne, ce que le gras et le retrait posés à la main lui refusaient. */
+  style?: string;
+  /** Le paragraphe ouvre une page neuve. Une annexe commence sur une page. */
+  sautDePage?: boolean;
   /** Où la référence se pose. `note` met une note de bas de page ; `texte` la met dans
    *  le corps, à la suite de la citation.
    *
@@ -247,9 +260,16 @@ const PONCTUATION_FINALE = /[\s\u00A0\u202F»"\)\]\u2069.,;:!?…]+$/u;
 
 function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   const rtl = estRtl(p.langue);
+  // DANS L'ORDRE DU SCHÉMA, qui n'est pas celui du sens : `CT_PPrBase` fixe la suite
+  // de ses enfants — pStyle, pageBreakBefore, … bidi, … ind —, et Word refuse d'ouvrir
+  // un document qui les donne dans un autre ordre. Le `w:ind` venait AVANT le
+  // `w:bidi` : une citation en hébreu rendue en bloc sortait donc hors schéma, et
+  // aucun essai ne croisait les deux.
   const proprietes = [
-    p.retrait ? '<w:ind w:left="567"/>' : "",
+    p.style ? `<w:pStyle w:val="${echapper(p.style)}"/>` : "",
+    p.sautDePage ? "<w:pageBreakBefore/>" : "",
     rtl ? "<w:bidi/>" : "",
+    p.retrait ? '<w:ind w:left="567"/>' : "",
   ].join("");
   const appel = numeroNote === null ? ""
     : `<w:r>${EXPOSANT}<w:footnoteReference w:id="${numeroNote}"/></w:r>`;
@@ -381,24 +401,66 @@ export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
     notes + "</w:footnotes>";
 }
 
+// ─── Les styles, et pourquoi il y en a maintenant ────────────────────────────
+//
+// La tête de ce module refuse de styliser, et ce refus tient : pas de police, pas de
+// corps, pas de thème. Ce qui est posé ici n'est pas une apparence, c'est un NOM.
+//
+// `Index1`, `Index2` et `IndexHeading` sont les styles intégrés de Word pour un index
+// — ce sont ceux que son propre champ `INDEX` applique, comme l'essai du 21 septembre
+// l'a montré. Les désigner fait deux choses qu'une mise en forme directe ne peut pas
+// faire : dans un document ouvert seul, l'index se lit ; collé dans une thèse qui a son
+// « Index 1 », il prend celui de la thèse.
+//
+// Il faut pourtant les DÉFINIR, et pas seulement les nommer : un `w:pStyle` qui désigne
+// un style absent est ignoré sans un mot, et l'index sortirait en Normal — un défaut
+// qui ne se voit que sur l'écran de quelqu'un d'autre.
+//
+// Le minimum, donc : de quoi qu'un index fonctionne, et rien de ce qui relève du goût.
+// Un niveau de retrait, un `keepNext` pour qu'un titre d'œuvre ne reste pas seul en bas
+// d'une page, et une tabulation à DROITE avec des points de conduite — « Rép. 514a
+// ......... 12, 47 », ce que le rendu en texte fait déjà avec ses points.
+const STYLES = ENTETE +
+  `<w:styles ${NS}>` +
+  '<w:style w:type="paragraph" w:styleId="IndexHeading">' +
+  '<w:name w:val="index heading"/><w:next w:val="Index1"/>' +
+  "<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>" +
+  '<w:style w:type="paragraph" w:styleId="Index1">' +
+  '<w:name w:val="index 1"/><w:next w:val="Index2"/>' +
+  "<w:pPr><w:keepNext/></w:pPr></w:style>" +
+  '<w:style w:type="paragraph" w:styleId="Index2">' +
+  '<w:name w:val="index 2"/>' +
+  // 9360 twips = la largeur du texte d'une page aux marges par défaut. Un document
+  // collé ailleurs prendra la tabulation du style d'accueil, qui connaît ses marges.
+  '<w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9360"/></w:tabs>' +
+  '<w:ind w:left="284"/></w:pPr></w:style>' +
+  "</w:styles>";
+
 const OFFICE = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 
-const types = (avecNotes: boolean) => ENTETE +
+const types = (avecNotes: boolean, avecStyles: boolean) => ENTETE +
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
   '<Default Extension="xml" ContentType="application/xml"/>' +
   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
   `<Override PartName="/word/document.xml" ContentType="${OFFICE}.document.main+xml"/>` +
   (avecNotes ? `<Override PartName="/word/footnotes.xml" ContentType="${OFFICE}.footnotes+xml"/>` : "") +
+  (avecStyles ? `<Override PartName="/word/styles.xml" ContentType="${OFFICE}.styles+xml"/>` : "") +
   "</Types>";
 
 // Les notes ne sont référencées qu'en présence de notes : un document qui déclare une
 // partie absente est refusé par Word, et un document qui n'en déclare aucune reste
 // aussi simple qu'avant.
-const relsDocument = (avecNotes: boolean) => ENTETE +
+const relsDocument = (avecNotes: boolean, avecStyles: boolean) => ENTETE +
   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
   (avecNotes
     ? '<Relationship Id="rId1" Target="footnotes.xml" ' +
       'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"/>'
+    : "") +
+  // rId2 même sans notes : les identifiants n'ont pas à se suivre, et garder rId1 aux
+  // notes laisse inchangés les octets des documents qui n'ont pas de style.
+  (avecStyles
+    ? '<Relationship Id="rId2" Target="styles.xml" ' +
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"/>'
     : "") +
   "</Relationships>";
 
@@ -413,11 +475,16 @@ export function docx(paragraphes: readonly Paragraphe[]): Uint8Array {
   // dans le texte n'a pas de notes, et embarquer une `footnotes.xml` vide le ferait
   // mentir sur ce qu'il contient.
   const avecNotes = paragraphes.some((p) => p.note && p.placement !== "texte");
+  // Le MÊME raisonnement pour les styles : une `styles.xml` embarquée dans un document
+  // qui ne nomme aucun style serait une mise en forme offerte à un document qui n'en
+  // demandait pas.
+  const avecStyles = paragraphes.some((p) => p.style);
   return zipper([
-    { chemin: "[Content_Types].xml", contenu: types(avecNotes) },
+    { chemin: "[Content_Types].xml", contenu: types(avecNotes, avecStyles) },
     { chemin: "_rels/.rels", contenu: RELS },
-    { chemin: "word/_rels/document.xml.rels", contenu: relsDocument(avecNotes) },
+    { chemin: "word/_rels/document.xml.rels", contenu: relsDocument(avecNotes, avecStyles) },
     { chemin: "word/document.xml", contenu: documentXml(paragraphes) },
     ...(avecNotes ? [{ chemin: "word/footnotes.xml", contenu: footnotesXml(paragraphes) }] : []),
+    ...(avecStyles ? [{ chemin: "word/styles.xml", contenu: STYLES }] : []),
   ]);
 }
