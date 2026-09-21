@@ -222,7 +222,7 @@ export async function monter(
   db: DatabaseSync,
   trouvees: readonly Trouvee[],
   o: { profil: Profil; styleXml?: string | null; suite?: boolean; champs?: boolean;
-       bibliographie?: boolean },
+       bibliographie?: boolean; index?: boolean },
 ): Promise<Sortie> {
   const rendus: Rendu[] = [];
   const avis: Avis[] = [];
@@ -244,6 +244,9 @@ export async function monter(
   // Le `noteIndex` d'un champ doit désigner la note que le lecteur voit, sinon
   // « Ibid. » se recalculerait à la relecture sur une place qui n'existe pas.
   let noteIndex = 0;
+  // Chargé seulement si un index est demandé : une sortie qui n'en veut pas n'a pas à
+  // connaître la forme d'un champ `XE`.
+  const { entreeXe } = o.index ? await import("./passages-cites.ts") : { entreeXe: null };
 
   for (const [rang, t] of trouvees.entries()) {
     const ref = refs[rang] ?? null;
@@ -326,6 +329,12 @@ export async function monter(
         retrait: bloc,
         note: noteDuDocument || undefined,
         placement,
+        ...(entreeXe
+          ? (() => {
+              const e = entreeXe(t.titreOeuvre, t.adresse);
+              return e ? { indexEntrees: [e] } : {};
+            })()
+          : {}),
         ...(champ ? { champ } : {}),
         appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation",
       },

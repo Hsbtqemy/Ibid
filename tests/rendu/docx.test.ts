@@ -303,3 +303,38 @@ describe("la note de bas de page devient un champ", () => {
     assert.match(xml, /réf/);
   });
 });
+
+describe("les entrées d'index, dans les deux sorties du paragraphe", () => {
+  const XE = '"Iliade:Il. I, 1" \\f "loci"';
+
+  test("un paragraphe les porte, appel de note avant OU après la ponctuation", () => {
+    // Le défaut : ce paragraphe a DEUX sorties, et celle du profil français — qui glisse
+    // l'appel de note avant la ponctuation finale — perdait les entrées d'index. Un
+    // document exporté avec le profil PAR DÉFAUT sortait donc sans une seule marque, et
+    // l'index s'assemblait vide : une sortie qui a l'air de marcher.
+    for (const appelAvantPonctuation of [true, false]) {
+      const xml = documentXml([{
+        html: "&#171;&#160;une citation&#160;&#187;", langue: "fr", note: "réf",
+        appelAvantPonctuation, indexEntrees: [XE],
+      }]);
+      assert.match(xml, /XE &quot;Iliade:Il\. I, 1&quot;/,
+                   `perdue avec appelAvantPonctuation=${appelAvantPonctuation}`);
+      // Un champ `XE` ne montre rien : ni `separate`, ni résultat.
+      const champ = xml.slice(xml.indexOf("<w:instrText"));
+      assert.ok(!champ.includes('fldCharType="separate"'));
+    }
+  });
+
+  test("le champ d'assemblage porte son mot : un résultat vide se lit comme un bogue", () => {
+    const xml = documentXml([{ html: "", langue: "und", indexAssemble: 'INDEX \\f "loci"' }]);
+    assert.match(xml, /INDEX \\f &quot;loci&quot;/);
+    assert.match(xml, /F9/, "ce qui s'affiche dit quoi faire");
+    assert.match(xml, /fldCharType="separate"/, "un INDEX a un résultat, lui");
+  });
+
+  test("sans entrées, aucun champ d'index", () => {
+    const xml = documentXml([{ html: "c", langue: "fr", note: "réf" }]);
+    assert.ok(!xml.includes("XE "));
+    assert.ok(!xml.includes("INDEX "));
+  });
+});

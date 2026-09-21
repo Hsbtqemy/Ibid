@@ -51,6 +51,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  qui n'est celle d'aucune discipline.\n" +
       "                  Les lister : npm run styles -- --liste\n" +
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
+      "  --index         marque chaque citation d'une entrée d'index (champ « XE ») et\n" +
+      "                  pose à la fin le champ « INDEX » qui l'assemble. C'est le\n" +
+      "                  traitement de texte qui compte les pages, et lui seul : un\n" +
+      "                  .docx ne stocke aucune pagination. À actualiser par F9.\n" +
+      "                  Un passage sans locus n'est pas indexé — une entrée d'index est\n" +
+      "                  un LIEU, et l'indexer par son texte serait une entrée fausse.\n" +
       "  --bibliographie la liste des ouvrages cités, dans l'ordre que le style impose,\n" +
       "                  à la suite des citations. Demande un style, et un style qui en\n" +
       "                  prévoie une.\n" +
@@ -97,6 +103,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // ne demande pas la liste des ouvrages cités, et l'exporter sans l'avoir demandée
   // ferait un document que personne n'a voulu.
   const avecBiblio = args.includes("--bibliographie");
+  // L'index des passages cités, marqué dans le document pour que le traitement de texte
+  // en compte les pages. Demandé, jamais d'office : un champ `XE` dans un document qu'on
+  // colle ailleurs est du bruit.
+  const avecIndex = args.includes("--index");
   const enXml = args.includes("--html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
@@ -164,7 +174,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       // Les champs ne servent qu'à un document : le presse-papier ne sait pas les
       // porter, et le RTF qu'ils demandent coûte un rendu de plus.
       { profil: regles, styleXml, suite: enSuite, champs: Boolean(docxVers),
-        bibliographie: avecBiblio });
+        bibliographie: avecBiblio, index: avecIndex });
   } catch (e) {
     if (StyleIllisible && !(e instanceof StyleIllisible)) throw e;
     console.error((e as Error).message);
@@ -185,11 +195,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // La bibliographie à la suite, après un paragraphe vide. Pas de titre : Zotero n'en
     // met pas non plus, et « Bibliographie » ou « Œuvres citées » est une décision qui
     // appartient à qui écrit, pas à l'outil qui exporte.
+    // L'index vient APRÈS la bibliographie : c'est l'ordre d'une annexe.
     const biblio = sortie!.bibliographie;
     if (biblio?.entrees.length) {
       pages.push({ html: "", langue: biblio.langue });
       for (const e of biblio.entreesHtml) pages.push({ html: e, langue: biblio.langue });
     }
+    if (avecIndex) {
+      const { champIndex } = await import("./passages-cites.ts");
+      pages.push({ html: "", langue: "und" });
+      pages.push({ html: "", langue: "und", indexAssemble: champIndex });
+    }
+
     try {
       // `--docx ibid.db` écrasait la base, et l'écriture directe remplaçait le
       // document précédent avant d'avoir produit le nouveau. Le second cas est le pire

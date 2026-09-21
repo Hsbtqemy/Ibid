@@ -228,6 +228,15 @@ export type Trouvee = {
    *  et une position EPUB sortait en fausse page. */
   typeLocator: string | null;
   adresse: string | null;
+  /** Le TITRE de l'œuvre dont le passage est un lieu, quand le passage en a une.
+   *
+   *  Pas l'édition : un index des passages cités groupe par œuvre, puisqu'un passage est
+   *  un lieu dans l'œuvre et non dans un tirage (invariant 2).
+   *
+   *  `titreOeuvre` et non `oeuvre` : `Citation.oeuvre`, dix lignes plus haut, est un
+   *  IDENTIFIANT. Le même mot pour un identifiant et pour un titre dans le même module
+   *  est le piège que le dépôt s'est interdit sur `version`. */
+  titreOeuvre: string | null;
   source: string | null;
   /** De quelle notice Zotero vient la source, quand elle en vient d'une. C'est par là
    *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
@@ -259,6 +268,12 @@ const COLONNES = `
            v.locator_kind AS type_locator, v.typography_frozen AS figee,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
+           -- L'ŒUVRE, et non l'édition : un index des passages cités groupe par œuvre,
+           -- puisqu'un passage est un lieu dans l'œuvre et non dans un tirage
+           -- (invariant 2). Grouper par édition scinderait la même œuvre en deux entrées
+           -- dès qu'on cite deux tirages.
+           (SELECT w.title FROM passage p JOIN work w ON w.id = p.work_id
+             WHERE p.id = v.passage_id) AS oeuvre,
            e.label AS source, e.zotero_library_id AS bibliotheque,
            e.zotero_item_key AS cle_item,
            -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
@@ -272,6 +287,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   locator: l.locator as string | null,
   typeLocator: l.type_locator as string | null,
   adresse: l.adresse as string | null,
+  titreOeuvre: l.oeuvre as string | null,
   source: l.source as string | null,
   bibliotheque: l.bibliotheque as string | null,
   cleItem: l.cle_item as string | null,

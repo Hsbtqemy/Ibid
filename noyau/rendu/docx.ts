@@ -45,6 +45,20 @@ export type Paragraphe = {
   /** Placer l'appel de note AVANT la ponctuation finale, comme le veut l'usage
    *  français : « …quelque chose de plus positif¹ » et non « … »¹. */
   appelAvantPonctuation?: boolean;
+  /** Les entrées d'index à marquer à cet endroit du texte — voir `passages-cites.ts`.
+   *
+   *  Un champ `XE` marque une entrée sans rien afficher ; le champ `INDEX` les assemble
+   *  ailleurs, avec les numéros de page, et les recalcule à chaque repagination. C'est
+   *  la SEULE voie vers de vraies pages : un `.docx` ne stocke aucune pagination, et
+   *  c'est le traitement de texte qui la calcule.
+   *
+   *  La forme « Ouvrage:Locus » fait un sous-niveau, donc un index groupé par ouvrage —
+   *  la forme d'un index locorum. */
+  indexEntrees?: readonly string[];
+  /** Le code d'un champ `INDEX` : ce paragraphe DEVIENT l'index, que le traitement de
+   *  texte remplira. Son contenu visible est le mot qui dit quoi faire — un champ jamais
+   *  actualisé n'affiche que son résultat, et un résultat vide se lit comme un bogue. */
+  indexAssemble?: string;
   /** Le code d'un champ de citation, quand la note en porte un — voir `champ.ts`.
    *
    *  La référence cesse alors d'être du texte statique : elle devient le RÉSULTAT d'un
@@ -244,6 +258,32 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   const appel = numeroNote === null ? ""
     : `<w:r>${EXPOSANT}<w:footnoteReference w:id="${numeroNote}"/></w:r>`;
 
+  // La référence dans le corps : à la suite de la citation, précédée d'une espace, et
+  // dans son champ s'il y en a un. Le style fournit lui-même ses parenthèses — les
+  // ajouter ici les doublerait pour les styles qui en mettent et en donnerait aux
+  // styles numériques, qui veulent des crochets.
+  const dansLeTexte = p.placement === "texte" && p.note
+    ? `<w:r><w:t xml:space="preserve"> </w:t></w:r>` +
+      enChamp(runs(p.note, p.langue, rtl), p.champ)
+    : "";
+
+  // Les entrées d'index, à la suite de la citation : c'est la page de CET endroit que
+  // l'index doit donner. Un champ `XE` n'a ni résultat ni `separate` — il ne montre
+  // rien, il marque.
+  const marques = (p.indexEntrees ?? []).map((e) =>
+    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+    `<w:r><w:instrText xml:space="preserve"> XE ${echapper(e)} </w:instrText></w:r>` +
+    '<w:r><w:fldChar w:fldCharType="end"/></w:r>').join("");
+
+  const assemble = p.indexAssemble
+    ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+      `<w:r><w:instrText xml:space="preserve"> ${echapper(p.indexAssemble)} </w:instrText></w:r>` +
+      '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+      "<w:r><w:t xml:space=\"preserve\">Index à construire : sélectionner ce champ " +
+      "et appuyer sur F9.</w:t></w:r>" +
+      '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+    : "";
+
   // L'appel se glisse dans le DERNIER fragment, avant sa ponctuation finale. Découper
   // le texte plutôt que le HTML : une balise fermante traîne souvent après le dernier
   // mot, et couper le HTML à l'aveugle produirait du balisage impossible.
@@ -255,24 +295,22 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
       if (finale) {
         const avant = morceaux.slice(0, -1);
         const debut = dernier.texte.slice(0, dernier.texte.length - finale.length);
+        // LA SUITE AUSSI. Ce paragraphe a deux sorties, et celle-ci — la branche du
+        // profil français, qui glisse l'appel de note avant la ponctuation finale —
+        // perdait les entrées d'index et le champ qui les assemble. Un document exporté
+        // avec le profil par défaut sortait donc sans une seule marque, et l'index
+        // s'assemblait vide : exactement le genre de sortie qui a l'air de marcher.
         return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
           runsDe([...avant, { ...dernier, texte: debut }], p.langue, rtl) + appel +
-          runsDe([{ ...dernier, texte: finale }], p.langue, rtl) + "</w:p>";
+          runsDe([{ ...dernier, texte: finale }], p.langue, rtl) +
+          `${dansLeTexte}${marques}${assemble}</w:p>`;
       }
     }
   }
 
   const corps = runs(p.html, p.langue, rtl);
-  // La référence dans le corps : à la suite de la citation, précédée d'une espace, et
-  // dans son champ s'il y en a un. Le style fournit lui-même ses parenthèses — les
-  // ajouter ici les doublerait pour les styles qui en mettent et en donnerait aux
-  // styles numériques, qui veulent des crochets.
-  const dansLeTexte = p.placement === "texte" && p.note
-    ? `<w:r><w:t xml:space="preserve"> </w:t></w:r>` +
-      enChamp(runs(p.note, p.langue, rtl), p.champ)
-    : "";
   return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
-    `${corps}${appel}${dansLeTexte}</w:p>`;
+    `${corps}${appel}${dansLeTexte}${marques}${assemble}</w:p>`;
 }
 
 /** Le résultat, enfermé dans un champ dont `code` est le code.
