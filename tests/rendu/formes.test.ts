@@ -5,7 +5,8 @@ import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({
   version: "V", texte: "Μετὰ ταῦτα δή", langue: "grc",
-  locator: null, typeLocator: null, adresse: null, titreOeuvre: null, source: null,
+  locator: null, typeLocator: null, passage: "P", adresse: null, tri: null,
+  titreOeuvre: null, triOeuvre: null, source: null,
   bibliotheque: null, cleItem: null, figee: false, aVerifier: false, moteur: null, ...o,
 });
 

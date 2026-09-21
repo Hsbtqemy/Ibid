@@ -6,7 +6,7 @@ import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import {
-  passagesCites, rendreIndex, entreeXe, champIndex,
+  passagesCites, rendreIndex, indexDuDocument, signetDeCitation, type Cite,
 } from "../../noyau/rendu/passages-cites.ts";
 
 /** Une base avec une œuvre, et de quoi lui accrocher des passages. */
@@ -101,26 +101,65 @@ describe("l'index des passages cités", () => {
   });
 });
 
-describe("les champs d'index que Word sait assembler", () => {
-  test("l'entrée porte l'œuvre et le locus, et échappe le deux-points", () => {
-    // Le deux-points sépare l'entrée de sa sous-entrée : un titre qui en contient un
-    // couperait l'entrée au mauvais endroit.
-    assert.equal(entreeXe("La République", "Rép. 514a"),
-                 '"La République:Rép. 514a" \\f "loci"');
-    assert.equal(entreeXe("Platon : œuvres", "Rép. 514a"),
-                 '"Platon \\: œuvres:Rép. 514a" \\f "loci"');
-    assert.equal(entreeXe(null, "Rép. 514a"), '"Rép. 514a" \\f "loci"');
+describe("l'index du document : notre ordre, ses pages", () => {
+  const cite = (o: Partial<Cite> & { passage: string; signet: string }): Cite => ({
+    libelle: null, tri: null, oeuvre: null, triOeuvre: null, apercu: "", ...o,
   });
 
-  test("un passage sans locus n'est pas indexé", () => {
-    // Une entrée d'index est un LIEU. L'indexer par son texte ferait un index qui
-    // prétend être dans l'ordre du texte sans l'être.
-    assert.equal(entreeXe("La République", null), null);
-    assert.equal(entreeXe(null, null), null);
+  test("l'ordre est le nôtre, et Word ne pourrait pas le donner", () => {
+    // Mesuré contre l'index que Word assemble : il trie alphabétiquement sur ce qui
+    // s'affiche, donc « Rép. 10a » et « Rép. 514a » AVANT « Rép. 9a ». C'est exactement
+    // la faute que l'invariant 6 existe pour empêcher.
+    const pages = indexDuDocument([
+      cite({ passage: "p2", signet: "s2", libelle: "Rép. 10a", tri: "00000010.a",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+      cite({ passage: "p1", signet: "s1", libelle: "Rép. 9a", tri: "00000009.a",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+      cite({ passage: "p3", signet: "s3", libelle: "Rép. 514a", tri: "00000514.a",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+    ]);
+    const entrees = pages.map((p) => p.html).filter((h) => h.startsWith("Rép"));
+    assert.deepEqual(entrees, ["Rép. 9a", "Rép. 10a", "Rép. 514a"]);
   });
 
-  test("le champ d'assemblage nomme l'index séparé", () => {
-    // `\f` : les passages cités ne se mêlent pas à un index des matières.
-    assert.match(champIndex, /^INDEX \\f "loci"/);
+  test("les œuvres suivent leur titre de TRI, pas leur titre", () => {
+    // L'usage français ignore l'article initial : « La République » se range sous R.
+    const pages = indexDuDocument([
+      cite({ passage: "a", signet: "s1", libelle: "Rép. 1a", tri: "1",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+      cite({ passage: "b", signet: "s2", libelle: "Ps 1, 1", tri: "1",
+             oeuvre: "Psaumes", triOeuvre: "Psaumes" }),
+    ]);
+    const oeuvres = pages.map((p) => p.html).filter((h) => h.startsWith("<i>"));
+    assert.deepEqual(oeuvres, ["<i>Psaumes</i>", "<i>La République</i>"]);
+  });
+
+  test("un passage cité trois fois porte ses trois renvois", () => {
+    const pages = indexDuDocument([1, 2, 3].map((n) =>
+      cite({ passage: "p", signet: signetDeCitation(n), libelle: "Rép. 514a",
+             tri: "00000514.a", oeuvre: "La République", triOeuvre: "Republique" })));
+    const entree = pages.find((p) => p.html === "Rép. 514a");
+    assert.deepEqual(entree!.renvois, ["ibid_cit_0001", "ibid_cit_0002", "ibid_cit_0003"]);
+  });
+
+  test("ce qui n'a pas de clé de tri est rendu à part", (ctx) => {
+    void ctx;
+    const pages = indexDuDocument([
+      cite({ passage: "p1", signet: "s1", libelle: null, tri: null, apercu: "un texte nu" }),
+      cite({ passage: "p2", signet: "s2", libelle: "Rép. 1a", tri: "1",
+             oeuvre: "La République", triOeuvre: "Republique" }),
+    ]);
+    const suite = pages.map((p) => p.html);
+    assert.ok(suite.indexOf("Rép. 1a") < suite.findIndex((h) => h.includes("Hors de")));
+    assert.ok(suite.some((h) => h.includes("(sans locus) un texte nu")));
+  });
+
+  test("aucune citation, aucun index", () => {
+    assert.deepEqual(indexDuDocument([]), []);
+  });
+
+  test("le nom d'un signet est dérivé du rang, donc stable", () => {
+    assert.equal(signetDeCitation(1), "ibid_cit_0001");
+    assert.equal(signetDeCitation(42), "ibid_cit_0042");
   });
 });

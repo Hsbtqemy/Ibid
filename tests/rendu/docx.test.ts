@@ -304,37 +304,52 @@ describe("la note de bas de page devient un champ", () => {
   });
 });
 
-describe("les entrées d'index, dans les deux sorties du paragraphe", () => {
-  const XE = '"Iliade:Il. I, 1" \\f "loci"';
-
+describe("le signet et les renvois de page, dans les deux sorties du paragraphe", () => {
   test("un paragraphe les porte, appel de note avant OU après la ponctuation", () => {
-    // Le défaut : ce paragraphe a DEUX sorties, et celle du profil français — qui glisse
-    // l'appel de note avant la ponctuation finale — perdait les entrées d'index. Un
-    // document exporté avec le profil PAR DÉFAUT sortait donc sans une seule marque, et
-    // l'index s'assemblait vide : une sortie qui a l'air de marcher.
+    // Ce paragraphe a DEUX sorties, et celle du profil français — qui glisse l'appel de
+    // note avant la ponctuation finale — perdait tout ce qui s'ajoute après le texte. Un
+    // document exporté avec le profil PAR DÉFAUT sortait donc sans un seul signet, et
+    // l'index renvoyait à des signets absents : une sortie qui a l'air de marcher.
     for (const appelAvantPonctuation of [true, false]) {
       const xml = documentXml([{
         html: "&#171;&#160;une citation&#160;&#187;", langue: "fr", note: "réf",
-        appelAvantPonctuation, indexEntrees: [XE],
+        appelAvantPonctuation, signet: "ibid_cit_0001",
       }]);
-      assert.match(xml, /XE &quot;Iliade:Il\. I, 1&quot;/,
-                   `perdue avec appelAvantPonctuation=${appelAvantPonctuation}`);
-      // Un champ `XE` ne montre rien : ni `separate`, ni résultat.
-      const champ = xml.slice(xml.indexOf("<w:instrText"));
-      assert.ok(!champ.includes('fldCharType="separate"'));
+      assert.match(xml, /<w:bookmarkStart w:id="\d+" w:name="ibid_cit_0001"\/>/,
+                   `signet perdu avec appelAvantPonctuation=${appelAvantPonctuation}`);
+      assert.match(xml, /<w:bookmarkEnd w:id="\d+"\/>/);
+      // Le MÊME identifiant des deux côtés : Word refuse un signet qui ne se ferme pas.
+      const ouvre = /bookmarkStart w:id="(\d+)"/.exec(xml)?.[1];
+      const ferme = /bookmarkEnd w:id="(\d+)"/.exec(xml)?.[1];
+      assert.equal(ouvre, ferme);
     }
   });
 
-  test("le champ d'assemblage porte son mot : un résultat vide se lit comme un bogue", () => {
-    const xml = documentXml([{ html: "", langue: "und", indexAssemble: 'INDEX \\f "loci"' }]);
-    assert.match(xml, /INDEX \\f &quot;loci&quot;/);
-    assert.match(xml, /F9/, "ce qui s'affiche dit quoi faire");
-    assert.match(xml, /fldCharType="separate"/, "un INDEX a un résultat, lui");
+  test("un renvoi est un champ que le traitement de texte calcule", () => {
+    const xml = documentXml([
+      { html: "Rép. 514a", langue: "und", retrait: true, renvois: ["ibid_cit_0001", "ibid_cit_0003"] },
+    ]);
+    assert.match(xml, /PAGEREF ibid_cit_0001 \\h/);
+    assert.match(xml, /PAGEREF ibid_cit_0003 \\h/);
+    // Séparés par une virgule, comme une entrée d'index.
+    assert.match(xml, /<w:t xml:space="preserve">, <\/w:t>/);
+    // Et un résultat provisoire : un champ vide se lirait comme un bogue.
+    assert.match(xml, /<w:t>\?<\/w:t>/);
   });
 
-  test("sans entrées, aucun champ d'index", () => {
+  test("l'identifiant d'un signet ne dépend pas de l'ordre des appels", () => {
+    // Un compteur de module serait partagé entre deux documents rendus dans le même
+    // processus, donc deux documents dont les octets dépendent de l'ordre d'appel — ce
+    // que `zip.ts` refuse en fixant ses dates.
+    const un = documentXml([{ html: "a", langue: "fr", signet: "ibid_cit_0001" }]);
+    documentXml([{ html: "b", langue: "fr", signet: "autre" }]);
+    const deux = documentXml([{ html: "a", langue: "fr", signet: "ibid_cit_0001" }]);
+    assert.equal(un, deux);
+  });
+
+  test("sans signet ni renvoi, aucune marque", () => {
     const xml = documentXml([{ html: "c", langue: "fr", note: "réf" }]);
-    assert.ok(!xml.includes("XE "));
-    assert.ok(!xml.includes("INDEX "));
+    assert.ok(!xml.includes("bookmark"));
+    assert.ok(!xml.includes("PAGEREF"));
   });
 });

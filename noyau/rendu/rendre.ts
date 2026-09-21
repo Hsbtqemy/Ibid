@@ -51,12 +51,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  qui n'est celle d'aucune discipline.\n" +
       "                  Les lister : npm run styles -- --liste\n" +
       "  --dossier CHEMIN  le dossier de données de Zotero, s'il a été déplacé\n" +
-      "  --index         marque chaque citation d'une entrée d'index (champ « XE ») et\n" +
-      "                  pose à la fin le champ « INDEX » qui l'assemble. C'est le\n" +
-      "                  traitement de texte qui compte les pages, et lui seul : un\n" +
-      "                  .docx ne stocke aucune pagination. À actualiser par F9.\n" +
-      "                  Un passage sans locus n'est pas indexé — une entrée d'index est\n" +
-      "                  un LIEU, et l'indexer par son texte serait une entrée fausse.\n" +
+      "  --index         ajoute en annexe l'index des passages cités, dans l'ordre du\n" +
+      "                  TEXTE — le nôtre, par les clés de tri —, où chaque page est un\n" +
+      "                  renvoi que le traitement de texte calcule. À actualiser par F9,\n" +
+      "                  tout sélectionner d'abord. Les pages viennent de lui, l'ordre\n" +
+      "                  vient de nous : son propre index trie alphabétiquement sur ce\n" +
+      "                  qui s'affiche, et met « Rép. 10a » avant « Rép. 9a ».\n" +
       "  --bibliographie la liste des ouvrages cités, dans l'ordre que le style impose,\n" +
       "                  à la suite des citations. Demande un style, et un style qui en\n" +
       "                  prévoie une.\n" +
@@ -201,10 +201,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       pages.push({ html: "", langue: biblio.langue });
       for (const e of biblio.entreesHtml) pages.push({ html: e, langue: biblio.langue });
     }
-    if (avecIndex) {
-      const { champIndex } = await import("./passages-cites.ts");
-      pages.push({ html: "", langue: "und" });
-      pages.push({ html: "", langue: "und", indexAssemble: champIndex });
+    // L'index APRÈS la bibliographie : c'est l'ordre d'une annexe. Et construit par
+    // NOUS, parce que l'épreuve dans Word l'a montré — son propre index trie
+    // alphabétiquement sur ce qui s'affiche, ce qui met « Rép. 10a » avant « Rép. 9a ».
+    if (avecIndex && sortie!.cites?.length) {
+      const { indexDuDocument } = await import("./passages-cites.ts");
+      pages.push(...indexDuDocument(sortie!.cites));
     }
 
     try {

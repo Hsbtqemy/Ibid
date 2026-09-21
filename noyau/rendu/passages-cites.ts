@@ -182,43 +182,100 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     : rendreIndex(entrees, `« ${trouvee!.label} »`));
 }
 
-// ─── L'autre voie : laisser le traitement de texte compter les pages ─────────
+// ─── L'autre voie, et ce que l'épreuve dans Word en a fait ───────────────────
 //
-// Celle-ci donne de VRAIES pages, et c'est la seule. Un champ `XE` marque une entrée à
-// l'endroit du texte dont on veut la page ; un champ `INDEX` les assemble, avec les
-// numéros, et les recalcule à chaque repagination. `\f` nomme un index à part, de sorte
-// qu'un index des passages cités ne se mêle pas à un index des matières.
+// La première proposition était de laisser Word assembler l'index lui-même, par des
+// champs `XE` et un champ `INDEX`. L'essai a eu lieu le 21 septembre, sur une machine
+// réelle. Le mécanisme marche : Word reconnaît les entrées, les groupe par œuvre — le
+// deux-points fait le sous-niveau — et applique ses styles `Index 1` et `Index 2`.
 //
-// PRÉCAUTION : la syntaxe ci-dessous est écrite de mémoire et n'a pas été éprouvée dans
-// Word depuis cet environnement. C'est exactement le statut qu'avait le champ
-// `ADDIN ZOTERO_ITEM` avant d'être essayé sur une machine réelle — et il s'est avéré
-// juste à une convention près, les espaces qui l'entourent. Tant que l'essai n'a pas eu
-// lieu, cette voie est une proposition, pas un acquis.
+// Et il trie ALPHABÉTIQUEMENT SUR CE QUI S'AFFICHE. Mesuré :
+//
+//   ordre du texte, par sort_start : Il. IX, 1 | Rép. 9a | Il. X, 1 | Rép. 10a | Rép. 514a
+//   ordre de Word, alphabétique    : Il. IX, 1 | Il. X, 1 | Rép. 10a | Rép. 514a | Rép. 9a
+//
+// « Rép. 10a » et « Rép. 514a » avant « Rép. 9a » : c'est exactement la faute que
+// l'invariant 6 existe pour empêcher, et un index locorum dans le désordre n'est pas un
+// index locorum. Word range aussi « La République » sous L, là où l'usage français ignore
+// l'article initial. Il ne peut pas faire autrement : nos clés de tri ne lui sont pas
+// accessibles.
+//
+// D'où cette voie-ci, qui prend à chacun ce qu'il sait faire. NOUS ordonnons, par les
+// clés de tri ; WORD compte les pages, par des champs `PAGEREF` qui renvoient à des
+// signets posés sur les citations, et qu'il recalcule à chaque repagination. C'est le
+// mécanisme de sa propre table des matières.
+//
+// Bénéfice de bord : plus de champ `INDEX`, donc plus de sauts de section. L'essai les
+// avait signalés — ils venaient de `\c "1"`.
 
-/** Le nom de l'index séparé, pour que les passages cités ne se mêlent pas aux matières. */
-export const INDEX_LOCI = "loci";
+import type { Paragraphe } from "./docx.ts";
+import { echapper } from "./docx.ts";
 
-/** Ce qu'un champ `XE` doit porter dans une chaîne entre guillemets.
+/** Une citation telle que le document la porte : de quoi l'indexer et la retrouver. */
+export type Cite = {
+  passage: string;
+  libelle: string | null;
+  tri: string | null;
+  oeuvre: string | null;
+  triOeuvre: string | null;
+  /** Les premiers mots, pour reconnaître un passage qu'aucun locus ne nomme. */
+  apercu: string;
+  /** Le signet posé sur cette occurrence, dont l'index donnera la page. */
+  signet: string;
+};
+
+/** Le nom du signet d'une citation, dérivé de son rang.
  *
- *  Le DEUX-POINTS sépare l'entrée de sa sous-entrée : un titre qui en contient un
- *  couperait l'entrée au mauvais endroit, et « Platon : œuvres complètes » deviendrait
- *  une entrée « Platon » avec une sous-entrée « œuvres complètes ». D'où l'échappement,
- *  qui vaut aussi pour le guillemet et la barre oblique inverse. */
-const echapperXe = (t: string): string =>
-  t.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/:/g, "\\:");
+ *  Dérivé et non tiré au hasard : `zip.ts` fixe la date de ses entrées pour qu'un
+ *  document dont rien n'a changé ait les mêmes octets, et un nom aléatoire reprendrait
+ *  d'une main ce que cette date donne de l'autre. */
+export const signetDeCitation = (rang: number): string =>
+  `ibid_cit_${String(rang).padStart(4, "0")}`;
 
-/** Le code d'un champ `XE` pour un passage, ou `null` s'il n'y a rien à indexer.
+const ordonner = (a: string | null, b: string | null) =>
+  a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
+
+/** L'index des passages cités PAR CE DOCUMENT, en paragraphes prêts à écrire.
  *
- *  `null` quand le passage n'a pas de locus : une entrée d'index est un LIEU, et indexer
- *  par le début du texte ferait un index qui n'est pas dans l'ordre du texte et qui
- *  prétend l'être. Mieux vaut une entrée absente qu'une entrée fausse — personne ne
- *  vérifie un renvoi d'index. */
-export function entreeXe(titreOeuvre: string | null, locus: string | null): string | null {
-  if (!locus) return null;
-  const entree = titreOeuvre ? `${echapperXe(titreOeuvre)}:${echapperXe(locus)}`
-                             : echapperXe(locus);
-  return `"${entree}" \\f "${INDEX_LOCI}"`;
+ *  Groupé par œuvre, trié par les clés de tri, et chaque entrée donne les pages de ses
+ *  occurrences par des renvois que Word résout. Ce qui n'a pas de clé vient après, sous
+ *  son propre titre : l'invariant 7 appliqué à un index. */
+export function indexDuDocument(cites: readonly Cite[], titre = "Index des passages cités"): Paragraphe[] {
+  if (cites.length === 0) return [];
+
+  const par = new Map<string, Cite & { signets: string[] }>();
+  for (const c of cites) {
+    const vu = par.get(c.passage);
+    if (vu) { vu.signets.push(c.signet); continue; }
+    par.set(c.passage, { ...c, signets: [c.signet] });
+  }
+  const entrees = [...par.values()].sort((a, b) =>
+    ordonner(a.triOeuvre, b.triOeuvre) || ordonner(a.tri, b.tri)
+    || ordonner(a.libelle, b.libelle) || (a.passage < b.passage ? -1 : 1));
+
+  const pages: Paragraphe[] = [
+    { html: "", langue: "und" },
+    { html: `<b>${echapper(titre)}</b>`, langue: "und" },
+  ];
+  const entree = (e: Cite & { signets: string[] }): Paragraphe => ({
+    html: echapper(e.libelle ?? `(sans locus) ${e.apercu}`),
+    langue: "und", retrait: true, renvois: e.signets,
+  });
+
+  let oeuvre: string | null | undefined;
+  for (const e of entrees.filter((x) => x.tri !== null)) {
+    if (e.oeuvre !== oeuvre) {
+      pages.push({ html: `<i>${echapper(e.oeuvre ?? "(ouvrage non identifié)")}</i>`, langue: "und" });
+      oeuvre = e.oeuvre;
+    }
+    pages.push(entree(e));
+  }
+  const sansOrdre = entrees.filter((x) => x.tri === null);
+  if (sansOrdre.length) {
+    pages.push({
+      html: "<i>Hors de l\u2019ordre du texte</i>", langue: "und",
+    });
+    for (const e of sansOrdre) pages.push(entree(e));
+  }
+  return pages;
 }
-
-/** Le code du champ qui assemble l'index. `\\c "1"` : une colonne, comme une annexe. */
-export const champIndex = `INDEX \\f "${INDEX_LOCI}" \\c "1"`;

@@ -24,6 +24,7 @@ import type { Profil } from "./profils.ts";
 import { echapper, type Paragraphe } from "./docx.ts";
 import { espacer, espacerHtml, espacerRtf, isoler, enBloc } from "./typographie.ts";
 import { codeDeChamp } from "./champ.ts";
+import type { Cite } from "./passages-cites.ts";
 import {
   annoncerLocator, reference, enTexte, enNote, enHtml, enBlocTexte, enBlocHtml, enNoteHtml,
 } from "./formes.ts";
@@ -63,6 +64,10 @@ export type Rendu = {
 export type Sortie = {
   rendus: Rendu[];
   avis: Avis[];
+  /** De quoi construire l'index des passages cités par CE document — présent seulement
+   *  s'il a été demandé. Rendu plutôt que mis en forme ici : ce module décide, il
+   *  n'écrit pas de paragraphes. */
+  cites?: Cite[];
   /** Les ouvrages cités, dans l'ordre que le style impose. Absente si elle n'a pas été
    *  demandée ; VIDE si le style n'a pas de `<bibliography>`, ce qui est un résultat et
    *  non une panne. */
@@ -246,7 +251,9 @@ export async function monter(
   let noteIndex = 0;
   // Chargé seulement si un index est demandé : une sortie qui n'en veut pas n'a pas à
   // connaître la forme d'un champ `XE`.
-  const { entreeXe } = o.index ? await import("./passages-cites.ts") : { entreeXe: null };
+  const { signetDeCitation } = o.index
+    ? await import("./passages-cites.ts") : { signetDeCitation: null };
+  const cites: Cite[] = [];
 
   for (const [rang, t] of trouvees.entries()) {
     const ref = refs[rang] ?? null;
@@ -270,6 +277,17 @@ export async function monter(
     const minimale = reference(t);
     const refTexte = ref ? ref.note + dehors : minimale;
     const refHtml = ref ? ref.noteHtml + dehors : minimale;
+
+    // Le signet de cette citation, quand un index est demandé : c'est lui dont l'index
+    // donnera la page. Dérivé du rang, donc stable d'une exécution à l'autre.
+    const signet = signetDeCitation ? signetDeCitation(rang + 1) : null;
+    if (signet)
+      cites.push({
+        passage: t.passage, libelle: t.adresse, tri: t.tri,
+        oeuvre: t.titreOeuvre, triOeuvre: t.triOeuvre,
+        apercu: t.texte.length > 60 ? `${t.texte.slice(0, 59)}…` : t.texte,
+        signet,
+      });
 
     const noteDuDocument = ref ? refHtml : echapper(minimale);
     if (noteDuDocument) noteIndex++;
@@ -329,12 +347,7 @@ export async function monter(
         retrait: bloc,
         note: noteDuDocument || undefined,
         placement,
-        ...(entreeXe
-          ? (() => {
-              const e = entreeXe(t.titreOeuvre, t.adresse);
-              return e ? { indexEntrees: [e] } : {};
-            })()
-          : {}),
+        ...(signet ? { signet } : {}),
         ...(champ ? { champ } : {}),
         appelAvantPonctuation: regles.appelDeNote === "avant-ponctuation",
       },
@@ -344,7 +357,8 @@ export async function monter(
   // La bibliographie vient des ouvrages qu'on a VRAIMENT cités : ceux dont une notice
   // était au cache. Une citation sortie en référence minimale n'a pas d'ouvrage à mettre
   // dans une bibliographie — et l'avis qui le dit a déjà été rendu plus haut.
-  if (!o.bibliographie || !o.styleXml) return { rendus, avis };
+  const avecCites = o.index ? { cites } : {};
+  if (!o.bibliographie || !o.styleXml) return { rendus, avis, ...avecCites };
   const ouvrages = refs.filter((r) => r?.item).map((r) => r!.item!);
   const { bibliographieDe } = await import("./document.ts");
   const brute = await bibliographieDe(ouvrages, o.styleXml);
@@ -352,6 +366,7 @@ export async function monter(
   return {
     rendus,
     avis,
+    ...avecCites,
     bibliographie: {
       entrees: brute.entrees.map((e) => espacer(e, regles, langue)),
       entreesHtml: brute.entreesHtml.map((e) => espacerHtml(e, regles, langue)),

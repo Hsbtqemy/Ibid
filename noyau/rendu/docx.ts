@@ -45,20 +45,16 @@ export type Paragraphe = {
   /** Placer l'appel de note AVANT la ponctuation finale, comme le veut l'usage
    *  français : « …quelque chose de plus positif¹ » et non « … »¹. */
   appelAvantPonctuation?: boolean;
-  /** Les entrées d'index à marquer à cet endroit du texte — voir `passages-cites.ts`.
+  /** Le nom d'un signet posé sur ce paragraphe, pour qu'un autre puisse renvoyer à sa
+   *  PAGE. C'est le mécanisme dont se sert la table des matières de Word, et le seul qui
+   *  donne une vraie page sans laisser Word décider de l'ordre. */
+  signet?: string;
+  /** Les signets dont ce paragraphe donne les pages, par des champs `PAGEREF`.
    *
-   *  Un champ `XE` marque une entrée sans rien afficher ; le champ `INDEX` les assemble
-   *  ailleurs, avec les numéros de page, et les recalcule à chaque repagination. C'est
-   *  la SEULE voie vers de vraies pages : un `.docx` ne stocke aucune pagination, et
-   *  c'est le traitement de texte qui la calcule.
-   *
-   *  La forme « Ouvrage:Locus » fait un sous-niveau, donc un index groupé par ouvrage —
-   *  la forme d'un index locorum. */
-  indexEntrees?: readonly string[];
-  /** Le code d'un champ `INDEX` : ce paragraphe DEVIENT l'index, que le traitement de
-   *  texte remplira. Son contenu visible est le mot qui dit quoi faire — un champ jamais
-   *  actualisé n'affiche que son résultat, et un résultat vide se lit comme un bogue. */
-  indexAssemble?: string;
+   *  C'est la forme d'une entrée d'index : le lieu cité, puis les pages où il sert. Word
+   *  résout chaque renvoi et le recalcule à chaque repagination — mais c'est NOUS qui
+   *  décidons de l'ordre des entrées, ce qui est tout l'objet. */
+  renvois?: readonly string[];
   /** Le code d'un champ de citation, quand la note en porte un — voir `champ.ts`.
    *
    *  La référence cesse alors d'être du texte statique : elle devient le RÉSULTAT d'un
@@ -267,22 +263,21 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
       enChamp(runs(p.note, p.langue, rtl), p.champ)
     : "";
 
-  // Les entrées d'index, à la suite de la citation : c'est la page de CET endroit que
-  // l'index doit donner. Un champ `XE` n'a ni résultat ni `separate` — il ne montre
-  // rien, il marque.
-  const marques = (p.indexEntrees ?? []).map((e) =>
+  // Les renvois de page : un champ par signet, séparés par une virgule. Le résultat
+  // affiché est un point d'interrogation tant que le document n'a pas été repaginé —
+  // Word le remplace au premier calcul, et un champ vide se lirait comme un bogue.
+  const renvois = (p.renvois ?? []).map((nom, i) =>
+    // Une TABULATION avant le premier, une virgule entre les suivants. Sans le premier
+    // séparateur, le libellé et la page se collaient — « Rép. 514a47 ». Et une virgule
+    // plutôt qu'une tabulation ne conviendrait pas là : un libellé de locus en contient
+    // déjà une, « Il. I, 1–7 », et « Il. I, 1–7, 47 » ne se lit plus.
+    (i ? '<w:r><w:t xml:space="preserve">, </w:t></w:r>' : "<w:r><w:tab/></w:r>") +
     '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
-    `<w:r><w:instrText xml:space="preserve"> XE ${echapper(e)} </w:instrText></w:r>` +
+    `<w:r><w:instrText xml:space="preserve"> PAGEREF ${echapper(nom)} \\h </w:instrText></w:r>` +
+    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+    "<w:r><w:t>?</w:t></w:r>" +
     '<w:r><w:fldChar w:fldCharType="end"/></w:r>').join("");
 
-  const assemble = p.indexAssemble
-    ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
-      `<w:r><w:instrText xml:space="preserve"> ${echapper(p.indexAssemble)} </w:instrText></w:r>` +
-      '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
-      "<w:r><w:t xml:space=\"preserve\">Index à construire : sélectionner ce champ " +
-      "et appuyer sur F9.</w:t></w:r>" +
-      '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
-    : "";
 
   // L'appel se glisse dans le DERNIER fragment, avant sa ponctuation finale. Découper
   // le texte plutôt que le HTML : une balise fermante traîne souvent après le dernier
@@ -300,17 +295,36 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
         // perdait les entrées d'index et le champ qui les assemble. Un document exporté
         // avec le profil par défaut sortait donc sans une seule marque, et l'index
         // s'assemblait vide : exactement le genre de sortie qui a l'air de marcher.
-        return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
+        return signer(p, `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
           runsDe([...avant, { ...dernier, texte: debut }], p.langue, rtl) + appel +
           runsDe([{ ...dernier, texte: finale }], p.langue, rtl) +
-          `${dansLeTexte}${marques}${assemble}</w:p>`;
+          `${dansLeTexte}${renvois}</w:p>`);
       }
     }
   }
 
   const corps = runs(p.html, p.langue, rtl);
-  return `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
-    `${corps}${appel}${dansLeTexte}${marques}${assemble}</w:p>`;
+  return signer(p, `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
+    `${corps}${appel}${dansLeTexte}${renvois}</w:p>`);
+}
+
+// Les identifiants de signet sont des ENTIERS, et Word exige qu'ils soient uniques dans
+// le document. Un compteur de module serait partagé entre deux documents rendus dans le
+// même processus — donc deux documents dont les octets dépendent de l'ordre d'appel, ce
+// que `zip.ts` refuse en fixant ses dates. L'identifiant se dérive donc du NOM.
+const idDeSignet = (nom: string): number => {
+  let h = 5381;
+  for (let i = 0; i < nom.length; i++) h = ((h * 33) ^ nom.charCodeAt(i)) >>> 0;
+  // Zéro et les négatifs sont réservés par le format pour d'autres marques.
+  return (h % 0x3fffffff) + 1;
+};
+
+/** Le paragraphe, entouré de son signet quand il en porte un. */
+function signer(p: Paragraphe, xml: string): string {
+  if (!p.signet) return xml;
+  const id = idDeSignet(p.signet);
+  return `<w:bookmarkStart w:id="${id}" w:name="${echapper(p.signet)}"/>` +
+    `${xml}<w:bookmarkEnd w:id="${id}"/>`;
 }
 
 /** Le résultat, enfermé dans un champ dont `code` est le code.

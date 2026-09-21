@@ -227,16 +227,26 @@ export type Trouvee = {
   /** Ce que le locator EST. Sans lui, le rendu l'annonçait « p. » quoi qu'il arrive,
    *  et une position EPUB sortait en fausse page. */
   typeLocator: string | null;
+  /** Le passage dont cette version est une version : deux citations du MÊME lieu
+   *  textuel partagent une entrée d'index. */
+  passage: string;
   adresse: string | null;
+  /** La clé de tri du locus préféré — l'ordre du TEXTE, invariant 6. `null` pour une
+   *  forme opaque, qui échappe au tri par construction. */
+  tri: string | null;
   /** Le TITRE de l'œuvre dont le passage est un lieu, quand le passage en a une.
    *
    *  Pas l'édition : un index des passages cités groupe par œuvre, puisqu'un passage est
    *  un lieu dans l'œuvre et non dans un tirage (invariant 2).
    *
+   *  `triOeuvre` porte son titre de tri : l'usage français ignore l'article initial, et
+   *  trier sur ce qui s'affiche rangerait « La République » sous L.
+   *
    *  `titreOeuvre` et non `oeuvre` : `Citation.oeuvre`, dix lignes plus haut, est un
    *  IDENTIFIANT. Le même mot pour un identifiant et pour un titre dans le même module
    *  est le piège que le dépôt s'est interdit sur `version`. */
   titreOeuvre: string | null;
+  triOeuvre: string | null;
   source: string | null;
   /** De quelle notice Zotero vient la source, quand elle en vient d'une. C'est par là
    *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
@@ -266,14 +276,27 @@ export type Trouvee = {
 const COLONNES = `
     SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
            v.locator_kind AS type_locator, v.typography_frozen AS figee,
+           v.passage_id AS passage,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
+           -- La CLÉ DE TRI du même locus, invariant 6. Sans elle, un index des passages
+           -- cités ne peut pas être dans l'ordre du texte : « Rép. 10a » et « Rép. 514a »
+           -- passeraient avant « Rép. 9a », puisque c'est l'ordre alphabétique de ce qui
+           -- s'affiche. Mesuré contre l'index que Word assemble, qui fait exactement ça.
+           (SELECT sort_start FROM locus l WHERE l.passage_id = v.passage_id
+             ORDER BY l.is_preferred DESC LIMIT 1) AS tri,
            -- L'ŒUVRE, et non l'édition : un index des passages cités groupe par œuvre,
            -- puisqu'un passage est un lieu dans l'œuvre et non dans un tirage
            -- (invariant 2). Grouper par édition scinderait la même œuvre en deux entrées
            -- dès qu'on cite deux tirages.
            (SELECT w.title FROM passage p JOIN work w ON w.id = p.work_id
              WHERE p.id = v.passage_id) AS oeuvre,
+           -- Le titre DE TRI, et pas le titre : l'usage français ignore l'article
+           -- initial, donc « La République » se range sous R. Trier sur ce qui s'affiche
+           -- la rangerait sous L — la même faute qu'au niveau des locus, un étage plus
+           -- haut.
+           (SELECT w.sort_title FROM passage p JOIN work w ON w.id = p.work_id
+             WHERE p.id = v.passage_id) AS tri_oeuvre,
            e.label AS source, e.zotero_library_id AS bibliotheque,
            e.zotero_item_key AS cle_item,
            -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
@@ -286,8 +309,11 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
   locator: l.locator as string | null,
   typeLocator: l.type_locator as string | null,
+  passage: String(l.passage),
   adresse: l.adresse as string | null,
+  tri: l.tri as string | null,
   titreOeuvre: l.oeuvre as string | null,
+  triOeuvre: l.tri_oeuvre as string | null,
   source: l.source as string | null,
   bibliotheque: l.bibliotheque as string | null,
   cleItem: l.cle_item as string | null,
