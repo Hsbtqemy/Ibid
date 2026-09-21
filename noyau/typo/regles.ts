@@ -26,7 +26,7 @@
 /** Numéro de la règle. Il est écrit à côté de chaque clé produite : c'est ce qui rend
  *  les lignes périmées repérables le jour où la règle s'améliore. Une modification de
  *  ce fichier qui change une clé DOIT l'incrémenter. */
-export const REGLE_VERSION = 3;
+export const REGLE_VERSION = 4;
 
 /** Ce que ni la normalisation ni la mise en minuscules ne font. */
 const REPLIS: ReadonlyArray<readonly [string, string]> = [
@@ -53,6 +53,19 @@ const REPLIS: ReadonlyArray<readonly [string, string]> = [
   ["ł", "l"], // ł
   ["ħ", "h"], // ħ
   ["ŧ", "t"], // ŧ
+  // ── La barre de fraction, arrivée en version 4 ───────────────────────────────
+  //
+  // NFKD décompose « ½ » en « 1⁄2 » — et garde U+2044 FRACTION SLASH, qui n'est PAS
+  // la barre du clavier. Une citation contenant « ½ » était donc introuvable par
+  // « 1/2 », tapé comme tout le monde le tape. Silence, pas erreur : la famille
+  // habituelle, et le pire défaut possible selon la règle écrite en tête de ce
+  // fichier — une correspondance manquante se cache, et l'utilisateur conclut que le
+  // mot n'est pas dans sa base.
+  //
+  // Une seule ligne couvre toute la famille, puisque c'est NFKD qui produit le
+  // séparateur : ¼ ½ ¾ ⅓ ⅔ ⅛ et leurs sœurs passent toutes par là.
+  ["⁄", "/"], // U+2044, ce que NFKD laisse des fractions
+  ["∕", "/"], // U+2215, la barre de division, tapée par personne mais reçue
   // Le i sans point du turc. Le replier fait perdre au turc une distinction de
   // lettres ; ne pas le replier ferait manquer des résultats. Entre sur-rapprocher
   // et sous-rapprocher, la règle du chantier tranche.

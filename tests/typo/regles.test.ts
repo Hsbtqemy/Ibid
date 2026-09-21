@@ -165,9 +165,29 @@ describe("les caractères sans largeur", () => {
     assert.equal(plier("un\u2029mot"), "un mot");
   });
 
+  test("une fraction typographique se retrouve par sa barre de clavier", () => {
+    // NFKD décompose « ½ » en « 1⁄2 » et GARDE U+2044, qui n'est pas la barre du
+    // clavier. La citation était donc introuvable par « 1/2 », tapé comme tout le
+    // monde le tape — silence, pas erreur, et la règle écrite en tête du fichier dit
+    // que c'est le pire défaut possible.
+    assert.equal(plier("½"), "1/2");
+    assert.ok(seReplient("½", "1/2"));
+    // Toute la famille, puisque c'est NFKD qui produit le séparateur.
+    assert.deepEqual(["¼", "¾", "⅓", "⅔", "⅛"].map(plier), ["1/4", "3/4", "1/3", "2/3", "1/8"]);
+    // Reçue à la barre de division aussi, que personne ne tape mais qu'on reçoit.
+    assert.ok(seReplient("1∕2", "1/2"));
+    // Et la barre RESTE : la retirer comme on retire les tirets ferait de « 1/2 » le
+    // nombre douze, et sur-rapprocher n'autorise pas ça.
+    assert.notEqual(plier("1/2"), "12");
+  });
+
   test("le numéro de règle a suivi", () => {
     // « Une modification de ce fichier qui change une clé DOIT l'incrémenter » : c'est ce
     // numéro qui rend les lignes périmées repérables, et l'écran qui les annonce.
-    assert.ok(REGLE_VERSION >= 3);
+    //
+    // La barre de fraction est la version 4 : elle CHANGE une clé — « ½ » ne produit
+    // plus « 1⁄2 » — donc toutes les lignes écrites sous la 3 sont périmées, et c'est
+    // ce numéro qui le dit.
+    assert.ok(REGLE_VERSION >= 4);
   });
 });
