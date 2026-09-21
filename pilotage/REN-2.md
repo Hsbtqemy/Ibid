@@ -5,13 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — le document d'un TRAVAIL, `rendre --collection`, commit `b0e9117`,
-21 septembre : les usages d'une collection dans leur ordre, un passage autant de fois
-qu'il y est cité. C'était le trou de l'index, qui ne pouvait pas montrer plusieurs
-occurrences d'un même passage tant qu'il était bâti sur une recherche. Les pages sont
-vérifiées dans Word sur un document de plusieurs pages. Reste la repagination, la ligne
-« 12, 12 » quand deux occurrences tombent sur la même page, et l'arbitrage sur ce qu'un
-usage doit savoir de sa place dans le document.
+**Arrêté sur** — les usages détachés, `passages --detaches`, commit `ad6d329`,
+21 septembre : une collection supprimée laisse ses usages, et ils sont maintenant
+relisibles. Le document d'un travail et la pagination sont acquis, éprouvés dans Word —
+les pages sont justes, et elles le restent après repagination. Reste la ligne « 12, 12 »
+quand deux occurrences tombent sur la même page, et l'arbitrage sur ce qu'un usage doit
+savoir de sa place dans le document.
 
 ## Reste
 
@@ -45,8 +44,8 @@ usage doit savoir de sa place dans le document.
 - [x] Chaque `PAGEREF` désigne un signet que le document POSE — vérifié de bout en bout, par la commande
 - [x] Les propriétés du paragraphe sortent dans l'ordre du schéma, `w:bidi` avant `w:ind`
 - [x] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word, sur un document de plusieurs pages
-- [ ] Les pages restent justes après repagination, sans intervention
-- [ ] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — voir le contexte, on ne connaît pas les pages
+- [x] Les pages restent justes après repagination, sans intervention
+- [ ] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — document d'essai remis, en attente de Word
 
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
@@ -57,7 +56,8 @@ usage doit savoir de sa place dans le document.
 ### Ce que l'index ne doit pas faire
 - [x] Aucune migration : l'index LIT, il n'ajoute rien au schéma
 - [ ] Un passage fusionné ne laisse pas deux entrées dans l'index — dépend de MOD-3
-- [ ] Un index sur une collection supprimée ne perd pas ses usages, qui survivent orphelins
+- [x] Un index sur une collection supprimée ne perd pas ses usages, qui survivent orphelins
+- [x] Et ils restent LISIBLES : une survie qu'aucune commande ne montre est une survie nominale
 
 ## Contexte
 
@@ -176,14 +176,44 @@ C'est aussi la première fois que le partage se voit entièrement : `Rép. 9a` e
 `Rép. 514a` dans l'index — notre clé de tri — alors qu'il est **après** dans le chapitre,
 page 2 contre page 1. Aucun des deux ordres n'aurait pu produire l'autre.
 
-L'essai a aussi montré ce que l'index affichait — `Rép. 514a` suivi de « 1, 1, 1 » — et
+## La repagination, et le renvoi qui n'a pas bougé
+
+Quatrième essai : un paragraphe ajouté en tête, Ctrl+A puis F9. Toutes les pages ont
+glissé d'un rang — **sauf une**.
+
+| | dans l'ordre du document |
+|---|---|
+| avant | 1, 1, 1, 2, 2, 3, 3, 3, 4 |
+| après | 1, 2, 2, 3, 3, 4, 4, 4, 5 |
+| écart | 0, +1, +1, +1, +1, +1, +1, +1, +1 |
+
+Le premier renvoi est resté à 1, et c'est ce qui rend l'essai concluant. La première
+citation était en haut de la page 1 : un paragraphe de plus la repousse sans la faire
+changer de feuillet, tandis que tout ce qui suivait franchit une limite. **Un décalage
+appliqué en bloc l'aurait emportée aussi.** Les numéros viennent donc bien de la mise en
+page, un par un, et pas d'un calcul qui aurait eu l'air juste.
+
+Vu dans l'index : `Il. I, 1–7 → 1, 5`, le même passage cité au tout début et à la toute
+fin du chapitre. C'est précisément ce qu'un index locorum sert à voir.
+
+## Le « 12, 12 », et l'essai qui l'attend
+
+L'essai du 21 septembre avait aussi montré ce que l'index affichait — `Rép. 514a` suivi de « 1, 1, 1 » — et
 c'est un cas ouvert, pas un artefact. Un passage cité huit fois dans un chapitre dense
 donnerait « 12, 12, 12, 12, 12, 12, 12, 12 » : la ligne devient illisible. **Et nous ne
 pouvons pas le corriger de notre côté**, puisque nous ne connaissons pas les pages — c'est
 tout l'objet du partage. Word sait comparer deux champs par un champ `IF` imbriqué ;
 l'écrire de mémoire produirait soit un document cassé, soit un numéro faux, et un renvoi de
 page faux est ce que l'en-tête de `passages-cites.ts` tient pour pire qu'un renvoi absent.
-À essayer avant d'écrire.
+À essayer avant d'écrire — et l'essai est parti : un document hors produit, où la même
+entrée est écrite deux fois côte à côte, à l'ancienne et avec le champ
+
+    { IF { PAGEREF cit_2 } = { PAGEREF cit_1 } "" ", { PAGEREF cit_2 \h }" }
+
+sur trois occurrences dont deux tombent sur la même page. Aucune ligne du dépôt n'a été
+touchée pour le produire : tant que Word n'a pas tranché, cette syntaxe n'entre pas dans
+le code. C'est le même protocole que pour `ADDIN ZOTERO_ITEM`, qui s'est avéré juste à
+une convention près.
 
 Et un rappel de méthode, contre soi : l'instrument de mesure employé pour lire le document
 produit était faux. `<w:t[^>]*>` attrape aussi `<w:tab/>`, donc la tabulation qu'on venait
