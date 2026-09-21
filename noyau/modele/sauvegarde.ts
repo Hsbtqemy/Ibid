@@ -215,7 +215,27 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = baseOuSortir(base);
+  // ─── L'ISSUE DE SECOURS, et c'est pour ça qu'elle passe outre ───────────────
+  //
+  // Une base dans un dossier synchronisé est refusée par `baseOuSortir`, et le refus
+  // conseille de « transporter le travail par npm run sauvegarder ». Cette commande-ci
+  // était refusée comme les autres : le message envoyait donc vers une porte qu'il
+  // venait de fermer, et enfermait exactement les gens pour qui le garde-fou existe.
+  //
+  // Elle passe donc outre, parce qu'elle est la SORTIE : une lecture unique, sans
+  // écriture dans la base, qui produit un JSON — un format qu'un service de
+  // synchronisation peut copier sans rien casser. Si le fichier est arrivé à moitié,
+  // SQLite le dira bruyamment ; ce n'est pas le silence qu'on craint.
+  //
+  // Mais elle le DIT : l'issue de secours informe, elle ne dissimule pas.
+  const { serviceDeSynchro } = await import("./entree.ts");
+  const service = serviceDeSynchro(base);
+  if (service)
+    console.error(
+      `— cette base est dans un dossier synchronisé par ${service}.\n` +
+      "  La sauvegarde, elle, se lit sans risque : c'est la sortie. Mais la base ne\n" +
+      "  devrait pas rester là — voir le refus des autres commandes.\n");
+  const db = baseOuSortir(base, { malgreLaSynchro: true });
   migrer(db);
 
   if (vers) try {

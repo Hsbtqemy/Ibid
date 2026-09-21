@@ -9,7 +9,7 @@
 // qui rendait une erreur SQL brute — un outil qui jette ses entrailles n'apprend rien
 // à qui s'en sert, et le corriger à un seul endroit vaut mieux qu'à deux.
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { ouvrir, BaseIllisible } from "./migrer.ts";
@@ -135,7 +135,22 @@ const MARQUES: ReadonlyArray<readonly [string, string]> = [
  *  synchronisé, elle est dans un sous-dossier de travail. */
 export function serviceDeSynchro(chemin: string): string | null {
   if (!chemin || chemin === ":memory:") return null;
-  let ici = dirname(resolve(chemin));
+  // LES LIENS SYMBOLIQUES SE SUIVENT, et c'est un trou trouvé en passe adverse :
+  // `~/citations` qui pointe dans `~/Dropbox/Thèse` passait sans être vu. `resolve` rend
+  // un chemin absolu, il ne traverse pas les liens ; seul `realpath` le fait. Et le
+  // montage est plausible — quelqu'un qui veut un chemin court, ou qui croit sortir sa
+  // base du dossier en la liant depuis ailleurs.
+  //
+  // Sur le DOSSIER et non sur le fichier : une base qui n'existe pas encore n'a pas de
+  // chemin réel, et c'est justement le cas où on la crée au mauvais endroit.
+  const contenant = dirname(resolve(chemin));
+  let ici: string;
+  try {
+    ici = realpathSync(contenant);
+  } catch {
+    // Le dossier n'existe pas non plus : on juge alors le chemin tel qu'il est écrit.
+    ici = contenant;
+  }
   // Borné par la racine, que `dirname` finit par rendre identique à elle-même.
   for (let garde = 0; garde < 64; garde++) {
     const nom = basename(ici);
@@ -182,8 +197,11 @@ export function baseOuSortir(
       "corrompt ou perd en silence le travail de l'autre poste — sans erreur, sans\n" +
       "message, et sans retour. Le verrou n'y voit rien : il est dans le même dossier.\n\n" +
       "Deux issues :\n" +
-      "  · déplacer la base hors du dossier synchronisé, et transporter le travail d'une\n" +
-      "    machine à l'autre par  npm run sauvegarder\n" +
+      "  · déplacer la base hors du dossier synchronisé. La sauvegarde fonctionne D'ICI,\n" +
+      "    elle est la sortie :\n" +
+      `      npm run sauvegarder -- --base ${chemin} --vers ailleurs.json\n` +
+      "    puis, dans un dossier non synchronisé :\n" +
+      "      npm run sauvegarder -- --depuis ailleurs.json\n" +
       `  · si ce dossier n'est PAS synchronisé, le dire :  ${MOT_DE_PASSAGE}`);
     process.exit(2);
   }

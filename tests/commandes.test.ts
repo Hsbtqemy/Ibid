@@ -414,6 +414,7 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     const dans = join(d, "Dropbox", "Thèse");
     mkdirSync(dans, { recursive: true });
     const base = join(dans, "ibid.db");
+    let sortie = "";
 
     // Les arguments propres à chaque commande : une commande qui ne sait pas quoi faire
     // imprime son usage AVANT d'ouvrir la base, et c'est juste — mais il faut alors lui
@@ -434,6 +435,7 @@ describe("le chemin heureux des commandes qui écrivent", () => {
       assert.match(r.texte, /npm run sauvegarder/, chemin);
       assert.match(r.texte, /--malgre-la-synchro/, chemin);
       assert.doesNotMatch(r.texte, PILE, chemin);
+      sortie = r.texte;
     }
 
     // Et rien n'a été créé : un refus n'ouvre pas la base qu'il refuse.
@@ -453,6 +455,29 @@ describe("le chemin heureux des commandes qui écrivent", () => {
       assert.doesNotMatch(outre.texte, /option inconnue/, chemin);
     }
     assert.ok(existsSync(base));
+
+    // ─── L'ISSUE DE SECOURS DOIT S'OUVRIR D'ICI ────────────────────────────────
+    //
+    // Le refus conseille « transporter le travail par npm run sauvegarder ». Cette
+    // commande-là était refusée comme les autres : le message envoyait vers une porte
+    // qu'il venait de fermer, et enfermait exactement les gens pour qui le garde-fou
+    // existe. Le pire cas possible — un message qui conseille un remède que le code
+    // refuse.
+    assert.match(sortie, /npm run sauvegarder/, "le refus doit nommer la sortie");
+    const dehors = join(d, "dehors.json");
+    const sort = commande("noyau/modele/sauvegarde.ts", "--base", base, "--vers", dehors);
+    assert.equal(sort.code, 0, sort.texte);
+    // Et elle le DIT : l'issue de secours informe, elle ne dissimule pas.
+    assert.match(sort.texte, /synchronisé par Dropbox/);
+    assert.ok(existsSync(dehors));
+
+    // Le tour complet : ce qui sort de Dropbox se relit dans un dossier sain.
+    const sain = join(d, "au sec");
+    mkdirSync(sain, { recursive: true });
+    const rentre = commande("noyau/modele/sauvegarde.ts",
+                            "--base", join(sain, "ibid.db"), "--depuis", dehors);
+    assert.equal(rentre.code, 0, rentre.texte);
+    assert.match(rentre.texte, /Restauré/);
   });
 
   test("un style CSL se rend par le CHEMIN de son fichier, sans Zotero", () => {

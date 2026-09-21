@@ -6,7 +6,7 @@ import { join } from "node:path";
 import {
   texteEntrant, EntreeIllisible, baseDemandee, serviceDeSynchro, MOT_DE_PASSAGE,
 } from "../../noyau/modele/entree.ts";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, symlinkSync } from "node:fs";
 import { ouvrir, migrer, BaseIllisible } from "../../noyau/modele/migrer.ts";
 import { saisir, SystemeInconnu, LocusSansOrdre } from "../../noyau/modele/saisie.ts";
 import { lire, SourceIntrouvable } from "../../noyau/modele/sauvegarde.ts";
@@ -191,6 +191,26 @@ describe("ce qu'une commande fait d'une option fautive", () => {
     // Et la base en mémoire n'est dans aucun dossier.
     assert.equal(serviceDeSynchro(":memory:"), null);
     assert.equal(serviceDeSynchro(""), null);
+  });
+
+  test("un lien symbolique vers un dossier synchronisé ne cache rien", () => {
+    // Trou trouvé en passe adverse : `~/citations` qui pointe dans `~/Dropbox/Thèse`
+    // passait sans être vu. `resolve` rend un chemin absolu, il ne traverse pas les
+    // liens — seul `realpath` le fait. Et le montage est plausible : quelqu'un qui veut
+    // un chemin court, ou qui croit sortir sa base du dossier en la liant depuis
+    // ailleurs.
+    const d = dossierTemporaire("ibid-lien-");
+    const vrai = join(d, "Dropbox", "Thèse");
+    mkdirSync(vrai, { recursive: true });
+    const lien = join(d, "citations");
+    symlinkSync(vrai, lien);
+
+    assert.equal(serviceDeSynchro(join(lien, "ibid.db")), "Dropbox");
+    // Y COMPRIS pour une base qui n'existe pas encore : c'est justement le cas où on la
+    // crée au mauvais endroit. Le lien porte sur le DOSSIER, qui existe, lui.
+    assert.equal(serviceDeSynchro(join(lien, "pas-encore-la.db")), "Dropbox");
+    // Et un dossier qui n'existe pas du tout se juge tel qu'il est écrit.
+    assert.equal(serviceDeSynchro(join(d, "nulle part", "ibid.db")), null);
   });
 
   test("le mot de passage existe, et il se lit dans l'aide qu'on donne", () => {
