@@ -16,6 +16,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier, avertirEtiquette } from "../typo/collation.ts";
 import { base } from "../typo/langue.ts";
+import { commencer } from "./transaction.ts";
 
 export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
 
@@ -150,7 +151,7 @@ export function citer(
   }
 
   const id = ulid();
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     db.prepare(`INSERT INTO passage_use (id, passage_id, collection_id, claim, context)
                 VALUES (?,?,?,?,?)`)
@@ -158,9 +159,9 @@ export function citer(
     const poser = db.prepare(
       "INSERT INTO passage_use_version (use_id, version_id, passage_id, rank) VALUES (?,?,?,?)");
     (a.versions ?? []).forEach((v, rang) => poser.run(id, v, a.passage, rang));
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return usage(db, id);

@@ -33,6 +33,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { oublierEtat } from "./etat.ts";
 import { supprimer } from "../modele/supprimer.ts";
+import { commencer } from "../modele/transaction.ts";
 
 export type Bilan = {
   notices: number;
@@ -114,7 +115,7 @@ export function oublier(
     if (bilan.retenues > 0) return bilan;
   }
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     // Recalculées ICI : les citations viennent de partir, donc des passages aussi, donc
     // des œuvres se sont libérées depuis le compte d'annonce.
@@ -125,9 +126,9 @@ export function oublier(
     for (const w of oeuvres) db.prepare("DELETE FROM work WHERE id = ?").run(w);
     db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_id = ?").run(bibliotheque);
     oublierEtat(db, bibliotheque);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   bilan.ecrit = true;

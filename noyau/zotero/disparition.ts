@@ -20,6 +20,7 @@
 // ÉDITION est supprimée chez nous. Les deux ne se confondent pas.
 
 import type { DatabaseSync } from "node:sqlite";
+import { commencer } from "../modele/transaction.ts";
 
 export type Disparition = {
   cle: string;
@@ -88,7 +89,7 @@ export function marquer(
   const bilan = comparer(db, bibliotheque, vues);
   if (!bilan.disparus.length && !bilan.revenus.length) return bilan;
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     const perdu = db.prepare(`UPDATE zotero_item_cache
                                  SET disappeared_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
@@ -100,9 +101,9 @@ export function marquer(
     const revenu = db.prepare(`UPDATE zotero_item_cache SET disappeared_at = NULL
                                 WHERE zotero_library_id = ? AND zotero_item_key = ?`);
     for (const cle of bilan.revenus) revenu.run(bibliotheque, cle);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return bilan;

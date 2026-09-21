@@ -15,6 +15,7 @@ import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
+import { commencer } from "./transaction.ts";
 
 export type Adresse = {
   systeme: string;
@@ -134,7 +135,7 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
   const passage = ulid(), version = ulid();
   let locus: string | null = null;
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(passage, oeuvre ?? null);
 
@@ -202,9 +203,9 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
         .run(version, c.ocr.moteur, c.ocr.versionMoteur, c.ocr.langue,
              c.ocr.confiance ?? null);
 
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return { passage, version, locus };

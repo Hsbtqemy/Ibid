@@ -17,6 +17,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { plier, REGLE_VERSION, plainteRequeteMuette } from "../typo/regles.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
+import { commencer } from "./transaction.ts";
 
 export type Correction = { avant: string; apres: string; importe: string | null };
 
@@ -60,7 +61,7 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
   if (!ligne) throw new Introuvable(`aucune citation ne porte l'identifiant ${version}`);
   if (ligne.avant === nouveau) throw new RienAFaire("le texte est déjà celui-là");
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     db.prepare("UPDATE text_version SET text_raw = ? WHERE id = ?").run(nouveau, version);
     // Le déclencheur a effacé la clé au changement du texte ; on la repose aussitôt,
@@ -70,9 +71,9 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
                   rule_version = excluded.rule_version,
                   computed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
       .run(version, plier(nouveau), REGLE_VERSION);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return { avant: String(ligne.avant), apres: nouveau, importe: ligne.importe ?? null };

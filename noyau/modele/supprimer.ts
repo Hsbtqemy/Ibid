@@ -20,6 +20,7 @@
 import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { ecarter } from "../zotero/ecarter.ts";
+import { commencer } from "./transaction.ts";
 
 export class Introuvable extends Error {}
 
@@ -101,7 +102,7 @@ export function supprimer(
 
   if (!options.ecrire || usages > 0) return c;
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     // La clé de repli et la ligne d'annotation partent d'elles-mêmes : elles pendent de
     // la version en CASCADE. Les effacer à la main ici ferait croire que le schéma ne
@@ -120,9 +121,9 @@ export function supprimer(
       ecarter(db, String(l.origin_scope ?? ""), c.origine, options.raison);
       c.ecarte = true;
     }
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   c.ecrit = true;

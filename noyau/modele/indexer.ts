@@ -8,6 +8,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { commencer } from "./transaction.ts";
 
 /** Les versions dont la clé manque ou date d'une règle antérieure. */
 export function perimees(db: DatabaseSync): number {
@@ -40,12 +41,12 @@ export function indexer(db: DatabaseSync, lot = 500): number {
   for (;;) {
     const lignes = aFaire.all(REGLE_VERSION, lot);
     if (lignes.length === 0) return total;
-    db.exec("BEGIN");
+    const transaction = commencer(db);
     try {
       for (const l of lignes) ecrire.run(String(l.id), plier(String(l.text_raw)), REGLE_VERSION);
-      db.exec("COMMIT");
+      transaction.valider();
     } catch (e) {
-      db.exec("ROLLBACK");
+      transaction.annuler();
       throw e;
     }
     total += lignes.length;

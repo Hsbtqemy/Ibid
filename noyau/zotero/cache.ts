@@ -11,6 +11,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
 import type { ClientZotero } from "./client.ts";
+import { commencer } from "../modele/transaction.ts";
 
 export type Source = { edition: string; work: string; label: string };
 
@@ -105,13 +106,13 @@ export function rapatrier(
   const d = brut.data ?? {};
   const etiquette = libelle(d);
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     const posee = poser(db, bibliotheque, cle, brut, d, etiquette, item);
-    db.exec("COMMIT");
+    transaction.valider();
     return posee;
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
 }

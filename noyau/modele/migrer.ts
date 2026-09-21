@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { commencer } from "./transaction.ts";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
@@ -80,13 +81,13 @@ export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigration
   const jouees: string[] = [];
   for (const m of migrations) {
     if (deja.has(m.id)) continue;
-    db.exec("BEGIN");
+    const transaction = commencer(db);
     try {
       db.exec(m.sql);
       db.prepare("INSERT INTO schema_migration (id) VALUES (?)").run(m.id);
-      db.exec("COMMIT");
+      transaction.valider();
     } catch (e) {
-      db.exec("ROLLBACK");
+      transaction.annuler();
       throw new Error(`migration ${m.id} : ${(e as Error).message}`, { cause: e });
     }
     jouees.push(m.id);

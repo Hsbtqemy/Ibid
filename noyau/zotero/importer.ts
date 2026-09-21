@@ -21,6 +21,7 @@ import { appliquer } from "./couleurs.ts";
 import { comparer, marquer, LectureVide, type Disparition } from "./disparition.ts";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { commencer } from "../modele/transaction.ts";
 
 export type Rapport = {
   annotations: number;
@@ -310,7 +311,7 @@ export function ecrireCitation(
   // empêcher.
   const texte = preserve ? existante!.local! : i.texte;
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     let version: string, passage: string;
     if (existante?.id) {
@@ -386,9 +387,9 @@ export function ecrireCitation(
     // l'import avait posé — un tag posé à la main sur le même concept reste.
     appliquer(db, { passage, couleur: i.couleur, ancienne: existante?.couleur_avant ?? null });
 
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return issue;

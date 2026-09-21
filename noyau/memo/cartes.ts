@@ -13,6 +13,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { ulid } from "../modele/id.ts";
+import { commencer } from "../modele/transaction.ts";
 import { reviser, carteNeuve, joursEcoules, REGLAGE_DEFAUT,
          type Carte, type Note, type Reglage } from "./fsrs.ts";
 
@@ -63,9 +64,9 @@ const texteDeVersion = (db: DatabaseSync, version: string): string => {
 };
 
 function enTransaction<T>(db: DatabaseSync, f: () => T): T {
-  db.exec("BEGIN");
-  try { const r = f(); db.exec("COMMIT"); return r; }
-  catch (e) { db.exec("ROLLBACK"); throw e; }
+  const transaction = commencer(db);
+  try { const r = f(); transaction.valider(); return r; }
+  catch (e) { transaction.annuler(); throw e; }
 }
 
 const INSERT_CARTE = `INSERT INTO card (id, mode, state, step, stability, difficulty,

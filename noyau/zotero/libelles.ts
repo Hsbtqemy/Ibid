@@ -13,6 +13,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { libelle } from "./cache.ts";
+import { commencer } from "../modele/transaction.ts";
 
 export type Changement = { edition: string; avant: string; apres: string };
 
@@ -38,13 +39,13 @@ export function relibeller(
 
   if (!options.ecrire || !changements.length) return changements;
 
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     const poser = db.prepare("UPDATE edition SET label = ? WHERE id = ?");
     for (const c of changements) poser.run(c.apres, c.edition);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return changements;

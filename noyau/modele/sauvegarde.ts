@@ -17,6 +17,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { ecrireFichier, estUneBase, CibleEstUneBase } from "./fichier.ts";
+import { commencer } from "./transaction.ts";
 
 /** Le numéro de format, à incrémenter dès qu'une sauvegarde ancienne cesserait d'être
  *  relisible telle quelle. Un fichier sans numéro serait indéchiffrable dans cinq ans,
@@ -126,7 +127,7 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
   }
 
   const comptes: Record<string, number> = {};
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     for (const t of TABLES) {
       const lignes = s.tables[t] ?? [];
@@ -139,9 +140,9 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
         `INSERT INTO ${t} (${colonnes.join(", ")}) VALUES (${colonnes.map(() => "?").join(", ")})`);
       for (const l of lignes) req.run(...colonnes.map((c) => l[c] ?? null) as never[]);
     }
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return comptes;

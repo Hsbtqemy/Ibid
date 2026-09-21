@@ -23,6 +23,7 @@ import { ulid } from "./id.ts";
 import { encoderIntervalle, type Composante } from "./locus.ts";
 import { SystemeInconnu, LocusSansOrdre, systemes } from "./saisie.ts";
 import { PassageInconnu } from "./versionner.ts";
+import { commencer } from "./transaction.ts";
 
 export class AdresseDejaPrise extends Error {}
 
@@ -76,7 +77,7 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
 
   const id = ulid();
   let demise: string | null = null;
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     if (a.preferee) {
       const avant = db.prepare(
@@ -92,9 +93,9 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
                 VALUES (?,?,?,?,?,?,?,?)`)
       .run(id, a.passage, a.systeme, forme.form, a.libelle,
            bornes.sort_start, bornes.sort_end, a.preferee ? 1 : 0);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return { locus: id, demise };

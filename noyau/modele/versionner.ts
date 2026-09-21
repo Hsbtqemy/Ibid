@@ -26,6 +26,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { autoriteParDefaut, EditionInconnue } from "./saisie.ts";
+import { commencer } from "./transaction.ts";
 
 export class PassageInconnu extends Error {}
 export class VersionEtrangere extends Error {}
@@ -107,7 +108,7 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
   }
 
   const id = ulid();
-  db.exec("BEGIN");
+  const transaction = commencer(db);
   try {
     db.prepare(`INSERT INTO text_version
                 (id, passage_id, role, language, text_raw, authority, origin,
@@ -122,9 +123,9 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
     // rien n'a été enregistré. C'est le défaut que TYP-1 poursuit.
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(id, plier(texte), REGLE_VERSION);
-    db.exec("COMMIT");
+    transaction.valider();
   } catch (e) {
-    db.exec("ROLLBACK");
+    transaction.annuler();
     throw e;
   }
   return id;
