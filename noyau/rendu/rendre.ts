@@ -13,6 +13,7 @@
 import { migrer } from "../modele/migrer.ts";
 import { baseOuSortir, baseDemandee } from "../modele/entree.ts";
 import { retrouver } from "../modele/saisie.ts";
+import { parCollection } from "../modele/travail.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
 import { ATTRIBUTION } from "./moteur.ts";
 
@@ -29,6 +30,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // `--profil aucun` rend le comportement d'avant, et l'aide le dit.
   let nomProfil = "francais";
   let docxVers: string | null = null;
+  // Le document d'un TRAVAIL, par opposition au résultat d'une recherche : ses usages,
+  // dans l'ordre, un passage autant de fois qu'il est cité.
+  let travail: string | null = null;
   const mots: string[] = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--base") { base = args[++i] ?? base; continue; }
@@ -36,16 +40,24 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
     if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
     if (args[i] === "--docx") { docxVers = args[++i] ?? null; continue; }
+    if (args[i] === "--collection") { travail = args[++i] ?? null; continue; }
     if (args[i]!.startsWith("--")) continue;
     mots.push(args[i]!);
   }
   const requete = mots.join(" ");
 
-  if (!requete) {
+  if (!requete && !travail) {
     console.error(
-      "usage : rendre MOTS [--style NOM] [--suite] [--html] [--brut] [--base FICHIER]\n\n" +
+      "usage : rendre MOTS [--style NOM] [--suite] [--html] [--brut] [--base FICHIER]\n" +
+      "        rendre --collection LIBELLE [les mêmes options]\n\n" +
       "  Sort la citation prête à coller. Sous Windows, la mettre au presse-papier :\n" +
       "    npm run rendre -- mimesis | clip\n\n" +
+      "  --collection LIBELLE|ID  le document d'un TRAVAIL au lieu d'une recherche : ses\n" +
+      "                  usages, dans leur ordre, un passage autant de fois qu'il y est\n" +
+      "                  cité. C'est ce que `--index` demande pour montrer plusieurs\n" +
+      "                  occurrences d'un même passage — une recherche ne rend un\n" +
+      "                  passage qu'une fois par version.\n" +
+      "                  Les lister : npm run ranger -- --liste\n" +
       "  --style NOM     un style CSL installé dans Zotero, par son fichier ou son\n" +
       "                  titre. Sans lui, la référence sort dans une forme minimale,\n" +
       "                  qui n'est celle d'aucune discipline.\n" +
@@ -90,11 +102,47 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Une liste incomplète donnée pour entière est ce que l'invariant 7 interdit.
   const alerte = (await import("../modele/indexer.ts")).avertirIndex(db);
   if (alerte) console.error(`${alerte}\n`);
-  const trouvees = retrouver(db, requete);
-
-  if (trouvees.length === 0) {
-    console.error(`Rien pour « ${requete} » dans ${base}.`);
-    process.exit(1);
+  let trouvees;
+  if (travail) {
+    const { collection, parLibelle, Introuvable } = await import("../modele/collections.ts");
+    let quelle;
+    try {
+      // Par libellé d'abord : c'est ce qu'un utilisateur a sous la main.
+      quelle = parLibelle(db, travail) ?? collection(db, travail);
+    } catch (e) {
+      if (!(e instanceof Introuvable)) throw e;
+      console.error(`Aucune collection « ${travail} ».\nLes lister : npm run ranger -- --liste`);
+      db.close();
+      process.exit(1);
+    }
+    const citees = parCollection(db, quelle!.id);
+    // Un usage sans texte à rendre se DIT : un document plus court que le travail qu'il
+    // prétend porter, sans un mot, est le silence que ce dépôt poursuit partout.
+    if (citees.sansTexte.length)
+      console.error(
+        `${citees.sansTexte.length} usage(s) de « ${quelle!.label} » n'ont aucun texte ` +
+        "à rendre, et ne sont pas dans ce document :\n  " +
+        `${citees.sansTexte.join("\n  ")}\n`);
+    trouvees = citees.trouvees;
+    if (trouvees.length === 0) {
+      console.error(`« ${quelle!.label} » ne cite rien qui se rende.`);
+      process.exit(1);
+    }
+    // Les mots restent utilisables AVEC une collection : ils filtrent son contenu.
+    if (requete) {
+      const dedans = new Set(retrouver(db, requete).map((t) => t.version));
+      trouvees = trouvees.filter((t) => dedans.has(t.version));
+      if (trouvees.length === 0) {
+        console.error(`Rien pour « ${requete} » dans « ${quelle!.label} ».`);
+        process.exit(1);
+      }
+    }
+  } else {
+    trouvees = retrouver(db, requete);
+    if (trouvees.length === 0) {
+      console.error(`Rien pour « ${requete} » dans ${base}.`);
+      process.exit(1);
+    }
   }
   const enBrut = args.includes("--brut");
   // « Ibid. » demande un document ; sans style, il n'y a pas de référence à répéter.
@@ -107,10 +155,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // traitement de texte résout en pages. Demandé, jamais d'office — une annexe dans un
   // document qu'on colle ailleurs est du bruit.
   //
-  // Il indexe CE QUE LE DOCUMENT PORTE, et ce document-ci est le résultat d'une
-  // recherche : un passage n'y paraît qu'une fois par version. Les occurrences
-  // multiples — le cas pour lequel un index locorum existe — viennent des USAGES d'une
-  // collection, que `npm run passages` compte déjà.
+  // Il indexe CE QUE LE DOCUMENT PORTE. Sur une recherche, un passage n'y paraît
+  // qu'une fois par version ; c'est `--collection` qui donne les occurrences multiples,
+  // le cas pour lequel un index locorum existe, parce qu'un travail cite un passage
+  // autant de fois qu'il veut.
   const avecIndex = args.includes("--index");
   const enXml = args.includes("--html");
 

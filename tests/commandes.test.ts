@@ -370,6 +370,60 @@ const carte = (() => {
   return { chemin, id, version: version!, collection: col.id };
 })();
 
+/** Un travail qui cite DEUX FOIS le même passage : ce que l'index locorum existe pour
+ *  montrer, et que le résultat d'une recherche ne peut pas produire. */
+const travail = (() => {
+  const chemin = join(dossierTemporaire("ibid-travail-"), "t.db");
+  commande("noyau/modele/jeu-essai.ts", chemin);
+  commande("noyau/modele/indexer.ts", "--base", chemin);
+  const db = ouvrir(chemin);
+  migrer(db);
+  const caverne = String((db.prepare(
+    "SELECT passage_id p FROM locus WHERE label = 'Rép. 514a'").get() as { p: string }).p);
+  const iliade = String((db.prepare(
+    "SELECT passage_id p FROM locus WHERE label = 'Il. I, 1–7'").get() as { p: string }).p);
+  const col = creerCollection(db, "chapitre d’épreuve");
+  citer(db, { collection: col.id, passage: caverne, claim: "une première fois" });
+  citer(db, { collection: col.id, passage: iliade });
+  citer(db, { collection: col.id, passage: caverne, claim: "et une seconde, autrement" });
+  db.close();
+  return chemin;
+})();
+
+describe("le document d'un travail", () => {
+  test("« --collection » rend un passage autant de fois qu'il est cité", () => {
+    const doc = join(dossierTemporaire("ibid-travail-doc-"), "chapitre.docx");
+    const r = commande("noyau/rendu/rendre.ts", "--base", travail,
+                       "--collection", "chapitre d’épreuve", "--index", "--docx", doc);
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /3 citation\(s\)/);
+
+    const xml = new TextDecoder().decode(
+      lireZip(readFileSync(doc)).get("word/document.xml")!);
+    // Trois citations, donc trois signets — et UNE entrée d'index pour la caverne, qui
+    // porte deux renvois.
+    assert.equal([...xml.matchAll(/w:name="ibid_cit_\d+"/g)].length, 3);
+    const entree = /Rép\. 514a<\/w:t>(.*?)<\/w:p>/s.exec(xml)?.[1] ?? "";
+    assert.equal([...entree.matchAll(/PAGEREF/g)].length, 2, entree);
+
+    // Et le contraste qui justifie la porte : la MÊME citation, cherchée, ne sort
+    // qu'une fois. Un index bâti là-dessus ne montrerait jamais deux occurrences.
+    const cherchee = commande("noyau/rendu/rendre.ts", "--base", travail,
+                              "--docx", join(dossierTemporaire("ibid-cherche-"), "c.docx"),
+                              "Représente");
+    assert.match(cherchee.texte, /1 citation\(s\)/);
+  });
+
+  test("une collection inconnue se dit, et dit comment les lister", () => {
+    const r = commande("noyau/rendu/rendre.ts", "--base", travail,
+                       "--collection", "chapitre XVIII");
+    assert.notEqual(r.code, 0);
+    assert.match(r.texte, /Aucune collection/);
+    assert.match(r.texte, /ranger -- --liste/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+});
+
 describe("réviser se pilote en trois gestes", () => {
   // MEM-1. Une séance se prête mal à une commande, et c'est pour ça qu'il en faut une :
   // sans elle, la première coque découvrirait les manques. Ce qui est éprouvé ici n'est

@@ -2,6 +2,7 @@ import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
+import { parCollection } from "../../noyau/modele/travail.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 import { creer, affecter, passages } from "../../noyau/modele/concepts.ts";
 import {
@@ -189,6 +190,61 @@ describe("l'acte de citer", () => {
     // Ce sont les usages qui se comptent, pas les textes.
     assert.equal(contenu(db, chapitre.id).length, 2);
     assert.deepEqual(passagesDe(db, chapitre.id), [passage]);
+  });
+});
+
+describe("le document d'un travail", () => {
+  // REN-2. Une recherche rend un passage UNE FOIS par version ; un travail le rend
+  // autant de fois qu'il le CITE. La différence porte tout l'index locorum : l'index
+  // construit sur une recherche ne pouvait pas montrer ce pour quoi il existe.
+  test("un passage cité trois fois est rendu trois fois, dans l'ordre des usages", (ctx) => {
+    const db = monter(ctx);
+    const { passage } = saisir(db, { texte: "Représente-toi maintenant", langue: "fr" });
+    const autre = saisir(db, { texte: "une autre citation", langue: "fr" });
+    const chapitre = creerCollection(db, "chapitre II");
+    citer(db, { passage, collection: chapitre.id, claim: "une première fois" });
+    citer(db, { passage: autre.passage, collection: chapitre.id });
+    citer(db, { passage, collection: chapitre.id, claim: "et une seconde" });
+    citer(db, { passage, collection: chapitre.id, claim: "et encore" });
+
+    const { trouvees, sansTexte } = parCollection(db, chapitre.id);
+    assert.deepEqual(sansTexte, []);
+    assert.equal(trouvees.length, 4);
+    // L'ordre est celui des usages, et non celui des passages : c'est l'ordre du
+    // chapitre qu'on écrit.
+    assert.deepEqual(trouvees.map((t) => t.passage),
+                     [passage, autre.passage, passage, passage]);
+    // Là où la recherche, elle, ne le rend qu'une fois.
+    assert.equal(retrouver(db, "Représente-toi").length, 1);
+  });
+
+  test("un usage sans version rendue retombe sur le texte de base", (ctx) => {
+    const db = monter(ctx);
+    const { passage, version } = saisir(db, { texte: "ἦθος ἀνθρώπῳ δαίμων", langue: "grc" });
+    const traduction = versionner(db, passage, "le caractère est le destin", "fr");
+    const chapitre = creerCollection(db, "chapitre II");
+    // Sans versions : le schéma dit « on retombe sur le texte de base du passage ».
+    citer(db, { passage, collection: chapitre.id });
+    // Avec : celles-là, dans l'ordre demandé.
+    citer(db, { passage, collection: chapitre.id, versions: [traduction, version] });
+
+    const { trouvees } = parCollection(db, chapitre.id);
+    assert.deepEqual(trouvees.map((t) => t.version), [version, traduction, version]);
+  });
+
+  test("un usage qui n'a aucun texte à rendre se DIT, au lieu de raccourcir le document", (ctx) => {
+    // Le silence qu'on refuse : un document plus court que le travail qu'il prétend
+    // porter, et rien pour le signaler.
+    const db = monter(ctx);
+    const { passage, version } = saisir(db, { texte: "le style est l'homme même", langue: "fr" });
+    const chapitre = creerCollection(db, "chapitre II");
+    const u = citer(db, { passage, collection: chapitre.id });
+    db.prepare("DELETE FROM text_version_fold WHERE version_id = ?").run(version);
+    db.prepare("DELETE FROM text_version WHERE id = ?").run(version);
+
+    const { trouvees, sansTexte } = parCollection(db, chapitre.id);
+    assert.deepEqual(trouvees, []);
+    assert.deepEqual(sansTexte, [u.id]);
   });
 });
 
