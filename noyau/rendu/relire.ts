@@ -48,30 +48,69 @@ export type Releve = {
    *  sans le savoir. */
   illisibles: number;
   parties: string[];
+  /** Ce que le document dit ranger ses citations dans : `Field`, `Bookmark`,
+   *  `ReferenceMark`. Lu dans les préférences que Zotero laisse dans les propriétés
+   *  personnalisées, et `null` quand il n'y en a pas — ce qui est le cas des documents
+   *  que nous produisons, puisque nous ne revendiquons pas de session. */
+  modeDeChamp: string | null;
+  /** Les signets nommés `ZOTERO_…`. Zotero peut ranger ses citations dans des SIGNETS
+   *  plutôt que dans des champs, pour les traitements de texte qui ne savent pas garder
+   *  les seconds. Ce relevé ne sait pas les lire — et « 0 citation » sur un document qui
+   *  en porte serait le pire des silences. Comptés pour pouvoir le DIRE. */
+  signetsZotero: number;
 };
 
-const MORCEAU = /<w:fldChar[^>]*w:fldCharType="(begin|separate|end)"[^>]*\/>|<w:instrText[^>]*>([\s\S]*?)<\/w:instrText>/g;
+// Les signets de Zotero, l'autre façon dont il range ses citations.
+const SIGNET_ZOTERO = /<w:bookmarkStart[^>]*w:name="ZOTERO_[^"]*"/g;
+
+/** Le mode de rangement que le document déclare, s'il en déclare un.
+ *
+ *  Les préférences vivent dans les propriétés personnalisées, sous `ZOTERO_PREF_1`,
+ *  `ZOTERO_PREF_2`… — coupées en tranches parce qu'une propriété Word ne porte pas plus
+ *  de 255 caractères. Les lire veut dire les RECOLLER dans l'ordre du suffixe : une
+ *  tranche lue seule peut couper un attribut en deux. */
+export function modeDeChamp(customXml: string): string | null {
+  const tranches: Array<[number, string]> = [];
+  for (const m of customXml.matchAll(
+      /name="ZOTERO_PREF_(\d+)"[^>]*>\s*<vt:lpwstr>([\s\S]*?)<\/vt:lpwstr>/g))
+    tranches.push([Number(m[1]), m[2] ?? ""]);
+  if (tranches.length === 0) return null;
+  const tout = decoder(tranches.sort((a, b) => a[0] - b[0]).map(([, t]) => t).join(""));
+  return /<pref\s+name="fieldType"\s+value="([^"]*)"/.exec(tout)?.[1] ?? null;
+}
+
+const MORCEAU = new RegExp([
+  // Un champ COMPLEXE : quatre temps posés dans le flux des runs.
+  '<w:fldChar[^>]*w:fldCharType="(begin|separate|end)"[^>]*/>',
+  "<w:instrText[^>]*>([\\s\\S]*?)</w:instrText>",
+  // Un champ SIMPLE, dont le code est un attribut. Zotero écrit des champs complexes,
+  // mais un convertisseur peut produire celui-ci — et un champ qu'on ne regarde pas est
+  // une citation perdue sans un mot.
+  '<w:fldSimple[^>]*\\sw:instr="([^"]*)"',
+].join("|"), "g");
 
 /** Les codes de champ d'une partie, dans l'ordre, codes recollés et imbrications tenues. */
 export function codesDeChamp(xml: string): string[] {
   const sortie: string[] = [];
-  const pile: string[] = [];
+  // Chaque étage porte SON drapeau. La version d'avant écartait un code déjà vu dans la
+  // sortie : deux champs `PAGE` identiques n'en faisaient qu'un, et le compte des champs
+  // d'un document en perdait — sans parler du coût quadratique sur un chapitre entier.
+  const pile: Array<{ code: string; rendu: boolean }> = [];
   for (const m of xml.matchAll(MORCEAU)) {
     const type = m[1];
-    if (type === "begin") { pile.push(""); continue; }
+    if (type === "begin") { pile.push({ code: "", rendu: false }); continue; }
     if (type === "separate" || type === "end") {
+      const haut = type === "end" ? pile.pop() : pile[pile.length - 1];
+      if (!haut) continue;
       // `separate` ne ferme rien : il dit que le code est fini et que le résultat
-      // commence. On relève le code à ce moment-là, et `end` referme sans rien ajouter.
-      if (type === "separate" && pile.length) sortie.push(pile[pile.length - 1]!);
-      if (type === "end") {
-        const code = pile.pop();
-        // Un champ SANS `separate` n'a jamais montré de résultat — Word en produit quand
-        // le champ n'a pas encore été calculé. Son code est valable quand même.
-        if (code !== undefined && !sortie.includes(code) && code.trim()) sortie.push(code);
-      }
+      // commence. Un champ SANS `separate` n'a jamais montré de résultat — Word en
+      // produit quand le champ n'a pas encore été calculé —, et son code vaut quand
+      // même : c'est `end` qui le relève alors.
+      if (!haut.rendu && haut.code.trim()) { sortie.push(haut.code); haut.rendu = true; }
       continue;
     }
-    if (m[2] !== undefined && pile.length) pile[pile.length - 1] += decoder(m[2]);
+    if (m[3] !== undefined) { sortie.push(decoder(m[3])); continue; }
+    if (m[2] !== undefined && pile.length) pile[pile.length - 1]!.code += decoder(m[2]);
   }
   return sortie;
 }
@@ -84,13 +123,17 @@ export function relire(octets: Uint8Array): Releve {
   const parties: string[] = [];
   let autresChamps = 0;
   let illisibles = 0;
+  let signetsZotero = 0;
+  const prefs = parts.get("docProps/custom.xml");
 
   for (const partie of PARTIES) {
     const brut = parts.get(partie);
     if (!brut) continue;
     parties.push(partie);
+    const xml = decodeur.decode(brut);
+    signetsZotero += [...xml.matchAll(SIGNET_ZOTERO)].length;
     let rang = 0;
-    for (const code of codesDeChamp(decodeur.decode(brut))) {
+    for (const code of codesDeChamp(xml)) {
       if (!/^\s*ADDIN\s+ZOTERO_ITEM\b/.test(code)) { autresChamps++; continue; }
       const lu = lireChamp(code);
       // Un champ qui se donne pour une citation et qu'on ne sait pas lire n'est pas un
@@ -99,7 +142,10 @@ export function relire(octets: Uint8Array): Releve {
       citations.push({ ...lu, partie, rang: ++rang });
     }
   }
-  return { citations, autresChamps, illisibles, parties };
+  return {
+    citations, autresChamps, illisibles, parties, signetsZotero,
+    modeDeChamp: prefs ? modeDeChamp(decodeur.decode(prefs)) : null,
+  };
 }
 
 /** Le relevé, tel qu'on le lit. */
@@ -123,6 +169,14 @@ export function rendreReleve(r: Releve, chemin: string): string {
     for (const [titre, n] of [...ouvrages].sort((a, b) => b[1] - a[1]))
       l.push(`    ${String(n).padStart(3)} × ${titre.length > 68 ? `${titre.slice(0, 67)}…` : titre}`);
   }
+
+  if (r.modeDeChamp && r.modeDeChamp !== "Field")
+    l.push(`  ce document déclare ranger ses citations en « ${r.modeDeChamp} » et non en\n` +
+           "    champs : ce relevé ne sait lire que les champs.");
+  if (r.signetsZotero)
+    l.push(`  ${r.signetsZotero} SIGNET(S) « ZOTERO_… » : des citations rangées dans des signets,\n` +
+           "    que ce relevé ne sait pas lire. Le compte ci-dessus les ignore.\n" +
+           "    Dans Zotero : Préférences du document, « Champs » au lieu de « Signets ».");
 
   const sansNotice = r.citations.filter((c) => c.items.some((i) => !i.itemData)).length;
   if (sansNotice)
@@ -171,6 +225,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
     try {
       const r = relire(octets);
+      // Une archive sans aucune partie de texte n'est pas un document Word : un `.odt`,
+      // un `.epub`, un `.xlsx` sont des archives aussi, et rendre « 0 citation » pour
+      // l'un d'eux serait exact et muet. Ce qu'on veut dire est autre chose.
+      if (r.parties.length === 0) {
+        console.error(
+          `${f} — cette archive ne porte aucune partie de texte Word.\n` +
+          "Un .docx contient « word/document.xml » ; un .odt, un .epub et un .xlsx sont\n" +
+          "des archives eux aussi, et ce relevé ne sait pas les lire.");
+        process.exit(1);
+      }
       rendus.push({ fichier: f, ...r });
       morceaux.push(rendreReleve(r, f));
     } catch (e) {

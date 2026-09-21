@@ -141,10 +141,37 @@ function finDuCentral(v: DataView): number {
  *  disent au lieu de rendre des octets faux. Un lecteur qui rend du n'importe quoi pour
  *  un fichier qu'il ne comprend pas est pire qu'un lecteur qui refuse. */
 export function lireZip(octets: Uint8Array): Map<string, Uint8Array> {
+  // Toute lecture hors des bornes devient un refus NOMMÉ. Un décalage faux dans le
+  // répertoire central fait lire `DataView` à côté, et ce qui sortait était un
+  // `RangeError` avec sa pile — donc une archive abîmée qui ressemblait à une panne de
+  // l'outil. Le filet est ici parce qu'il doit être total : vérifier chaque borne à la
+  // main laisserait celle qu'on n'a pas prévue.
+  try {
+    return lire(octets);
+  } catch (e) {
+    if (e instanceof ArchiveIllisible) throw e;
+    if (e instanceof RangeError)
+      throw new ArchiveIllisible(
+        "archive abîmée : elle renvoie à des octets qu'elle ne contient pas.\n" +
+        `(${e.message})`);
+    // `inflateRawSync` sur un flux qui n'en est pas un : c'est l'archive qui est en
+    // cause, pas nous.
+    throw new ArchiveIllisible(`archive illisible — ${(e as Error).message}`);
+  }
+}
+
+function lire(octets: Uint8Array): Map<string, Uint8Array> {
   const v = new DataView(octets.buffer, octets.byteOffset, octets.byteLength);
   const fin = finDuCentral(v);
   const nombre = v.getUint16(fin + 10, true);
   const debutCentral = v.getUint32(fin + 16, true);
+  const tailleCentral = v.getUint32(fin + 12, true);
+  // Dit avant de lire, parce que le message vaut mieux que celui du filet : on sait
+  // POURQUOI l'archive est abîmée.
+  if (debutCentral + tailleCentral > octets.length)
+    throw new ArchiveIllisible(
+      `archive abîmée : son répertoire central est annoncé à l'octet ${debutCentral} ` +
+      `sur ${tailleCentral}, dans un fichier de ${octets.length}.`);
   if (nombre === 0xffff || debutCentral === 0xffffffff)
     throw new ArchiveIllisible(
       "archive au format ZIP64 : ce lecteur ne sait pas la lire.\n" +

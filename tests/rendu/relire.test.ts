@@ -2,7 +2,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { relire, codesDeChamp } from "../../noyau/rendu/relire.ts";
+import { relire, codesDeChamp, modeDeChamp } from "../../noyau/rendu/relire.ts";
 import { docx } from "../../noyau/rendu/docx.ts";
 import { codeDeChamp } from "../../noyau/rendu/champ.ts";
 import { zipper, lireZip, ArchiveIllisible, crc32 } from "../../noyau/rendu/zip.ts";
@@ -90,6 +90,25 @@ describe("relire un document", () => {
     assert.deepEqual(codesDeChamp(xml), ["DEHORS", "DEDANS"]);
   });
 
+  test("deux champs identiques font deux champs", () => {
+    // La version d'avant écartait un code déjà vu dans la SORTIE : deux « PAGE »
+    // n'en faisaient qu'un, et le compte des champs d'un document en perdait. Chaque
+    // étage de la pile porte son propre drapeau désormais.
+    const champ = (c: string) => '<w:fldChar w:fldCharType="begin"/>' +
+      `<w:instrText>${c}</w:instrText><w:fldChar w:fldCharType="end"/>`;
+    assert.deepEqual(codesDeChamp(champ("PAGE") + champ("PAGE")), ["PAGE", "PAGE"]);
+  });
+
+  test("un champ SIMPLE, dont le code est un attribut, est lu aussi", () => {
+    // Zotero écrit des champs complexes, mais un convertisseur peut produire celui-ci —
+    // et un champ qu'on ne regarde pas est une citation perdue sans un mot.
+    const xml = '<w:fldSimple w:instr=" ADDIN ZOTERO_ITEM CSL_CITATION ' +
+      '{&quot;citationID&quot;:&quot;a&quot;,&quot;properties&quot;:{&quot;noteIndex&quot;:4}} ">' +
+      "<w:r><w:t>résultat</w:t></w:r></w:fldSimple>";
+    assert.deepEqual(codesDeChamp(xml),
+      [' ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"a","properties":{"noteIndex":4}} ']);
+  });
+
   test("un champ jamais calculé, donc sans « separate », garde son code", () => {
     const xml = '<w:fldChar w:fldCharType="begin"/><w:instrText>PAGE</w:instrText>' +
       '<w:fldChar w:fldCharType="end"/>';
@@ -133,5 +152,61 @@ describe("l'archive, relue", () => {
   test("la somme de contrôle est bien celle du ZIP", () => {
     // Le repère qui rend l'essai d'à côté crédible : une valeur connue.
     assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  });
+});
+
+describe("ce qu'un document range ailleurs que dans des champs", () => {
+  test("les signets « ZOTERO_… » sont comptés, faute de savoir les lire", () => {
+    // Zotero peut ranger ses citations dans des SIGNETS plutôt que dans des champs.
+    // « 0 citation » sur un document qui en porte serait le pire des silences : le
+    // relevé serait exact et tromperait complètement.
+    const octets = zipper([
+      { chemin: "word/document.xml", contenu:
+          '<w:document xmlns:w="w"><w:body><w:p>' +
+          '<w:bookmarkStart w:id="1" w:name="ZOTERO_ITEM_CSL_CITATION_1"/>' +
+          "<w:r><w:t>Bréan Simon, p. 80</w:t></w:r>" +
+          '<w:bookmarkEnd w:id="1"/></w:p></w:body></w:document>' },
+    ]);
+    const r = relire(octets);
+    assert.equal(r.citations.length, 0);
+    assert.equal(r.signetsZotero, 1, "le document en porte une, et le relevé le dit");
+  });
+
+  test("les préférences du document sont RECOLLÉES avant d'être lues", () => {
+    // Elles sont coupées en tranches de 255 caractères, Word ne permettant pas plus par
+    // propriété : une tranche lue seule peut couper un attribut en deux, et c'est le cas
+    // ici — « field » d'un côté, « Type\" value=\"Bookmark\" » de l'autre.
+    const tranche = (n: number, texte: string) =>
+      `<property name="ZOTERO_PREF_${n}"><vt:lpwstr>${texte}</vt:lpwstr></property>`;
+    const un = tranche(1, '&lt;data&gt;&lt;prefs&gt;&lt;pref name="field');
+    const deux = tranche(2, 'Type" value="Bookmark"/&gt;&lt;/prefs&gt;&lt;/data&gt;');
+    assert.equal(modeDeChamp(`<Properties>${un}${deux}</Properties>`), "Bookmark");
+    // Les MÊMES tranches, déclarées dans l'autre ordre dans le fichier : c'est le
+    // suffixe qui ordonne, pas la place. Et si on lit dans l'ordre du fichier, le
+    // `fieldType` ne se reforme pas du tout — c'est ce que l'essai éprouve.
+    assert.equal(modeDeChamp(`<Properties>${deux}${un}</Properties>`), "Bookmark");
+    // Sans préférences, on ne prétend rien : c'est le cas de nos propres documents.
+    assert.equal(modeDeChamp("<Properties/>"), null);
+  });
+});
+
+describe("une archive abîmée ne se prend pas pour une panne", () => {
+  const bon = () => zipper([{ chemin: "word/document.xml", contenu: "<w:document/>" }]);
+
+  test("un décalage qui renvoie hors du fichier se dit", () => {
+    // Ce qui sortait était un `RangeError` avec sa pile : une archive abîmée qui
+    // ressemblait à une panne de l'outil.
+    for (const [champ, valeur] of [[16, 0x7ffffff0], [12, 0x7ffffff0]] as const) {
+      const a = bon();
+      new DataView(a.buffer, a.byteOffset, a.byteLength)
+        .setUint32(a.length - 22 + champ, valeur, true);
+      assert.throws(() => lireZip(a), ArchiveIllisible);
+    }
+  });
+
+  test("un nombre de parties gonflé se dit", () => {
+    const a = bon();
+    new DataView(a.buffer, a.byteOffset, a.byteLength).setUint16(a.length - 22 + 10, 900, true);
+    assert.throws(() => lireZip(a), ArchiveIllisible);
   });
 });
