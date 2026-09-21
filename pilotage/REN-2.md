@@ -5,12 +5,12 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — les usages détachés, `passages --detaches`, commit `ad6d329`,
-21 septembre : une collection supprimée laisse ses usages, et ils sont maintenant
-relisibles. Le document d'un travail et la pagination sont acquis, éprouvés dans Word —
-les pages sont justes, et elles le restent après repagination. Reste la ligne « 12, 12 »
-quand deux occurrences tombent sur la même page, et l'arbitrage sur ce qu'un usage doit
-savoir de sa place dans le document.
+**Arrêté sur** — la page répétée qui se tait, commit `bdcd874`, 21 septembre : chaque
+renvoi après le premier est un champ `IF` comparant sa page à la précédente, essayé dans
+Word avant d'entrer dans le code. La voie du document est complète — notre ordre, ses
+pages, justes après repagination, et une ligne lisible quand deux occurrences tombent au
+même endroit. Ne restent que les trois arbitrages, dont le premier touche le schéma et
+attend un vrai chapitre indexé.
 
 ## Reste
 
@@ -45,7 +45,9 @@ savoir de sa place dans le document.
 - [x] Les propriétés du paragraphe sortent dans l'ordre du schéma, `w:bidi` avant `w:ind`
 - [x] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word, sur un document de plusieurs pages
 - [x] Les pages restent justes après repagination, sans intervention
-- [ ] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — document d'essai remis, en attente de Word
+- [x] Deux occurrences sur la même page ne s'écrivent pas « 12, 12 » — vérifié DANS Word
+- [x] Comparer avec le seul renvoi précédent suffit, puisque les pages d'une entrée sont croissantes
+- [x] La virgule est dans le champ : une page taie n'y laisse pas « 12, » suivi de rien
 
 ### La porte d'entrée des occurrences
 - [x] Une cote de forme opaque entre par la porte normale, sans clé de tri — c'était impossible
@@ -205,15 +207,25 @@ pouvons pas le corriger de notre côté**, puisque nous ne connaissons pas les p
 tout l'objet du partage. Word sait comparer deux champs par un champ `IF` imbriqué ;
 l'écrire de mémoire produirait soit un document cassé, soit un numéro faux, et un renvoi de
 page faux est ce que l'en-tête de `passages-cites.ts` tient pour pire qu'un renvoi absent.
-À essayer avant d'écrire — et l'essai est parti : un document hors produit, où la même
-entrée est écrite deux fois côte à côte, à l'ancienne et avec le champ
+À essayer avant d'écrire — et l'essai a eu lieu. Un document écrit **hors du dépôt**, où
+la même entrée figurait deux fois côte à côte, à l'ancienne et avec le champ, sur trois
+occurrences dont deux sur la page 1. Word a rendu « 1, 2 » contre « 1, 1, 2 » : il accepte
+un champ dans le texte entre guillemets d'un `IF`, ce qui n'était pas une évidence.
 
-    { IF { PAGEREF cit_2 } = { PAGEREF cit_1 } "" ", { PAGEREF cit_2 \h }" }
+La syntaxe est donc entrée dans le code APRÈS l'essai, et pas avant — même protocole que
+pour `ADDIN ZOTERO_ITEM`, qui s'était avéré juste à une convention près :
 
-sur trois occurrences dont deux tombent sur la même page. Aucune ligne du dépôt n'a été
-touchée pour le produire : tant que Word n'a pas tranché, cette syntaxe n'entre pas dans
-le code. C'est le même protocole que pour `ADDIN ZOTERO_ITEM`, qui s'est avéré juste à
-une convention près.
+    IF { PAGEREF suivant } = { PAGEREF precedent } "" ", { PAGEREF suivant \h }"
+
+**Comparer avec le seul précédent suffit, et c'est une conséquence mesurée.** Les renvois
+d'une entrée sont dans l'ordre du document, par le rang des signets, donc leurs pages sont
+croissantes — l'épreuve de repagination l'a montré, 1, 1, 1, 2, 2, 3, 3, 3, 4 — et deux
+pages égales sont forcément voisines. Sans cette mesure, il aurait fallu comparer chaque
+renvoi à tous ses prédécesseurs, ou se tromper.
+
+Deux détails qui auraient produit du faux : la virgule est DANS le champ, sinon une page
+taie laisserait « 12, » suivi de rien ; et le `\h` ne porte que sur le renvoi qui
+s'affiche, un opérande de comparaison n'ayant pas à être un lien.
 
 Et un rappel de méthode, contre soi : l'instrument de mesure employé pour lire le document
 produit était faux. `<w:t[^>]*>` attrape aussi `<w:tab/>`, donc la tabulation qu'on venait
