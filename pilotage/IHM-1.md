@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les trois gestes qui restaient au terminal, commit `a921f45`,
+**Arrêté sur** — la passe adverse sur la couture, commit `bd93fe4`, 21 septembre :
+chaque route déclare les champs qu'elle lit, un booléen se dit par oui ou par non, et le
+rôle d'une version se contrôle dans le noyau plutôt qu'à une porte sur deux. Avant elle,
+les trois gestes qui restaient au terminal, commit `a921f45`,
 21 septembre : ranger une citation dans un travail, la classer sous un thème, lui ajouter
 une version. Le dernier n'était pas faisable avant `versionner`, écrit le matin même.
 Avant eux, l'écran d'océrisation, commit `df46a54`. Reste l'arbitrage sur la base ailleurs
@@ -35,6 +38,12 @@ depuis l'écran — qui attend IMP-1.
 - [x] Une version en hébreu s'affiche dans le bon sens, et se colle dans le bon sens
 - [x] Le grec polytonique et l'hébreu ponctué s'affichent sans fonte à installer
 - [x] L'écran s'ouvre et fonctionne sans aucun accès au réseau
+
+### Ce que la couture doit refuser
+- [x] Un champ qu'une route ne LIT pas est refusé, sur les sept routes et non sur trois
+- [x] Un booléen ne se devine pas : « oui » ne vaut pas `true`, et ferait le contraire
+- [x] Ce que l'écran dit de la provenance d'une océrisation ne passe pas — il était ignoré
+- [x] Le rôle d'une version se contrôle dans le noyau, donc aux deux portes à la fois
 
 ### Ce que la coque n'a pas le droit de faire
 - [x] Une liste bornée montre son total, toujours, et dit qu'elle est bornée
@@ -77,6 +86,26 @@ depuis l'écran — qui attend IMP-1.
 - [x] Le service n'écoute que sur la boucle locale
 - [x] Une page web quelconque ne peut pas parler au service
 - [x] Le service ne démarre pas sans que l'utilisateur l'ait lancé, et s'arrête avec lui
+
+## Ce que la passe du 21 septembre a appris sur la couture
+
+Quatre défauts, et trois sont la même chose vue de trois côtés : **une règle qui tient
+d'un côté du noyau et pas de l'autre.** Le rôle d'une version était contrôlé par la ligne
+de commande et pas par la couture ; un champ inconnu était refusé au terminal et accepté
+à l'écran ; une forme à trier donnée s'appliquait dans un module et se jetait dans deux
+autres.
+
+La leçon n'est pas « vérifier les deux côtés » — c'est **que la règle n'a rien à faire aux
+portes**. Chaque fois, le correctif juste a été de la descendre dans le noyau, où les deux
+portes l'héritent sans qu'on y pense. Une liste de rôles tenue par la commande était déjà
+une seconde copie.
+
+**Et une garantie s'est renforcée en tombant.** Un essai vérifiait qu'un écran prétendant
+un autre moteur d'océrisation ne dictait pas la provenance, parce que ce qu'il disait était
+ignoré. La demande est maintenant refusée : l'ancienne garantie était « ce mensonge ne sert
+à rien », la nouvelle est « ce mensonge ne passe pas ». Un envoi ignoré laisse son auteur
+croire qu'il a posé quelque chose — c'est la famille de défauts du dépôt, du côté de la
+couture cette fois.
 
 ## Contexte
 
