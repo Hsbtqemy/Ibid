@@ -325,6 +325,67 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                         /un texte/);
   });
 
+  test("une option inconnue est REFUSÉE, au lieu d'emporter ce qu'elle portait", () => {
+    // Le défaut tel qu'il s'est montré : `citer --oeuvre "La République"` — une option
+    // qui n'existait pas — a entré quatre passages SANS œuvre, en annonçant que tout
+    // allait bien. La donnée n'entre pas, la commande sort sur zéro, et rien ne le dit.
+    // La famille habituelle, dans la porte d'entrée elle-même.
+    const b = join(dossierTemporaire("ibid-cmd-option-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "un texte", "--libellé", "Rép. 514a");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /option inconnue : --libellé/);
+    // Et elle nomme celles qui existent : un refus qui laisse chercher se paie en
+    // allers-retours.
+    assert.match(r.texte, /--libelle/);
+    assert.doesNotMatch(r.texte, PILE);
+    // Rien n'est entré : un refus n'écrit pas la moitié de ce qu'on demandait.
+    assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "un texte").texte,
+                        /un texte/);
+  });
+
+  test("une œuvre et son auteur entrent par la commande, et l'index les groupe", () => {
+    // `work` et `work_creator` n'étaient écrites que par le jeu d'essai : un passage
+    // saisi à la main n'avait aucune œuvre, et l'index par ouvrage ne pouvait rien
+    // grouper. Le rôle compte — `author`, et non l'éditeur scientifique.
+    const b = join(dossierTemporaire("ibid-cmd-oeuvre-"), "t.db");
+    const pose = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "une demeure souterraine",
+                          "--oeuvre", "La République", "--oeuvre-tri", "République, La",
+                          "--auteur", "Platon",
+                          "--systeme", "stephanus", "--libelle", "Rép. 514a",
+                          "--composantes", "514 a");
+    assert.equal(pose.code, 0, pose.texte);
+
+    const db = ouvrir(b);
+    migrer(db);
+    const col = creerCollection(db, "chapitre III");
+    const p = String((db.prepare(
+      "SELECT passage_id x FROM locus WHERE label = 'Rép. 514a'").get() as { x: string }).x);
+    citer(db, { collection: col.id, passage: p });
+    db.close();
+
+    const r = commande("noyau/rendu/passages-cites.ts", "--base", b,
+                       "--collection", "chapitre III", "--niveaux", "auteur,oeuvre");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Platon/);
+    assert.match(r.texte, /La République/);
+    assert.match(r.texte, /Rép\. 514a/);
+    assert.doesNotMatch(r.texte, /\(sans auteur\)/);
+  });
+
+  test("un titre à article initial le DIT, plutôt que de se ranger sous son article", () => {
+    // Le défaut qu'on vient de corriger dans Word, posé une bonne fois à la saisie :
+    // « La République » se range sous R en usage français, et le titre seul la met
+    // sous L. Deviner l'article casserait l'anglais et l'allemand — alors on le dit.
+    const b = join(dossierTemporaire("ibid-cmd-article-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "une demeure souterraine", "--oeuvre", "La République");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /se rangera sous « L »/);
+    assert.match(r.texte, /--oeuvre-tri/);
+  });
+
   test("une cote de papyrus s'entre sans rangs, et un lieu du texte les réclame", () => {
     // Deux refus différents là où il n'y en avait qu'un, faux pour la moitié des cas :
     // la commande exigeait les rangs de tout le monde, y compris d'un système dont la

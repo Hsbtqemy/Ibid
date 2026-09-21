@@ -3,13 +3,15 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
-import { saisir } from "../../noyau/modele/saisie.ts";
+import { saisir, oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/saisie.ts";
 import {
   creerCollection, citer, supprimerCollection, Introuvable,
 } from "../../noyau/modele/collections.ts";
 import {
-  passagesCites, rendreIndex, indexDuDocument, signetDeCitation, type Cite,
+  passagesCites, rendreIndex, indexDuDocument, signetDeCitation, niveauxDemandes,
+  NiveauInconnu, type Cite,
 } from "../../noyau/rendu/passages-cites.ts";
+import { creer, affecter } from "../../noyau/modele/concepts.ts";
 
 /** Une base avec une œuvre, et de quoi lui accrocher des passages. */
 const base = (ctx: TestContext) => {
@@ -27,7 +29,8 @@ const oeuvreDe = (db: ReturnType<typeof ouvrir>, titre: string, tri: string) => 
 
 /** Un passage avec son locus, par le chemin de saisie normal. */
 const passage = (db: ReturnType<typeof ouvrir>, o: {
-  texte: string; oeuvre?: string; systeme?: string; libelle?: string; debut?: number[];
+  texte: string; oeuvre?: string; systeme?: string; libelle?: string;
+  debut?: Array<string | number>;
 }) => saisir(db, {
   texte: o.texte, langue: "grc",
   ...(o.oeuvre ? { oeuvre: o.oeuvre } : {}),
@@ -54,7 +57,8 @@ describe("l'index des passages cités", () => {
     const index = passagesCites(db, ch.id);
     assert.deepEqual(index.map((e) => e.libelle),
                      ["Il. I, 2", "Il. XXIV, 1", "Od. I, 1"]);
-    assert.deepEqual(index.map((e) => e.ouvrage), ["Iliade", "Iliade", "Odyssée"]);
+    assert.deepEqual(index.map((e) => e.chemin.map((x) => x.libelle)),
+                     [["Iliade"], ["Iliade"], ["Odyssée"]]);
     // Le passage cité deux fois porte ses deux occurrences, et leurs rangs.
     assert.deepEqual(index[0]!.occurrences.map((o) => o.rang), [2, 4]);
     assert.equal(index[1]!.occurrences.length, 1);
@@ -205,6 +209,106 @@ describe("l'index du document : notre ordre, ses pages", () => {
     assert.equal(detaches.length, 1);
     assert.deepEqual(detaches[0]!.occurrences.map((o) => o.claim),
                      ["ce que la caverne établit", "et une seconde fois"]);
+  });
+
+  test("les paliers s'empilent, et s'inversent sur les mêmes données", (ctx) => {
+    // La demande : « niveau 1 auteur, niveau 2 œuvre, niveau 3 thème », ou l'inverse —
+    // « Mythe de l'Atlantide », puis Platon, puis le Timée et le Critias. Le même
+    // corpus, deux livres : l'un disperse ce que l'autre rassemble.
+    //
+    // Aucune migration : les trois axes existent depuis la première migration, et
+    // chacun porte déjà sa forme à trier.
+    const db = base(ctx);
+    const rep = oeuvreDeTitre(db, "La République", "République, La");
+    const tim = oeuvreDeTitre(db, "Timée");
+    auteurDeNom(db, rep, "Platon");
+    auteurDeNom(db, tim, "Platon");
+    const caverne = passage(db, { texte: "une demeure souterraine", oeuvre: rep,
+                                  systeme: "stephanus", libelle: "Rép. 514a", debut: [514] });
+    const ile = passage(db, { texte: "les colonnes d’Héraclès", oeuvre: tim,
+                              systeme: "stephanus", libelle: "Tim. 24e", debut: [24] });
+    const atlantide = creer(db, "Mythe de l’Atlantide", { nature: "free" });
+    const mimesis = creer(db, "Critique de la mimèsis", { nature: "free" });
+    affecter(db, ile, atlantide.id);
+    affecter(db, caverne, mimesis.id);
+
+    const ch = creerCollection(db, "Chapitre III");
+    citer(db, { collection: ch.id, passage: caverne });
+    citer(db, { collection: ch.id, passage: ile });
+
+    // Auteur › œuvre › thème. « La République » se range sous R, par sa forme à trier,
+    // donc elle passe APRÈS le Timée ? Non : « République, La » vient avant « Timée ».
+    const classique = passagesCites(db, ch.id, ["auteur", "oeuvre", "concept"]);
+    assert.deepEqual(classique.map((e) => [...e.chemin.map((x) => x.libelle), e.libelle]), [
+      ["Platon", "La République", "Critique de la mimèsis", "Rép. 514a"],
+      ["Platon", "Timée", "Mythe de l’Atlantide", "Tim. 24e"],
+    ]);
+
+    // Et l'inverse, sur les mêmes lignes : thème › auteur › œuvre.
+    const motifs = passagesCites(db, ch.id, ["concept", "auteur", "oeuvre"]);
+    assert.deepEqual(motifs.map((e) => [...e.chemin.map((x) => x.libelle), e.libelle]), [
+      ["Critique de la mimèsis", "Platon", "La République", "Rép. 514a"],
+      ["Mythe de l’Atlantide", "Platon", "Timée", "Tim. 24e"],
+    ]);
+
+    // Le FEUILLET reste le passage, nommé par son locus, dans les deux formes : un
+    // index dont la feuille serait un thème ne dirait plus OÙ.
+    for (const forme of [classique, motifs])
+      assert.deepEqual(forme.map((e) => e.libelle), ["Rép. 514a", "Tim. 24e"]);
+  });
+
+  test("un passage à deux thèmes paraît sous les deux, et le total ne le compte qu'une fois", (ctx) => {
+    const db = base(ctx);
+    const rep = oeuvreDeTitre(db, "La République", "République, La");
+    const p = passage(db, { texte: "une demeure souterraine", oeuvre: rep,
+                            systeme: "stephanus", libelle: "Rép. 514a", debut: [514] });
+    for (const nom of ["Mythe de la caverne", "Critique de la mimèsis"])
+      affecter(db, p, creer(db, nom, { nature: "free" }).id);
+    const ch = creerCollection(db, "Chapitre III");
+    citer(db, { collection: ch.id, passage: p });
+
+    // Deux entrées pour un passage : juste pour un index — on cherche par l'un OU par
+    // l'autre —, mais l'index n'est donc pas une partition.
+    const index = passagesCites(db, ch.id, ["concept"]);
+    assert.equal(index.length, 2);
+    assert.deepEqual(new Set(index.map((e) => e.passage)), new Set([p]));
+
+    // Et le compte dit la vérité : UN passage, UNE occurrence, et le fait qu'une
+    // entrée reparaît. Compter les entrées aurait annoncé deux passages.
+    const rendu = rendreIndex(index, "« Chapitre III »");
+    assert.match(rendu, /1 passage\(s\), 1 occurrence\(s\)/);
+    assert.match(rendu, /1 entrée\(s\) reparaissent/);
+  });
+
+  test("un palier vide se DIT, au lieu de faire disparaître l'entrée", (ctx) => {
+    // Un fragment adespote n'a pas d'auteur, et c'est un cas normal — la migration 001
+    // le dit pour l'œuvre sans édition. Ranger sous rien le ferait disparaître de
+    // l'index ; un « (sans) » qui trierait en tête le ferait passer pour premier.
+    const db = base(ctx);
+    const p = passage(db, { texte: "] ἀνδρὸς [", systeme: "diels-kranz",
+                            libelle: "DK 22 B 12", debut: [22, "B", 12] });
+    const ch = creerCollection(db, "Chapitre III");
+    citer(db, { collection: ch.id, passage: p });
+
+    const index = passagesCites(db, ch.id, ["auteur", "concept"]);
+    assert.equal(index.length, 1);
+    assert.deepEqual(index[0]!.chemin.map((x) => x.tri), [null, null], "les vides ne trient pas");
+    const rendu = rendreIndex(index, "« Chapitre III »");
+    assert.match(rendu, /\(sans auteur\)/);
+    assert.match(rendu, /\(sans thème\)/);
+    assert.match(rendu, /DK 22 B 12/);
+  });
+
+  test("un niveau qui n'existe pas est refusé, et nomme ceux qui existent", () => {
+    assert.deepEqual(niveauxDemandes(undefined), ["oeuvre"]);
+    assert.deepEqual(niveauxDemandes("concept, auteur"), ["concept", "auteur"]);
+    // Deux fois le même axe ferait un palier qui se répète à l'identique.
+    assert.deepEqual(niveauxDemandes("oeuvre,oeuvre"), ["oeuvre"]);
+    assert.throws(() => niveauxDemandes("editeur"), (e: unknown) => {
+      assert.ok(e instanceof NiveauInconnu);
+      assert.match((e as Error).message, /auteur, oeuvre, concept/);
+      return true;
+    });
   });
 
   test("aucune citation, aucun index", () => {

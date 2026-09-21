@@ -94,6 +94,58 @@ export function systemes(db: DatabaseSync): Array<{ id: string; libelle: string;
  *  demande le réseau et reste une commande. Un écran qui irait chercher chez Zotero au
  *  moment de saisir échangerait « l'écran s'ouvre et fonctionne sans aucun accès au
  *  réseau » contre une commodité. */
+/** L'œuvre de ce titre, créée si elle n'existe pas.
+ *
+ *  `Citation.oeuvre` est un IDENTIFIANT, et rien ne savait en fabriquer un : `work`
+ *  n'était écrite que par le jeu d'essai et par l'import Zotero. Un passage saisi à la
+ *  main n'avait donc aucune œuvre — et l'index par ouvrage, qui existe depuis REN-2,
+ *  ne pouvait rien grouper.
+ *
+ *  `tri` est la forme SOUS LAQUELLE ON RANGE, et non une clé de collation : « La
+ *  République » se range sous R en usage français. Faute de mieux, c'est le titre — et
+ *  la commande le dit plutôt que de laisser croire. */
+export function oeuvreDeTitre(db: DatabaseSync, titre: string, tri?: string): string {
+  const vue = db.prepare("SELECT id FROM work WHERE title = ?").get(titre) as
+    { id?: unknown } | undefined;
+  if (vue?.id) {
+    // Le tri se corrige sur une œuvre déjà là : il est plus souvent faux que le titre.
+    if (tri) db.prepare("UPDATE work SET sort_title = ? WHERE id = ?").run(tri, String(vue.id));
+    return String(vue.id);
+  }
+  const id = ulid();
+  db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
+    .run(id, titre, tri ?? titre);
+  return id;
+}
+
+/** L'auteur de ce nom, attaché à cette œuvre. Créé s'il n'existe pas.
+ *
+ *  `work_creator` porte les auteurs depuis la première migration et RIEN ne l'écrivait
+ *  hors du jeu d'essai. Le rôle est `author` : un éditeur scientifique n'est pas
+ *  l'auteur du texte cité, et le ranger comme tel mettrait Platon sous le nom de son
+ *  éditeur. */
+export function auteurDeNom(
+  db: DatabaseSync, oeuvre: string, nom: string, tri?: string,
+): string {
+  const vue = db.prepare("SELECT id FROM person WHERE name = ?").get(nom) as
+    { id?: unknown } | undefined;
+  let id: string;
+  if (vue?.id) {
+    id = String(vue.id);
+    if (tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(tri, id);
+  } else {
+    id = ulid();
+    db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
+      .run(id, nom, tri ?? nom);
+  }
+  const rang = Number((db.prepare(
+    `SELECT coalesce(max(rank), -1) + 1 AS n FROM work_creator
+      WHERE work_id = ? AND role = 'author'`).get(oeuvre) as { n: number }).n);
+  db.prepare(`INSERT OR IGNORE INTO work_creator (work_id, person_id, role, rank)
+              VALUES (?,?,'author',?)`).run(oeuvre, id, rang);
+  return id;
+}
+
 export function editions(db: DatabaseSync): Array<{ id: string; libelle: string }> {
   return db.prepare("SELECT id, label FROM edition ORDER BY label")
     .all().map((l) => {
@@ -389,6 +441,33 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const args = process.argv.slice(2);
   const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+
+  // ─── Une option qu'on ne connaît pas est REFUSÉE ────────────────────────────
+  //
+  // Elle était ignorée sans un mot, et c'est comme ça que `--oeuvre "La République"`
+  // — une option qui n'existait pas — a entré quatre passages sans œuvre, en annonçant
+  // que tout allait bien. La donnée n'entre pas, la commande sort sur zéro, et rien ne
+  // le dit : la famille de défauts que ce dépôt poursuit, dans la porte d'entrée
+  // elle-même.
+  //
+  // Un mot mal tapé coûte donc une erreur, jamais une perte silencieuse.
+  const CONNUES = [
+    "base", "bibliotheque", "source", "texte", "fichier", "langue", "page",
+    "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
+    "auteur", "auteur-tri", "sans-source", "help", "aide",
+  ];
+  const inconnues = args.filter((a) => a.startsWith("--"))
+    .map((a) => a.replace(/^--/, "").split("=")[0]!)
+    .filter((n) => !CONNUES.includes(n));
+  if (inconnues.length) {
+    console.error(
+      `option inconnue : ${inconnues.map((n) => `--${n}`).join(", ")}\n` +
+      "Ignorée, elle aurait fait entrer la citation SANS ce qu'elle porte, et la " +
+      "commande aurait dit que tout allait bien.\n" +
+      `Celles qui existent : ${CONNUES.map((n) => `--${n}`).join(" ")}`);
+    process.exit(2);
+  }
+
   const base = baseDemandee(arg("base"));
   const bibliotheque = arg("bibliotheque");
   const cleItem = arg("source");
@@ -417,6 +496,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                           --jusqu-a \"1 7\", et JAMAIS --composantes \"1-7\", qui\n" +
       "                           se rangerait après tous les rangs numériques\n" +
       "  --libelle \"Rép. 514a\"    comment elle s'écrit\n" +
+      "  --oeuvre \"La République\"  l'œuvre dont ce passage est un lieu, créée au besoin\n" +
+      "  --oeuvre-tri \"République, La\"  la forme sous laquelle on la RANGE : l'usage\n" +
+      "                           français ignore l'article initial. Sans elle, le titre\n" +
+      "                           sert de forme à trier, et « La République » se range\n" +
+      "                           sous L\n" +
+      "  --auteur \"Platon\"        l'auteur de l'œuvre — demande --oeuvre\n" +
+      "  --auteur-tri \"Bréan, Simon\"  la forme sous laquelle on le RANGE\n" +
       "  --base FICHIER           défaut : ibid.db\n\n" +
       "  La clé d'un item se lit dans Zotero, ou avec : npm run reconnaitre.\n\n" +
       "  Exemple, en une seule ligne :\n" +
@@ -448,6 +534,37 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`source  ${source.label}`);
   }
 
+  // L'œuvre et son auteur AVANT la saisie : `saisir` ouvre sa propre transaction, et
+  // `Citation.oeuvre` attend un identifiant qui existe déjà.
+  let oeuvre: string | undefined;
+  const titreOeuvre = arg("oeuvre") || undefined;
+  if (titreOeuvre) {
+    const tri = arg("oeuvre-tri") || undefined;
+    oeuvre = oeuvreDeTitre(db, titreOeuvre, tri);
+    // Dit plutôt que devine : l'article initial est LE cas où la forme à trier diffère
+    // du titre, et le deviner pour le français casserait l'anglais et l'allemand.
+    if (!tri && /^(le|la|les|l'|un|une|des)\s|^l’/i.test(titreOeuvre))
+      console.error(
+        `« ${titreOeuvre} » se rangera sous « ${titreOeuvre[0]!.toUpperCase()} ».\n` +
+        "  L'usage français ignore l'article initial. Pour le ranger autrement :\n" +
+        `    --oeuvre-tri "…"\n`);
+  }
+  const nomAuteur = arg("auteur") || undefined;
+  if (nomAuteur && !oeuvre) {
+    console.error("--auteur demande --oeuvre : un auteur s'attache à une œuvre, pas à un passage.");
+    db.close();
+    process.exit(2);
+  }
+  if (nomAuteur && oeuvre) {
+    const tri = arg("auteur-tri") || undefined;
+    auteurDeNom(db, oeuvre, nomAuteur, tri);
+    if (!tri && /\s/.test(nomAuteur) && !nomAuteur.includes(","))
+      console.error(
+        `« ${nomAuteur} » se rangera sous « ${nomAuteur[0]!.toUpperCase()} ».\n` +
+        "  Pour le ranger sur son nom de famille :\n" +
+        `    --auteur-tri "Nom, Prénom"\n`);
+  }
+
   // La lecture d'une adresse vit dans `entree.ts`, et pas ici : `oceriser` la veut aussi,
   // et la seconde copie avait divergé le jour où elle a été écrite.
   const { adresseDemandee, AdresseIncomplete } = await import("./entree.ts");
@@ -470,7 +587,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   })();
 
   function poser() { return saisir(db, {
-    edition, texte, langue: arg("langue") ?? "fr",
+    edition, oeuvre, texte, langue: arg("langue") ?? "fr",
     // `|| undefined` et non `arg("page")` : une option vide rend la chaîne vide, qui
     // n'est pas `undefined`. La version partait alors avec un locator vide et un type
     // absent, et la base refusait la ligne sur un CHECK — une erreur SQL brute pour une

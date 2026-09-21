@@ -26,6 +26,113 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { contenu, orphelins } from "../modele/collections.ts";
+import { conceptsDe } from "../modele/concepts.ts";
+
+// ─── Les paliers de l'index ──────────────────────────────────────────────────
+//
+// Un index locorum de monographie se range rarement sur un seul axe. « Niveau 1
+// auteur, niveau 2 œuvre, niveau 3 thème » donne l'index classique ; et l'inverse —
+// « Mythe de l'Atlantide » d'abord, puis Platon, puis le Timée et le Critias — donne
+// l'index des motifs, qui rassemble ce que le premier disperse. Le même corpus, deux
+// livres.
+//
+// AUCUNE MIGRATION : les trois axes existent depuis la première migration, et chacun
+// porte déjà sa forme à trier. `person.sort_name`, `work.sort_title`,
+// `concept.sort_label` — c'est la même exigence que l'invariant 6 pose au locus, tenue
+// trois fois de plus. Il ne manquait que de pouvoir les EMPILER.
+//
+// Ce que ces paliers ne font pas : remplacer l'entrée. **Le feuillet reste le passage**,
+// nommé par son locus. Un index dont la feuille serait « mythe de la caverne » ne dirait
+// plus OÙ, et dire où est la seule chose qu'un index locorum doit faire. Les paliers
+// groupent ; ils ne se substituent pas.
+
+export type Niveau = "auteur" | "oeuvre" | "concept";
+export const NIVEAUX: readonly Niveau[] = ["auteur", "oeuvre", "concept"];
+
+/** Ce qu'on écrit quand le palier est vide. Il se DIT : un passage sans thème rangé
+ *  sous rien disparaîtrait de l'index, et un « (sans) » qui trierait en tête le ferait
+ *  passer pour premier. */
+const SANS: Record<Niveau, string> = {
+  auteur: "(sans auteur)",
+  oeuvre: "(ouvrage non identifié)",
+  concept: "(sans thème)",
+};
+
+export type Palier = {
+  axe: Niveau;
+  libelle: string | null;
+  /** La forme à trier. `null` quand le palier est vide : il passe alors en dernier. */
+  tri: string | null;
+};
+
+export const libelleDuPalier = (p: Palier): string => p.libelle ?? SANS[p.axe];
+
+export class NiveauInconnu extends Error {}
+
+/** Les niveaux demandés, lus d'une chaîne « auteur,concept ». */
+export function niveauxDemandes(donne: string | undefined): Niveau[] {
+  if (!donne) return ["oeuvre"];
+  const mots = donne.split(/[\s,]+/).filter(Boolean);
+  const mauvais = mots.filter((m) => !NIVEAUX.includes(m as Niveau));
+  if (mauvais.length)
+    throw new NiveauInconnu(
+      `niveau inconnu : ${mauvais.join(", ")}\n` +
+      `Ceux qui existent : ${NIVEAUX.join(", ")}\n` +
+      "Le feuillet est toujours le passage lui-même, nommé par son locus.");
+  // Deux fois le même axe ferait un palier qui se répète à l'identique.
+  const vus = new Set<Niveau>();
+  return mots.filter((m) => !vus.has(m as Niveau) && vus.add(m as Niveau)) as Niveau[];
+}
+
+const UN_PALIER_VIDE = (axe: Niveau): Palier[] => [{ axe, libelle: null, tri: null }];
+
+/** Les valeurs d'un axe pour un passage. Plusieurs quand l'axe est multiple. */
+function valeurs(db: DatabaseSync, passage: string, axe: Niveau): Palier[] {
+  if (axe === "oeuvre") {
+    const l = db.prepare(`SELECT w.title AS libelle, w.sort_title AS tri
+                            FROM passage p LEFT JOIN work w ON w.id = p.work_id
+                           WHERE p.id = ?`).get(passage) as Record<string, unknown> | undefined;
+    return l?.libelle === undefined || l?.libelle === null
+      ? UN_PALIER_VIDE(axe)
+      : [{ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }];
+  }
+  if (axe === "auteur") {
+    // `work_creator` porte les auteurs depuis la première migration, et RIEN ne l'avait
+    // jamais lue. Le rôle compte : un éditeur scientifique n'est pas l'auteur du texte
+    // cité, et le ranger comme tel mettrait Platon sous le nom de son éditeur.
+    const lignes = db.prepare(`SELECT pe.name AS libelle, pe.sort_name AS tri
+                                 FROM passage p
+                                 JOIN work_creator wc ON wc.work_id = p.work_id
+                                 JOIN person pe ON pe.id = wc.person_id
+                                WHERE p.id = ? AND wc.role = 'author'
+                                ORDER BY wc.rank`).all(passage) as Record<string, unknown>[];
+    return lignes.length
+      ? lignes.map((l) => ({ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }))
+      : UN_PALIER_VIDE(axe);
+  }
+  const cs = conceptsDe(db, passage);
+  return cs.length
+    ? cs.map((c) => ({ axe, libelle: c.label, tri: c.sortLabel }))
+    : UN_PALIER_VIDE(axe);
+}
+
+/** Les chemins d'un passage dans l'index — PLUSIEURS quand un axe est multiple.
+ *
+ *  Un passage portant deux thèmes paraît sous les deux, et un ouvrage à deux auteurs
+ *  sous chacun. C'est juste pour un index — on cherche par l'un OU par l'autre — mais
+ *  ça veut dire que l'index n'est pas une partition : le même passage s'y compte une
+ *  fois par chemin. Le rendu doit donc compter les passages DISTINCTS, sans quoi son
+ *  total serait faux. */
+export function cheminsDe(
+  db: DatabaseSync, passage: string, niveaux: readonly Niveau[],
+): Palier[][] {
+  let chemins: Palier[][] = [[]];
+  for (const axe of niveaux) {
+    const vs = valeurs(db, passage, axe);
+    chemins = chemins.flatMap((c) => vs.map((v) => [...c, v]));
+  }
+  return chemins;
+}
 
 export type Occurrence = {
   usage: string;
@@ -42,8 +149,9 @@ export type Entree = {
    *  qui échappe au tri par construction — un papyrus coté « P.Oxy. 1234 » ne se place
    *  pas dans l'ordre d'un texte. */
   tri: string | null;
-  ouvrage: string | null;
-  ouvrageTri: string | null;
+  /** Les paliers sous lesquels cette entrée se range — auteur, œuvre, thème… Le
+   *  MÊME passage peut paraître sous plusieurs chemins : voir `cheminsDe`. */
+  chemin: Palier[];
   /** Les premiers mots du texte, pour reconnaître un passage que son locus ne nomme
    *  pas. Jamais le texte entier : un index n'est pas un recueil. */
   apercu: string;
@@ -58,24 +166,29 @@ const APERCU = 60;
  *  APRÈS, et se reconnaît à son `tri` nul : le rendu doit le dire plutôt que de le
  *  glisser dans une liste qui prétend être dans l'ordre. C'est l'invariant 7 appliqué à
  *  un index — ce qui n'est pas ordonnable ne se mêle pas à ce qui l'est. */
-export function passagesCites(db: DatabaseSync, collectionId: string | null): Entree[] {
+export function passagesCites(
+  db: DatabaseSync, collectionId: string | null,
+  niveaux: readonly Niveau[] = ["oeuvre"],
+): Entree[] {
   // `null` : les usages détachés, ceux dont la collection a été supprimée. Ils ne
   // s'ajoutent à AUCUNE collection — c'est l'invariant 7 — mais ils doivent rester
   // lisibles quelque part, sinon leur survie ne sert à rien.
   const usages = collectionId === null ? orphelins(db) : contenu(db, collectionId);
 
   const fiche = db.prepare(`
-    SELECT w.title AS ouvrage, w.sort_title AS ouvrageTri,
-           (SELECT l.label      FROM locus l WHERE l.passage_id = p.id
+    SELECT (SELECT l.label      FROM locus l WHERE l.passage_id = p.id
              ORDER BY l.is_preferred DESC, l.created_at LIMIT 1) AS libelle,
            (SELECT l.sort_start FROM locus l WHERE l.passage_id = p.id
              ORDER BY l.is_preferred DESC, l.created_at LIMIT 1) AS tri,
            (SELECT v.text_raw   FROM text_version v WHERE v.passage_id = p.id
              ORDER BY v.role = 'original' DESC, v.created_at LIMIT 1) AS texte
-      FROM passage p LEFT JOIN work w ON w.id = p.work_id
+      FROM passage p
      WHERE p.id = ?`);
 
-  const par = new Map<string, Entree>();
+  // Un passage, ses occurrences. Le chemin ne s'applique qu'ENSUITE : le même passage
+  // cité trois fois compte trois occurrences, quel que soit le nombre de chemins sous
+  // lesquels il paraîtra.
+  const par = new Map<string, Omit<Entree, "chemin">>();
   usages.forEach((u, i) => {
     const vu = par.get(u.passage);
     const occurrence = { usage: u.id, rang: i + 1, claim: u.claim };
@@ -86,21 +199,31 @@ export function passagesCites(db: DatabaseSync, collectionId: string | null): En
       passage: u.passage,
       libelle: l?.libelle === null || l?.libelle === undefined ? null : String(l.libelle),
       tri: l?.tri === null || l?.tri === undefined ? null : String(l.tri),
-      ouvrage: l?.ouvrage === null || l?.ouvrage === undefined ? null : String(l.ouvrage),
-      ouvrageTri: l?.ouvrageTri === null || l?.ouvrageTri === undefined ? null : String(l.ouvrageTri),
       apercu: texte.length > APERCU ? `${texte.slice(0, APERCU - 1)}…` : texte,
       occurrences: [occurrence],
     });
   });
 
-  // Les nuls en DERNIER, dans les deux clés : un ouvrage sans titre de tri et un locus
-  // sans clé ne se placent pas, et les mettre en tête les ferait passer pour premiers.
-  const apres = (a: string | null, b: string | null) =>
-    a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
-  return [...par.values()].sort((a, b) =>
-    apres(a.ouvrageTri, b.ouvrageTri) || apres(a.tri, b.tri)
-    || apres(a.libelle, b.libelle) || (a.passage < b.passage ? -1 : 1));
+  const entrees = [...par.values()].flatMap((e) =>
+    cheminsDe(db, e.passage, niveaux).map((chemin) => ({ ...e, chemin })));
+  return entrees.sort(comparerEntrees);
 }
+
+// Les nuls en DERNIER, dans toutes les clés : un palier vide et un locus sans clé ne se
+// placent pas, et les mettre en tête les ferait passer pour premiers.
+const apres = (a: string | null, b: string | null) =>
+  a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
+
+/** L'ordre de l'index : les paliers d'abord, dans l'ordre demandé, puis la clé du
+ *  locus — l'ordre du TEXTE, qui est l'invariant 6. */
+const comparerEntrees = (a: Entree, b: Entree): number => {
+  for (let i = 0; i < Math.max(a.chemin.length, b.chemin.length); i++) {
+    const rang = apres(a.chemin[i]?.tri ?? null, b.chemin[i]?.tri ?? null);
+    if (rang) return rang;
+  }
+  return apres(a.tri, b.tri) || apres(a.libelle, b.libelle)
+    || (a.passage < b.passage ? -1 : 1);
+};
 
 /** L'index, mis en forme pour être lu — ou collé dans une annexe.
  *
@@ -113,29 +236,46 @@ export function rendreIndex(entrees: readonly Entree[], titre: string): string {
     // ont plus.
     return `Index des passages cités — ${titre}\n\n  Rien n'est cité ici.`;
 
+  // Le feuillet est indenté SOUS son dernier palier : la profondeur dit la place.
   const ligne = (e: Entree) => {
+    const creux = "  ".repeat(e.chemin.length + 1);
     const nom = e.libelle ?? `(sans locus) ${e.apercu}`;
     const rangs = e.occurrences.map((o) => o.rang).join(", ");
-    const points = ".".repeat(Math.max(3, 52 - nom.length));
-    return `    ${nom} ${points} ${rangs}`;
+    const points = ".".repeat(Math.max(3, 54 - creux.length - nom.length));
+    return `${creux}${nom} ${points} ${rangs}`;
   };
 
   const l = [`Index des passages cités — ${titre}`, ""];
   const ordonnees = entrees.filter((e) => e.tri !== null);
   const sansOrdre = entrees.filter((e) => e.tri === null);
 
-  let ouvrage: string | null | undefined;
-  for (const e of ordonnees) {
-    if (e.ouvrage !== ouvrage) { l.push(`  ${e.ouvrage ?? "(ouvrage non identifié)"}`); ouvrage = e.ouvrage; }
-    l.push(ligne(e));
-  }
+  // Un palier ne se réécrit que s'il CHANGE — et il change aussi quand un palier plus
+  // haut a changé, sinon deux œuvres homonymes de deux auteurs se confondraient en une.
+  let precedent: Palier[] = [];
+  const paliers = (e: Entree) => {
+    let depuis = 0;
+    while (depuis < e.chemin.length && depuis < precedent.length
+           && e.chemin[depuis]!.libelle === precedent[depuis]!.libelle) depuis++;
+    for (let i = depuis; i < e.chemin.length; i++)
+      l.push(`${"  ".repeat(i + 1)}${libelleDuPalier(e.chemin[i]!)}`);
+    precedent = e.chemin;
+  };
+
+  for (const e of ordonnees) { paliers(e); l.push(ligne(e)); }
   if (sansOrdre.length) {
     l.push("", "  Hors de l'ordre du texte — un locus de forme opaque ne s'y place pas :");
-    for (const e of sansOrdre) l.push(ligne(e));
+    precedent = [];
+    for (const e of sansOrdre) { paliers(e); l.push(ligne(e)); }
   }
 
-  const occurrences = entrees.reduce((n, e) => n + e.occurrences.length, 0);
-  l.push("", `  ${entrees.length} passage(s), ${occurrences} occurrence(s).`,
+  // Des passages DISTINCTS, et des occurrences distinctes : un passage qui porte deux
+  // thèmes paraît sous les deux, et le compter deux fois ferait mentir le total.
+  const passages = new Set(entrees.map((e) => e.passage)).size;
+  const occurrences = new Set(
+    entrees.flatMap((e) => e.occurrences.map((o) => o.usage))).size;
+  const repetes = entrees.length - passages;
+  l.push("", `  ${passages} passage(s), ${occurrences} occurrence(s).`
+         + (repetes ? ` ${repetes} entrée(s) reparaissent sous un autre palier.` : ""),
          // « dans cette liste », et non « dans la collection » : les usages détachés
          // n'en ont plus.
          "  Les nombres sont les rangs des usages dans cette liste, et NON des pages :",
@@ -164,6 +304,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Les nombres rendus sont les rangs des usages dans la liste, et non des\n" +
       "  pages : un .docx ne stocke aucune pagination, et un renvoi de page faux est\n" +
       "  pire qu'un renvoi absent.\n\n" +
+      "  --niveaux LISTE les paliers de regroupement, dans l'ordre, séparés par des\n" +
+      "                  virgules — auteur, oeuvre, concept. Défaut : « oeuvre ».\n" +
+      "                    --niveaux auteur,oeuvre,concept   l'index classique\n" +
+      "                    --niveaux concept,auteur,oeuvre   l'index des motifs\n" +
+      "                  Le FEUILLET reste le passage, nommé par son locus : un index\n" +
+      "                  dont la feuille serait un thème ne dirait plus où.\n" +
+      "                  Un passage qui porte deux thèmes paraît sous les deux, et le\n" +
+      "                  compte des passages le dit.\n" +
       "  --detaches      les usages qui n'appartiennent plus à aucun travail, parce que\n" +
       "                  leur collection a été supprimée. Ils survivent — un claim est\n" +
       "                  du travail de chercheur — et c'est ici qu'on les relit.\n" +
@@ -194,11 +342,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
 
+  let niveaux;
+  try {
+    niveaux = niveauxDemandes(valeur("--niveaux"));
+  } catch (e) {
+    if (!(e instanceof NiveauInconnu)) throw e;
+    console.error((e as Error).message);
+    db.close();
+    process.exit(1);
+  }
+
   const titre = trouvee ? `« ${trouvee.label} »` : "les usages détachés";
-  const entrees = passagesCites(db, trouvee?.id ?? null);
+  const entrees = passagesCites(db, trouvee?.id ?? null, niveaux!);
   db.close();
   console.log(args.includes("--json")
-    ? JSON.stringify({ collection: trouvee?.label ?? null, detaches: !trouvee, entrees }, null, 2)
+    ? JSON.stringify({ collection: trouvee?.label ?? null, detaches: !trouvee,
+                       niveaux, entrees }, null, 2)
     : rendreIndex(entrees, titre));
 }
 
