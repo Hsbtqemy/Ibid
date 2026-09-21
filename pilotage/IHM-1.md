@@ -5,17 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran d'océrisation, commit `df46a54`, 20 septembre : le dernier geste
-qui demandait autre chose que cette fenêtre. Plus rien du travail courant ne passe par la
-console. Avant lui, l'écran de saisie, commits `8fc4266` et `a8cdb36`. Le dernier geste
-courant qui demandait encore un terminal ; il reste l'océrisation, qui passe par un
-éditeur de texte. Le formulaire se branche sur la MÊME lecture d'adresse que les deux
-commandes, et l'y brancher a découvert un défaut vieux comme elles : une adresse à moitié
-donnée s'écrivait sans adresse du tout, en silence. Trois défauts de plus trouvés en
-conduisant l'écran dans un vrai navigateur. Avant lui, l'écran de révision, commit
-`5fabc3f`. — le second verbe du produit, et la
-première écriture qu'une coque de ce dépôt fasse. Avant lui, la couture éprouvée route par
-route, commit `5481e4f`, et le verrou, commit `677c156`.
+**Arrêté sur** — les trois gestes qui restaient au terminal, commit `a921f45`,
+21 septembre : ranger une citation dans un travail, la classer sous un thème, lui ajouter
+une version. Le dernier n'était pas faisable avant `versionner`, écrit le matin même.
+Avant eux, l'écran d'océrisation, commit `df46a54`. Reste l'arbitrage sur la base ailleurs
+que dans le dossier courant, le choix d'un navigateur pour éprouver un écran, et l'import
+depuis l'écran — qui attend IMP-1.
 
 ## Reste
 
@@ -45,7 +40,9 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] Une liste bornée montre son total, toujours, et dit qu'elle est bornée
 - [x] L'avertissement d'index périmé est visible à l'écran, pas seulement en console
 - [ ] Ce qui est approchant s'annonce comme tel et ne se mêle jamais à une liste exhaustive — rien d'approchant n'existe encore, la case garde l'avenir
-- [ ] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
+- [x] Aucune mise en forme typographique n'est refaite en CSS : le rendu vient du noyau
+- [x] La feuille ne DÉFAIT pas non plus ce que le noyau a produit — les vers gardent leurs lignes
+- [x] Les fichiers de l'écran se parsent dans la suite, sans qu'il faille un navigateur
 - [x] Un saut de ligne de `text_raw` s'affiche : les quatre écrans le portent, REN-1 ayant tranché
 
 ### Ce que la passe adverse a ajouté
@@ -72,9 +69,9 @@ route, commit `5481e4f`, et le verrou, commit `677c156`.
 - [x] Océriser depuis l'écran : la page, le texte proposé, le passage qu'on coupe — sans éditeur de texte
 - [x] La page reste sous les yeux pendant qu'on coupe, et le service n'en garde rien
 - [x] La provenance d'une océrisation vient de la lecture gardée, jamais de ce que l'écran raconte
-- [ ] Ajouter une version — traduction, translittération — à un passage déjà saisi
+- [x] Ajouter une version — traduction, translittération — à un passage déjà saisi
 - [ ] Importer un EPUB, un PDF, un surlignage de liseuse depuis l'écran — décidé, et à écrire quand IMP-1 existera
-- [ ] Ranger une citation dans une collection, et la classer, depuis l'écran
+- [x] Ranger une citation dans une collection, et la classer, depuis l'écran
 
 ### Un service local est un service
 - [x] Le service n'écoute que sur la boucle locale
