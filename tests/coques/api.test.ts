@@ -510,17 +510,33 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(prov.reviewed_at, null, "personne ne l'a relue tant qu'on ne le dit pas");
   });
 
-  test("l'écran ne dicte pas la provenance : elle vient de la lecture gardée", async (ctx) => {
+  test("l'écran ne dicte pas la provenance : la demande est REFUSÉE", async (ctx) => {
     const { db, ctxService } = avecMoteur(ctx);
     const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
-    // Un écran fautif — ou malveillant — qui prétendrait un autre moteur : ce qu'il dit
-    // du moteur n'est pas lu. Sans l'image, ce nom est le seul recours pour retrouver un
-    // jour ce qu'un moteur fautif a produit.
+    // Un écran fautif — ou malveillant — qui prétendrait un autre moteur. Ce qu'il dit
+    // du moteur était IGNORÉ, ce qui suffisait à protéger la provenance : sans l'image,
+    // ce nom est le seul recours pour retrouver un jour ce qu'un moteur fautif a produit.
+    //
+    // Depuis que chaque route déclare les champs qu'elle lit, la demande est refusée au
+    // lieu d'être servie en silence — et c'est plus fort : un envoi ignoré laisse croire
+    // à son auteur qu'il a posé une provenance, et la citation entre quand même. La
+    // garantie précédente était « ce mensonge ne sert à rien » ; celle-ci est « ce
+    // mensonge ne passe pas ».
     const r = await citer(db, ctxService, {
       lecture: lu.lecture, texte: "un passage coupé",
       moteur: "un-autre", versionMoteur: "9.9", confiance: 1,
     });
-    const v = (r.corps as { version: string }).version;
+    assert.equal(r.statut, 400);
+    assert.match((r.corps as { erreur: string }).erreur, /champ inconnu : moteur/);
+    // Et rien n'est entré : la lecture reste à enregistrer.
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM ocr_reading")
+      .get() as { n: number }).n), 0);
+
+    // La demande honnête, elle, passe — et sa provenance vient de la lecture gardée.
+    const bonne = await citer(db, ctxService, {
+      lecture: lu.lecture, texte: "un passage coupé",
+    });
+    const v = (bonne.corps as { version: string }).version;
     const prov = db.prepare("SELECT engine, engine_version FROM ocr_reading WHERE version_id = ?")
       .get(v) as Record<string, unknown>;
     assert.equal(prov.engine, "essai");
@@ -778,6 +794,10 @@ describe("les trois gestes qui restaient au terminal", () => {
                             autorite: "published" }, /champ inconnu : autorite/],
       ["/api/ranger", { version: v.version, collection: "x", note: "…" },
        /champ inconnu : note/],
+      // Un oui qui n'est pas un oui ferait le CONTRAIRE de ce qu'on demande : « oui »
+      // n'étant pas `true`, le thème se posait là où on voulait le retirer.
+      ["/api/classer", { version: v.version, tag: "x", retirer: "oui" },
+       /se dit par oui ou par non/],
     ] as const) {
       const r = await appel(db, chemin, corpsEnvoye);
       assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(corpsEnvoye)}`);

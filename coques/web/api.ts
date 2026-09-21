@@ -141,6 +141,8 @@ function predicat(p: URLSearchParams): Predicat {
  *  Ce n'est pas de la rigueur pour la rigueur : un écran qui envoie `autorite` à une route
  *  qui ne la lit pas croit avoir posé une autorité. Le silence est ici, pas dans le
  *  noyau. */
+const CHAMPS_ADRESSE = ["systeme", "composantes", "jusqu-a", "libelle", "page"] as const;
+
 function seulement(corps: unknown, lus: readonly string[]): Record<string, unknown> {
   const dit = (corps ?? {}) as Record<string, unknown>;
   const hors = Object.keys(dit).filter((k) => !lus.includes(k));
@@ -150,6 +152,21 @@ function seulement(corps: unknown, lus: readonly string[]): Record<string, unkno
       "Ignoré, il aurait laissé croire qu'il portait quelque chose.\n" +
       `Ceux que cette demande lit : ${lus.join(", ")}`);
   return dit;
+}
+
+/** Un OUI qui n'accepte que `true` ou `false`.
+ *
+ *  `dit.tout === true` traitait « oui », `1` et `"true"` comme un non, donc faisait le
+ *  contraire de ce qu'on demandait, en silence. Un écran qui se tromperait de forme
+ *  verrait sa citation entrer entière quand il voulait un fragment, ou son thème posé
+ *  quand il voulait le retirer. */
+function oui(dit: Record<string, unknown>, nom: string): boolean {
+  const v = dit[nom];
+  if (v === undefined || v === false) return false;
+  if (v === true) return true;
+  throw new Refus(
+    `« ${nom} » se dit par oui ou par non, et vaut ${JSON.stringify(v)}.\n` +
+    "Tout le reste ferait le contraire de ce qui est demandé, sans le dire.");
 }
 
 const entier = (v: string | null, defaut: number): number => {
@@ -326,7 +343,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     if (r.methode === "POST" && chemin === "/api/memo/repondre") {
-      const dit = (r.corps ?? {}) as { carte?: unknown; note?: unknown };
+      const dit = seulement(r.corps, ["carte", "note"]);
       const carte = typeof dit.carte === "string" ? dit.carte : "";
       const note = Number(dit.note);
       if (!carte) throw new Refus("aucune carte à noter");
@@ -355,7 +372,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
-      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const dit = seulement(r.corps, ["texte", "langue", "edition", ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
       // « comment s'appelle ce champ ? », pas une ligne de commande. Une troisième copie
@@ -461,12 +478,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // dans un index, et la refuser ici obligerait à repasser par le terminal pour
         // ranger « La Rhétorique » sous R.
         const c = creerConcept(db, tag, ...(tri ? [{ sortLabel: tri }] : []));
-        if (dit.retirer === true) retirer(db, d.passage, c.id);
+        if (oui(dit, "retirer")) retirer(db, d.passage, c.id);
         else affecter(db, d.passage, c.id);
         return {
           statut: 200,
           corps: {
-            tag: c.label, tri: c.sortLabel, retire: dit.retirer === true,
+            tag: c.label, tri: c.sortLabel, retire: oui(dit, "retirer"),
             themes: conceptsDe(db, d.passage).map((x) => x.label),
           },
         };
@@ -590,14 +607,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // évidente : le tiret de fin de ligne se garde, le blanc de paragraphe sépare. En
       // la réécrivant à l'écran on en ferait une seconde copie, et ce dépôt a passé la
       // journée à réparer des secondes copies.
-      const dit = (r.corps ?? {}) as { texte?: unknown };
+      const dit = seulement(r.corps, ["texte"]);
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à joindre");
       return { statut: 200, corps: { prose: joindre(dit.texte.split("\n")) } };
     }
 
     if (r.methode === "POST" && chemin === "/api/ocr/citer") {
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
-      const dit = (r.corps ?? {}) as Record<string, unknown>;
+      const dit = seulement(r.corps,
+        ["lecture", "texte", "langue", "edition", "tout", ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
@@ -609,7 +627,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
             ...adresseDemandee(champ),
-          }, dit["tout"] === true);
+          }, oui(dit, "tout"));
         const ecrit = recu(db, pose);
         return {
           statut: 200,
