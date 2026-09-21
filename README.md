@@ -19,11 +19,16 @@ garde des surlignages sans appareil critique.
 Node 22.18 ou plus récent, et rien d'autre à installer que les dépendances :
 
 ```
-git clone https://github.com/Hsbtqemy/Ibid.git
+git clone -b dev https://github.com/Hsbtqemy/Ibid.git
 cd Ibid
 npm install
 npm start                      # l'écran, sur la boucle locale
 ```
+
+**`-b dev`, et ce n'est pas un détail de confort.** La branche par défaut du dépôt est
+`main`, qui ne bouge qu'à une version publiée : elle porte aujourd'hui un état vieux de
+plusieurs jours, sans la moitié des commandes ci-dessous. Cloner sans le dire donne un
+Ibid qui s'installe, démarre, et n'a pas ce que ce fichier décrit — le pire des trois.
 
 `npm install` tire **une seule dépendance d'exécution**, `citeproc` — moins d'un
 mégaoctet, sans dépendances propres. Tout le reste est Node.

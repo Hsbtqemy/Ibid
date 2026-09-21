@@ -1243,6 +1243,24 @@ describe("ce que les commandes demandent à Node", () => {
     } finally { d.close(); }
   });
 
+  test("toute commande que le README montre existe vraiment", () => {
+    // Le 21 septembre, `npm start` a été écrit dans le README et répondu « Missing
+    // script » sur la machine de l'auteur : sa copie était sur `main`, que le README
+    // décrivant `dev` ne peut pas connaître. La cause était la topologie des branches, et
+    // aucun essai ne l'aurait attrapée — mais la FORME, elle, se garde : un mode d'emploi
+    // qui montre une commande absente donne un refus de npm, pas une erreur d'Ibid, et
+    // c'est la première chose que voit quelqu'un qui monte l'outil.
+    const paquet = JSON.parse(readFileSync(join(RACINE, "package.json"), "utf8")) as
+      { scripts: Record<string, string> };
+    const readme = readFileSync(join(RACINE, "README.md"), "utf8");
+    const montrées = new Set<string>();
+    for (const m of readme.matchAll(/\bnpm run ([a-z-]+)/g)) montrées.add(m[1]!);
+    if (/\bnpm start\b/.test(readme)) montrées.add("start");
+    assert.ok(montrées.size > 15, `le README ne montre que ${montrées.size} commandes`);
+    const absentes = [...montrées].filter((n) => !(n in paquet.scripts));
+    assert.deepEqual(absentes, [], `montrées par le README, absentes des scripts : ${absentes}`);
+  });
+
   test("aucun script du dépôt ne passe de drapeau expérimental", () => {
     const paquet = JSON.parse(readFileSync(join(RACINE, "package.json"), "utf8")) as
       { scripts: Record<string, string> };
