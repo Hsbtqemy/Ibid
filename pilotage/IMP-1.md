@@ -1,6 +1,6 @@
 ---
 chantier: IMP-1
-statut: interrompu
+statut: différé
 ---
 
 # IMP-1 — les surlignages venus d'ailleurs
@@ -67,6 +67,14 @@ Avant lui, le cadrage du 19 septembre.
 - [ ] Un surlignage effacé de l'appareil laisse sa citation en place
 - [ ] L'import annonce sa répartition avant d'écrire, et `--ecrire` est un geste séparé
 - [ ] Ce que le fichier porte comme texte entre tel quel dans `text_raw`
+
+## Mis en attente le 21 septembre
+
+Hors de la v1, tranché dans CON-1 : l'import de liseuses est un chantier d'ENTRÉE : il ne manque pas au geste « écrire un chapitre ». `différé` et non `interrompu` — le gabarit
+distingue « mis en attente exprès » d'« arrêté en plein travail », et c'est le premier mot
+qui est juste ici.
+
+Ce qui le rouvrira : la v1 livrée, ou la décision de changer le périmètre.
 
 ## Contexte
 

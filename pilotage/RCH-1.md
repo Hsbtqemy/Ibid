@@ -1,12 +1,16 @@
 ---
 chantier: RCH-1
-statut: interrompu
+statut: clos
 ---
 
 # RCH-1 — recherche et filtrage
 
-**Arrêté sur** — la passe adverse sur la recherche, commit `6393c6d`, 19 septembre. Reste la seule case que ce chantier ne peut pas cocher seul : FTS5 dans les
-trois cibles.
+**Arrêté sur** — la passe adverse sur la recherche, commit `6393c6d`, 19 septembre. Clos
+le 21 septembre par une DÉCISION et non par du code : le mobile sortant de la v1, la case
+« FTS5 dans les trois cibles OU l'index maison décidé et son coût accepté » se referme par
+sa seconde branche, déjà mesurée le 19 — 43 ms sur cent mille citations, le seuil de 100 ms
+tenu jusqu'à environ deux cent mille sans index inversé. La case attendait une réponse,
+pas un travail.
 
 ## Reste
 
@@ -19,7 +23,7 @@ trois cibles.
 - [x] Une requête sur une base de 10 000 citations répond en moins de 100 ms
 - [x] Une requête restreinte à une langue ignore les autres versions du même passage
 - [x] Une expression entre guillemets cherche la locution exacte
-- [ ] FTS5 est disponible dans les trois cibles, ou l'index inversé maison est décidé et son coût accepté
+- [x] FTS5 est disponible dans les trois cibles, ou l'index inversé maison est décidé et son coût accepté
 
 ### Ce que la passe adverse a ajouté
 - [x] Un texte qui se replie sur rien est refusé, au lieu d'élargir la liste en silence

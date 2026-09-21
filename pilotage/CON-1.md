@@ -1,11 +1,13 @@
 ---
 chantier: CON-1
-statut: à venir
+statut: interrompu
 ---
 
 # CON-1 — finir de concevoir Ibid
 
-**Point de départ** — demandé le 21 septembre, après six jours et 300 commits : une vue de
+**Arrêté sur** — trois des quatre arbitrages bloquants tranchés le 21 septembre, et un
+défaut trouvé en vérifiant l'un d'eux plutôt qu'en y répondant : un style CSL exigeait
+Zotero, commit `9813949`. Demandé le même jour, après six jours et 300 commits : une vue de
 ce qui reste, non pas à écrire, mais à DÉCIDER et à mettre par écrit. Les quinze autres
 fiches tiennent chacune son aire ; celle-ci tient ce qui les surplombe et qu'aucune ne peut
 trancher seule. Elle ne produira presque pas de code — d'où un chantier qui restera
@@ -14,10 +16,11 @@ longtemps à `0 commit` sans que ce soit un retard.
 ## Reste
 
 ### Ce qui n'a pas de réponse et qui bloque le reste
-- [ ] Trancher ce qu'est la v1 : le minimum pour qu'un chercheur écrive UN vrai chapitre de bout en bout, et ce qui attend
-- [ ] Trancher la licence du dépôt — `TIERS.md` écrit « le noyau a vocation à être publié » et « le code reste sous sa propre licence », et aucun fichier ne la porte
-- [ ] Trancher si le mobile est dans la v1 : RCH-1 ne peut pas se fermer sans cette réponse, et INF-1 non plus
-- [ ] Trancher ce qu'il advient d'une base ouverte sur DEUX machines : le local-first interdit le serveur, et rien n'est écrit sur ce cas
+- [x] Ce qu'est la v1 : ce qui existe, plus la passe de QA jouée, plus la licence — voir le contexte
+- [x] Le mobile n'est pas dans la v1, et reste au cahier des charges
+- [x] Une base par machine en v1 ; un protocole de synchronisation est une question d'échelle, à rediscuter
+- [ ] Trancher la licence du dépôt — la question ouverte est le modèle payant, et elle a une réponse précise dans le contexte
+- [ ] Trancher si la v1 garde un garde-fou contre un dossier synchronisé, ou si on l'assume sans rien dire
 
 ### Ce que le modèle ne prévoit pas encore
 - [ ] Trancher s'il faut une porte pour une édition nommée en texte libre — la dernière qui manque pour que le jeu d'essai n'écrive plus de SQL ; IMP-1 la porte en case, personne ne l'a décidée
@@ -39,6 +42,52 @@ longtemps à `0 commit` sans que ce soit un retard.
 ### Ce qui est refusé, et qu'il faut écrire pour ne pas y revenir
 - [ ] Écrire pourquoi la bibliographie-champ n'est pas de notre ressort, et ce qui la rouvrirait
 - [ ] Écrire ce que « ne pas refaire Zotero » veut dire en pratique, puisque la question est revenue trois fois
+
+## Les trois arbitrages tranchés le 21 septembre
+
+**La v1 est ce qui existe, plus la passe de QA jouée, plus la licence.** Vingt-six
+commandes couvrent le chemin complet d'un chercheur, éprouvé dans Word six fois le même
+jour. Ce qui manque — l'import de liseuses, l'océrisation mesurée, l'écriture vers Zotero,
+le rapprochement — sont tous des chantiers d'ENTRÉE ou de CONFORMITÉ : aucun ne manque au
+geste « écrire un chapitre », tous manquent au geste « constituer une base sans taper ».
+Ce sont deux produits, et le second est une v2.
+
+Conséquence sur quatre fiches : IMP-1, OCR-1, ZOT-3 et MOD-3 passent de `interrompu` à
+`différé`. Le mot change de sens : non plus « arrêté en plein travail », mais « mis en
+attente exprès parce que la v1 n'en a pas besoin ».
+
+**Vérifié plutôt que supposé.** La question posée avec l'accord — « on peut enregistrer une
+citation sans traduction ? constituer sa base tranquillement, avec ou sans Zotero ? » — a
+été conduite en commandes réelles. Une citation nue entre, sans traduction, sans adresse,
+sans source ; elle se retrouve, se range, s'indexe. Et le chemin entier marche sans Zotero.
+À un défaut près, que la vérification a trouvé : `--style` exigeait une installation de
+Zotero pour tout rendu CSL. Réglé le même jour.
+
+Ce qui reste vrai et qu'il faut savoir : une citation saisie `--sans-source` n'a pas de
+notice, donc la référence ne porte que son locus. La partie bibliographique demande un
+cache Zotero — c'est l'invariant 4, et c'est délibéré.
+
+**Le mobile n'est pas dans la v1, et reste au cahier des charges.** Il ferme RCH-1 : sa
+seule case ouverte disait « FTS5 est disponible dans les trois cibles, OU l'index inversé
+maison est décidé et son coût accepté », et la seconde branche était déjà mesurée le
+19 septembre — 43 ms sur cent mille citations, seuil de 100 ms tenu jusqu'à environ deux
+cent mille, sans index. La case attendait une décision, pas un travail.
+
+Le mobile hors v1 ne remet pas en cause le TypeScript : le greffon Zotero et le
+local-first suffisent à l'imposer. Mais c'est « un vrai travail », noté comme tel, et qui
+demandera son propre chantier.
+
+**Une base par machine en v1.** Le verrou de `coques/web/verrou.ts` protège contre deux
+processus sur une même base ; rien ne protège contre deux machines, et le transfert passe
+par `sauvegarder` / `restaurer`, qui existent. Un vrai protocole de synchronisation est
+jugé souhaitable SI le projet trouve une autre échelle : c'est donc une question d'échelle
+et non de v1, à rediscuter, et elle n'entre pas au `Reste` comme une tâche.
+
+Le danger immédiat reste, lui, et c'est la case ouverte ci-dessus : quelqu'un mettra
+`ibid.db` dans un dossier Dropbox ou iCloud, parce que c'est le geste évident. Ces services
+synchronisent des fichiers entiers sans connaître le journal de SQLite, et le verrou ne
+voit rien — il est lui aussi dans le dossier, avec un pid qui ne signifie rien sur l'autre
+machine.
 
 ## Contexte
 

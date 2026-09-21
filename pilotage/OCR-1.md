@@ -1,6 +1,6 @@
 ---
 chantier: OCR-1
-statut: interrompu
+statut: différé
 ---
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
@@ -64,6 +64,14 @@ réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 - [ ] Ce que rend l'océrisation intégrée d'un téléphone sur une photo de page prise à la main
 - [ ] Le coût réel d'une page : temps, et qualité selon la langue et l'impression
 - [ ] La forme sous laquelle chaque exécutant rend sa confiance, quand il en rend une
+
+## Mis en attente le 21 septembre
+
+Hors de la v1, tranché dans CON-1 : l'océrisation est un chantier d'ENTRÉE, et ses quatre mesures demandent des fichiers réels. `différé` et non `interrompu` — le gabarit
+distingue « mis en attente exprès » d'« arrêté en plein travail », et c'est le premier mot
+qui est juste ici.
+
+Ce qui le rouvrira : la v1 livrée, ou la décision de changer le périmètre.
 
 ## Contexte
 
