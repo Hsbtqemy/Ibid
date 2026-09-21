@@ -103,6 +103,15 @@ export function editions(db: DatabaseSync): Array<{ id: string; libelle: string 
     });
 }
 
+/** L'autorité qu'on suppose faute de la connaître.
+ *
+ *  Une édition connue veut dire qu'on cite un texte publié ; sans édition, on ne sait
+ *  pas si c'est une traduction personnelle ou un inédit reçu d'ailleurs, et
+ *  `unpublished_other` est le seul des trois qui ne prétende rien. Extrait ici parce que
+ *  `versionner` pose la même question, et qu'une seconde copie aurait divergé. */
+export const autoriteParDefaut = (edition: string | null | undefined) =>
+  edition ? "published" as const : "unpublished_other" as const;
+
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (!c.texte.trim()) throw new CitationVide("une citation sans texte n'est pas une citation");
   if (c.locator && !c.typeLocator) throw new LocatorSansType("un locator sans son type n'est pas lisible");
@@ -174,7 +183,7 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
                  edition_id, locator, locator_kind, is_base)
                 VALUES (?,?,?,?,?,?,'manual',?,?,?,1)`)
       .run(version, passage, c.role ?? "original", c.langue, c.texte,
-           c.autorite ?? (c.edition ? "published" : "unpublished_other"),
+           c.autorite ?? autoriteParDefaut(c.edition),
            c.edition ?? null, c.locator ?? null, c.typeLocator ?? null);
 
     // La clé se calcule ici plutôt qu'à un passage d'indexeur plus tard : une citation

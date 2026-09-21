@@ -325,6 +325,62 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                         /un texte/);
   });
 
+  test("« versionner » ajoute une traduction au passage de l'original", () => {
+    // Le geste central de l'invariant 2, et il n'avait aucune porte : `saisir` crée
+    // toujours un passage neuf. Le tour complet, en processus, parce que c'est la
+    // désignation de la citation d'accueil qui pouvait mal tourner.
+    const b = join(dossierTemporaire("ibid-cmd-version-"), "t.db");
+    const pose = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--langue", "grc", "--texte", "Μῆνιν ἄειδε, θεά",
+                          "--systeme", "book-line", "--composantes", "1 1",
+                          "--jusqu-a", "1 7", "--libelle", "Il. I, 1–7");
+    assert.equal(pose.code, 0, pose.texte);
+
+    const ajout = commande("noyau/modele/versionner.ts", "--base", b,
+                           "--trouve", "Μῆνιν", "--langue", "fr", "--page", "31",
+                           "--texte", "Chante la colère d’Achille");
+    assert.equal(ajout.code, 0, ajout.texte);
+    // La commande MONTRE ce que le passage porte : ajouter sans montrer laisse deviner.
+    assert.match(ajout.texte, /grc\s+original/);
+    assert.match(ajout.texte, /fr\s+translation/);
+    assert.doesNotMatch(ajout.texte, PILE);
+
+    // La traduction se retrouve par ses propres mots, et porte SA page — invariant 3.
+    const trouve = commande("noyau/modele/trouver.ts", "--base", b, "colère d’Achille");
+    assert.match(trouve.texte, /Il\. I, 1–7/);
+    assert.match(trouve.texte, /p\. 31/);
+
+    // Et une langue oubliée se dit, plutôt que d'entrer une version qu'aucune requête
+    // par langue ne retrouvera.
+    const sansLangue = commande("noyau/modele/versionner.ts", "--base", b,
+                                "--trouve", "Μῆνιν", "--texte", "autre chose");
+    assert.notEqual(sansLangue.code, 0);
+    assert.match(sansLangue.texte, /--langue manque/);
+
+    // Une SECONDE traduction dans la même langue est permise : deux traducteurs ne
+    // rendent pas le même vers pareil, et le schéma n'a jamais interdit deux versions
+    // d'une même langue sur un passage.
+    const seconde = commande("noyau/modele/versionner.ts", "--base", b,
+                             "--trouve", "Μῆνιν", "--langue", "fr",
+                             "--texte", "Déesse, chante-nous la colère funeste");
+    assert.equal(seconde.code, 0, seconde.texte);
+    assert.equal((seconde.texte.match(/fr\s+translation/g) ?? []).length, 2);
+
+    // Une désignation ambiguë nomme les candidates, au lieu de choisir pour nous — et
+    // « colère » répond maintenant deux fois.
+    const ambigue = commande("noyau/modele/versionner.ts", "--base", b,
+                             "--trouve", "colère", "--langue", "fr", "--texte", "x");
+    assert.notEqual(ambigue.code, 0);
+    assert.match(ambigue.texte, /Préciser --version/);
+    assert.doesNotMatch(ambigue.texte, PILE);
+
+    // Et un rôle qui n'existe pas nomme ceux qui existent.
+    const role = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "Μῆνιν",
+                          "--langue", "fr", "--role", "paraphrase", "--texte", "x");
+    assert.notEqual(role.code, 0);
+    assert.match(role.texte, /transliteration/);
+  });
+
   test("une option inconnue est REFUSÉE, au lieu d'emporter ce qu'elle portait", () => {
     // Le défaut tel qu'il s'est montré : `citer --oeuvre "La République"` — une option
     // qui n'existait pas — a entré quatre passages SANS œuvre, en annonçant que tout
