@@ -26,7 +26,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { contenu, orphelins } from "../modele/collections.ts";
-import { conceptsDe } from "../modele/concepts.ts";
+import { conceptsDe, ancetres, concept } from "../modele/concepts.ts";
 import { comparateur } from "../typo/collation.ts";
 
 // ─── Les paliers de l'index ──────────────────────────────────────────────────
@@ -47,8 +47,8 @@ import { comparateur } from "../typo/collation.ts";
 // plus OÙ, et dire où est la seule chose qu'un index locorum doit faire. Les paliers
 // groupent ; ils ne se substituent pas.
 
-export type Niveau = "auteur" | "oeuvre" | "concept";
-export const NIVEAUX: readonly Niveau[] = ["auteur", "oeuvre", "concept"];
+export type Niveau = "auteur" | "oeuvre" | "concept" | "thesaurus";
+export const NIVEAUX: readonly Niveau[] = ["auteur", "oeuvre", "concept", "thesaurus"];
 
 /** Ce qu'on écrit quand le palier est vide. Il se DIT : un passage sans thème rangé
  *  sous rien disparaîtrait de l'index, et un « (sans) » qui trierait en tête le ferait
@@ -57,7 +57,20 @@ const SANS: Record<Niveau, string> = {
   auteur: "(sans auteur)",
   oeuvre: "(ouvrage non identifié)",
   concept: "(sans thème)",
+  thesaurus: "(sans thème)",
 };
+
+/** Un axe DONNE PLUSIEURS PALIERS quand il en donne un.
+ *
+ *  `thesaurus` est le seul, et c'est toute sa raison d'être : « Mythes platoniciens ›
+ *  Mythe de l'Atlantide » est un chemin, pas une étiquette. Les autres axes rendent un
+ *  palier par valeur ; celui-ci rend la chaîne entière, de la racine à la feuille.
+ *
+ *  D'où le type : une liste d'ALTERNATIVES — un passage porte deux thèmes, donc deux
+ *  chemins — dont chacune est une SUITE de paliers. Les deux dimensions sont
+ *  différentes, et les confondre donnerait soit un arbre plat, soit un produit
+ *  cartésien entre un thème et son propre parent. */
+type Alternative = Palier[];
 
 export type Palier = {
   axe: Niveau;
@@ -79,23 +92,26 @@ export function niveauxDemandes(donne: string | undefined): Niveau[] {
     throw new NiveauInconnu(
       `niveau inconnu : ${mauvais.join(", ")}\n` +
       `Ceux qui existent : ${NIVEAUX.join(", ")}\n` +
+      "  concept    le thème affecté, seul\n" +
+      "  thesaurus  le thème ET ses ancêtres, un palier chacun\n" +
       "Le feuillet est toujours le passage lui-même, nommé par son locus.");
   // Deux fois le même axe ferait un palier qui se répète à l'identique.
   const vus = new Set<Niveau>();
   return mots.filter((m) => !vus.has(m as Niveau) && vus.add(m as Niveau)) as Niveau[];
 }
 
-const UN_PALIER_VIDE = (axe: Niveau): Palier[] => [{ axe, libelle: null, tri: null }];
+const UN_PALIER_VIDE = (axe: Niveau): Alternative[] => [[{ axe, libelle: null, tri: null }]];
 
-/** Les valeurs d'un axe pour un passage. Plusieurs quand l'axe est multiple. */
-function valeurs(db: DatabaseSync, passage: string, axe: Niveau): Palier[] {
+/** Les valeurs d'un axe pour un passage. Plusieurs quand l'axe est multiple, et
+ *  plusieurs paliers par valeur quand l'axe est le thésaurus. */
+function valeurs(db: DatabaseSync, passage: string, axe: Niveau): Alternative[] {
   if (axe === "oeuvre") {
     const l = db.prepare(`SELECT w.title AS libelle, w.sort_title AS tri
                             FROM passage p LEFT JOIN work w ON w.id = p.work_id
                            WHERE p.id = ?`).get(passage) as Record<string, unknown> | undefined;
     return l?.libelle === undefined || l?.libelle === null
       ? UN_PALIER_VIDE(axe)
-      : [{ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }];
+      : [[{ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }]];
   }
   if (axe === "auteur") {
     // `work_creator` porte les auteurs depuis la première migration, et RIEN ne l'avait
@@ -108,13 +124,23 @@ function valeurs(db: DatabaseSync, passage: string, axe: Niveau): Palier[] {
                                 WHERE p.id = ? AND wc.role = 'author'
                                 ORDER BY wc.rank`).all(passage) as Record<string, unknown>[];
     return lignes.length
-      ? lignes.map((l) => ({ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }))
+      ? lignes.map((l) => [{ axe, libelle: String(l.libelle), tri: String(l.tri ?? l.libelle) }])
       : UN_PALIER_VIDE(axe);
   }
   const cs = conceptsDe(db, passage);
-  return cs.length
-    ? cs.map((c) => ({ axe, libelle: c.label, tri: c.sortLabel }))
-    : UN_PALIER_VIDE(axe);
+  if (!cs.length) return UN_PALIER_VIDE(axe);
+  if (axe === "concept") return cs.map((c) => [{ axe, libelle: c.label, tri: c.sortLabel }]);
+  // `thesaurus` : la chaîne complète, de la racine à la feuille. `ancetres` rend du
+  // parent immédiat à la racine — on la retourne. Un tag libre n'a pas de parent et
+  // rend donc un seul palier : cet axe est un `concept` qui déplie ce qu'il a au-dessus
+  // de lui, jamais moins.
+  return cs.map((c) => [
+    ...ancetres(db, c.id).reverse().map((id) => {
+      const a = concept(db, id);
+      return { axe, libelle: a.label, tri: a.sortLabel };
+    }),
+    { axe, libelle: c.label, tri: c.sortLabel },
+  ]);
 }
 
 /** Les chemins d'un passage dans l'index — PLUSIEURS quand un axe est multiple.
@@ -130,7 +156,9 @@ export function cheminsDe(
   let chemins: Palier[][] = [[]];
   for (const axe of niveaux) {
     const vs = valeurs(db, passage, axe);
-    chemins = chemins.flatMap((c) => vs.map((v) => [...c, v]));
+    // `...v` et non `v` : une alternative du thésaurus est une SUITE de paliers, et
+    // l'imbriquer donnerait un palier dont le libellé serait un tableau.
+    chemins = chemins.flatMap((c) => vs.map((v) => [...c, ...v]));
   }
   return chemins;
 }
@@ -326,9 +354,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  pages : un .docx ne stocke aucune pagination, et un renvoi de page faux est\n" +
       "  pire qu'un renvoi absent.\n\n" +
       "  --niveaux LISTE les paliers de regroupement, dans l'ordre, séparés par des\n" +
-      "                  virgules — auteur, oeuvre, concept. Défaut : « oeuvre ».\n" +
-      "                    --niveaux auteur,oeuvre,concept   l'index classique\n" +
-      "                    --niveaux concept,auteur,oeuvre   l'index des motifs\n" +
+      "                  virgules. Défaut : « oeuvre ».\n" +
+      "                    auteur     l'auteur de l'œuvre\n" +
+      "                    oeuvre     l'œuvre dont le passage est un lieu\n" +
+      "                    concept    le thème affecté, seul\n" +
+      "                    thesaurus  le thème ET ses ancêtres, un palier chacun :\n" +
+      "                               « Mythes platoniciens › Mythe de l'Atlantide »\n" +
+      "                    --niveaux auteur,oeuvre,concept    l'index classique\n" +
+      "                    --niveaux thesaurus,auteur,oeuvre  l'index des motifs\n" +
       "                  Le FEUILLET reste le passage, nommé par son locus : un index\n" +
       "                  dont la feuille serait un thème ne dirait plus où.\n" +
       "                  Un passage qui porte deux thèmes paraît sous les deux, et le\n" +

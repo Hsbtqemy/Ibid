@@ -72,10 +72,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  vient de nous : son propre index trie alphabétiquement sur ce\n" +
       "                  qui s'affiche, et met « Rép. 10a » avant « Rép. 9a ».\n" +
       "  --niveaux LISTE les paliers de l'index, dans l'ordre — auteur, oeuvre,\n" +
-      "                  concept. Défaut : « oeuvre ». Le feuillet reste le passage,\n" +
-      "                  nommé par son locus.\n" +
-      "                    --niveaux auteur,oeuvre,concept   l'index classique\n" +
-      "                    --niveaux concept,auteur,oeuvre   l'index des motifs\n" +
+      "                  concept, thesaurus. Défaut : « oeuvre ». Le feuillet reste le\n" +
+      "                  passage, nommé par son locus.\n" +
+      "                    --niveaux auteur,oeuvre,concept    l'index classique\n" +
+      "                    --niveaux thesaurus,auteur,oeuvre  l'index des motifs, où le\n" +
+      "                               thésaurus déplie ses étages en autant de paliers\n" +
       "  --bibliographie la liste des ouvrages cités, dans l'ordre que le style impose,\n" +
       "                  à la suite des citations. Demande un style, et un style qui en\n" +
       "                  prévoie une.\n" +

@@ -455,7 +455,15 @@ export function footnotesXml(paragraphes: readonly Paragraphe[]): string {
  *  Le dernier palier nommé est le FEUILLET : c'est le seul qui ne porte pas
  *  `keepNext`. Un palier de groupement le porte, pour qu'un titre d'œuvre ne reste pas
  *  seul en bas d'une page ; le mettre aussi sur les feuillets collerait tout l'index en
- *  un bloc insécable. */
+ *  un bloc insécable.
+ *
+ *  LIMITE CONNUE, écrite ici plutôt que découverte. Un index dont les branches n'ont pas
+ *  la même profondeur — ce qu'un thésaurus produit dès qu'un tag libre côtoie un nœud à
+ *  deux étages — a des feuillets à des niveaux différents. Celui qui n'est pas au niveau
+ *  le plus profond partage son style avec des titres, et hérite donc de leur `keepNext`.
+ *  L'effet est qu'il reste collé à ce qui le suit : une coupure de page un peu moins
+ *  libre, jamais un renvoi faux. Le corriger demanderait de poser `keepNext` à la main
+ *  sur chaque paragraphe, donc un troisième mécanisme pour un détail de coupure. */
 function stylesXml(nommes: ReadonlySet<string>): string {
   const niveaux = [...nommes]
     .map((n) => /^Index(\d)$/.exec(n)?.[1])

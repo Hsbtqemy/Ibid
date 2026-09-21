@@ -12,7 +12,7 @@ import {
   passagesCites, rendreIndex, indexDuDocument, signetDeCitation, niveauxDemandes,
   NiveauInconnu, type Cite,
 } from "../../noyau/rendu/passages-cites.ts";
-import { creer, affecter } from "../../noyau/modele/concepts.ts";
+import { creer, affecter, promouvoir } from "../../noyau/modele/concepts.ts";
 
 /** Une base avec une œuvre, et de quoi lui accrocher des passages. */
 const base = (ctx: TestContext) => {
@@ -335,6 +335,58 @@ describe("l'index du document : notre ordre, ses pages", () => {
     // index dont la feuille serait un thème ne dirait plus OÙ.
     for (const forme of [classique, motifs])
       assert.deepEqual(forme.map((e) => e.libelle), ["Rép. 514a", "Tim. 24e"]);
+  });
+
+  test("le thésaurus déplie ses étages en autant de paliers", (ctx) => {
+    // Un palier venu de la HIÉRARCHIE, et non du thème seul : « Mythes platoniciens ›
+    // Mythe de l'Atlantide » est un chemin, pas une étiquette. `concept.parent_id` le
+    // portait déjà ; l'index ne lisait que le thème affecté.
+    const db = base(ctx);
+    const tim = oeuvreDeTitre(db, "Timée");
+    const p = passage(db, { texte: "les colonnes d’Héraclès", oeuvre: tim,
+                            systeme: "stephanus", libelle: "Tim. 24e", debut: [24] });
+    // TROIS étages, et pas deux : avec un seul ancêtre, la chaîne est de longueur un et
+    // le sens de lecture ne se voit pas. Le premier essai écrit ici avait ce défaut —
+    // retirer le renversement ne le faisait pas tomber.
+    const racine = creer(db, "Mythes grecs", { nature: "thesaurus" });
+    const milieu = creer(db, "Mythes platoniciens", { nature: "free" });
+    promouvoir(db, milieu.id, racine.id);
+    const feuille = creer(db, "Mythe de l’Atlantide", { nature: "free" });
+    promouvoir(db, feuille.id, milieu.id);
+    affecter(db, p, feuille.id);
+
+    const ch = creerCollection(db, "Chapitre III");
+    citer(db, { collection: ch.id, passage: p });
+
+    // `concept` : le thème seul, comme avant.
+    assert.deepEqual(
+      passagesCites(db, ch.id, ["concept"])[0]!.chemin.map((x) => x.libelle),
+      ["Mythe de l’Atlantide"]);
+    // `thesaurus` : la chaîne, DE LA RACINE À LA FEUILLE. L'inverse donnerait un arbre
+    // retourné, et `ancetres` rend du parent immédiat à la racine.
+    assert.deepEqual(
+      passagesCites(db, ch.id, ["thesaurus"])[0]!.chemin.map((x) => x.libelle),
+      ["Mythes grecs", "Mythes platoniciens", "Mythe de l’Atlantide"]);
+    // Et il s'empile avec les autres axes : un axe qui rend DEUX paliers ne doit pas
+    // s'imbriquer dans le produit, sinon un palier porterait un tableau pour libellé.
+    assert.deepEqual(
+      passagesCites(db, ch.id, ["thesaurus", "oeuvre"])[0]!.chemin.map((x) => x.libelle),
+      ["Mythes grecs", "Mythes platoniciens", "Mythe de l’Atlantide", "Timée"]);
+  });
+
+  test("un tag libre rend un seul palier : le thésaurus ne rend jamais moins", (ctx) => {
+    // `thesaurus` est un `concept` qui déplie ce qu'il a AU-DESSUS de lui. Sans parent,
+    // les deux axes donnent la même chose — sinon un corpus à moitié rangé sortirait
+    // deux index de profondeurs incohérentes selon le tag.
+    const db = base(ctx);
+    const p = passage(db, { texte: "une demeure souterraine", systeme: "stephanus",
+                            libelle: "Rép. 514a", debut: [514] });
+    affecter(db, p, creer(db, "Mimèsis", { nature: "free" }).id);
+    const ch = creerCollection(db, "Chapitre III");
+    citer(db, { collection: ch.id, passage: p });
+    for (const axe of ["concept", "thesaurus"] as const)
+      assert.deepEqual(passagesCites(db, ch.id, [axe])[0]!.chemin.map((x) => x.libelle),
+                       ["Mimèsis"]);
   });
 
   test("un passage à deux thèmes paraît sous les deux, et le total ne le compte qu'une fois", (ctx) => {

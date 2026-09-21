@@ -116,15 +116,23 @@ export function renommer(
   return concept(db, id);
 }
 
-/** La chaîne des ancêtres, du parent immédiat à la racine. */
+/** La chaîne des ancêtres, du parent immédiat à la racine — DANS CET ORDRE.
+ *
+ *  L'ordre est maintenant tenu par un `ORDER BY` et non par l'implémentation : la
+ *  récursion de SQLite rend les rangs par profondeur croissante en pratique, mais rien
+ *  ne le garantit, et l'en-tête le promettait déjà. L'essai s'en défiait — il triait
+ *  avant de comparer, ce qui est le signe qu'une promesse n'était pas éprouvée.
+ *
+ *  Un index qui empile le thésaurus en paliers lit cette chaîne à l'envers pour aller
+ *  de la racine vers la feuille : un ordre faux y donnerait un arbre retourné. */
 export function ancetres(db: DatabaseSync, id: string): string[] {
   return db.prepare(`
-    WITH RECURSIVE remontee(id) AS (
-      SELECT parent_id FROM concept WHERE id = ?
+    WITH RECURSIVE remontee(id, profondeur) AS (
+      SELECT parent_id, 1 FROM concept WHERE id = ?
       UNION
-      SELECT c.parent_id FROM concept c JOIN remontee r ON c.id = r.id
+      SELECT c.parent_id, r.profondeur + 1 FROM concept c JOIN remontee r ON c.id = r.id
     )
-    SELECT id FROM remontee WHERE id IS NOT NULL`)
+    SELECT id FROM remontee WHERE id IS NOT NULL ORDER BY profondeur`)
     .all(id).map((l) => String((l as { id: unknown }).id));
 }
 

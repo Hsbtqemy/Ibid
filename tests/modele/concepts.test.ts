@@ -104,7 +104,11 @@ describe("le thésaurus et les tags libres", () => {
     // qu'une ligne. C'est donc le noyau qui doit la refuser.
     assert.throws(() => promouvoir(db, haut.id, bas.id), CycleRefuse);
     // Et la hiérarchie est restée intacte.
-    assert.deepEqual(ancetres(db, bas.id).sort(), [haut.id, milieu.id].sort());
+    // DANS L'ORDRE : du parent immédiat à la racine. L'essai triait avant de comparer,
+    // ce qui laissait passer n'importe quel ordre — et l'en-tête en promettait un. Un
+    // index qui empile le thésaurus en paliers lit cette chaîne à l'envers : un ordre
+    // faux y donnerait un arbre retourné.
+    assert.deepEqual(ancetres(db, bas.id), [milieu.id, haut.id]);
   });
 
   test("supprimer un concept retire ses affectations et aucune citation", (ctx) => {
