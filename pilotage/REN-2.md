@@ -5,12 +5,11 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — les entrées de l'index, reprises sans SQL, commit `141912b`,
-21 septembre : `npm run oeuvres` liste et corrige œuvres, auteurs et formes à trier ;
-`classer --tri` en donne une à un thème ; et un renommage ne détruit plus une forme
-délibérée. C'est ce que les paliers demandaient pour être utilisables — une forme à trier
-ne se découvre fausse qu'une fois l'index rendu, donc après la saisie. Reste l'arbitrage
-sur ce qu'un usage doit savoir de sa place dans le document.
+**Arrêté sur** — le palier venu de la hiérarchie du thésaurus, commit `99d36e8`,
+21 septembre : `--niveaux thesaurus,…` déplie « Mythes grecs › Mythes platoniciens ›
+Mythe de l'Atlantide » en autant d'étages. Ne reste que l'arbitrage sur ce qu'un usage
+doit savoir de sa place dans le document, explicitement mis en attente le 21 septembre —
+« on va voir cela ».
 
 ## Reste
 
@@ -60,7 +59,9 @@ sur ce qu'un usage doit savoir de sa place dans le document.
 - [x] La clé de locus reste lexicographique : elle est fabriquée pour ça
 - [x] Le docx nomme un style par profondeur, et ne définit que les niveaux qu'il emploie
 - [x] Le feuillet est le seul style sans `keepNext` : le reste collerait l'index en un bloc
-- [ ] Trancher si un palier peut venir d'une hiérarchie du thésaurus, plutôt que du concept seul
+- [x] Un palier peut venir de la hiérarchie du thésaurus : `--niveaux thesaurus`
+- [x] Un tag libre y rend un seul palier — l'axe déplie ce qu'il a au-dessus, jamais moins
+- [x] La chaîne va de la racine à la feuille, et `ancetres` tient enfin l'ordre qu'il promettait
 - [x] Un thème reçoit sa forme à trier, à la création comme au renommage
 - [x] Une forme à trier DÉLIBÉRÉE survit à un renommage ; celle qui suivait le libellé continue de le suivre
 - [x] Une œuvre, un auteur et leurs formes à trier se reprennent après coup, sans ouvrir le SQL
@@ -213,6 +214,25 @@ se recalcule à chaque export, depuis l'ordre de création des usages — ce qui
 un document qu'on écrit, et ne suffit pas pour un document qu'on relit. C'est le premier
 arbitrage, et il touche le schéma : le trancher avant d'avoir vu un vrai chapitre indexé
 serait décider sans données.
+
+**Mis en attente le 21 septembre, exprès** — « bonne question, on va voir cela ». Il ne
+se tranche donc pas d'ici : rien ne doit toucher au schéma des usages tant que la réponse
+n'est pas venue. Ce qui la fera venir est un chapitre réel indexé, pas un septième
+document d'essai.
+
+**Le thésaurus en paliers, et la seule finesse qu'il demandait.** `thesaurus` est le
+premier axe qui rend PLUSIEURS paliers pour une valeur — « Mythes grecs › Mythes
+platoniciens › Mythe de l'Atlantide » est un chemin, pas une étiquette. Deux dimensions se
+croisent donc : un passage porte plusieurs thèmes (plusieurs chemins), et chaque thème
+porte plusieurs étages (une suite). Les confondre donnerait soit un arbre plat, soit un
+produit cartésien entre un thème et son propre parent.
+
+`ancetres` promettait « du parent immédiat à la racine » sans qu'aucun `ORDER BY` le
+tienne : la récursion de SQLite le rend en pratique, rien ne le garantit. L'essai s'en
+défiait — il triait avant de comparer, et c'est le signe qu'une promesse n'est pas
+éprouvée. Et l'essai qu'on venait d'écrire pour le nouvel axe ne prouvait rien non plus :
+avec un seul ancêtre, la chaîne est de longueur un, donc retirer le renversement ne le
+faisait pas tomber. Trois étages, et il tombe.
 
 ## L'épreuve du 21 septembre, et ce qu'elle a renversé
 
