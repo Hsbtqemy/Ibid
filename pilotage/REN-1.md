@@ -68,6 +68,10 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Le code entouré d'espaces, comme Word l'écrit, se lit — et s'écrit
 - [x] Une archive abîmée, chiffrée ou ZIP64 se dit au lieu de rendre des octets faux
 - [x] Les citations, les autres champs et les champs illisibles se comptent à part
+- [x] Un document qui range ses citations en SIGNETS se dit, au lieu de rendre « 0 citation »
+- [x] Une archive qui n'est pas un document Word se dit, et ne se relève pas comme un document vide
+- [x] Un champ simple — `w:fldSimple` — est lu comme un champ complexe
+- [x] Les préférences du document sont recollées avant d'être lues, tranche par tranche
 - [ ] Les citations relues entrent en base, et un `--ecrire` est un geste séparé
 - [ ] Un document dont une citation n'a pas sa notice embarquée se dit avant d'importer
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
@@ -821,3 +825,36 @@ archive intacte d'une archive abîmée dont le contenu s'inflate quand même.
 **Ce qui reste**, et les deux cases le disent : faire ENTRER en base ce qui a été relu. Le
 relevé est là pour qu'on décide ce qu'on en fait après l'avoir regardé — sur des documents
 de l'auteur, pas sur les nôtres.
+
+## La passe adverse du 21 septembre 2026
+
+Cinq silences, tous de la même famille — une sortie fausse plutôt qu'une erreur. C'est la
+cinquième fois que ce chantier en trouve une série, et le rendement de la méthode ne
+faiblit pas : chacun s'est vu en CONDUISANT, aucun en relisant.
+
+**Le pire est celui des signets.** Zotero sait ranger ses citations dans des signets
+plutôt que dans des champs, pour les traitements de texte qui ne savent pas garder les
+seconds. Un tel document rendait « 0 citation » : exact, et complètement trompeur — la
+pire forme du défaut, parce qu'un compte nul se lit comme une information. Les signets
+`ZOTERO_…` sont comptés pour pouvoir être dits, et le mode déclaré se lit dans les
+préférences du document, recollées tranche par tranche.
+
+**Une archive qui n'est pas un document Word.** Un `.odt`, un `.epub`, un `.xlsx` sont des
+archives aussi. « 0 citation, parties lues : aucune » était exact et muet.
+
+**Un champ simple n'était pas lu.** `<w:fldSimple w:instr="…">` est l'autre forme que le
+format prévoit. Un champ qu'on ne regarde pas est une citation perdue sans un mot.
+
+**Deux champs identiques n'en faisaient qu'un**, et l'écart était de ma main : j'écartais
+un code déjà vu dans la sortie, avec un coût quadratique par-dessus.
+
+**Un décalage faux jetait un `RangeError`** — une archive abîmée qui ressemblait à une
+panne de l'outil. Le filet est total plutôt que borne par borne : vérifier chaque lecture
+à la main laisse celle qu'on n'a pas prévue. Le cas prévisible garde son message propre,
+qui dit pourquoi.
+
+**Et un essai qui était faux avant le code.** Pour éprouver que l'ordre des tranches de
+préférences vient de leur SUFFIXE et non de leur place, je permutais les suffixes — donc
+je permutais aussi le contenu, et j'éprouvais le contraire de ce que j'annonçais. Le code
+avait raison, l'essai non. Un essai qu'on écrit après avoir vu passer le code est un essai
+qu'il faut éprouver comme le code.
