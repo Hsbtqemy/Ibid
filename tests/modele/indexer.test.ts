@@ -23,9 +23,20 @@ before(() => {
 after(() => db.close());
 
 describe("clés de rapprochement", () => {
-  test("tout ce qui est chargé est à indexer, et rien ne l'est deux fois", () => {
+  test("ce qui entre par les portes est DÉJÀ indexé, et l'indexeur n'a rien à faire", () => {
+    // La prémisse a changé le 21 septembre, et c'est le résultat qu'on voulait : le jeu
+    // d'essai passe maintenant par `saisir` et `versionner`, qui posent la clé AVEC le
+    // texte. Une citation qu'on vient d'entrer et qu'aucun mot ne retrouve donne
+    // l'impression que rien n'a été enregistré — l'indexeur ne rattrape plus ça, il n'a
+    // plus à le rattraper.
     const total = db.prepare("SELECT count(*) n FROM text_version").get()!.n;
-    assert.equal(perimees(db), total);
+    assert.equal(perimees(db), 0, "le jeu entre par les portes, donc avec ses clés");
+    assert.equal(indexer(db), 0, "rien à reprendre");
+
+    // Ce que l'indexeur sert VRAIMENT : une règle de pliage qui a changé de version. Le
+    // cas se produit à chaque fois que TYP-1 avance, et il s'est produit cinq fois.
+    db.prepare("UPDATE text_version_fold SET rule_version = rule_version - 1").run();
+    assert.equal(perimees(db), total, "une règle plus vieille périme tout");
     assert.equal(indexer(db), total);
     assert.equal(perimees(db), 0);
     assert.equal(indexer(db), 0, "rejouable sans rien refaire");

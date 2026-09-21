@@ -17,8 +17,12 @@
 // le reste d'un rang. Le Miserere est le 51 de l'hébreu et le 50 de la Vulgate.
 
 import type { DatabaseSync } from "node:sqlite";
-import { ulid } from "./id.ts";
-import { cleDeTri, encoderIntervalle, type Composante } from "./locus.ts";
+import { type Composante } from "./locus.ts";
+import { saisir } from "./saisie.ts";
+import { versionner } from "./versionner.ts";
+import { adresser } from "./adresser.ts";
+import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
+import { nommerEdition } from "./editions.ts";
 
 type Version = {
   role: "original" | "translation" | "transliteration" | "modernized";
@@ -34,7 +38,8 @@ type Version = {
 };
 type Adresse = {
   system: string;
-  form: "hierarchical" | "canonical" | "corpus_id" | "opaque";
+  // Pas de `form` : elle se lit dans `locus_system`, et la déclarer ici la laissait
+  // contredire la base. C'est la porte qui la dérive maintenant.
   label: string;
   debut?: Composante[];
   fin?: Composante[];
@@ -60,7 +65,7 @@ export const CAS: Cas[] = [
     tri: "République, La",
     auteur: "Platon",
     editions: { chambry: "Les Belles Lettres, 1932" },
-    adresses: [{ system: "stephanus", form: "canonical", label: "Rép. 514a", debut: [514, "a"], preferee: true }],
+    adresses: [{ system: "stephanus", label: "Rép. 514a", debut: [514, "a"], preferee: true }],
     versions: [
       { role: "original", language: "grc", text_raw: "Μετὰ ταῦτα δή, εἶπον, ἀπείκασον…", authority: "published", is_base: true },
       { role: "translation", language: "fr", text_raw: "Représente-toi maintenant…", authority: "published", edition: "chambry", locator: "273", locator_kind: "page" },
@@ -71,7 +76,7 @@ export const CAS: Cas[] = [
     cle: "colere",
     oeuvre: "Iliade",
     auteur: "Homère",
-    adresses: [{ system: "book-line", form: "hierarchical", label: "Il. I, 1–7", debut: [1, 1], fin: [1, 7], preferee: true }],
+    adresses: [{ system: "book-line", label: "Il. I, 1–7", debut: [1, 1], fin: [1, 7], preferee: true }],
     versions: [{ role: "original", language: "grc", text_raw: "Μῆνιν ἄειδε, θεά…", authority: "published", is_base: true }],
   },
   {
@@ -80,7 +85,7 @@ export const CAS: Cas[] = [
     auteur: "Héraclite",
     // Un fragment n'a pas d'édition : c'est le cas qui interdisait une page sur la
     // citation, et il n'a rien d'exceptionnel.
-    adresses: [{ system: "diels-kranz", form: "corpus_id", label: "DK 22 B 12", debut: [22, "B", 12], preferee: true }],
+    adresses: [{ system: "diels-kranz", label: "DK 22 B 12", debut: [22, "B", 12], preferee: true }],
     versions: [
       { role: "original", language: "grc", text_raw: "ποταμοῖσι τοῖσιν αὐτοῖσιν ἐμβαίνουσιν…", authority: "published", is_base: true },
       // Traduction personnelle : aucune édition, et l'autorité le dit sans qu'on ait
@@ -92,8 +97,8 @@ export const CAS: Cas[] = [
     cle: "miserere",
     oeuvre: "Psaumes",
     adresses: [
-      { system: "masoretic", form: "hierarchical", label: "Ps 51, 1", debut: [51, 1], preferee: true },
-      { system: "vulgate", form: "hierarchical", label: "Ps 50, 1", debut: [50, 1] },
+      { system: "masoretic", label: "Ps 51, 1", debut: [51, 1], preferee: true },
+      { system: "vulgate", label: "Ps 50, 1", debut: [50, 1] },
     ],
     versions: [
       { role: "original", language: "hbo", text_raw: "חָנֵּנִי אֱלֹהִים כְּחַסְדֶּךָ", authority: "published", is_base: true },
@@ -105,7 +110,7 @@ export const CAS: Cas[] = [
     oeuvre: "Fragment adespote",
     // Forme opaque : une cote d'inventaire n'a aucun ordre textuel à retrouver, et
     // le schéma l'assume au lieu d'inventer un tri qui mentirait.
-    adresses: [{ system: "papyrus-inventory", form: "opaque", label: "P.Oxy. 1234", preferee: true }],
+    adresses: [{ system: "papyrus-inventory", label: "P.Oxy. 1234", preferee: true }],
     versions: [{ role: "original", language: "grc", text_raw: "] ἀνδρὸς [", authority: "unpublished_other", is_base: true }],
   },
   {
@@ -161,58 +166,75 @@ export function charger(db: DatabaseSync): Charge {
 
 function poser(db: DatabaseSync): Charge {
   const sortie: Charge = {};
-  const personnes = new Map<string, string>();
 
   for (const cas of CAS) {
-    let workId: string | null = null;
-    if (cas.oeuvre) {
-      workId = ulid();
-      db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
-        .run(workId, cas.oeuvre, cas.tri ?? cas.oeuvre);
-      if (cas.auteur) {
-        let p = personnes.get(cas.auteur);
-        if (!p) {
-          p = ulid();
-          personnes.set(cas.auteur, p);
-          db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
-            .run(p, cas.auteur, cas.auteurTri ?? cas.auteur);
-        }
-        db.prepare("INSERT INTO work_creator (work_id, person_id, role, rank) VALUES (?,?,'author',0)").run(workId, p);
-      }
-    }
+    const oeuvre = cas.oeuvre ? oeuvreDeTitre(db, cas.oeuvre, cas.tri) : undefined;
+    if (oeuvre && cas.auteur) auteurDeNom(db, oeuvre, cas.auteur, cas.auteurTri);
 
     const editions = new Map<string, string>();
-    for (const [cle, label] of Object.entries(cas.editions ?? {})) {
-      const id = ulid();
-      editions.set(cle, id);
-      db.prepare("INSERT INTO edition (id, work_id, label) VALUES (?,?,?)").run(id, workId, label);
-    }
+    for (const [cle, label] of Object.entries(cas.editions ?? {}))
+      editions.set(cle, nommerEdition(db, label, oeuvre ?? null));
 
-    const passage = ulid();
-    db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(passage, workId);
+    // La version de base est la PREMIÈRE, et le jeu le déclarait deux fois — par son
+    // rang et par `is_base`. Une donnée dite deux fois finit par se contredire : c'est
+    // vérifié ici plutôt que supposé.
+    const [base, ...suite] = cas.versions;
+    if (!base?.is_base)
+      throw new Error(`${cas.cle} : la première version doit être la base`);
+    if (suite.some((v) => v.is_base))
+      throw new Error(`${cas.cle} : une seule base par passage`);
 
-    for (const a of cas.adresses) {
-      const bornes = a.form === "opaque"
-        ? { sort_start: null, sort_end: null }
-        : encoderIntervalle(a.debut!, a.fin ?? a.debut!);
-      db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred)
-                  VALUES (?,?,?,?,?,?,?,?)`)
-        .run(ulid(), passage, a.system, a.form, a.label, bornes.sort_start, bornes.sort_end, a.preferee ? 1 : 0);
-    }
+    // De même pour l'adresse préférée : `saisir` pose la sienne comme préférée, et les
+    // suivantes viennent par `adresser`. Le jeu doit donc mettre la préférée en tête.
+    const [premiere, ...autresAdresses] = cas.adresses;
+    if (premiere && !premiere.preferee)
+      throw new Error(`${cas.cle} : la première adresse doit être la préférée`);
+    if (autresAdresses.some((a) => a.preferee))
+      throw new Error(`${cas.cle} : une seule adresse préférée`);
 
-    const versions: string[] = [];
-    for (const v of cas.versions) {
-      const id = ulid();
-      versions.push(id);
-      db.prepare(`INSERT INTO text_version
-                  (id, passage_id, role, language, text_raw, authority, origin, origin_key,
-                   edition_id, locator, locator_kind, is_base)
-                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .run(id, passage, v.role, v.language, v.text_raw, v.authority, v.origin ?? "manual",
-             v.origin_key ?? null, v.edition ? editions.get(v.edition)! : null,
-             v.locator ?? null, v.locator_kind ?? null, v.is_base ? 1 : 0);
-    }
-    sortie[cas.cle] = { passage, versions };
+    const posee = saisir(db, {
+      texte: base.text_raw, langue: base.language, role: base.role,
+      autorite: base.authority,
+      ...(oeuvre ? { oeuvre } : {}),
+      ...(base.edition ? { edition: editions.get(base.edition)! } : {}),
+      ...(base.locator
+        ? { locator: base.locator, typeLocator: base.locator_kind } : {}),
+      ...(premiere
+        ? { adresse: {
+              systeme: premiere.system, libelle: premiere.label,
+              debut: premiere.debut ?? [],
+              ...(premiere.fin ? { fin: premiere.fin } : {}),
+            } }
+        : {}),
+    });
+
+    // LA SEULE ÉCRITURE DIRECTE QUI RESTE, ET ELLE EST DÉLIBÉRÉE. `origin` dit d'OÙ le
+    // texte est venu ; une porte de saisie à la main écrit « manual » en dur, et c'est
+    // juste — lui laisser déclarer qu'un texte vient d'une annotation Zotero, ce serait
+    // offrir de forger une provenance. Le seul chemin honnête vers `zotero_annotation`
+    // est l'import, qui demande une bibliothèque et le réseau. Le jeu d'essai écrit donc
+    // ce champ-là lui-même : c'est exactement ce qu'une fixture a le droit de faire —
+    // poser un état que le produit ne doit PAS savoir produire.
+    if (base.origin && base.origin !== "manual")
+      db.prepare("UPDATE text_version SET origin = ?, origin_key = ? WHERE id = ?")
+        .run(base.origin, base.origin_key ?? null, posee.version);
+
+    const versions = [posee.version];
+    for (const v of suite)
+      versions.push(versionner(db, {
+        passage: posee.passage, texte: v.text_raw, langue: v.language,
+        role: v.role, autorite: v.authority,
+        ...(v.edition ? { edition: editions.get(v.edition)! } : {}),
+        ...(v.locator ? { locator: v.locator, typeLocator: v.locator_kind } : {}),
+      }));
+
+    for (const a of autresAdresses)
+      adresser(db, {
+        passage: posee.passage, systeme: a.system, libelle: a.label,
+        debut: a.debut ?? [], ...(a.fin ? { fin: a.fin } : {}),
+      });
+
+    sortie[cas.cle] = { passage: posee.passage, versions };
   }
   return sortie;
 }

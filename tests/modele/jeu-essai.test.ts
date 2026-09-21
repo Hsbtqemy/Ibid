@@ -30,6 +30,43 @@ describe("le jeu d'essai", () => {
     assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, CAS.length);
   });
 
+  test("tout ce qu'il pose est retrouvable SANS passer par l'indexeur", () => {
+    // La propriété que le passage par les portes apporte, et qui était fausse : le jeu
+    // écrivait `text_version` en SQL direct, donc sans clé de pliage. Six cas chargés,
+    // dix versions, et aucune ne se retrouvait tant qu'on n'avait pas lancé `indexer` —
+    // alors qu'une citation entrée par la commande est trouvable aussitôt. La donnée de
+    // référence du dépôt n'était donc pas dans l'état que le produit produit.
+    const sansCle = db.prepare(`
+      SELECT count(*) n FROM text_version v
+       WHERE NOT EXISTS (SELECT 1 FROM text_version_fold f WHERE f.version_id = v.id)`)
+      .get()!.n;
+    assert.equal(sansCle, 0);
+  });
+
+  test("une seule provenance n'est pas « manual », et c'est celle qu'aucune porte n'écrit", () => {
+    // Le reste passe par `saisir` et `versionner`, qui écrivent « manual » en dur — et
+    // c'est juste : laisser une porte de saisie à la main déclarer qu'un texte vient
+    // d'une annotation Zotero, ce serait offrir de forger une provenance. Le jeu écrit
+    // ce champ-là lui-même, et c'est ce qu'une fixture a le droit de faire : poser un
+    // état que le produit ne doit PAS savoir produire.
+    const autres = db.prepare(
+      "SELECT origin, count(*) n FROM text_version GROUP BY origin ORDER BY origin")
+      .all() as Array<{ origin: string; n: number }>;
+    assert.deepEqual(autres.map((l) => [l.origin, Number(l.n)]),
+                     [["manual", 9], ["zotero_annotation", 1]]);
+  });
+
+  test("les formes de locus viennent du SYSTÈME, et non de ce que le jeu déclare", () => {
+    // Le jeu portait un champ `form` à côté du système : une donnée dite deux fois finit
+    // par se contredire, et celle-ci pouvait poser une cote de papyrus en « canonical »
+    // sans que rien ne le voie. La porte la dérive de `locus_system`, et le champ a
+    // disparu.
+    const contredits = db.prepare(`
+      SELECT count(*) n FROM locus l JOIN locus_system s ON s.id = l.system_id
+       WHERE l.form <> s.form`).get()!.n;
+    assert.equal(contredits, 0);
+  });
+
   test("une base qui porte du vrai travail refuse le jeu d'essai", () => {
     // Le cas qui comptait, et que le refus accidentel ne couvrait pas : une base réelle
     // n'a aucune clé en commun avec le jeu, donc rien ne butait. Les six cas s'y
