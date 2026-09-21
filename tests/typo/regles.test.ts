@@ -192,8 +192,17 @@ describe("les caractères sans largeur", () => {
   test("une requête sans aucun mot le DIT, au lieu de se lire comme une absence", () => {
     // « rien pour « … » » ferait croire que le corpus ne contient pas ce qu'on cherche,
     // alors que c'est la requête qui ne cherche rien.
-    assert.equal(plier("…"), "");
-    assert.match(plainteRequeteMuette("…")!, /absence de requête/);
+    // TROIS sortes de signes, et la plainte doit valoir pour les trois : la ponctuation
+    // devient une espace, le tiret se retire, la marque combinante disparaît. La
+    // première version de cette phrase accusait « la ponctuation » — faux d'un tiret
+    // cadratin. Une plainte qui nomme la CAUSE vieillit avec la règle ; celle qui nomme
+    // l'EFFET reste juste, et c'est pourquoi elle n'énumère rien.
+    for (const muette of ["…", "—", "« ; »", "\u0301"]) {
+      assert.equal(plier(muette), "", `« ${muette} » devrait se plier sur rien`);
+      assert.match(plainteRequeteMuette(muette)!, /absence de requête/);
+      assert.doesNotMatch(plainteRequeteMuette(muette)!, /ponctuation|tiret|marque/,
+                          "la plainte nomme l'effet, pas la cause");
+    }
     assert.equal(plainteRequeteMuette("mimèsis"), null, "rien à dire sur une vraie requête");
     assert.equal(plainteRequeteMuette("   "), null, "ni sur une requête vide, déjà traitée");
   });

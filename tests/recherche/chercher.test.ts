@@ -177,7 +177,7 @@ describe("chercher", () => {
     // Et le refus nomme ce qu'il refuse, sinon il est indéchiffrable.
     let e: unknown;
     try { chercher(db, { texte: "—" }); } catch (x) { e = x; }
-    assert.match((e as Error).message, /ne se cherche pas/);
+    assert.match((e as Error).message, /absence de requête/);
     // Le texte qui se replie sur QUELQUE CHOSE passe, évidemment.
     assert.equal(chercher(db, { texte: "mimèsis", langues: ["fr"] }).total, 1);
   });

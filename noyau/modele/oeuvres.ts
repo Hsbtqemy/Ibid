@@ -209,6 +209,33 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const repris = arg("renommer");
   const auteur = arg("auteur");
 
+  // ─── Une option que le MODE ne lit pas est refusée ──────────────────────────
+  //
+  // Le nom seul ne suffit pas : `--tri` existe, mais il ne vaut que pour `--renommer`.
+  // Donné avec `--auteur`, il était accepté et IGNORÉ — c'est le défaut corrigé le
+  // matin même dans `citer`, reparu l'après-midi dans une commande écrite après. Une
+  // liste de noms connus ne protège que de la faute de frappe, pas du malentendu.
+  const MODES: Array<[string, string[]]> = [
+    ["--auteur", ["a", "auteur-tri", "retirer"]],
+    ["--renommer", ["en", "tri"]],
+    ["--liste", []],
+  ];
+  const mode = auteur ? "--auteur" : repris ? "--renommer" : "--liste";
+  const propres = new Set(MODES.flatMap(([, o]) => o));
+  const permises = new Set(MODES.find(([m]) => m === mode)![1]);
+  const hors = args.filter((a) => a.startsWith("--"))
+    .map((a) => a.replace(/^--/, "").split("=")[0]!)
+    .filter((n) => propres.has(n) && !permises.has(n));
+  if (hors.length) {
+    console.error(
+      `${hors.map((n) => `--${n}`).join(", ")} ne vaut pas avec ${mode} : ` +
+      "l'option serait ignorée sans un mot.\n" +
+      `Avec ${mode} : ${[...permises].map((n) => `--${n}`).join(" ") || "aucune autre"}.` +
+      (mode === "--auteur" && hors.includes("tri")
+        ? "\n  Pour la forme à trier d'un auteur, c'est --auteur-tri." : ""));
+    process.exit(2);
+  }
+
   if (auteur) {
     const titre = arg("a");
     if (!titre) { console.error("--auteur veut --a \"titre de l'œuvre\"."); fin(2); }

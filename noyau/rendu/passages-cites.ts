@@ -343,6 +343,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // ne sait montrer est une survie nominale.
   const detaches = args.includes("--detaches");
 
+  // Les deux à la fois : `--detaches` était ignoré en silence, et l'index sortait celui
+  // de la collection sous un titre qui n'était pas le sien. Deux modes, un seul à la
+  // fois — le dire coûte une ligne, le taire coûte un index qu'on croit lire.
+  if (demandee && detaches) {
+    console.error("--collection et --detaches ne vont pas ensemble : les usages détachés " +
+                  "n'appartiennent à aucune collection, c'est ce qui les définit.");
+    process.exit(2);
+  }
+
   if (!demandee && !detaches) {
     console.error(
       "usage : passages --collection LIBELLE|ID [--base FICHIER] [--json]\n" +

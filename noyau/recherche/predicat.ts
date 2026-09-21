@@ -32,7 +32,7 @@
 // Et l'unité de résultat est le PASSAGE, jamais la version : sans quoi le même passage
 // sortirait deux fois parce qu'il existe en grec et en traduction.
 
-import { plier } from "../typo/regles.ts";
+import { plier, plainteRequeteMuette } from "../typo/regles.ts";
 
 export type Predicat = {
   /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
@@ -57,9 +57,14 @@ export class TexteIndicible extends Error {}
 
 /** La clé sur laquelle un texte se cherche — et le refus quand il n'y en a pas.
  *
- *  La règle de repli retire des signes : tirets de toutes sortes, marques combinantes,
- *  espaces. Un texte qui n'est fait que de ceux-là se replie sur RIEN, et c'est le pire
- *  cas possible pour une recherche. Sans ce refus, chercher « — » en français rendait
+ *  La règle de repli efface des signes : tirets, marques combinantes, et la ponctuation
+ *  depuis la version 5. Un texte qui n'est fait que de ceux-là se replie sur RIEN, et
+ *  c'est le pire cas possible pour une recherche.
+ *
+ *  L'ÉNUMÉRATION N'EST PLUS DANS LE MESSAGE, et c'est la leçon : il listait « tirets,
+ *  marques, espaces » et a cessé d'être vrai le jour où la ponctuation est entrée dans
+ *  la règle. Une phrase qui décrit une règle doit vivre AVEC elle — `regles.ts` la porte
+ *  maintenant, et elle restera juste au prochain changement. Sans ce refus, chercher « — » en français rendait
  *  toutes les citations françaises : le critère de texte s'évaporait, les autres axes
  *  restaient, et la liste sortait plus longue que demandée — plausible, et fausse.
  *
@@ -68,10 +73,8 @@ export class TexteIndicible extends Error {}
  *  dit pourquoi. */
 export function cleDeTexte(texte: string): string {
   const cle = plier(texte);
-  if (!cle)
-    throw new TexteIndicible(
-      `« ${texte.trim()} » ne se cherche pas : la règle de repli retire ces signes — ` +
-      "tirets, marques, espaces — et il ne reste rien à chercher.");
+  if (!cle) throw new TexteIndicible(
+    plainteRequeteMuette(texte) ?? `« ${texte.trim()} » ne se cherche pas.`);
   return cle;
 }
 

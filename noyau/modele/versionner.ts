@@ -25,11 +25,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
-import { autoriteParDefaut } from "./saisie.ts";
+import { autoriteParDefaut, EditionInconnue } from "./saisie.ts";
 
 export class PassageInconnu extends Error {}
 export class VersionEtrangere extends Error {}
 export class TexteVide extends Error {}
+export class AutoriteInconnue extends Error {}
+
+/** Les trois autorités que le schéma admet. Écrites ici plutôt que devinées d'un CHECK :
+ *  un refus doit pouvoir les NOMMER. */
+export const AUTORITES = ["published", "own", "unpublished_other"] as const;
 
 export type Role = "original" | "translation" | "transliteration" | "modernized";
 
@@ -60,6 +65,22 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
 
   const existe = db.prepare("SELECT 1 FROM passage WHERE id = ?").get(a.passage);
   if (!existe) throw new PassageInconnu(`aucun passage ${a.passage}`);
+
+  // Les deux valeurs que la BASE contrôle, contrôlées ici pour être NOMMÉES. Sans ça,
+  // une édition inconnue et une autorité inventée sortaient en `ERR_SQLITE_ERROR`
+  // « constraint failed », avec la pile — ce que la règle du dépôt refuse : « les refus
+  // que le noyau nomme deviennent des réponses lisibles ». `saisir` le faisait déjà pour
+  // l'édition ; cette porte-ci, écrite après, l'avait oublié.
+  if (a.edition) {
+    const l = db.prepare("SELECT 1 FROM edition WHERE id = ?").get(a.edition);
+    if (!l) throw new EditionInconnue(
+      `aucune édition ne porte l'identifiant ${a.edition}.\n` +
+      "Les éditions viennent de Zotero : les rapatrier avec `npm run importer`, ou " +
+      "ajouter la version sans édition.");
+  }
+  if (a.autorite && !AUTORITES.includes(a.autorite))
+    throw new AutoriteInconnue(
+      `autorité inconnue : ${a.autorite}\nCelles qui existent : ${AUTORITES.join(", ")}`);
 
   if (a.derivedeDe) {
     const d = db.prepare("SELECT passage_id FROM text_version WHERE id = ?")
@@ -204,7 +225,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     });
   } catch (e) {
     if (!(e instanceof TexteVide) && !(e instanceof PassageInconnu)
-        && !(e instanceof VersionEtrangere)) throw e;
+        && !(e instanceof VersionEtrangere) && !(e instanceof EditionInconnue)
+        && !(e instanceof AutoriteInconnue)) throw e;
     console.error((e as Error).message);
     fin(1);
   }

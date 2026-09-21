@@ -176,18 +176,23 @@ export function plier(texte: string): string {
   return s.replace(PONCTUATION, " ").replace(TIRETS, "").replace(ESPACES, " ").trim();
 }
 
-/** La plainte d'une requête qui ne contient AUCUN mot cherchable — « … », « ; », « ?! ».
+/** La plainte d'une requête qui ne contient AUCUN mot cherchable — « … », « ; », « — ».
  *  `null` quand il n'y a rien à dire, pour que l'appelant n'ait pas à savoir se taire.
  *
  *  Elle existe parce que « rien pour « … » » est un message faux : il fait croire que le
  *  corpus ne contient pas ce qu'on cherche, alors que c'est la requête qui ne cherche
- *  rien. La ponctuation étant devenue une espace en version 5, une requête faite de la
- *  seule ponctuation se plie sur le vide — et le vide ne se cherche pas. */
+ *  rien. Le repli efface des signes — tirets, marques combinantes, ponctuation depuis la
+ *  version 5 — et une requête qui n'est faite que de ceux-là se plie sur le vide.
+ *
+ *  ELLE N'ÉNUMÈRE PAS ces signes, et c'est voulu. La phrase qu'elle remplace listait
+ *  « tirets, marques, espaces » et avait cessé d'être vraie ; celle-ci a d'abord accusé
+ *  « la ponctuation », ce qui était faux d'un tiret cadratin. Une plainte qui nomme la
+ *  cause vieillit avec la règle ; celle qui nomme l'EFFET reste juste. */
 export const plainteRequeteMuette = (requete: string): string | null =>
   requete.trim() && !plier(requete)
-    ? `« ${requete.trim()} » ne contient aucun mot à chercher : la ponctuation ne compte `
-      + "pas comme un mot.\n  Ce n'est donc pas une absence de résultat, c'est une "
-      + "absence de requête."
+    ? `« ${requete.trim()} » ne contient aucun mot à chercher : il n'en reste rien après `
+      + "le repli.\n  Ce n'est donc pas une absence de résultat, c'est une absence de "
+      + "requête."
     : null;
 
 /** Vrai si les deux textes se rapprochent sous la règle courante. */

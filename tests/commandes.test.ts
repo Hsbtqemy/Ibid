@@ -388,6 +388,46 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                           "--langue", "fr", "--role", "paraphrase", "--texte", "x");
     assert.notEqual(role.code, 0);
     assert.match(role.texte, /transliteration/);
+
+    // Les deux valeurs que la BASE contrôle sortaient en ERR_SQLITE_ERROR
+    // « constraint failed », avec la pile. `saisir` nommait déjà l'édition ; cette
+    // porte, écrite après, l'avait oublié — et n'avait jamais contrôlé l'autorité.
+    for (const [option, valeur, motif] of [
+      ["--edition", "pas-une-edition", /aucune édition/],
+      ["--autorite", "peut-etre", /autorité inconnue/],
+    ] as const) {
+      const r = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "Μῆνιν",
+                         "--langue", "fr", option, valeur, "--texte", "x");
+      assert.notEqual(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+      assert.doesNotMatch(r.texte, PILE, `${option} jette sa pile`);
+      assert.doesNotMatch(r.texte, /ERR_SQLITE/, `${option} laisse parler SQLite`);
+    }
+  });
+
+  test("une option que le MODE ne lit pas est refusée, et pas seulement un nom inconnu", () => {
+    // Le défaut, reparu l'après-midi dans une commande écrite après celle du matin :
+    // `--tri` EXISTE, mais il ne vaut que pour `--renommer`. Donné avec `--auteur`, il
+    // était accepté et ignoré. Une liste de noms connus protège de la faute de frappe,
+    // pas du malentendu.
+    const b = join(dossierTemporaire("ibid-cmd-mode-"), "t.db");
+    commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+             "--texte", "une demeure souterraine", "--oeuvre", "La République");
+    const r = commande("noyau/modele/oeuvres.ts", "--base", b,
+                       "--auteur", "Platon", "--a", "La République", "--tri", "x");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /ne vaut pas avec --auteur/);
+    // Et elle dit laquelle prend sa place : un refus qui laisse chercher se paie.
+    assert.match(r.texte, /--auteur-tri/);
+    assert.doesNotMatch(r.texte, PILE);
+
+    // Deux MODES à la fois, même chose : l'index sortait celui de la collection sous un
+    // titre qui n'était pas le sien.
+    const deux = commande("noyau/rendu/passages-cites.ts", "--base", b,
+                          "--collection", "x", "--detaches");
+    assert.notEqual(deux.code, 0);
+    assert.match(deux.texte, /ne vont pas ensemble/);
+    assert.doesNotMatch(deux.texte, PILE);
   });
 
   test("une option inconnue est REFUSÉE, au lieu d'emporter ce qu'elle portait", () => {

@@ -255,7 +255,7 @@ describe("la couture", () => {
     // Un texte qui se replie sur rien : refusé, et nommé.
     const tiret = await avec(service, `/api/chercher?texte=${encodeURIComponent("—")}`);
     assert.equal(tiret.statut, 400);
-    assert.match(json(tiret).erreur, /ne se cherche pas/);
+    assert.match(json(tiret).erreur, /absence de requête/);
 
     assert.equal((await avec(service, "/api/chercher?texte=a&page=abc")).statut, 400);
     assert.equal((await avec(service, "/api/rien")).statut, 404);
