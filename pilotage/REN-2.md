@@ -5,10 +5,11 @@ statut: interrompu
 
 # REN-2 — l'index des passages cités
 
-**Arrêté sur** — l'index lu depuis la base et rendu dans l'ordre du texte, plus les champs
-`XE` et `INDEX` posés dans le docx, commit `3d61381`, 21 septembre. Reste l'épreuve de ces
-champs dans Word — la seule chose qui donne de vraies pages — et l'arbitrage sur ce qu'un
-usage doit savoir de sa place dans le document.
+**Arrêté sur** — l'index construit par nous et paginé par le traitement de texte, commit
+`15034bd`, 21 septembre : nos clés de tri pour l'ordre, des champs `PAGEREF` sur des
+signets pour les pages. C'est l'épreuve dans Word qui a imposé ce partage — son propre
+index trie alphabétiquement sur ce qui s'affiche. Reste l'épreuve des renvois, et
+l'arbitrage sur ce qu'un usage doit savoir de sa place dans le document.
 
 ## Reste
 
@@ -27,15 +28,16 @@ usage doit savoir de sa place dans le document.
 - [x] Le rendu dit que ses nombres ne sont pas des pages
 - [x] Une collection qui ne cite rien le dit
 
-### Les champs que Word assemble
-- [x] Chaque citation est marquée d'un champ `XE` portant l'œuvre et le locus
-- [x] Les entrées survivent aux DEUX sorties du paragraphe, appel de note avant ou après la ponctuation
-- [x] Le deux-points d'un titre est échappé, et ne coupe pas l'entrée au mauvais endroit
-- [x] Un passage sans locus n'est pas indexé
-- [x] L'index est nommé à part, et ne se mêle pas à un index des matières
-- [x] Le champ d'assemblage affiche ce qu'il faut faire : un résultat vide se lit comme un bogue
-- [ ] Un champ `XE` écrit par nous est reconnu par Word, et l'index s'assemble avec ses pages — vérifié DANS Word
-- [ ] Un index assemblé donne les mêmes pages après repagination
+### L'index dans le document : notre ordre, ses pages
+- [x] Chaque citation porte un signet, dont l'index donne la page
+- [x] Le signet survit aux DEUX sorties du paragraphe, appel de note avant ou après la ponctuation
+- [x] L'identifiant d'un signet est dérivé de son nom : deux documents rendus dans le même processus ont les mêmes octets
+- [x] L'ordre de l'index est celui des clés de tri, et non l'ordre alphabétique de ce qui s'affiche
+- [x] Les œuvres suivent leur titre de TRI : « La République » se range sous R
+- [x] Un passage cité trois fois porte ses trois renvois, séparés par une virgule
+- [x] Une tabulation sépare le libellé de sa première page — une virgule ne convient pas, un locus en contient déjà
+- [ ] Les renvois `PAGEREF` donnent les bonnes pages — vérifié DANS Word
+- [ ] Les pages restent justes après repagination, sans intervention
 
 ### Ce que l'index ne doit pas faire
 - [x] Aucune migration : l'index LIT, il n'ajoute rien au schéma
@@ -81,3 +83,45 @@ se recalcule à chaque export, depuis l'ordre de création des usages — ce qui
 un document qu'on écrit, et ne suffit pas pour un document qu'on relit. C'est le premier
 arbitrage, et il touche le schéma : le trancher avant d'avoir vu un vrai chapitre indexé
 serait décider sans données.
+
+## L'épreuve du 21 septembre, et ce qu'elle a renversé
+
+La voie proposée la veille était de laisser Word assembler l'index lui-même, par des
+champs `XE` et un champ `INDEX`. L'épreuve a eu lieu sur une machine réelle, et le
+mécanisme marche : Word reconnaît les entrées, les groupe par œuvre — le deux-points fait
+le sous-niveau — et applique ses styles `Index 1` et `Index 2`, que nous ne fournissons
+pas et qu'il tire de ses propres défauts.
+
+**Et il trie alphabétiquement sur ce qui s'affiche.** Mesuré :
+
+| | |
+|---|---|
+| ordre du texte, par `sort_start` | Il. IX, 1 · **Rép. 9a** · Il. X, 1 · Rép. 10a · Rép. 514a |
+| ordre de Word, alphabétique | Il. IX, 1 · Il. X, 1 · Rép. 10a · Rép. 514a · **Rép. 9a** |
+
+« Rép. 10a » et « Rép. 514a » avant « Rép. 9a », parce que « 1 » et « 5 » précèdent « 9 »
+dans l'alphabet. C'est exactement la faute que l'invariant 6 existe pour empêcher, et un
+index locorum dans le désordre n'est pas un index locorum. Word range aussi « La
+République » sous L, là où l'usage français ignore l'article initial. **Il ne peut pas
+faire autrement** : nos clés de tri ne lui sont pas accessibles.
+
+**D'où le renversement.** Chacun fait ce qu'il sait faire : nous ordonnons, Word compte.
+Les pages viennent de champs `PAGEREF` renvoyant à des signets posés sur les citations —
+le mécanisme de sa propre table des matières —, et l'ordre vient de nos clés. Les champs
+`XE` et `INDEX` sont retirés : garder une voie dont on sait qu'elle produit le mauvais
+ordre serait livrer une option fausse.
+
+L'épreuve a aussi signalé des sauts de section avant et après l'index. Ils venaient de
+`\c "1"`, et il n'y a plus de champ `INDEX` du tout.
+
+**Ce que l'épreuve apprend au-delà de ce chantier.** Un mécanisme qui « marche » peut
+produire exactement le mauvais résultat, et la différence ne se voit pas sur un document
+d'essai à une page — les quatre entrées y étaient trop peu nombreuses et trop bien rangées
+pour que le désordre apparaisse. Ce sont les clés de tri qui ont montré le défaut, pas la
+sortie : on a comparé ce que Word rendait à ce que l'invariant 6 exige, et les deux
+divergeaient. **Sans invariant écrit, ce défaut se découvrait à l'impression.**
+
+Et un rappel de méthode, contre soi : l'instrument de mesure employé pour lire le document
+produit était faux. `<w:t[^>]*>` attrape aussi `<w:tab/>`, donc la tabulation qu'on venait
+d'ajouter paraissait absente. On a corrigé un code qui n'avait rien — avant de s'aviser
+que c'était le regard qui mentait.
