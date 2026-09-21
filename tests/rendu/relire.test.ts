@@ -2,7 +2,10 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { relire, codesDeChamp, modeDeChamp } from "../../noyau/rendu/relire.ts";
+import {
+  relire, codesDeChamp, modeDeChamp, ouvrages, rapprocher, lireUri,
+} from "../../noyau/rendu/relire.ts";
+import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { docx } from "../../noyau/rendu/docx.ts";
 import { codeDeChamp } from "../../noyau/rendu/champ.ts";
 import { zipper, lireZip, ArchiveIllisible, crc32 } from "../../noyau/rendu/zip.ts";
@@ -208,5 +211,81 @@ describe("une archive abîmée ne se prend pas pour une panne", () => {
     const a = bon();
     new DataView(a.buffer, a.byteOffset, a.byteLength).setUint16(a.length - 22 + 10, 900, true);
     assert.throws(() => lireZip(a), ArchiveIllisible);
+  });
+});
+
+describe("les ouvrages d'un document, et ce que la base en sait", () => {
+  const avecUri = (uri: string | null, titre: string, n = 1) => zipper([
+    { chemin: "word/document.xml", contenu:
+        '<w:document xmlns:w="w"><w:body>' +
+        Array.from({ length: n }, (_, k) =>
+          '<w:p><w:fldChar w:fldCharType="begin"/><w:instrText xml:space="preserve">' +
+          escapeXml(` ADDIN ZOTERO_ITEM CSL_CITATION ${JSON.stringify({
+            citationID: `c${k}`,
+            properties: { noteIndex: k + 1 },
+            citationItems: [{ id: 1, itemData: { id: 1, title: titre },
+                              ...(uri ? { uris: [uri] } : {}) }],
+          })} `) +
+          "</w:instrText><w:fldChar w:fldCharType=\"end\"/></w:p>").join("") +
+        "</w:body></w:document>" },
+  ]);
+  const escapeXml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  test("l'URI donne le TYPE de bibliothèque, que notre schéma ne stocke pas", () => {
+    assert.deepEqual(lireUri("http://zotero.org/users/2979700/items/JV96PR7W"),
+                     { type: "users", bibliotheque: "2979700", cle: "JV96PR7W" });
+    assert.deepEqual(lireUri("https://zotero.org/groups/12345/items/ABCD1234"),
+                     { type: "groups", bibliotheque: "12345", cle: "ABCD1234" });
+    // Ce qui n'en est pas une ne se devine pas.
+    assert.equal(lireUri("http://example.org/x"), null);
+    assert.equal(lireUri(""), null);
+  });
+
+  test("les ouvrages se dédoublonnent sur l'URI, et se comptent", () => {
+    const r = relire(avecUri("http://zotero.org/users/1/items/AAA", "Le Cratyle", 3));
+    const o = ouvrages(r);
+    assert.equal(o.length, 1);
+    assert.equal(o[0]!.citations, 3);
+    assert.equal(o[0]!.uri!.cle, "AAA");
+    // Rien n'a été demandé à la base : on ne prétend rien.
+    assert.equal(o[0]!.connue, undefined);
+  });
+
+  test("un ouvrage sans URI n'est pas rapproché, et son absence de réponse se distingue",
+    (ctx) => {
+      // Le rapprocher par son titre créerait des correspondances fausses que personne ne
+      // viendrait vérifier.
+      const db = ouvrir(":memory:");
+      migrer(db);
+      ctx.after(() => db.close());
+      const o = rapprocher(ouvrages(relire(avecUri(null, "Le Cratyle"))), db);
+      assert.equal(o[0]!.uri, undefined);
+      assert.equal(o[0]!.connue, undefined, "ni connu, ni inconnu : pas cherché");
+    });
+
+  test("connu, inconnu, et combien de citations à nous", async (ctx) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    const { ulid } = await import("../../noyau/modele/id.ts");
+    const { saisir } = await import("../../noyau/modele/saisie.ts");
+    const edition = ulid();
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES (?,?,?,?)`).run(edition, "Platon", "1", "AAA");
+    saisir(db, { texte: "une citation à nous", langue: "fr", edition });
+
+    const connu = rapprocher(
+      ouvrages(relire(avecUri("http://zotero.org/users/1/items/AAA", "Le Cratyle"))), db);
+    assert.equal(connu[0]!.connue, true);
+    assert.equal(connu[0]!.edition, edition);
+    assert.equal(connu[0]!.enBase, 1);
+
+    // Et le cas pour lequel la commande existe : un ouvrage que la base ne connaît pas.
+    // Sans le distinguer de « pas cherché », il ne se disait pas du tout.
+    const inconnu = rapprocher(
+      ouvrages(relire(avecUri("http://zotero.org/users/1/items/ZZZ", "Inconnu"))), db);
+    assert.equal(inconnu[0]!.connue, false);
+    assert.equal(inconnu[0]!.edition, undefined);
   });
 });

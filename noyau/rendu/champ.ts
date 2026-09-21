@@ -92,6 +92,11 @@ export type ChampLu = {
     locator?: string;
     label?: string;
     itemData?: Record<string, unknown>;
+    /** Les URI Zotero de l'item, quand le champ en porte. Nous n'en écrivons pas — nous
+     *  ne savons pas le type d'une bibliothèque —, mais un champ écrit par Zotero en
+     *  porte, et c'est la seule identité qui ne bouge pas quand on corrige une notice.
+     *  Les jeter à la lecture serait jeter ce qui permet de rapprocher. */
+    uris?: string[];
   }>;
 };
 
@@ -128,6 +133,7 @@ export function lireChamp(code: string): ChampLu | null {
         ...(it.locator === undefined ? {} : { locator: String(it.locator) }),
         ...(it.label === undefined ? {} : { label: String(it.label) }),
         ...(it.itemData ? { itemData: it.itemData as Record<string, unknown> } : {}),
+        ...(Array.isArray(it.uris) ? { uris: it.uris.map((u) => String(u)) } : {}),
       };
     }),
   };

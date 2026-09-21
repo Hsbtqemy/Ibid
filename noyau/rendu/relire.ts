@@ -1,9 +1,9 @@
 // REN-1 — relire un document, et y retrouver ses citations.
 //
 // L'autre moitié du plan de cadrage du greffon : « apprendre à écrire un champ, ET à le
-// relire ». Un document relu est un document dont on peut extraire les citations — dix
-// ans de chapitres deviennent une base, ce qu'aucun gestionnaire de sources ne propose
-// parce que leur unité est le document et non la citation.
+// relire ». Ce qu'on en tire n'est pas ce qu'on croyait en l'écrivant — voir plus bas :
+// un champ porte la référence et jamais le texte cité. Ce qu'on en tire est la liste des
+// OUVRAGES cités, et le rapprochement avec ceux que la base connaît.
 //
 // ─── Un INSTRUMENT, pas un import ────────────────────────────────────────────
 //
@@ -21,6 +21,7 @@
 // accumulateur et chaque `end` en ferme un ; sans elle, un champ imbriqué ferait attribuer
 // son code au champ qui l'entoure.
 
+import type { DatabaseSync } from "node:sqlite";
 import { decoder } from "./docx.ts";
 import { lireChamp, type ChampLu } from "./champ.ts";
 import { lireZip } from "./zip.ts";
@@ -30,6 +31,101 @@ import { lireZip } from "./zip.ts";
  *  Une citation vit dans le corps, dans une note de bas de page ou dans une note de fin,
  *  et nulle part ailleurs — un en-tête ou un pied de page n'en porte pas. */
 const PARTIES = ["word/document.xml", "word/footnotes.xml", "word/endnotes.xml"] as const;
+
+// ─── Ce qu'un document relu peut devenir, et ce qu'il ne peut pas ────────────
+//
+// Pas une citation. Un champ porte la RÉFÉRENCE — la notice et le lieu cité — et jamais
+// le texte cité : celui-ci est dans la phrase du document, à côté du champ, et rien ne
+// dit où il commence. Or `text_raw` est `NOT NULL`, et l'invariant 1 dit pourquoi : une
+// citation est d'abord un texte fidèle à sa source. Une citation sans texte n'existe pas
+// ici, et en fabriquer une au texte vide serait mettre dans la base quelque chose que
+// personne ne pourrait ni relire, ni mémoriser, ni citer.
+//
+// Ce qu'un document relu donne, en revanche, et qui vaut tout de suite : les OUVRAGES
+// qu'on a cités. « Quels ouvrages de ce chapitre ma base ne connaît-elle pas ? » est une
+// vraie question pour qui a dix ans de chapitres, et elle se répond sans rien écrire.
+//
+// ─── L'URI, qui nous apprend ce que notre schéma ne sait pas ─────────────────
+//
+// `http://zotero.org/users/2979700/items/JV96PR7W` porte le TYPE de la bibliothèque —
+// `users` ou `groups` —, son identifiant et la clé de l'item. C'est exactement ce que
+// notre schéma ne stocke pas, et qui nous empêche d'écrire une `uris` dans nos propres
+// champs : un document produit par Zotero nous le rend.
+
+
+export type Uri = { type: "users" | "groups"; bibliotheque: string; cle: string };
+
+const URI_ZOTERO = /^https?:\/\/zotero\.org\/(users|groups)\/([^/]+)\/items\/([^/?#]+)/;
+
+/** L'URI d'un item Zotero, décomposée — ou rien si ce n'en est pas une.
+ *
+ *  `null` plutôt qu'une erreur : un champ peut porter une URI que nous ne connaissons
+ *  pas, et nos propres champs n'en portent aucune. Ne pas reconnaître n'est pas
+ *  une panne. */
+export function lireUri(uri: string): Uri | null {
+  const m = URI_ZOTERO.exec(uri.trim());
+  return m ? { type: m[1] as "users" | "groups", bibliotheque: m[2]!, cle: m[3]! } : null;
+}
+
+export type Ouvrage = {
+  titre: string;
+  /** Combien de fois il est cité dans le document. */
+  citations: number;
+  uri?: Uri;
+  /** Ce que notre base en sait, quand on lui a demandé. */
+  edition?: string;
+  /** Combien de citations À NOUS pendent de cette édition. */
+  enBase?: number;
+  /** La base a-t-elle été interrogée sur cet ouvrage, et qu'a-t-elle répondu ?
+   *
+   *  `undefined` veut dire qu'on ne lui a rien demandé — et c'est la distinction qui
+   *  manquait : sans elle, un ouvrage INCONNU de la base et un ouvrage qu'on n'a pas
+   *  cherché se ressemblaient, donc ne se disaient ni l'un ni l'autre. Or « quels
+   *  ouvrages de ce chapitre ma base ne connaît-elle pas » est la question même que
+   *  cette commande existe pour répondre. */
+  connue?: boolean;
+};
+
+/** Les ouvrages d'un relevé, dédoublonnés sur l'URI quand il y en a une et sur le titre
+ *  sinon.
+ *
+ *  L'URI d'abord : deux notices peuvent porter le même titre sans être le même ouvrage,
+ *  et la même notice peut avoir été retitrée entre deux chapitres. */
+export function ouvrages(r: Releve): Ouvrage[] {
+  const par = new Map<string, Ouvrage>();
+  for (const c of r.citations)
+    for (const i of c.items) {
+      const uri = (i.uris ?? []).map(lireUri).find((u) => u) ?? undefined;
+      const d = i.itemData ?? {};
+      const titre = String(d.title ?? d["container-title"] ?? `(sans titre, id ${String(i.id)})`);
+      const cle = uri ? `${uri.type}/${uri.bibliotheque}/${uri.cle}` : `titre:${titre}`;
+      const vu = par.get(cle);
+      if (vu) { vu.citations++; continue; }
+      par.set(cle, { titre, citations: 1, ...(uri ? { uri } : {}) });
+    }
+  return [...par.values()].sort((a, b) => b.citations - a.citations);
+}
+
+/** Ce que la base sait de ces ouvrages. Ne lit que ; n'écrit rien.
+ *
+ *  Le rapprochement se fait sur la clé Zotero et pas sur le titre : c'est la seule
+ *  identité qui ne bouge pas quand on corrige une notice. Un ouvrage sans URI n'est donc
+ *  pas rapproché du tout, et c'est le bon défaut — le rapprocher par son titre créerait
+ *  des correspondances fausses que personne ne viendrait vérifier. */
+export function rapprocher(liste: readonly Ouvrage[], db: DatabaseSync): Ouvrage[] {
+  const edition = db.prepare(
+    "SELECT id FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?");
+  const compte = db.prepare("SELECT count(*) AS n FROM text_version WHERE edition_id = ?");
+  return liste.map((o) => {
+    // Sans URI, on n'a rien demandé à la base : `connue` reste indéterminé, et le relevé
+    // dit à part que rien ne rapproche cet ouvrage.
+    if (!o.uri) return o;
+    const l = edition.get(o.uri.bibliotheque, o.uri.cle) as { id?: string } | undefined;
+    if (!l?.id) return { ...o, connue: false };
+    const n = (compte.get(l.id) as { n: number }).n;
+    return { ...o, edition: l.id, enBase: n, connue: true };
+  });
+}
 
 export type Trouvaille = ChampLu & {
   /** La partie du document où le champ a été trouvé : le corps, une note. */
@@ -149,25 +245,29 @@ export function relire(octets: Uint8Array): Releve {
 }
 
 /** Le relevé, tel qu'on le lit. */
-export function rendreReleve(r: Releve, chemin: string): string {
+export function rendreReleve(r: Releve, chemin: string, oeuvres: readonly Ouvrage[] = []): string {
   const l: string[] = [`${chemin}`];
   l.push(`  parties lues : ${r.parties.map((p) => p.replace("word/", "")).join(", ") || "aucune"}`);
   l.push(`  ${r.citations.length} citation(s)` +
          (r.autresChamps ? `, ${r.autresChamps} autre(s) champ(s)` : "") +
          (r.illisibles ? `, ${r.illisibles} CHAMP(S) DE CITATION ILLISIBLE(S)` : ""));
 
-  // Les ouvrages, et non les citations : c'est ce qu'on voudra rapprocher d'une notice.
-  const ouvrages = new Map<string, number>();
-  for (const c of r.citations)
-    for (const i of c.items) {
-      const d = i.itemData ?? {};
-      const titre = String(d.title ?? d["container-title"] ?? `(sans titre, id ${String(i.id)})`);
-      ouvrages.set(titre, (ouvrages.get(titre) ?? 0) + 1);
+  // Les ouvrages, et non les citations : un champ ne porte pas le texte cité, donc ce
+  // qu'on peut tirer d'un document est la liste de ce qu'il cite.
+  if (oeuvres.length) {
+    l.push(`  ${oeuvres.length} ouvrage(s) distinct(s) :`);
+    for (const o of oeuvres) {
+      const titre = o.titre.length > 60 ? `${o.titre.slice(0, 59)}…` : o.titre;
+      const su = o.connue === undefined ? ""
+               : o.connue ? `  — connu, ${o.enBase} citation(s) à nous`
+               : "  — INCONNU de la base";
+      l.push(`    ${String(o.citations).padStart(3)} × ${titre}${su}`);
+      if (o.uri) l.push(`        ${o.uri.type}/${o.uri.bibliotheque}/${o.uri.cle}`);
     }
-  if (ouvrages.size) {
-    l.push(`  ${ouvrages.size} ouvrage(s) distinct(s) :`);
-    for (const [titre, n] of [...ouvrages].sort((a, b) => b[1] - a[1]))
-      l.push(`    ${String(n).padStart(3)} × ${titre.length > 68 ? `${titre.slice(0, 67)}…` : titre}`);
+    const sansUri = oeuvres.filter((o) => !o.uri).length;
+    if (sansUri)
+      l.push(`  ${sansUri} ouvrage(s) sans URI Zotero : rien ne les rapproche d'une notice\n` +
+             "    autrement que par leur titre, ce qui ne suffit pas.");
   }
 
   if (r.modeDeChamp && r.modeDeChamp !== "Field")
@@ -199,23 +299,44 @@ export function rendreReleve(r: Releve, chemin: string): string {
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { readFileSync } = await import("node:fs");
   const args = process.argv.slice(2);
-  const fichiers = args.filter((a) => !a.startsWith("--"));
+  // La VALEUR d'un mot à valeur n'est pas un document. Écarter les mots qui commencent
+  // par deux tirets ne suffit pas : `--base ibid.db` laissait passer `ibid.db` dans la
+  // liste des documents, et la commande annonçait que la base n'était pas une archive.
+  const AVEC_VALEUR = new Set(["--base"]);
+  const fichiers = args.filter((a, i) =>
+    !a.startsWith("--") && !(i > 0 && AVEC_VALEUR.has(args[i - 1]!)));
 
   if (fichiers.length === 0) {
     console.error(
-      "usage : relire DOCUMENT.docx [...] [--json]\n\n" +
+      "usage : relire DOCUMENT.docx [...] [--base FICHIER] [--json]\n\n" +
       "  Retrouve les citations d'un document Word et rend compte de ce qu'il porte.\n" +
       "  N'écrit RIEN : ni en base, ni dans le document.\n\n" +
       "  Un champ de citation porte la notice entière : un document produit par Zotero,\n" +
       "  ou par nous, se relit donc sans la bibliothèque qui l'a fait.\n\n" +
+      "  --base FICHIER  rapproche les ouvrages cités de ceux que la base connaît, par\n" +
+      "                  leur clé Zotero. LECTURE SEULE : rien n'est écrit. Un champ ne\n" +
+      "                  porte pas le texte cité, donc il ne peut pas devenir une\n" +
+      "                  citation ; ce qu'il donne est la liste des ouvrages.\n" +
       "  --json          la même chose en JSON, pour la joindre à une fiche");
     process.exit(2);
   }
 
   const json = args.includes("--json");
+  const iBase = args.indexOf("--base");
+  const chemin = iBase >= 0 ? args[iBase + 1] : undefined;
   const rendus: unknown[] = [];
   const morceaux: string[] = [];
   const { ArchiveIllisible } = await import("./zip.ts");
+
+  // La base ne s'ouvre QUE si on la demande : relever un document n'a pas besoin d'elle,
+  // et l'ouvrir sans raison créerait une base vide au premier chemin mal tapé.
+  let db: DatabaseSync | null = null;
+  if (chemin !== undefined) {
+    const { baseOuSortir } = await import("../modele/entree.ts");
+    const { migrer } = await import("../modele/migrer.ts");
+    db = baseOuSortir(chemin);
+    migrer(db);
+  }
   for (const f of fichiers) {
     let octets: Uint8Array;
     try { octets = readFileSync(f); }
@@ -235,8 +356,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           "des archives eux aussi, et ce relevé ne sait pas les lire.");
         process.exit(1);
       }
-      rendus.push({ fichier: f, ...r });
-      morceaux.push(rendreReleve(r, f));
+      const brutes = ouvrages(r);
+      const oeuvres = db ? rapprocher(brutes, db) : brutes;
+      rendus.push({ fichier: f, ...r, ouvrages: oeuvres });
+      morceaux.push(rendreReleve(r, f, oeuvres));
     } catch (e) {
       // Un fichier qui n'est pas une archive est une donnée de l'utilisateur, pas une
       // panne : il a peut-être tapé le nom d'un `.doc`, qui n'en est pas une.
@@ -245,6 +368,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       process.exit(1);
     }
   }
+  db?.close();
   console.log(json ? JSON.stringify(rendus.length === 1 ? rendus[0] : rendus, null, 2)
                    : morceaux.join("\n\n────────────────────────────────────────\n\n"));
 }
