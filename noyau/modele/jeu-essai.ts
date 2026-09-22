@@ -36,6 +36,10 @@ type Version = {
   locator_kind?: "page" | "epub_cfi" | "kindle_location" | "other";
   edition?: string;
   is_base?: boolean;
+  /** Qui a fait cette version. Par la porte, comme tout le reste : le jeu d'essai est le
+   *  premier à ÉCRIRE `text_version_creator`, et il le fait sans SQL. */
+  traducteur?: string;
+  traducteurTri?: string;
 };
 type Adresse = {
   system: string;
@@ -69,8 +73,8 @@ export const CAS: Cas[] = [
     adresses: [{ system: "stephanus", label: "Rép. 514a", debut: [514, "a"], preferee: true }],
     versions: [
       { role: "original", language: "grc", text_raw: "Μετὰ ταῦτα δή, εἶπον, ἀπείκασον…", authority: "published", is_base: true },
-      { role: "translation", language: "fr", text_raw: "Représente-toi maintenant…", authority: "published", edition: "chambry", locator: "273", locator_kind: "page" },
-      { role: "translation", language: "en", text_raw: "And now, I said, let me show…", authority: "published", locator: "193", locator_kind: "page" },
+      { role: "translation", language: "fr", text_raw: "Représente-toi maintenant…", authority: "published", edition: "chambry", locator: "273", locator_kind: "page", traducteur: "Émile Chambry", traducteurTri: "Chambry, Émile" },
+      { role: "translation", language: "en", text_raw: "And now, I said, let me show…", authority: "published", locator: "193", locator_kind: "page", traducteur: "Benjamin Jowett", traducteurTri: "Jowett, Benjamin" },
     ],
   },
   {
@@ -225,6 +229,7 @@ function poser(db: DatabaseSync): Charge {
       versions.push(versionner(db, {
         passage: posee.passage, texte: v.text_raw, langue: v.language,
         role: v.role, autorite: v.authority,
+        ...(v.traducteur ? { traducteur: v.traducteur, traducteurTri: v.traducteurTri } : {}),
         ...(v.edition ? { edition: editions.get(v.edition)! } : {}),
         ...(v.locator ? { locator: v.locator, typeLocator: v.locator_kind } : {}),
       }));

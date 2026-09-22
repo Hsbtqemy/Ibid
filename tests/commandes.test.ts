@@ -394,6 +394,26 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.doesNotMatch(refus.texte, PILE);
   });
 
+  test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
+    const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /trad\. Émile Chambry/, "le jeu d'essai nomme ses traducteurs");
+    assert.match(r.texte, /^rôle\s+translation/m);
+    assert.match(r.texte, /^œuvre\s+La République — Platon/m);
+    assert.match(r.texte, /^adresses\s+.*stephanus.*★/m);
+    assert.match(r.texte, /^versions\s+3 sur ce passage/m);
+    assert.match(r.texte, /Benjamin Jowett/);
+    assert.match(r.texte, /^usages\s+aucun/m);
+    assert.match(r.texte, /^cartes\s+aucune/m);
+    // Et rien n'est écrit : c'est une lecture.
+    const encore = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
+    assert.equal(encore.texte, r.texte);
+    // Une désignation ambiguë se refuse comme partout, et sans pile.
+    const flou = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "grc");
+    assert.notEqual(flou.code, 0);
+    assert.doesNotMatch(flou.texte, PILE);
+  });
+
   test("une adresse à moitié donnée arrête la commande au lieu d'être avalée", () => {
     // Le défaut tel qu'il était : `--composantes "514 a" --libelle "Rép. 514a"` sans
     // `--systeme` rendait « adresse aucune » et sortait sur zéro. La citation entrait

@@ -72,6 +72,7 @@ npm run citer -- --sans-source --texte "Je descendis hier au Pirée" --role tran
 npm run citer -- --sans-source --systeme book-line --composantes "1 1" --jusqu-a "1 7" \
                  --libelle "Il. I, 1–7" --texte "…"
 npm run trouver -- "ἄειδε"
+npm run voir -- --trouve "ἄειδε"          # tout ce qui pend d'une citation, en un endroit
 npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
 ```
 
@@ -117,6 +118,9 @@ npm run corriger -- --trouve "un morceau du texte" --texte "le texte recoupé"
 npm run classer -- --tag "mimèsis" --trouve "…"        # poser un tag
 npm run classer -- --promouvoir "mimèsis" --sous "rhétorique"
 npm run ranger -- --dans "chapitre II" --trouve "…"    # un usage dans une collection
+npm run ranger -- --usages --trouve "…"                # où elle est déjà citée
+npm run ranger -- --retirer IDENTIFIANT --ecrire       # défaire un rangement
+npm run versionner -- --trouve "…" --langue fr --texte "…" --traducteur "Émile Chambry"
 npm run supprimer -- --trouve "…"                      # annonce
 npm run supprimer -- --trouve "…" --ecrire             # et fait
 ```
