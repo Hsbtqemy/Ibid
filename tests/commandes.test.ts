@@ -316,6 +316,49 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                         /recoupée par la commande/);
   });
 
+  test("ranger --retirer : le geste vers lequel supprimer renvoie existe, et annonce avant d'écrire", () => {
+    const b = join(dossierTemporaire("ibid-cmd-retirer-"), "t.db");
+    const ecrit = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "une citation employée dans un travail", "--langue", "fr");
+    assert.equal(ecrit.code, 0, ecrit.texte);
+    const version = /version\s+(\S+)/.exec(ecrit.texte)?.[1]!;
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b, "--dans", "chapitre II",
+                          "--version", version, "--claim", "ce qu'elle établit").code, 0);
+
+    // Le refus de `supprimer` nomme le geste, et ce geste marche.
+    const refus = commande("noyau/modele/supprimer.ts", "--base", b, "--version", version, "--ecrire");
+    assert.equal(refus.code, 1, refus.texte);
+    assert.match(refus.texte, /ranger -- --retirer/);
+
+    const liste = commande("noyau/modele/collections.ts", "--base", b, "--usages", "--version", version);
+    assert.equal(liste.code, 0, liste.texte);
+    const usage = /^\s+(\S{26})\s+\[chapitre II\]/m.exec(liste.texte)?.[1];
+    assert.ok(usage, `la liste porte l'identifiant à viser :\n${liste.texte}`);
+
+    const annonce = commande("noyau/modele/collections.ts", "--base", b, "--retirer", usage!);
+    assert.equal(annonce.code, 0, annonce.texte);
+    assert.match(annonce.texte, /Partiraient avec l'usage/);
+    assert.match(annonce.texte, /ce qu'elle établit/);
+    assert.match(annonce.texte, /Rien n'a été retiré/);
+    assert.match(commande("noyau/modele/collections.ts", "--base", b, "--contenu", "chapitre II").texte,
+                 /1 usage\(s\)/);
+
+    const retire = commande("noyau/modele/collections.ts", "--base", b, "--retirer", usage!, "--ecrire");
+    assert.equal(retire.code, 0, retire.texte);
+    assert.match(retire.texte, /Retiré\./);
+    assert.match(commande("noyau/modele/collections.ts", "--base", b, "--contenu", "chapitre II").texte,
+                 /0 usage\(s\)/);
+    // Et la citation, libérée, se supprime.
+    assert.equal(commande("noyau/modele/supprimer.ts", "--base", b, "--version", version, "--ecrire").code, 0);
+
+    // Un identifiant inconnu se dit, sans pile, et nomme la liste où le trouver.
+    const inconnu = commande("noyau/modele/collections.ts", "--base", b, "--retirer", "PAS_UN_USAGE");
+    assert.equal(inconnu.code, 1);
+    assert.match(inconnu.texte, /aucun usage PAS_UN_USAGE/);
+    assert.match(inconnu.texte, /ranger --usages/);
+    assert.doesNotMatch(inconnu.texte, PILE);
+  });
+
   test("une adresse à moitié donnée arrête la commande au lieu d'être avalée", () => {
     // Le défaut tel qu'il était : `--composantes "514 a" --libelle "Rép. 514a"` sans
     // `--systeme` rendait « adresse aucune » et sortait sur zéro. La citation entrait

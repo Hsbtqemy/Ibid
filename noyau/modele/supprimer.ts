@@ -286,7 +286,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       `${c.usages} usage(s) citent cette version, nommément ou par le texte de base :`,
       "rien n'a été supprimé.",
       "Une citation employée dans un travail ne s'efface pas sous le travail qui",
-      "l'emploie. Retirer l'usage d'abord.",
+      "l'emploie. Retirer l'usage d'abord :",
+      `    npm run ranger -- --usages --version ${c.version}`,
+      "    npm run ranger -- --retirer IDENTIFIANT --ecrire",
     ].join("\n"));
     db.close();
     process.exit(1);

@@ -174,6 +174,54 @@ export function usagesDe(db: DatabaseSync, passage: string): Usage[] {
     .all(passage).map((l) => usage(db, String((l as { id: unknown }).id)));
 }
 
+export type Retrait = {
+  usage: string;
+  /** Ce que l'usage servait à établir, et qui part avec lui. */
+  claim: string | null;
+  /** Le libellé du travail où il était rangé, s'il l'était encore. */
+  collection: string | null;
+  /** Les versions qu'il nommait : leur liste part, les versions restent. */
+  versions: number;
+  /** La carte de thème posée sur cet usage part avec lui ; son journal de réponses reste. */
+  carte: boolean;
+  ecrit: boolean;
+};
+
+/** Retire un usage : l'acte de citer, avec son `claim`. La citation, elle, ne bouge pas.
+ *
+ *  LE GESTE MANQUAIT, et deux refus y renvoyaient : « une citation employée dans un
+ *  travail ne s'efface pas sous le travail qui l'emploie — retirer l'usage d'abord »,
+ *  dit `supprimer`, et `oublier` dit la même chose. Or rien ne retirait un usage.
+ *  Supprimer une collection les DÉTACHE, exprès, parce qu'un claim est du travail qui
+ *  survit au chapitre ; et c'était la seule chose qui les touchait. Une citation citée
+ *  une fois était donc ineffaçable, et le refus pointait vers une porte qui n'existait
+ *  pas.
+ *
+ *  Comme `supprimer` : annoncer d'abord, n'écrire que sur demande. Rien ne bloque — un
+ *  usage n'a pas de dépendant qu'on ne puisse perdre — mais ce qui part se dit : le
+ *  claim, et la carte de thème que MEM-1 fait pendre de l'usage. Sans `ecrire`, rien
+ *  n'est touché. */
+export function retirerUsage(
+  db: DatabaseSync, id: string, options: { ecrire?: boolean } = {},
+): Retrait {
+  const u = usage(db, id);
+  const r: Retrait = {
+    usage: id,
+    claim: u.claim,
+    collection: u.collection ? collection(db, u.collection).label : null,
+    versions: u.versions.length,
+    carte: Number((db.prepare("SELECT count(*) AS n FROM card_claim WHERE use_id = ?")
+      .get(id) as { n: number }).n) > 0,
+    ecrit: false,
+  };
+  if (!options.ecrire) return r;
+  // La liste des versions et la carte partent d'elles-mêmes : elles pendent de l'usage
+  // en CASCADE, et la carte suit sa liaison par déclencheur.
+  db.prepare("DELETE FROM passage_use WHERE id = ?").run(id);
+  r.ecrit = true;
+  return r;
+}
+
 /** Ce qu'une collection contient : des usages, dans leur ordre de création. */
 export function contenu(db: DatabaseSync, collectionId: string): Usage[] {
   collection(db, collectionId);
@@ -236,7 +284,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const args = process.argv.slice(2);
   const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DU_TEXTE } = await import("./entree.ts");
   refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DU_TEXTE, "claim", "contenu", "contexte", "dans", "ecrire", "langue",
-     "liste", "note", "supprimer", "tri-langue", "trouve", "usages", "version"],
+     "liste", "note", "retirer", "supprimer", "tri-langue", "trouve", "usages", "version"],
     "l'usage serait entré sans ce qu'il porte, et la commande aurait dit que tout allait bien.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
@@ -254,6 +302,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --claim \"...\"           ce qu'elle sert à établir ICI\n" +
       "  --contexte \"...\"        où, dans le travail\n" +
       "  --usages                les usages de cette citation, tous travaux confondus\n" +
+      "  --retirer IDENTIFIANT   retire un usage — son claim part, la citation reste.\n" +
+      "                          Sans --ecrire, dit seulement ce qui partirait\n" +
       "  --contenu LIBELLÉ       ce qu'une collection contient\n" +
       "  --supprimer LIBELLÉ     la supprime ; ses usages survivent, détachés\n" +
       "  --langue ÉTIQUETTE      les citations dans cette langue (la facette)\n" +
@@ -280,9 +330,35 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const dans = arg("dans");
   const contenuDe = arg("contenu");
   const supprime = arg("supprimer");
+  const retire = arg("retirer");
   const langue = arg("langue");
 
-  if (supprime) {
+  if (retire) {
+    // L'usage AVANT le geste : après, il n'y a plus rien à lire, et le texte qu'on
+    // affiche est celui de la citation, qui reste.
+    let u;
+    try { u = usage(db, retire); }
+    catch (e) {
+      if (!(e instanceof Introuvable)) throw e;
+      console.error(`${(e as Error).message} — « ranger --usages --trouve … » les liste, avec leur identifiant.`);
+      fin(1);
+    }
+    const ecrire = drapeau(args, "ecrire");
+    const r = retirerUsage(db, retire, { ecrire });
+    // Chaque ligne n'apparaît que si elle est vraie de CET usage, comme dans `supprimer`.
+    console.log([
+      court(texteDe(u!.passage), 200),
+      `  cité dans ${r.collection ? `« ${r.collection} »` : "aucun travail (détaché)"}`,
+      "",
+      ecrire ? "Sont partis avec l'usage :" : "Partiraient avec l'usage :",
+      ...(r.claim ? [`  ce qu'il établissait : ${court(r.claim, 120)}`] : ["  — il ne formulait aucun claim"]),
+      ...(r.versions ? [`  la liste des ${r.versions} version(s) qu'il rendait — les versions restent`] : []),
+      ...(r.carte ? ["  sa carte de thème — son journal de réponses reste"] : []),
+      "La citation reste entière : c'est l'acte de citer qui part, pas le texte cité.",
+    ].join("\n"));
+    console.log(ecrire ? "\nRetiré." : "\nRien n'a été retiré. Relancer avec --ecrire.");
+    fin();
+  } else if (supprime) {
     const id = exigerCollection(supprime);
     const dedans = contenu(db, id);
     if (!drapeau(args, "ecrire")) {
@@ -336,7 +412,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`\n${us.length} usage(s) :`);
     for (const u of us) {
       const ou = u.collection ? collection(db, u.collection).label : "détaché";
-      console.log(`  [${ou}] ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`);
+      console.log(`  ${u.id}  [${ou}] ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`);
     }
     fin();
   } else if (contenuDe) {
@@ -345,7 +421,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const distincts = passagesDe(db, id).length;
     console.log(`« ${contenuDe} » : ${dedans.length} usage(s), ${distincts} citation(s) distincte(s).`);
     for (const u of dedans) {
-      console.log(`  ${court(texteDe(u.passage))}`);
+      console.log(`  ${u.id}  ${court(texteDe(u.passage))}`);
       console.log(`    ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`);
     }
     fin();
