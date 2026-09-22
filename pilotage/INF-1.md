@@ -5,7 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — l'empaquetage tranché par la négative et les vingt-six copies d'un drapeau
+**Arrêté sur** — le lecteur d'options unique, commit `b97a25b`, 22 septembre : vingt-deux
+commandes lisaient chacune leurs options avec la même ligne, et la ligne avalait l'option
+suivante quand la valeur manquait. Avant lui, l'empaquetage tranché par la négative et les vingt-six copies d'un drapeau
 mort, commit `bc49c58`, 21 septembre : Ibid se monte avec Node seul, le README parle enfin à
 qui veut s'en servir, et plus aucune commande ne passe `--experimental-sqlite`. Avant,
 le renommage du projet en ibid, commit `d0d3b4c`, 19 septembre. Le seul
@@ -50,6 +52,9 @@ renommage du dépôt sur GitHub.
 - [x] Une base qui ne s'ouvre pas dit son chemin et la cause probable
 - [x] Un point d'entrée partagé ferme la dernière pile : les seize commandes passent par lui
 - [x] Les commandes sont éprouvées comme des commandes : ce qu'elles impriment, leur code de retour, leurs refus
+- [x] Une option donnée sans valeur est REFUSÉE, et n'avale pas la suivante — un seul
+      lecteur pour les vingt-deux commandes, et la forme `--option=valeur` avec
+- [x] Une option facultative se DÉCLARE telle : `--csl` prend une clé ou rien, et le dit
 
 ### Le nom du projet
 - [x] Le paquet, la base par défaut, le jeton de la coque et l'écran portent le nom d'aujourd'hui
@@ -406,3 +411,37 @@ relit le README, relève toute commande qu'il montre et exige qu'elle existe dan
 scripts. Vu depuis `main`, c'est exactement ce qui manquait : le README y nomme une
 commande absente, et rien ne le dit. Vérifié en retirant `start` : l'essai tombe en le
 nommant.
+
+
+## Le 22 septembre — vingt-deux lecteurs d'options, et le même trou dans chacun
+
+Une passe sur la porte des éditions écrite la veille, et le défaut n'était pas dans la
+porte.
+
+`citer --texte --langue fr` enregistrait une citation dont le TEXTE était « --langue », et
+annonçait que tout allait bien. La faute de frappe est banale — on oublie une valeur, on
+tape deux options de suite — et son effet est d'écrire du faux dans la base sous les
+félicitations de la commande. `--langue` en dernière position ne rendait rien du tout,
+donc le défaut s'appliquait : une citation grecque entrait en français, sans un mot.
+
+**Vingt-deux copies d'une ligne de cinq mots**, la même dans chaque commande : la valeur,
+c'est « le mot d'après », quel qu'il soit. C'est la famille que ce dépôt poursuit depuis
+le premier jour — une entrée fausse qui ne produit pas une erreur mais un SILENCE — et
+c'était la porte par laquelle passent toutes les autres.
+
+Un seul lecteur, dans `entree.ts` dont c'est la raison d'être écrite en tête. Il refuse la
+valeur qui est une option, refuse l'option en dernière position, et lit `--option=valeur`
+— qui est à la fois ce que les gens tapent et l'issue pour une valeur qui commence
+vraiment par deux tirets.
+
+**La substitution a été préparée**, et c'est ce que la session a appris à ses dépens. Les
+vingt-deux sites ont été relevés, leurs options de valeur séparées de leurs drapeaux par
+un relevé mécanique, et deux cas sortaient du lot : `--sans-source`, lu comme une valeur
+alors que c'est un drapeau — il aurait été refusé dès qu'une option le suit, c'est-à-dire
+toujours —, et `--csl` de `reconnaissance`, qui prend une clé OU rien. Le second a donné
+une règle : une option ne devient facultative que parce que quelqu'un l'a décidé pour
+elle, jamais parce que le lecteur est indulgent.
+
+Le contrôle de types a rattrapé les quinze imports manquants, un par un, ce qui est
+exactement le service qu'on attendait de lui en le posant. Et les vingt-deux commandes ont
+été lancées pour de bon après coup, y compris les sept qu'aucun essai ne couvre.

@@ -41,6 +41,8 @@ l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les re
       il ne pose plus à la main que `origin`, qu'aucune porte ne doit savoir écrire
 
 ### La porte des éditions
+- [x] Les trois façons de dire d'où vient une citation s'excluent — `--source`, `--edition`,
+      `--sans-source` ; et les refus tombent AVANT que la base ne s'ouvre
 - [x] Une édition que Zotero ne connaît pas se nomme, sans SQL — le schéma la prévoyait depuis
       la migration 015, aucune commande ne savait en produire une
 - [x] Le refus qui DÉMENTAIT le schéma — « les éditions viennent de Zotero » — est repris
@@ -224,3 +226,19 @@ Le seul chemin honnête y est l'import. C'est précisément ce qu'une fixture a 
 un état que le produit ne doit PAS savoir produire. La règle de cette fiche s'en trouve
 précisée plutôt que contredite — ce n'est pas « la fixture ne doit rien écrire en propre »,
 c'est « elle ne doit rien écrire que le produit DEVRAIT savoir produire ».
+
+
+## La passe du 22 septembre sur la porte de la veille
+
+`citer --sans-source --edition "Budé"` entrait une citation AVEC sa source, en silence.
+Deux réponses à la même question — d'où vient cette citation —, dont une sans effet, et
+c'est toujours celle qu'on n'a pas relue. Les trois s'excluent maintenant, `--source`
+comprise.
+
+Et les trois refus tombent avant que la base ne s'ouvre. Ce n'est pas un détail d'ordre :
+une ligne de commande qui se contredit laissait derrière elle une base neuve et vide, que
+son auteur retrouverait plus tard en se demandant où sont passées ses citations.
+
+C'est en vérifiant ça que le vrai défaut est apparu, et il n'était pas dans cette porte :
+les vingt-deux lecteurs d'options du dépôt avalaient l'option suivante quand la valeur
+manquait. Le détail est dans INF-1.

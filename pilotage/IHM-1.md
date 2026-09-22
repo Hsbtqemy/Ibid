@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la passe adverse sur la couture, commit `bd93fe4`, 21 septembre :
+**Arrêté sur** — la liste des sources dédoublée et sa phrase fausse, commit `7e4c2a5`,
+22 septembre : `editions()` existait en double, et « aucune n'est rapatriée » ne nommait
+plus qu'une des deux issues. Avant elle, la passe adverse sur la couture, commit `bd93fe4`,
+21 septembre :
 chaque route déclare les champs qu'elle lit, un booléen se dit par oui ou par non, et le
 rôle d'une version se contrôle dans le noyau plutôt qu'à une porte sur deux. Avant elle,
 les trois gestes qui restaient au terminal, commit `a921f45`,
@@ -53,6 +56,11 @@ depuis l'écran — qui attend IMP-1.
 - [x] La feuille ne DÉFAIT pas non plus ce que le noyau a produit — les vers gardent leurs lignes
 - [x] Les fichiers de l'écran se parsent dans la suite, sans qu'il faille un navigateur
 - [x] Un saut de ligne de `text_raw` s'affiche : les quatre écrans le portent, REN-1 ayant tranché
+
+### Ce que la passe du 22 septembre a ajouté
+- [x] Une seule fonction lit les éditions : l'écran et le noyau ne la tiennent plus chacun
+- [x] La couture n'envoie au formulaire que les champs qu'il lit
+- [x] La phrase de la liste vide vit dans `vue.js`, et non en un exemplaire par écran
 
 ### Ce que la passe adverse a ajouté
 - [x] Rendre une citation ne dépend plus de l'index de recherche
@@ -549,3 +557,21 @@ a été sauté — parce qu'un import qui passe une annotation en silence est le
 pas une mise en forme refaite en CSS — celle-là vient du noyau et n'a rien à faire ici : c'est
 le refus d'en défaire une. Le navigateur collapse par défaut, et une citation en vers
 s'affichait en prose sur les quatre écrans.
+
+
+## Une phrase corrigée à un endroit sur deux, le 22 septembre
+
+Deux suites de la porte des éditions, trouvées en refaisant une passe dessus.
+
+`editions()` existait en double : une dans `saisie.ts` pour l'écran, une dans le module
+écrit la veille. Même table, même tri, l'une strictement contenue dans l'autre. Ce n'est
+pas une divergence — c'en est une en attente, et le dépôt en a réparé six en une semaine.
+La couture lit le module, et n'envoie au formulaire que les deux champs qu'il lit : une
+réponse qui porte plus que ce qu'on lui demande finit par être lue pour autre chose.
+
+Et la phrase de la liste vide était devenue fausse. « sans source — aucune n'est
+rapatriée » ne nomme qu'une des deux issues depuis qu'on peut NOMMER une édition. Elle
+vivait en deux exemplaires, un par écran ; corriger celui de la saisie laissait
+l'océrisation mentir. C'est mot pour mot ce que `vue.js` existe pour empêcher — son
+en-tête le dit : « les réécrire ici en ferait deux exemplaires, la faute qu'on a réparée
+six fois cette semaine ». Elle y est descendue, et un essai la tient sans navigateur.
