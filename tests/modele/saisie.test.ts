@@ -110,3 +110,24 @@ describe("saisir une citation", () => {
     assert.deepEqual(retrouver(db, "  "), []);
   });
 });
+
+describe("la traductrice à la porte principale", () => {
+  test("une traduction saisie seule nomme sa traductrice, et le reçu la relit", async (ctx) => {
+    const db = ouvrir(":memory:"); migrer(db); ctx.after(() => db.close());
+    const { recu } = await import("../../noyau/modele/saisie.ts");
+    const { traducteursDe, SansTraducteur } = await import("../../noyau/modele/oeuvres.ts");
+    const s = saisir(db, {
+      texte: "car c'est le même, penser et être", langue: "fr", role: "translation",
+      traducteur: "Beaufret, Jean",
+    });
+    assert.deepEqual(traducteursDe(db, s.version), ["Beaufret, Jean"]);
+    assert.deepEqual(recu(db, s).traducteurs, ["Beaufret, Jean"]);
+    // Sans --role, la citation est un original, et un original n'a pas de traducteur :
+    // le refus le dit, et ne laisse ni passage ni personne derrière lui.
+    const avant = db.prepare("SELECT count(*) n FROM passage").get()!.n;
+    assert.throws(() => saisir(db, { texte: "un texte", langue: "fr", traducteur: "X" }),
+                  SansTraducteur);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, avant);
+    assert.equal(db.prepare("SELECT count(*) n FROM person").get()!.n, 1);
+  });
+});

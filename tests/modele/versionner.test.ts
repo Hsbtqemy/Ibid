@@ -11,6 +11,9 @@ import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import {
   versionner, versionsDe, PassageInconnu, VersionEtrangere, TexteVide,
 } from "../../noyau/modele/versionner.ts";
+import { traducteursDe, SansTraducteur } from "../../noyau/modele/oeuvres.ts";
+import { parVersion } from "../../noyau/modele/saisie.ts";
+import { reference } from "../../noyau/rendu/formes.ts";
 
 const monter = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -23,6 +26,52 @@ const monter = (ctx: TestContext) => {
 const original = (db: ReturnType<typeof ouvrir>) => saisir(db, {
   texte: "Μῆνιν ἄειδε, θεά", langue: "grc",
   adresse: { systeme: "book-line", libelle: "Il. I, 1–7", debut: [1, 1], fin: [1, 7] },
+});
+
+describe("qui a fait la version", () => {
+  test("une traduction nomme sa traductrice, et la référence la porte", (ctx) => {
+    // `text_version_creator` existait depuis la première migration, l'invariant 4 la
+    // promettait, et rien ne l'écrivait — pas même le jeu d'essai. Une traduction
+    // personnelle ne pouvait donc pas dire qui l'a faite.
+    const db = monter(ctx);
+    const { passage, version } = original(db);
+    const trad = versionner(db, {
+      passage, texte: "Chante, déesse, la colère", langue: "fr", derivedeDe: version,
+      traducteur: "Bréan, Simon", traducteurTri: "Bréan, Simon",
+    });
+    assert.deepEqual(traducteursDe(db, trad), ["Bréan, Simon"]);
+    assert.deepEqual(traducteursDe(db, version), [], "l'original n'en a pas");
+    assert.equal(db.prepare("SELECT role FROM text_version_creator WHERE version_id = ?")
+      .get(trad)!.role, "translator");
+    // La personne est à NOUS, une seule par nom : une seconde traduction de la même main
+    // ne crée pas une seconde ligne.
+    versionner(db, { passage, texte: "Chante, ô déesse", langue: "fr", traducteur: "Bréan, Simon" });
+    assert.equal(db.prepare("SELECT count(*) n FROM person").get()!.n, 1);
+    // Et elle se voit partout où la version se cite : dans la liste du passage, dans ce
+    // qu'on retrouve, dans la référence minimale.
+    assert.deepEqual(versionsDe(db, passage).find((v) => v.id === trad)!.traducteurs, ["Bréan, Simon"]);
+    const t = parVersion(db, trad)!;
+    assert.deepEqual(t.traducteurs, ["Bréan, Simon"]);
+    assert.equal(reference(t), "trad. Bréan, Simon, Il. I, 1–7");
+  });
+
+  test("le mot suit le rôle, et un original n'en a aucun", (ctx) => {
+    const db = monter(ctx);
+    const { passage, version } = original(db);
+    const translit = versionner(db, {
+      passage, texte: "Mēnin aeide, thea", langue: "grc-Latn", role: "transliteration",
+      derivedeDe: version, traducteur: "Quelqu'un",
+    });
+    assert.equal(db.prepare("SELECT role FROM text_version_creator WHERE version_id = ?")
+      .get(translit)!.role, "transliterator");
+    // Un original qui nommerait un traducteur mettrait Platon sous les traducteurs de
+    // Platon : refusé, nommément, et SANS laisser la version en base.
+    assert.throws(() => versionner(db, {
+      passage, texte: "un autre original", langue: "grc", role: "original", traducteur: "X",
+    }), SansTraducteur);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 2);
+    assert.equal(db.prepare("SELECT count(*) n FROM person").get()!.n, 1);
+  });
 });
 
 describe("une version s'ajoute à un passage", () => {

@@ -58,7 +58,8 @@ if (total === 0) {
     // Par `annoncerLocator`, et non par le locator nu : une position EPUB ou un
     // emplacement Kindle sortaient ici sans dire ce qu'ils étaient, et une page sans son
     // « p. ». La règle vit dans le rendu, qui seul sait qu'un CFI ne s'abrège pas.
-    const situation = [t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null]
+    const situation = [t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
+                       t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null]
       .filter(Boolean).join(", ");
     console.log(`\n${t.texte}`);
     // La marque se voit PARTOUT où le texte s'affiche. Sur la même ligne que la source,

@@ -58,17 +58,7 @@ export function oeuvreDeTitre(db: DatabaseSync, titre: string, tri?: string): st
 export function auteurDeNom(
   db: DatabaseSync, oeuvre: string, nom: string, tri?: string,
 ): string {
-  const vue = db.prepare("SELECT id FROM person WHERE name = ?").get(nom) as
-    { id?: unknown } | undefined;
-  let id: string;
-  if (vue?.id) {
-    id = String(vue.id);
-    if (tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(tri, id);
-  } else {
-    id = ulid();
-    db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
-      .run(id, nom, tri ?? nom);
-  }
+  const id = personneDeNom(db, nom, tri);
   const rang = Number((db.prepare(
     `SELECT coalesce(max(rank), -1) + 1 AS n FROM work_creator
       WHERE work_id = ? AND role = 'author'`).get(oeuvre) as { n: number }).n);
@@ -77,6 +67,72 @@ export function auteurDeNom(
   return id;
 }
 
+
+/** La personne de ce nom, créée si elle manque. Une seule par nom : « Platon » auteur
+ *  de deux œuvres, ou « Bréan » traducteur de deux versions, est la même ligne. */
+function personneDeNom(db: DatabaseSync, nom: string, tri?: string): string {
+  const vue = db.prepare("SELECT id FROM person WHERE name = ?").get(nom) as
+    { id?: unknown } | undefined;
+  if (vue?.id) {
+    const id = String(vue.id);
+    if (tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(tri, id);
+    return id;
+  }
+  const id = ulid();
+  db.prepare("INSERT INTO person (id, name, sort_name) VALUES (?,?,?)")
+    .run(id, nom, tri ?? nom);
+  return id;
+}
+
+export class SansTraducteur extends Refusable {}
+
+/** Le rôle que `text_version_creator` admet pour une version de ce rôle-là. On
+ *  translittère, on traduit, on modernise : trois gestes, trois mots, et l'original
+ *  n'en a aucun — son auteur est celui de l'ŒUVRE. */
+const ROLE_DU_CREATEUR: Record<string, "translator" | "transliterator" | "editor" | null> = {
+  translation: "translator", transliteration: "transliterator", modernized: "editor",
+  original: null,
+};
+
+/** Le traducteur de ce nom, attaché à cette version. Créé s'il n'existe pas.
+ *
+ *  `text_version_creator` est dans le schéma depuis la première migration, l'invariant 4
+ *  la promet — « les personnes, auteurs, traducteurs, nous appartiennent en propre » —
+ *  et RIEN ne l'écrivait, pas même le jeu d'essai. C'est l'état où était `work_creator`
+ *  avant `auteurDeNom`, en pire. Une traduction personnelle ne pouvait donc pas nommer
+ *  qui l'a faite, ni une traduction publiée sa traductrice.
+ *
+ *  Le rôle suit celui de la version : on ne dit pas « traducteur » d'une
+ *  translittération. Un original est refusé — son auteur est celui de l'œuvre, et le
+ *  poser ici mettrait Platon sous les traducteurs de Platon. */
+export function traducteurDeNom(
+  db: DatabaseSync, version: string, nom: string, tri?: string,
+): string {
+  const v = db.prepare("SELECT role FROM text_version WHERE id = ?").get(version) as
+    { role?: unknown } | undefined;
+  if (!v) throw new Introuvable(`aucune version ${version}`);
+  const role = ROLE_DU_CREATEUR[String(v.role)] ?? null;
+  if (!role)
+    throw new SansTraducteur(
+      "un original n'a pas de traducteur : son auteur est celui de l'œuvre (--auteur).\n" +
+      "Une traduction se dit --role translation.");
+  const id = personneDeNom(db, nom, tri);
+  const rang = Number((db.prepare(
+    `SELECT coalesce(max(rank), -1) + 1 AS n FROM text_version_creator
+      WHERE version_id = ? AND role = ?`).get(version, role) as { n: number }).n);
+  db.prepare(`INSERT OR IGNORE INTO text_version_creator (version_id, person_id, role, rank)
+              VALUES (?,?,?,?)`).run(version, id, role, rang);
+  return id;
+}
+
+/** Les noms de ceux qui ont fait cette version — traduit, translittéré, modernisé —,
+ *  dans l'ordre où on les a donnés. */
+export function traducteursDe(db: DatabaseSync, version: string): string[] {
+  return (db.prepare(`SELECT pe.name AS nom FROM text_version_creator tc
+                        JOIN person pe ON pe.id = tc.person_id
+                       WHERE tc.version_id = ? ORDER BY tc.rank`).all(version) as Array<{ nom: string }>)
+    .map((x) => String(x.nom));
+}
 
 /** Les œuvres, dans l'ordre de leur forme à trier — par COLLATION, pas par `<` : un
  *  titre est de la langue, et `<` placerait « Éthique » après « Zohar ». */

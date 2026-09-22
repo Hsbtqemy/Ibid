@@ -359,6 +359,41 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.doesNotMatch(inconnu.texte, PILE);
   });
 
+  test("la traductrice entre par les deux portes, et sort avec la citation", () => {
+    const b = join(dossierTemporaire("ibid-cmd-trad-"), "t.db");
+    const grec = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "τὸ γὰρ αὐτὸ νοεῖν ἐστίν τε καὶ εἶναι", "--langue", "grc");
+    assert.equal(grec.code, 0, grec.texte);
+    const version = /version\s+(\S+)/.exec(grec.texte)?.[1]!;
+
+    // Par `versionner` : la traduction du grec, avec qui l'a faite.
+    const trad = commande("noyau/modele/versionner.ts", "--base", b, "--version", version,
+                          "--langue", "fr", "--texte", "car c'est le même, penser et être",
+                          "--traducteur", "Beaufret, Jean");
+    assert.equal(trad.code, 0, trad.texte);
+    assert.match(trad.texte, /trad\. Beaufret, Jean/);
+
+    // Par `citer` : une traduction saisie seule, le cas courant.
+    const seule = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "une traduction entrée seule", "--langue", "fr",
+                           "--role", "translation", "--traducteur", "Bréan, Simon",
+                           "--traducteur-tri", "Bréan, Simon");
+    assert.equal(seule.code, 0, seule.texte);
+    assert.match(seule.texte, /^trad\.\s+Bréan, Simon$/m);
+
+    // Et elle sort avec la citation, partout où la source s'affiche.
+    commande("noyau/modele/indexer.ts", "--base", b);
+    const lu = commande("noyau/modele/trouver.ts", "--base", b, "entrée seule");
+    assert.match(lu.texte, /trad\. Bréan, Simon/);
+
+    // Un original qui nommerait un traducteur est refusé, nommément, sans pile.
+    const refus = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "un original", "--langue", "grc", "--traducteur", "X");
+    assert.notEqual(refus.code, 0);
+    assert.match(refus.texte, /un original n'a pas de traducteur/);
+    assert.doesNotMatch(refus.texte, PILE);
+  });
+
   test("une adresse à moitié donnée arrête la commande au lieu d'être avalée", () => {
     // Le défaut tel qu'il était : `--composantes "514 a" --libelle "Rép. 514a"` sans
     // `--systeme` rendait « adresse aucune » et sortait sur zéro. La citation entrait
