@@ -188,6 +188,7 @@ tout ce qu'on emporte.
 
 ```
 npm run oceriser -- --executant tesseract.json --langue grc --image page514.jpg
+npm run oceriser -- … --oeuvre "La République" --auteur "Platon" --edition "Belles Lettres"
 npm run oceriser -- … --image page514.jpg --lignes 3-5 --ecrire
 npm run oceriser -- … --image page514.jpg --rediger --ecrire --page 514
 ```
@@ -201,6 +202,10 @@ correction EST la relecture**. L'image ne reste pas : ni quand ça réussit, ni 
 > Si votre éditeur ne bloque pas — `code`, et quelques autres —, il lui faut son option
 > d'attente (`code --wait`). Sans elle il rend la main aussitôt : la commande s'en aperçoit
 > et refuse, plutôt que d'enregistrer la page entière comme si vous l'aviez choisie.
+
+L'œuvre, son auteur, l'édition et le rôle se donnent ici comme à la saisie — c'est la
+porte où l'œuvre est le plus évidente, puisqu'on photographie un ouvrage qu'on a sous les
+yeux. L'édition se désigne par son **libellé**, comme partout ailleurs.
 
 `--langue` n'a pas de défaut, et c'est la seule option qui n'en a pas : aucun moteur ne
 devine, et celui qui suppose se trompe sans le dire.

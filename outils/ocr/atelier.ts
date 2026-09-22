@@ -33,8 +33,10 @@
 // temps d'un geste, quelques minutes au plus ; six heures est large, et un atelier vivant
 // n'est jamais si vieux.
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, statSync, copyFileSync }
-  from "node:fs";
+import {
+  mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, statSync, copyFileSync,
+  existsSync,
+} from "node:fs";
 import { join, resolve, basename } from "node:path";
 import { tmpdir } from "node:os";
 import { Refusable } from "../../noyau/refus.ts";
@@ -48,6 +50,8 @@ const PREFIXES = [PREFIXE, "sitacion-ocr-"];
 export const PEREMPTION_MS = 6 * 60 * 60 * 1000;
 
 export class AtelierFerme extends Refusable {}
+/** Une image qu'on ne peut pas lire — un chemin mal tapé, une carte débranchée. */
+export class ImageIllisible extends Refusable {}
 export class NomHorsAtelier extends Refusable {}
 export class NomDejaPris extends Refusable {}
 
@@ -142,6 +146,15 @@ export function ouvrirAtelier(racine = tmpdir()): Atelier {
     },
     copier(source) {
       vivant();
+      // L'IMAGE AVANT DE LA COPIER. `copyFileSync` sur un chemin qui n'existe pas jette
+      // l'ENOENT de `node:fs`, avec sa pile et le chemin de l'atelier temporaire dedans.
+      // Mesuré : `oceriser --image /photo.jpg` sur un nom mal tapé rendait neuf lignes de
+      // pile à quelqu'un qui vient de photographier une page en salle de lecture.
+      //
+      // Le refus nomme le fichier, parce que c'est ce qu'il faut corriger, et qu'un lot
+      // en porte plusieurs.
+      if (!existsSync(resolve(source)))
+        throw new ImageIllisible(`aucune image à cet endroit : ${source}`);
       // Le rang d'abord, le nom d'origine ensuite : unique par construction, et lisible
       // dans le travail comme dans un message d'erreur.
       const nom = `${String(++rang).padStart(3, "0")}-${basename(source)}`;

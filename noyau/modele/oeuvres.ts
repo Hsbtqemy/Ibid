@@ -284,7 +284,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         console.log(`« ${p!.nom} » → « ${r.nom} », rangé sous « ${r.tri} ».`);
       }
     } catch (e) {
-      if (!(e instanceof DejaPris) && !(e instanceof Introuvable)) throw e;
+      if (!(e instanceof Refusable)) throw e;
       console.error((e as Error).message);
       fin(1);
     }

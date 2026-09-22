@@ -1264,6 +1264,72 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
     } finally { editeurPose.EDITOR = avant!; }
   });
 
+  test("une image qui n'existe pas se dit, au lieu de jeter node:fs", () => {
+    // MESURÉ le 22 septembre : `copyFileSync` sur un chemin mal tapé rendait neuf lignes
+    // de pile — et le chemin de l'atelier temporaire dedans — à quelqu'un qui vient de
+    // photographier une page en salle de lecture. C'est le balayage de la surface
+    // d'entrée du 19 septembre, que le chemin d'une image avait échappé.
+    const seule = commande("noyau/modele/oceriser.ts", "--base", salle.base,
+                           "--executant", salle.exe, "--langue", "grc",
+                           "--image", join(salle.d, "pas-de-photo.png"));
+    assert.notEqual(seule.code, 0, seule.texte);
+    assert.match(seule.texte, /aucune image à cet endroit/);
+    assert.doesNotMatch(seule.texte, PILE);
+    assert.doesNotMatch(seule.texte, /ENOENT|copyfile/);
+  });
+
+  test("et dans un lot, elle est nommée SUR SA PAGE sans emporter les autres", () => {
+    // Le premier essai écrit ici tenait la mauvaise propriété : il passait une image
+    // absente EN PLUS de la bonne, donc un lot de deux — et attendait un échec. Le lot
+    // survit à une page perdue, c'est la promesse du README, et c'est ça qu'il fallait
+    // éprouver. Su en le lançant.
+    const r = oceriser("--image", join(salle.d, "pas-de-photo.png"));
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /page p2 non lue : aucune image à cet endroit/);
+    assert.match(r.texte, /Μετὰ ταῦτα δή/, "la page lisible est lue quand même");
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("l'édition se donne par son LIBELLÉ ici aussi, et l'œuvre s'y attache", () => {
+    // La troisième porte prenait l'édition par son identifiant — un ULID, qu'on ne tape
+    // pas, en salle de lecture moins qu'ailleurs — et ne demandait ni l'œuvre, ni son
+    // auteur, ni le rôle, que les deux autres demandent. C'est pourtant la porte où
+    // l'œuvre est le plus évidente : on photographie un ouvrage qu'on a sous les yeux.
+    assert.equal(commande("noyau/modele/editions.ts", "--base", salle.base,
+                          "--nommer", "Les Belles Lettres, 1932").code, 0);
+    const r = oceriser("--langue", "grc", "--image", salle.photo, "--tout", "--ecrire",
+                       "--edition", "Belles Lettres", "--oeuvre", "La République",
+                       "--oeuvre-tri", "République, La", "--auteur", "Platon");
+    assert.equal(r.code, 0, r.texte);
+    const oeuvres = commande("noyau/modele/oeuvres.ts", "--base", salle.base, "--liste");
+    assert.match(oeuvres.texte, /La République/);
+    assert.match(oeuvres.texte, /rangée sous « République, La »/);
+    assert.match(oeuvres.texte, /Platon/);
+  });
+
+  test("un refus au moment d'écrire ne laisse pas l'œuvre derrière lui", () => {
+    // L'œuvre se résout DANS l'écriture, et non avant l'océrisation : avant, le point de
+    // reprise aurait couvert l'appel au moteur, donc gardé le verrou d'écriture pendant
+    // toute la lecture — ce que « les commandes restent libres pendant que l'écran est
+    // ouvert » interdit.
+    const b = join(dossierTemporaire("ibid-ocr-orph-"), "t.db");
+    const r = oceriser("--base", b, "--langue", "grc", "--image", salle.photo,
+                       "--tout", "--ecrire", "--oeuvre", "Œuvre fantôme",
+                       "--auteur", "Auteur fantôme", "--role", "paraphrase");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /rôle inconnu/);
+    const liste = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.doesNotMatch(liste.texte, /fantôme/i);
+  });
+
+  test("un auteur sans œuvre est refusé AVANT que le moteur ne tourne", () => {
+    const r = oceriser("--langue", "grc", "--image", salle.photo, "--auteur", "Platon");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /s'attache à une œuvre/);
+    // Le moteur n'a rien lu : sa ligne d'en-tête n'apparaît pas.
+    assert.doesNotMatch(r.texte, /Lu par tesseract/);
+  });
+
   test("la langue n'a pas de défaut, et c'est la seule option qui n'en a pas", () => {
     // Un défaut la devinerait à la place du moteur, et une page de grec lue en croyant
     // lire du français ne rend pas d'erreur : elle rend du latin plausible.

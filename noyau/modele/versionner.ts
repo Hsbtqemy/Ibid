@@ -254,10 +254,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       derivedeDe: d!.version,
     });
   } catch (e) {
-    if (!(e instanceof TexteVide) && !(e instanceof PassageInconnu)
-        && !(e instanceof LocatorEtiquete) && !(e instanceof LangueMalformee)
-        && !(e instanceof VersionEtrangere) && !(e instanceof EditionInconnue)
-        && !(e instanceof AutoriteInconnue) && !(e instanceof RoleInconnue)) throw e;
+    // TOUT REFUS NOMMÉ. La liste d'avant a été rallongée trois fois en deux jours, et
+    // chaque oubli sortait avec sa pile.
+    if (!(e instanceof Refusable)) throw e;
     console.error((e as Error).message);
     fin(1);
   }

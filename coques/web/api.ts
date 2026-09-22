@@ -665,19 +665,38 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     if (r.methode === "POST" && chemin === "/api/ocr/citer") {
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const dit = seulement(r.corps,
-        ["lecture", "texte", "langue", "edition", "tout", ...CHAMPS_ADRESSE]);
+        ["lecture", "texte", "langue", "edition", "tout", "role",
+         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
       };
       const edition = champ("edition") || undefined;
+      const titre = champ("oeuvre")?.trim() || undefined;
+      const nomAuteur = champ("auteur")?.trim() || undefined;
+      // LA MÊME QUESTION QU'À LA SAISIE, à la porte où l'œuvre est le plus évidente : on
+      // photographie une page d'un ouvrage qu'on a sous les yeux et qui ne sort pas.
+      if (nomAuteur && !titre)
+        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
+                        "aussi l'œuvre.");
+      // L'œuvre est résolue par `ecrireRetenu`, au moment d'écrire et sous le même point
+      // de reprise que la citation : voir `enEcrivant`.
+      const oeuvreDemandee = titre
+        ? {
+            titre,
+            ...(champ("oeuvre-tri")?.trim() ? { tri: champ("oeuvre-tri")!.trim() } : {}),
+            ...(nomAuteur ? { auteur: nomAuteur } : {}),
+            ...(champ("auteur-tri")?.trim() ? { auteurTri: champ("auteur-tri")!.trim() } : {}),
+          }
+        : undefined;
       try {
         const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
           champ("texte") ?? "", {
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
+            ...(champ("role") ? { role: champ("role") as Role } : {}),
             ...adresseDemandee(champ),
-          }, oui(dit, "tout"));
+          }, oui(dit, "tout"), oeuvreDemandee);
         const ecrit = recu(db, pose);
         return {
           statut: 200,

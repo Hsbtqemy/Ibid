@@ -255,8 +255,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       console.log(`« ${cible.libelle} » → « ${apres.libelle} »`);
       console.log("Les versions pointent un identifiant : aucune n'a bougé.");
     } catch (e) {
-      if (!(e instanceof Introuvable) && !(e instanceof Ambigue)
-          && !(e instanceof SousZotero) && !(e instanceof LibelleVide)) throw e;
+      if (!(e instanceof Refusable)) throw e;
       console.error((e as Error).message);
       fin(1);
     }

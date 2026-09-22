@@ -11,6 +11,16 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**La porte d'océrisation demande ce que les deux autres demandent.** Elle prenait
+l'édition par son identifiant — un ULID, qu'on ne tape pas, en salle de lecture moins
+qu'ailleurs — et ne demandait ni l'œuvre, ni son auteur, ni le rôle. C'est pourtant celle
+où l'œuvre est le plus évidente : on photographie un ouvrage qu'on a sous les yeux et qui
+ne sort pas.
+
+**Et une image qui n'existe pas se dit.** Un chemin mal tapé rendait l'ENOENT de
+`node:fs`, avec neuf lignes de pile et le chemin de l'atelier temporaire dedans. Dans un
+lot, la page manquante est nommée sur sa page et n'emporte pas les autres.
+
 **Une citation peut enfin dire ce qu'elle est, et de quelle œuvre.** `citer` prend
 `--role` : sans lui, toute citation entrait comme l'original de son passage, et entrer
 d'abord une traduction est le cas courant, pas l'exception. L'écran, lui, ne demandait ni

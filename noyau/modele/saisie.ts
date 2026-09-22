@@ -663,11 +663,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // déjà ce qu'il faut faire, et le noyer sous une pile d'appels le rendrait invisible.
   const pose = ((): Saisie => {
     try { return poser(); } catch (e) {
-      if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
-          || e instanceof CitationVide || e instanceof LocatorSansType
-          || e instanceof LocatorEtiquete || e instanceof LangueMalformee
-          || e instanceof RoleInconnue || e instanceof AutoriteInconnue
-          || e instanceof LocusSansOrdre)
+      // TOUT REFUS NOMMÉ, et non une liste de neuf classes : elle a été rallongée
+      // quatre fois en deux jours, et chaque oubli sortait avec sa pile. `RangeError`
+      // garde son cas à part, plus bas, parce qu'elle appelle un message de GESTE.
+      if (e instanceof Refusable)
         { console.error(e.message); transaction.annuler(); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme

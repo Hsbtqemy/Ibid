@@ -37,6 +37,8 @@ import { parLot, type Demande, type Options } from "../../outils/ocr/invoquer.ts
 import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
+import { commencer } from "./transaction.ts";
+import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 
 export class RienAEnregistrer extends Refusable {}
 export class ChoixInvalide extends Refusable {}
@@ -169,6 +171,7 @@ export function ecrireRetenu(
   retenu: string,
   citation: Partial<Omit<Citation, "texte" | "ocr">> = {},
   tout = false,
+  oeuvre?: OeuvreDemandee,
 ): Saisie {
   const r = attente.reprendre(jeton);
   const texte = retenu.trim();
@@ -191,15 +194,16 @@ export function ecrireRetenu(
       "le texte proposé n'a pas été touché : c'est la page entière qui entrerait.\n" +
       "Une page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant.\n" +
       "Couper le passage, ou dire que la page EST le passage.");
-  const saisie = saisir(db, {
+  const saisie = enEcrivant(db, oeuvre, (id) => saisir(db, {
     ...citation,
+    ...(id ? { oeuvre: id } : {}),
     texte,
     langue: citation.langue ?? r.langue,
     ocr: {
       moteur: p.moteur, versionMoteur: p.versionMoteur, langue: r.langue,
       ...(p.confiance !== null ? { confiance: p.confiance } : {}),
     },
-  });
+  }));
   attente.rendre(jeton);
   return saisie;
 }
@@ -346,11 +350,48 @@ export function lire(
  *
  *  Rendre une chaîne vide est un RENONCEMENT, pas une erreur : on ferme l'éditeur sans
  *  rien garder, et il ne reste ni citation vide ni image. */
+/** L'œuvre demandée par son TITRE, et résolue au moment d'écrire.
+ *
+ *  PAS AVANT, et c'est tout l'objet. Le premier jet la créait avant l'océrisation, sous
+ *  un point de reprise qui couvrait donc l'appel au moteur : quelques secondes à quelques
+ *  minutes pendant lesquelles la base garde son verrou d'écriture, alors que le dépôt
+ *  promet que « les commandes restent libres pendant que l'écran est ouvert ».
+ *
+ *  Résolue ici, l'œuvre, son auteur et la citation sont trois écritures solidaires et
+ *  brèves : un refus n'en laisse aucune, et rien n'attend le moteur. */
+export type OeuvreDemandee = {
+  titre: string;
+  tri?: string;
+  auteur?: string;
+  auteurTri?: string;
+};
+
+export class AuteurSansOeuvre extends Refusable {}
+
+/** Résout l'œuvre et écrit, tout ou rien. */
+function enEcrivant<T>(
+  db: DatabaseSync, oeuvre: OeuvreDemandee | undefined,
+  ecrire: (id: string | undefined) => T,
+): T {
+  const transaction = commencer(db);
+  try {
+    const id = oeuvre ? oeuvreDeTitre(db, oeuvre.titre, oeuvre.tri) : undefined;
+    if (id && oeuvre?.auteur) auteurDeNom(db, id, oeuvre.auteur, oeuvre.auteurTri);
+    const fait = ecrire(id);
+    transaction.valider();
+    return fait;
+  } catch (e) {
+    transaction.annuler();
+    throw e;
+  }
+}
+
 export function geste(
   db: DatabaseSync,
   exe: Executant,
   demande: { langue: string; pages: readonly Demande[];
-              citation?: Partial<Omit<Citation, "texte" | "ocr">> },
+              citation?: Partial<Omit<Citation, "texte" | "ocr">>;
+              oeuvre?: OeuvreDemandee },
   choisir: (p: Proposition, atelier: Atelier) => string,
   options: Options & { ecrire?: boolean } = {},
 ): Geste {
@@ -371,15 +412,16 @@ export function geste(
         "aucun passage retenu : rien n'est enregistré.\n" +
         "Une citation vide vaudrait moins que pas de citation du tout.");
 
-    const saisie = saisir(db, {
+    const saisie = enEcrivant(db, demande.oeuvre, (oeuvre) => saisir(db, {
       ...demande.citation,
+      ...(oeuvre ? { oeuvre } : {}),
       texte: retenu,
       langue: demande.citation?.langue ?? demande.langue,
       ocr: {
         moteur: p.moteur, versionMoteur: p.versionMoteur, langue: demande.langue,
         ...(p.confiance !== null ? { confiance: p.confiance } : {}),
       },
-    });
+    }));
     return { proposition: p, retenu, saisie };
   }, options.racine);
 }
@@ -402,7 +444,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const args = process.argv.slice(2);
   const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DE_L_ADRESSE, valeurs } = await import("./entree.ts");
   refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DE_L_ADRESSE, "ecrire", "edition", "executant", "image",
-     "je-accepte-que-ca-sorte", "langue", "lignes", "rediger", "tout", "vers"],
+     "je-accepte-que-ca-sorte", "langue", "lignes", "oeuvre", "oeuvre-tri", "auteur",
+     "auteur-tri", "role", "rediger", "tout", "vers"],
     "la page serait lue par un autre exécutant, dans une autre langue, ou enregistrée entière.");
   const arg = lecteur(args);
   // Par `valeurs` : la forme collée `--image=page.jpg` était invisible d'ici, donc
@@ -445,7 +488,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --systeme ID      stephanus, book-line, diels-kranz…\n" +
       "  --composantes \"514 a\"   les rangs de l'adresse   --jusqu-a \"517 a\"\n" +
       "  --libelle \"Rép. 514a\"   comment elle s'écrit\n" +
-      "  --edition ID      une édition déjà rapatriée de Zotero, si on en a une\n" +
+      "  --edition LIBELLÉ l'édition d'où vient la page — npm run editions les liste,\n" +
+      "                    et en nomme une que Zotero ne connaît pas\n" +
+      "  --oeuvre TITRE    l'œuvre dont cette page est un lieu, créée au besoin. C'est\n" +
+      "                    elle qui donne ses niveaux à un index locorum\n" +
+      "  --oeuvre-tri FORME  la forme sous laquelle on la RANGE\n" +
+      "  --auteur NOM      l'auteur de l'œuvre — demande --oeuvre\n" +
+      "  --auteur-tri FORME  la forme sous laquelle on le range\n" +
+      "  --role <original|translation|transliteration|modernized>\n" +
+      "                    ce que ce texte EST.  défaut : original\n" +
       "  --base FICHIER    défaut : ibid.db\n\n" +
       "  Ce qui en revient entre marqué « à vérifier » : un texte océrisé est fidèle à ce\n" +
       "  qu'une machine a cru lire, pas à la source. La marque se lève en corrigeant le\n" +
@@ -594,6 +645,31 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     return tout ? (vers ? p.texte : joindre(p.lignes)) : "";
   };
 
+  // L'ÉDITION SE DÉSIGNE AVANT LE MOTEUR, parce que c'est une LECTURE et qu'un libellé
+  // inconnu doit se dire tout de suite plutôt qu'après une minute d'océrisation.
+  // L'œuvre, elle, ne se crée qu'au moment d'écrire : voir `enEcrivant`.
+  let edition: string | undefined;
+  try {
+    if (arg("edition") !== undefined) {
+      const ed = await import("./editions.ts");
+      edition = ed.designerEdition(db, arg("edition")!).id;
+    }
+    if (arg("auteur") && !arg("oeuvre"))
+      throw new AuteurSansOeuvre(
+        "--auteur demande --oeuvre : un auteur s'attache à une œuvre, pas à un passage.");
+  } catch (e) {
+    if (e instanceof Refusable) plaindre((e as Error).message);
+    throw e;
+  }
+  const oeuvreDemandee: OeuvreDemandee | undefined = arg("oeuvre")
+    ? {
+        titre: arg("oeuvre")!,
+        ...(arg("oeuvre-tri") ? { tri: arg("oeuvre-tri")! } : {}),
+        ...(arg("auteur") ? { auteur: arg("auteur")! } : {}),
+        ...(arg("auteur-tri") ? { auteurTri: arg("auteur-tri")! } : {}),
+      }
+    : undefined;
+
   try {
     const fait = geste(db, executant(arg("executant")!), {
       langue: arg("langue")!,
@@ -603,8 +679,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         // avait divergé le jour même — elle ne coupait pas sur la virgule et exigeait un
         // libellé que l'autre savait déduire.
         ...adresseDemandee(arg),
-        ...(arg("edition") ? { edition: arg("edition") } : {}),
+        // L'édition par son LIBELLÉ, comme aux deux autres portes. Celle-ci n'en prenait
+        // que l'identifiant : un ULID, qu'on ne tape pas, en salle de lecture moins
+        // qu'ailleurs.
+        ...(edition ? { edition } : {}),
+        // CE QUE LE TEXTE EST, ET DE QUELLE ŒUVRE. Le geste d'océrisation est celui d'un
+        // ouvrage qu'on a sous les yeux et qui ne sort pas : c'est la porte où l'œuvre
+        // est le plus évidente, et c'était la seule des trois à ne pas la demander.
+        ...(arg("role") ? { role: arg("role") as Citation["role"] } : {}),
       },
+      ...(oeuvreDemandee ? { oeuvre: oeuvreDemandee } : {}),
     }, choisir, {
       ecrire,
       ...(drapeau(args, "je-accepte-que-ca-sorte") ? { jAccepteQueCaSorte: true } : {}),
@@ -631,11 +715,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           "La relecture est faite si vous avez corrigé le texte ; sinon :",
           `  npm run corriger -- --version ${fait.saisie!.version} --relu`].join("\n"));
   } catch (e) {
-    for (const classe of [ExecutantIllisible, ExecutantAbsent, LangueNonPrise,
-                          SortieNonConsentie, ExecutantEnPanne, ContratRompu,
-                          RienAEnregistrer, ChoixInvalide, SystemeInconnu, EditionInconnue,
-                          AdresseIncomplete, LocusSansOrdre])
-      if (e instanceof classe) plaindre((e as Error).message);
+    // TOUT REFUS NOMMÉ, et non une liste de douze classes. Celle-ci en oubliait une :
+    // `ImageIllisible`, écrite le 22 septembre pour qu'un chemin d'image mal tapé cesse
+    // de jeter l'ENOENT de `node:fs` — elle sortait quand même, avec sa pile, parce que
+    // la liste ne la connaissait pas. C'est la faute que la couture a corrigée le matin
+    // même, du côté des commandes.
+    if (e instanceof Refusable) plaindre((e as Error).message);
     throw e;
   }
 }

@@ -204,9 +204,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log("");
     montrer();
   } catch (e) {
-    if (!(e instanceof PassageInconnu) && !(e instanceof SystemeInconnu)
-        && !(e instanceof LocusSansOrdre) && !(e instanceof AdresseDejaPrise)
-        && !(e instanceof RangeError)) throw e;
+    // `RangeError` avec le type : elle vient de la lecture des rangs, où elle EST le
+    // refus normal d'un intervalle impossible.
+    if (!(e instanceof Refusable) && !(e instanceof RangeError)) throw e;
     console.error((e as Error).message);
     fin(1);
   }

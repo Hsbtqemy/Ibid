@@ -50,6 +50,9 @@ async function garnir() {
   dire("etat", phraseDeLEtat(etat));
   options($("systeme"), quoi.systemes, "aucune");
   options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
+  // Les rôles viennent du noyau, comme les systèmes et comme à l'écran de saisie.
+  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
+  $("role").value = "original";
 
   if (!ocr.executant) {
     // Un service lancé sans exécutant n'est pas en panne : il n'en a pas reçu. Le dire
@@ -185,6 +188,11 @@ $("ecriture").addEventListener("submit", async (e) => {
       composantes: $("composantes").value,
       "jusqu-a": $("jusqu-a").value,
       libelle: $("libelle").value,
+      role: $("role").value,
+      oeuvre: $("oeuvre").value,
+      "oeuvre-tri": $("oeuvre-tri").value,
+      auteur: $("auteur").value,
+      "auteur-tri": $("auteur-tri").value,
     });
     montrerLeRecu(recu);
     // L'atelier s'en va avec l'image : la lecture est consommée, et la garder à l'écran
