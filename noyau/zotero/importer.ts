@@ -434,11 +434,11 @@ export const lienZotero = (cleAnnotation: string): string =>
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee } = await import("../modele/entree.ts");
+  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
   const { ClientZotero, verifierBibliotheque, CleAbsente, cleZotero } = await import("./client.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   const bibliotheque = arg("bibliotheque");
 
   // Sans bibliothèque : on ne lit rien, on dit seulement ce qui est déjà marqué. Un

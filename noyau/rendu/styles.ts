@@ -172,7 +172,8 @@ export function lireStyle(designation: string, i: Installation): string {
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const { lecteur } = await import("../modele/entree.ts");
+  const arg = lecteur(args);
 
   const choisi = arg("dossier");
   const aVoir = choisi ? [choisi] : candidats();

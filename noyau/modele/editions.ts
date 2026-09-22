@@ -157,11 +157,11 @@ export function renommerEdition(db: DatabaseSync, id: string, libelle: string): 
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, OPTIONS_DE_LA_PORTE, lecteur } = await import("./entree.ts");
   const { oeuvreDeTitre } = await import("./oeuvres.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
 
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "nommer", "de", "renommer", "en",
                    "help", "aide"];

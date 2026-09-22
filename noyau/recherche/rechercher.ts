@@ -5,7 +5,7 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortirNommee } from "../modele/entree.ts";
+import { baseOuSortirNommee, lecteur } from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
@@ -16,7 +16,7 @@ import {
 } from "./sauvegardees.ts";
 
 const args = process.argv.slice(2);
-const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+const arg = lecteur(args);
 /** Un axe se répète : `--tag a --tag b` coche deux cases de la même liste. */
 const tous = (n: string) => args.reduce<string[]>(
   (acc, a, i) => (a === `--${n}` && args[i + 1] ? [...acc, args[i + 1]!] : acc), []);

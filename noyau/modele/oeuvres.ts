@@ -166,11 +166,11 @@ export function detacherAuteur(db: DatabaseSync, oeuvre: string, personne: strin
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { avertirArticle } = await import("../typo/collation.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
 
   const { OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "liste", "renommer", "en", "tri", "auteur",

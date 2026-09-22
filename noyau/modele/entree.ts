@@ -16,6 +16,77 @@ import { ouvrir, BaseIllisible } from "./migrer.ts";
 
 export class EntreeIllisible extends Error {}
 
+// ─── la valeur d'une option, lue une seule fois ──────────────────────────────
+//
+// VINGT-DEUX COPIES DE LA MÊME LIGNE, et la ligne avait un trou. Chaque commande
+// définissait son propre lecteur :
+//
+//     const arg = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i+1] : undefined; };
+//
+// La valeur, c'est « le mot d'après », quel qu'il soit. Donc `citer --texte --langue fr`
+// enregistrait une citation dont le TEXTE était « --langue », et annonçait que tout allait
+// bien. Et `--langue` en dernière position ne rendait rien, donc retombait sur le défaut :
+// une citation grecque entrait en français, sans un mot.
+//
+// C'est la famille que ce dépôt poursuit depuis le premier jour — une entrée fausse qui ne
+// produit pas une erreur mais un SILENCE —, et c'est la porte par laquelle passent toutes
+// les autres. Elle refuse désormais, et elle lit la forme collée, qui est à la fois ce que
+// les gens tapent et l'issue pour une valeur qui commence vraiment par deux tirets.
+
+export class ValeurManquante extends Error {}
+
+const colle = (args: readonly string[], nom: string): string | undefined => {
+  const p = `--${nom}=`;
+  const vu = args.find((a) => a.startsWith(p));
+  return vu === undefined ? undefined : vu.slice(p.length);
+};
+
+/** Le lecteur d'options d'une commande. À poser une fois : `const arg = lecteur(args);`
+ *
+ *  Refuse, plutôt que de rendre une valeur qui n'en est pas une : une option donnée sans
+ *  valeur est une faute de frappe, et l'avaler écrit quelque chose de faux dans la base. */
+export function lecteur(args: readonly string[]): (nom: string) => string | undefined {
+  return (nom) => {
+    const collee = colle(args, nom);
+    if (collee !== undefined) return collee;
+    const i = args.indexOf(`--${nom}`);
+    if (i < 0) return undefined;
+    const valeur = args[i + 1];
+    if (valeur === undefined) {
+      console.error(
+        `--${nom} attend une valeur, et il n'y a rien après.\n` +
+        "Sans ce refus, l'option serait tenue pour absente et son défaut s'appliquerait " +
+        "— en silence.");
+      process.exit(2);
+    }
+    if (valeur.startsWith("--")) {
+      console.error(
+        `--${nom} attend une valeur, et la suivante est ${valeur}.\n` +
+        `Sans ce refus, « ${valeur} » serait entré COMME valeur de --${nom}, et la ` +
+        "commande aurait dit que tout allait bien.\n" +
+        `  Pour une valeur qui commence vraiment par deux tirets : --${nom}=${valeur}`);
+      process.exit(2);
+    }
+    return valeur;
+  };
+}
+
+/** La valeur d'une option qui peut n'en pas avoir — `--csl` seul, ou `--csl CLE`.
+ *
+ *  À part, et pas par défaut : rendre `undefined` quand la valeur manque est exactement
+ *  ce qui rendait le lecteur d'avant dangereux. Une option ne devient facultative que
+ *  parce que quelqu'un l'a décidé pour elle. */
+export function valeurFacultative(
+  args: readonly string[], nom: string,
+): string | undefined {
+  const collee = colle(args, nom);
+  if (collee !== undefined) return collee;
+  const i = args.indexOf(`--${nom}`);
+  if (i < 0) return undefined;
+  const valeur = args[i + 1];
+  return valeur === undefined || valeur.startsWith("--") ? undefined : valeur;
+}
+
 /** Le texte passé à une commande, ou une erreur qui se lit. */
 export function texteEntrant(
   arg: (nom: string) => string | undefined,

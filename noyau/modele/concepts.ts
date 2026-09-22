@@ -292,11 +292,11 @@ export function tous(db: DatabaseSync, langue = "fr"): Concept[] {
 // base — « qu'est-ce que j'ai tagué, et sous quoi ? » — resterait sans réponse.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
   const lister = args.includes("--liste") || args.length === 0;
 

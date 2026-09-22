@@ -214,10 +214,8 @@ function rendre(c: Compte): string {
 }
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const arg = (n: string) => {
-    const i = process.argv.indexOf(`--${n}`);
-    return i > -1 ? process.argv[i + 1] : undefined;
-  };
+  const { lecteur, valeurFacultative } = await import("../modele/entree.ts");
+  const arg = lecteur(process.argv);
   const bibliotheque = arg("bibliotheque");
   if (!bibliotheque) {
     console.error(
@@ -240,7 +238,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // `--csl` sans valeur prend la première notice venue : la question porte sur la forme
   // de la réponse, pas sur son contenu.
   const veutCsl = process.argv.includes("--csl");
-  const cleCsl = arg("csl");
+  // `--csl` prend une clé OU rien : le lecteur strict refuserait `--csl` seul, qui est
+  // l'usage principal. La facultativité se déclare, elle ne se subit pas.
+  const cleCsl = valeurFacultative(process.argv, "csl");
   if (veutCsl) {
     const { csljson, csljsonJoint } = await import("./csljson.ts");
     const client = new ClientZotero({ bibliotheque, type, cle: cleZotero() });

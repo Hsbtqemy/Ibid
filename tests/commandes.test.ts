@@ -1283,6 +1283,79 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
 });
 
 
+describe("une option sans valeur n'avale pas la suivante", () => {
+  // LE DÉFAUT, ET SON COÛT. Vingt-deux commandes définissaient chacune son lecteur
+  // d'options, et toutes la même ligne : la valeur, c'est « le mot d'après ». Donc
+  // `citer --texte --langue fr` enregistrait une citation dont le TEXTE était
+  // « --langue », en annonçant que tout allait bien. Et `--langue` en dernière position
+  // ne rendait rien, donc le défaut s'appliquait : une citation grecque entrait en
+  // français, sans un mot. Une faute de frappe écrivait du faux dans la base.
+
+  test("la valeur qui est une autre option est refusée, et rien n'est écrit", () => {
+    const b = join(dossierTemporaire("ibid-cmd-opt-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "--langue", "fr");
+    assert.equal(r.code, 2, r.texte);
+    assert.match(r.texte, /--texte attend une valeur/);
+    assert.doesNotMatch(r.texte, PILE);
+    // Ce que l'essai garde vraiment : la base ne porte pas une citation « --langue ».
+    const apres = commande("noyau/modele/trouver.ts", "--base", b, "langue");
+    assert.doesNotMatch(apres.texte, /--langue/);
+  });
+
+  test("une option en dernière position ne retombe pas sur son défaut", () => {
+    const b = join(dossierTemporaire("ibid-cmd-opt2-"), "t.db");
+    // `--langue` a un défaut, « fr ». C'est ce qui rendait le cas muet : la citation
+    // entrait, dans la mauvaise langue, et la commande disait que tout allait bien.
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "Μῆνιν ἄειδε", "--langue");
+    assert.equal(r.code, 2, r.texte);
+    assert.match(r.texte, /il n'y a rien après/);
+    assert.match(r.texte, /en silence/);
+  });
+
+  test("la forme collée est lue, et elle est l'issue pour une vraie valeur en deux tirets", () => {
+    const b = join(dossierTemporaire("ibid-cmd-opt3-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte=--langue", "--langue=grc");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /^texte\s+--langue$/m);
+    assert.match(r.texte, /^langue\s+grc$/m);
+  });
+
+  test("et la règle vaut pour les vingt-deux portes, pas pour celle qu'on a corrigée", () => {
+    // Une règle appliquée à une porte sur vingt-deux n'est pas une règle — c'est ce que
+    // cette session a réappris trois fois. Le lecteur est UN, et cet essai le vérifie
+    // depuis une autre commande que celle qui a révélé le défaut.
+    const b = join(dossierTemporaire("ibid-cmd-opt4-"), "t.db");
+    const r = commande("noyau/modele/editions.ts", "--base", b, "--nommer", "--de", "x");
+    assert.equal(r.code, 2, r.texte);
+    assert.match(r.texte, /--nommer attend une valeur, et la suivante est --de/);
+    assert.match(r.texte, /--nommer=--de/);
+    assert.equal(commande("noyau/modele/editions.ts", "--base", b).texte.includes("--de"),
+                 false, "une édition nommée « --de » est entrée");
+  });
+
+  test("trois façons de dire d'où vient la source s'excluent, avant toute base", () => {
+    const d = dossierTemporaire("ibid-cmd-opt5-");
+    const b = join(d, "jamais-creee.db");
+    for (const [a, motif] of [
+      [["--sans-source", "--edition", "Budé"], /se contredisent/],
+      [["--source", "ABCD", "--bibliotheque", "1", "--edition", "Budé"], /n'en donner qu'une/],
+      [["--source", "ABCD", "--bibliotheque", "1", "--sans-source"], /N'en donner qu'un\./],
+    ] as const) {
+      const r = commande("noyau/modele/saisie.ts", "--base", b, ...a,
+                         "--texte", "un texte", "--langue", "fr");
+      assert.equal(r.code, 2, r.texte);
+      assert.match(r.texte, motif);
+    }
+    // Et rien n'a été créé : une ligne de commande qui se contredit ne doit pas laisser
+    // une base neuve derrière elle, que son auteur retrouvera vide en se demandant où
+    // sont ses citations.
+    assert.equal(existsSync(b), false, "une base neuve est restée");
+  });
+});
+
 describe("ce que les commandes demandent à Node", () => {
   // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
   // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux

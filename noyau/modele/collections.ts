@@ -230,11 +230,11 @@ export function versionsEnLangue(db: DatabaseSync, langue: string): string[] {
 // citation dans un travail en disant ce qu'elle y sert à établir.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
 
   if (args.includes("--help")) {

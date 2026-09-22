@@ -391,7 +391,7 @@ export function numeroter(p: Proposition): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete } = await import("./entree.ts");
+  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur } = await import("./entree.ts");
   const { executant, ExecutantIllisible, ContratRompu } = await import("../../outils/ocr/contrat.ts");
   const {
     ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
@@ -400,7 +400,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { execFileSync } = await import("node:child_process");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   const tous = (n: string) => args.flatMap((a, i) => (a === `--${n}` ? [args[i + 1]] : []))
     .filter((x): x is string => Boolean(x));
 

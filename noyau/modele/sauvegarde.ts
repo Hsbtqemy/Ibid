@@ -194,10 +194,10 @@ export function lire(chemin: string): Sauvegarde {
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
   const vers = arg("vers");
   const depuis = arg("depuis");

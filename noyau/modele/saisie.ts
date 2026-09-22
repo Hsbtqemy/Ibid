@@ -396,11 +396,11 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
 // qu'aucune n'est jamais entrée.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
 
   // ─── Une option qu'on ne connaît pas est REFUSÉE ────────────────────────────
   //
@@ -441,7 +441,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (arg("fichier") || arg("texte")) { console.error(e.message); process.exit(2); }
   }
 
-  if (!texte || (!cleItem && !arg("edition") && !arg("sans-source"))
+  // `--sans-source` est un DRAPEAU : le lire par le lecteur de valeurs le ferait refuser
+  // dès qu'une option le suit, c'est-à-dire toujours.
+  if (!texte || (!cleItem && !arg("edition") && !args.includes("--sans-source"))
       || args.includes("--help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
@@ -476,20 +478,38 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const db = baseOuSortir(base);
-  migrer(db);
-
-  // Deux sources pour une citation, c'est une de trop : `--source` rapatrie la notice
-  // Zotero, `--edition` désigne une édition que nous avons nommée. Donner les deux
-  // laisserait la seconde écraser la première en silence.
+  // ─── D'OÙ VIENT LA SOURCE : une réponse, et une seule ───────────────────────
+  //
+  // Les trois s'excluent, et les trois refus tombent AVANT d'ouvrir la base : une ligne
+  // de commande qui se contredit ne doit pas laisser une base neuve derrière elle.
+  //
+  // `--source` rapatrie une notice Zotero ; `--edition` désigne une édition que nous
+  // avons nommée ; `--sans-source` dit qu'il n'y en a pas. Donner deux réponses, c'est
+  // en laisser une sans effet — et c'est toujours celle qu'on n'a pas relue.
+  if (args.includes("--sans-source") && arg("edition") !== undefined) {
+    console.error(
+      "--sans-source et --edition se contredisent : une citation qui porte une édition A\n" +
+      "une source. Elle n'est simplement pas dans Zotero.\n" +
+      "  La garder : retirer --sans-source.\n" +
+      "  L'entrer sans source du tout : retirer --edition.");
+    process.exit(2);
+  }
   if (cleItem && arg("edition") !== undefined) {
     console.error(
       "--source et --edition désignent deux fois la source : n'en donner qu'une.\n" +
       "  --source  la notice Zotero, rapatriée ; elle fait foi pour la bibliographie\n" +
       "  --edition une édition que nous avons nommée, que Zotero ne connaît pas");
-    db.close();
     process.exit(2);
   }
+  if (cleItem && args.includes("--sans-source")) {
+    console.error(
+      "--source et --sans-source se contredisent : l'un rapatrie une notice, l'autre dit\n" +
+      "qu'il n'y en a pas. N'en donner qu'un.");
+    process.exit(2);
+  }
+
+  const db = baseOuSortir(base);
+  migrer(db);
 
   let edition: string | undefined;
   if (arg("edition") !== undefined) {

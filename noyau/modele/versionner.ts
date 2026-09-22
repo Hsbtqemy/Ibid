@@ -152,13 +152,13 @@ export function versionsDe(db: DatabaseSync, passage: string): Array<{
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, texteEntrant, EntreeIllisible } =
+  const { baseOuSortir, baseDemandee, texteEntrant, EntreeIllisible, lecteur } =
     await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
   const ed = await import("./editions.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
 
   const { OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "trouve", "version", "texte", "fichier",

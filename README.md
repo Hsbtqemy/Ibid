@@ -77,6 +77,10 @@ Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standar
 troisième est le bon pour une longue phrase accentuée, que `cmd` rend pénible à passer en
 argument.
 
+**Une option donnée sans valeur est refusée, pas avalée.** `--texte --langue fr` ne fait
+pas entrer une citation dont le texte est « --langue » : la commande s'arrête et le dit.
+Pour une valeur qui commence vraiment par deux tirets, la forme collée : `--texte=--ceci`.
+
 **Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
 intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
 le refuse et dit pourquoi.

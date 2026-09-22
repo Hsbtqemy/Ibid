@@ -54,10 +54,10 @@ export function relibeller(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee } = await import("../modele/entree.ts");
+  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
 
   const args = process.argv.slice(2);
-  const arg = (n: string) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : undefined; };
+  const arg = lecteur(args);
   if (args.includes("--help")) {
     console.error(
       "usage : relibeller [--ecrire] [--base FICHIER]\n\n" +

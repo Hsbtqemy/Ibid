@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une option donnée sans valeur ne prend plus la suivante.** `citer --texte --langue fr`
+enregistrait une citation dont le texte était « --langue », en annonçant que tout allait
+bien ; `--langue` en dernière position retombait en silence sur le français, donc une
+citation grecque entrait en français. Les vingt-deux commandes lisaient chacune leurs
+options avec la même ligne, et la ligne avait ce trou. Elles en partagent une seule
+désormais, qui refuse — et qui lit la forme `--option=valeur`, à la fois ce que les gens
+tapent et l'issue pour une valeur qui commence vraiment par deux tirets.
+
+**Et les trois façons de dire d'où vient une citation s'excluent.** `--source`,
+`--edition` et `--sans-source` données ensemble laissaient l'une sans effet. Les refus
+tombent avant que la base ne s'ouvre : une ligne de commande qui se contredit ne laisse
+plus une base vide derrière elle.
+
 **Une édition que Zotero ne connaît pas se nomme enfin.** Une photocopie de salle de
 lecture, un tiré à part, une édition ancienne : le schéma les prévoyait depuis le premier
 jour, aucune commande ne savait en produire une, et le refus qu'on lisait disait le
