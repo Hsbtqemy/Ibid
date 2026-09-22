@@ -67,6 +67,8 @@ restaurer, c'est retrouver un état, pas en mélanger deux.
 
 ```
 npm run citer -- --sans-source --langue grc --texte "Μῆνιν ἄειδε, θεά"
+npm run citer -- --sans-source --texte "Je descendis hier au Pirée" --role translation \
+                 --oeuvre "La République" --oeuvre-tri "République, La" --auteur "Platon"
 npm run citer -- --sans-source --systeme book-line --composantes "1 1" --jusqu-a "1 7" \
                  --libelle "Il. I, 1–7" --texte "…"
 npm run trouver -- "ἄειδε"
@@ -97,6 +99,12 @@ ancien"` : l'étiquette décide du sens d'écriture, de la collation et de ce qu
 par langue rend, donc deux orthographes font deux langues. La forme est contrôlée ; la
 langue elle-même ne l'est pas — `hbo`, `xcl`, `akk` passent, et la première fois qu'une
 base voit une étiquette qu'ICU ignore, elle le signale une fois.
+
+**Ce que le texte EST se dit à la saisie.** `--role translation` : sans lui toute citation
+entre comme l'original de son passage, et entrer d'abord une traduction est le cas
+courant. `--oeuvre` et `--auteur` sont ce qui donne à la citation ses niveaux dans un index
+locorum ; `--oeuvre-tri` décide de sa place — sans elle « La République » se range sous L.
+L'écran demande maintenant les mêmes cinq champs.
 
 **Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
 intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
@@ -295,7 +303,8 @@ qui manque. La page reste sous les yeux pendant qu'on coupe le passage — affic
 navigateur, depuis le fichier choisi : côté service, elle ne survit pas à la lecture.
 
 L'écran de saisie ne dit pas « enregistré » : il relit la citation depuis la base et
-montre ce qui y est entré, **clé de tri comprise**. C'est la seule chose qui distingue une
+montre ce qui y est entré, **clé de tri comprise — celle de l'adresse et celle de
+l'œuvre**. C'est la seule chose qui distingue une
 adresse qui s'ordonnera comme on l'espère d'une adresse qui s'ordonnera après tout le
 reste — le libellé, lui, est impeccable dans les deux cas. Les sources qu'il propose sont
 celles que le cache local tient déjà : rapatrier depuis Zotero demande le réseau et reste

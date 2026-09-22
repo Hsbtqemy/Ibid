@@ -133,6 +133,20 @@ export function libelleDeLaNote(note) {
 export function lignesDuRecu(recu) {
   return [
     ["langue", recu.langue],
+    // LE RÔLE quand il n'est pas le défaut : sans lui, une traduction saisie comme telle
+    // serait indiscernable d'un original, et c'est précisément ce que la saisie ne
+    // savait pas dire avant le 22 septembre.
+    ...(recu.role && recu.role !== "original" ? [["rôle", recu.role]] : []),
+    // L'ŒUVRE ET LA FORME SOUS LAQUELLE ELLE SE RANGE, ensemble et seulement quand elles
+    // diffèrent. C'est le même raisonnement que la clé de tri d'une adresse, plus bas :
+    // « La République » entrée sans forme à trier se range sous L, le libellé est
+    // impeccable dans les deux cas, et rien d'autre ne distingue les deux.
+    ...(recu.oeuvre
+      ? [["œuvre", recu.oeuvreTri && recu.oeuvreTri !== recu.oeuvre
+          ? `${recu.oeuvre}   [rangée sous « ${recu.oeuvreTri} »]`
+          : recu.oeuvre]]
+      : []),
+    ...(recu.auteurs?.length ? [["auteur", recu.auteurs.join(", ")]] : []),
     ...(recu.source ? [["source", recu.source]] : []),
     ...(recu.page ? [["page", recu.page]] : []),
     recu.adresse

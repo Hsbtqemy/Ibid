@@ -54,6 +54,12 @@ export type Recu = {
   repli: string;
   /** Le sens d'écriture, décidé par le noyau d'après l'étiquette de langue. */
   sens: "rtl" | "ltr";
+  /** Ce que ce texte EST — relu de la base, jamais de ce qu'on croit avoir demandé. */
+  role?: string;
+  /** L'œuvre et la forme sous laquelle elle se RANGE : leur écart ne se voit pas autrement. */
+  oeuvre?: string | null;
+  oeuvreTri?: string | null;
+  auteurs?: string[];
   /** L'avis du noyau quand aucun mot ne retrouvera la citation. */
   avisMuette: string | null;
 };

@@ -176,3 +176,37 @@ describe("le choix « aucune source » d'une liste de sources", () => {
     assert.doesNotMatch(libelleSansSource(0), /^sans source — aucune n'est rapatriée$/);
   });
 });
+
+describe("le reçu d'une saisie montre l'œuvre et sa forme à trier", () => {
+  const base = {
+    passage: "01P", version: "01V", texte: "un texte", langue: "fr", sens: "ltr" as const,
+    source: null, page: null, adresse: null, systeme: null, debut: null, fin: null,
+    repli: "un texte", avisMuette: null,
+  };
+
+  test("la forme à trier paraît quand elle diffère du titre, et seulement là", () => {
+    // C'est le même raisonnement que la clé de tri d'une adresse : le libellé est
+    // impeccable dans les deux cas, et l'écart est la seule chose qui distingue une
+    // œuvre qui se rangera où on l'espère d'une œuvre rangée sous son article.
+    const avec = new Map(lignesDuRecu({
+      ...base, oeuvre: "La République", oeuvreTri: "République, La",
+    } as unknown as Recu));
+    assert.match(avec.get("œuvre")!, /rangée sous « République, La »/);
+
+    const sans = new Map(lignesDuRecu({
+      ...base, oeuvre: "Iliade", oeuvreTri: "Iliade",
+    } as unknown as Recu));
+    assert.equal(sans.get("œuvre"), "Iliade");
+  });
+
+  test("le rôle ne paraît que s'il n'est pas le défaut, et les auteurs se joignent", () => {
+    const traduction = new Map(lignesDuRecu({
+      ...base, role: "translation", auteurs: ["Platon", "Chambry"],
+    } as unknown as Recu));
+    assert.equal(traduction.get("rôle"), "translation");
+    assert.equal(traduction.get("auteur"), "Platon, Chambry");
+
+    const original = new Map(lignesDuRecu({ ...base, role: "original" } as unknown as Recu));
+    assert.equal(original.has("rôle"), false, "« original » est le défaut : ne rien dire");
+  });
+});

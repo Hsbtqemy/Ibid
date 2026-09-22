@@ -52,6 +52,10 @@ async function garnir() {
   // a rapatrié de Zotero, et ce qu'on a nommé soi-même. La phrase vit dans `vue.js`,
   // parce que l'écran d'océrisation dit la même chose et que les deux avaient divergé.
   options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
+  // Les rôles viennent du NOYAU, comme les systèmes : les réécrire ici en ferait une
+  // seconde liste, et le schéma en a déjà une sous forme de CHECK.
+  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
+  $("role").value = "original";
 }
 
 function montrerLeRecu(recu) {
@@ -105,6 +109,11 @@ $("saisie").addEventListener("submit", async (e) => {
     composantes: $("composantes").value,
     "jusqu-a": $("jusqu-a").value,
     libelle: $("libelle").value,
+    role: $("role").value,
+    oeuvre: $("oeuvre").value,
+    "oeuvre-tri": $("oeuvre-tri").value,
+    auteur: $("auteur").value,
+    "auteur-tri": $("auteur-tri").value,
   };
   // Le bouton se ferme le temps de l'appel. Deux clics pressés écrivent DEUX citations,
   // identiques et indiscernables, et rien ne le dit : c'est le doublon silencieux, la
@@ -123,7 +132,10 @@ $("saisie").addEventListener("submit", async (e) => {
     // SUIVANTE l'adresse de la précédente — deux passages qui se disent tous les deux
     // « Il. I, 1–7 », sans un mot. Ces champs-là restent sous les yeux et hors du regard :
     // l'œil va au texte qu'on vient de coller, pas au formulaire qu'on croit avoir rempli.
-    for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page"]) $(id).value = "";
+    // L'ŒUVRE ET SON AUTEUR RESTENT, comme la source et la langue : on saisit plusieurs
+  // citations de la même œuvre à la suite. Ils ne PINCENT pas la citation à un endroit du
+  // texte — c'est ce qui les distingue des rangs et du libellé, qui s'effacent.
+  for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page"]) $(id).value = "";
     $("texte").focus();
   } catch (x) {
     // Un refus du noyau est une manœuvre à corriger, et il nomme déjà ce qu'il faut

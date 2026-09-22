@@ -30,7 +30,24 @@
     </datalist>
     <label>source <select id="edition"><option value="">sans source</option></select></label>
     <label>page <input id="page" size="8" placeholder="273"></label>
+    <label>rôle <select id="role"></select></label>
   </div>
+
+  <fieldset>
+    <legend>L'œuvre et son auteur</legend>
+    <div class="facettes">
+      <label>œuvre <input id="oeuvre" size="16" placeholder="La République"></label>
+      <label>rangée sous <input id="oeuvre-tri" size="16" placeholder="République, La"></label>
+      <label>auteur <input id="auteur" size="14" placeholder="Platon"></label>
+      <label>rangé sous <input id="auteur-tri" size="14" placeholder="Platon"></label>
+    </div>
+    <p class="discret">
+      L'œuvre est ce qui donne à la citation ses niveaux « auteur » et « œuvre » dans un
+      index locorum. Les formes « rangée sous » décident de la place dans cet index :
+      l'usage français ignore l'article initial, donc « La République » se range sous R,
+      et sans le dire elle se rangerait sous L.
+    </p>
+  </fieldset>
 
   <fieldset>
     <legend>Adresse dans l'œuvre</legend>
@@ -49,8 +66,8 @@
 
   <p>
     <button>Enregistrer</button>
-    <span class="discret">La source, le système et la langue restent d'une citation à
-    l'autre ; le texte, les rangs, le libellé et la page s'effacent.</span>
+    <span class="discret">La source, le système, la langue, l'œuvre et son auteur restent
+    d'une citation à l'autre ; le texte, les rangs, le libellé et la page s'effacent.</span>
   </p>
 </form>
 

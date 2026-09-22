@@ -11,6 +11,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une citation peut enfin dire ce qu'elle est, et de quelle œuvre.** `citer` prend
+`--role` : sans lui, toute citation entrait comme l'original de son passage, et entrer
+d'abord une traduction est le cas courant, pas l'exception. L'écran, lui, ne demandait ni
+l'œuvre ni l'auteur — une citation saisie là ne pouvait donc jamais paraître sous les
+niveaux « auteur » et « œuvre » d'un index locorum, et il fallait repasser par le
+terminal. Il demande maintenant les cinq champs, et le reçu relit de la base ce qui a été
+écrit, forme à trier de l'œuvre comprise.
+
+**Et une saisie refusée ne laisse plus d'œuvre orpheline.** L'œuvre et son auteur
+s'écrivent avant la citation ; un refus après coup les laissait en base sans aucun
+passage, invisibles jusqu'à ce qu'on liste les œuvres.
+
 **Une langue mal écrite depuis l'écran ne fait plus sortir le service.** Chaque route de
 la couture énumérait les erreurs qu'elle sait rendre lisibles, et la liste de
 `/api/versionner` ignorait deux refus ajoutés le jour même à celle de `/api/citer` : la

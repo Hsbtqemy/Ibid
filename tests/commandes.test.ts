@@ -1523,6 +1523,62 @@ describe("la langue est une étiquette, et les trois portes le tiennent", () => 
   });
 });
 
+describe("ce qu'une citation dit d'elle-même à la saisie", () => {
+  test("une traduction saisie SEULE le dit, au lieu d'être l'original du passage", () => {
+    // LE TROU. `versionner` sait poser un rôle depuis qu'il existe ; `citer` non. Toute
+    // citation entrée était donc « original » — et entrer d'abord la traduction
+    // française d'un texte grec est le cas courant, pas l'exception.
+    const b = join(dossierTemporaire("ibid-cmd-role-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "Je descendis hier au Pirée", "--langue", "fr",
+                       "--role", "translation");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /^rôle\s+translation$/m);
+
+    // Et le défaut ne s'affiche pas : une ligne « rôle original » sur toutes les
+    // citations serait du bruit, et le bruit couvre ce qui compte.
+    const o = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "Κατέβην χθὲς", "--langue", "grc");
+    assert.doesNotMatch(o.texte, /rôle/);
+  });
+
+  test("le reçu relit le rôle DE LA BASE, et non de ce qu'on a tapé", () => {
+    // Premier jet de cette ligne : elle affichait l'argument. C'est « rendre compte de ce
+    // qu'on croit avoir demandé », ce que l'en-tête du reçu interdit — un rôle refusé
+    // plus loin dans la chaîne se serait affiché quand même.
+    const b = join(dossierTemporaire("ibid-cmd-role2-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "un texte", "--langue", "fr", "--role", "paraphrase");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /rôle inconnu : paraphrase/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("une saisie refusée ne laisse derrière elle ni œuvre ni auteur", () => {
+    // L'œuvre s'écrit AVANT la citation — `saisir` attend un identifiant qui existe déjà.
+    // Un refus après coup laissait donc les deux en base, sans aucun passage, invisibles
+    // jusqu'à ce qu'on liste les œuvres.
+    const b = join(dossierTemporaire("ibid-cmd-orph-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--oeuvre", "Œuvre fantôme", "--auteur", "Auteur fantôme",
+                       "--texte", "x", "--langue", "Grec ancien");
+    assert.notEqual(r.code, 0, r.texte);
+    const liste = commande("noyau/modele/oeuvres.ts", "--base", b, "--liste");
+    assert.doesNotMatch(liste.texte, /fantôme/i, "une œuvre orpheline est restée");
+  });
+
+  test("l'œuvre entrée à la saisie paraît au reçu, avec sa forme à trier", () => {
+    const b = join(dossierTemporaire("ibid-cmd-oeuvre-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "un texte", "--langue", "fr",
+                       "--oeuvre", "La République", "--oeuvre-tri", "République, La",
+                       "--auteur", "Platon");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /œuvre\s+La République\s+\[rangée sous « République, La »\]/);
+    assert.match(r.texte, /^auteur\s+Platon$/m);
+  });
+});
+
 describe("ce que les commandes demandent à Node", () => {
   // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
   // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux

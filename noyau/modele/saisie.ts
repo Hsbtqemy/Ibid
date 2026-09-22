@@ -78,6 +78,33 @@ export class EditionInconnue extends Refusable {}
 // toutes, un texte vide, serait sortie en 500 avec une pile d'appels.
 export class CitationVide extends Refusable {}
 export class LocatorSansType extends Refusable {}
+export class RoleInconnue extends Refusable {}
+export class AutoriteInconnue extends Refusable {}
+
+/** Les quatre rôles que le schéma admet, et le seul endroit qui les liste.
+ *
+ *  ICI, à la porte principale, et non chez `versionner` où ils vivaient : cette porte-là
+ *  est venue après, et son commentaire affirmait déjà que « toutes les portes en
+ *  héritent » — ce qui était faux de celle-ci, la seule que tout le monde emprunte. */
+export const ROLES = ["original", "translation", "transliteration", "modernized"] as const;
+
+/** Les trois autorités que le schéma admet. Écrites ici plutôt que devinées d'un CHECK :
+ *  un refus doit pouvoir les NOMMER. */
+export const AUTORITES = ["published", "own", "unpublished_other"] as const;
+
+/** Le vocabulaire d'une version, contrôlé pour les DEUX portes.
+ *
+ *  Ce que la base contrôle, la commande doit le nommer : sans ça, un rôle inventé sort en
+ *  `CHECK constraint failed` avec la pile. */
+export function verifierVocabulaire(
+  role: string | undefined, autorite: string | undefined,
+): void {
+  if (role && !(ROLES as readonly string[]).includes(role))
+    throw new RoleInconnue(`rôle inconnu : ${role}\nCeux qui existent : ${ROLES.join(", ")}`);
+  if (autorite && !(AUTORITES as readonly string[]).includes(autorite))
+    throw new AutoriteInconnue(
+      `autorité inconnue : ${autorite}\nCelles qui existent : ${AUTORITES.join(", ")}`);
+}
 /** Un locator qui porte déjà l'étiquette que le rendu lui ajoutera. */
 export class LocatorEtiquete extends Refusable {}
 
@@ -110,6 +137,8 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
   // La langue AVANT tout le reste : elle décide du sens d'écriture, de la collation et
   // de ce qu'une recherche par langue rend. « francais » et « fr » font deux langues, et
   // la recherche restreinte à l'une rend moins que ce qu'on demande — en silence.
+  verifierVocabulaire(c.role, c.autorite);
+
   const langueFautive = plainteDeLangue(c.langue);
   if (langueFautive) throw new LangueMalformee(langueFautive);
 
@@ -229,6 +258,16 @@ export type Recu = {
   version: string;
   texte: string;
   langue: string;
+  /** Ce que ce texte EST. Relu de la base, et non de ce qu'on croit avoir demandé. */
+  role: string;
+  /** L'œuvre dont ce passage est un lieu, et la forme sous laquelle elle se RANGE.
+   *
+   *  Les deux, parce que l'écart entre elles est ce qu'on ne voit pas autrement : « La
+   *  République » entrée sans forme à trier se range sous L, et rien ne le dit. C'est
+   *  exactement la raison pour laquelle le reçu porte déjà la clé de tri d'une adresse. */
+  oeuvre: string | null;
+  oeuvreTri: string | null;
+  auteurs: string[];
   source: string | null;
   page: string | null;
   adresse: string | null;
@@ -240,17 +279,27 @@ export type Recu = {
 
 export function recu(db: DatabaseSync, s: Saisie): Recu {
   const l = db.prepare(`
-    SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte,
-           e.label AS source,
+    SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte, v.role AS role,
+           e.label AS source, w.title AS oeuvre, w.sort_title AS oeuvre_tri,
            l.label AS adresse, l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
       FROM text_version v
+      JOIN passage p ON p.id = v.passage_id
  LEFT JOIN edition e ON e.id = v.edition_id
+ LEFT JOIN work w ON w.id = p.work_id
  LEFT JOIN locus l ON l.id = ?
      WHERE v.id = ?`).get(s.locus, s.version) as Record<string, string | null> | undefined;
   if (!l) throw new Error(`aucune version ${s.version}`);
   const texte = String(l.texte);
   return {
     passage: s.passage, version: s.version, texte, langue: String(l.langue),
+    role: String(l.role),
+    oeuvre: l.oeuvre ?? null, oeuvreTri: l.oeuvre_tri ?? null,
+    auteurs: (db.prepare(`
+      SELECT pe.name AS nom FROM work_creator wc
+        JOIN person pe ON pe.id = wc.person_id
+        JOIN passage p ON p.work_id = wc.work_id
+       WHERE p.id = ? AND wc.role = 'author' ORDER BY wc.rank`)
+      .all(s.passage) as Array<{ nom: string }>).map((x) => String(x.nom)),
     source: l.source ?? null, page: l.page ?? null,
     adresse: l.adresse ?? null, systeme: l.systeme ?? null,
     debut: l.debut ?? null, fin: l.fin ?? null,
@@ -431,7 +480,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const CONNUES = [
     ...OPTIONS_DE_LA_PORTE, "bibliotheque", "source", "texte", "fichier", "langue",
     "page", "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
-    "auteur", "auteur-tri", "sans-source", "edition", "help", "aide",
+    "auteur", "auteur-tri", "sans-source", "edition", "role", "autorite",
+    "help", "aide",
   ];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -471,6 +521,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --edition LIBELLÉ        une édition que NOUS avons nommée, que Zotero ne\n" +
       "                           connaît pas — npm run editions les liste\n" +
       "  --langue <étiquette>     grc, fr, hbo, la…  (défaut : fr)\n" +
+      `  --role <${ROLES.join("|")}>\n` +
+      "                           ce que ce texte EST. Défaut : original — et c'est un\n" +
+      "                           défaut, pas une constatation : une traduction saisie\n" +
+      "                           seule était enregistrée comme l'original du passage\n" +
+      `  --autorite <${AUTORITES.join("|")}>\n` +
+      "                           défaut : published avec une édition, sinon\n" +
+      "                           unpublished_other\n" +
       "  --page <libellé>         « 273 » — appartient à la version, jamais au passage\n" +
       "  --systeme <id>           stephanus, book-line, diels-kranz, masoretic…\n" +
       "  --composantes \"514 a\"    les rangs de l'adresse, dans l'ordre\n" +
@@ -557,8 +614,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`source  ${source.label}`);
   }
 
-  // L'œuvre et son auteur AVANT la saisie : `saisir` ouvre sa propre transaction, et
-  // `Citation.oeuvre` attend un identifiant qui existe déjà.
+  // L'ŒUVRE, SON AUTEUR ET LA CITATION, TOUT OU RIEN. Ils s'écrivent avant `saisir`,
+  // parce que `Citation.oeuvre` attend un identifiant qui existe déjà — et jusqu'au
+  // 22 septembre, une citation refusée après coup laissait l'œuvre et la personne
+  // derrière elle. Mesuré : `--oeuvre "Œuvre fantôme" --auteur "Auteur fantôme"` avec une
+  // langue mal écrite, et les deux restaient en base, sans aucun passage, invisibles
+  // jusqu'à ce qu'on liste les œuvres.
+  //
+  // Le point de reprise rend ça réparable en trois lignes : il s'imbrique dans celui que
+  // `saisir` ouvre, ce qu'un `BEGIN` ne savait pas faire.
+  const transaction = commencer(db);
   let oeuvre: string | undefined;
   const titreOeuvre = arg("oeuvre") || undefined;
   if (titreOeuvre) {
@@ -576,6 +641,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const nomAuteur = arg("auteur") || undefined;
   if (nomAuteur && !oeuvre) {
     console.error("--auteur demande --oeuvre : un auteur s'attache à une œuvre, pas à un passage.");
+    transaction.annuler();
     db.close();
     process.exit(2);
   }
@@ -600,13 +666,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
           || e instanceof CitationVide || e instanceof LocatorSansType
           || e instanceof LocatorEtiquete || e instanceof LangueMalformee
+          || e instanceof RoleInconnue || e instanceof AutoriteInconnue
           || e instanceof LocusSansOrdre)
-        { console.error(e.message); db.close(); process.exit(1); }
+        { console.error(e.message); transaction.annuler(); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme
       // une fonction ne sert à rien devant un terminal.
       console.error(`${(e as Error).message}\n` +
                     '    --composantes "1 1" --jusqu-a "1 7"');
+      transaction.annuler();
       db.close();
       process.exit(1);
     }
@@ -614,12 +682,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   function poser() { return saisir(db, {
     edition, oeuvre, texte, langue: arg("langue") ?? "fr",
+    // CE QUE LE TEXTE EST, et par qui il fait autorité. Le rôle manquait à cette porte
+    // alors que `versionner` l'a : toute citation entrée ici était donc « original »,
+    // et une traduction saisie seule — le cas courant — devenait l'original du passage.
+    ...(arg("role") ? { role: arg("role") as Citation["role"] } : {}),
+    ...(arg("autorite") ? { autorite: arg("autorite") as Citation["autorite"] } : {}),
     // `|| undefined` et non `arg("page")` : une option vide rend la chaîne vide, qui
     // n'est pas `undefined`. La version partait alors avec un locator vide et un type
     // absent, et la base refusait la ligne sur un CHECK — une erreur SQL brute pour une
     // option qu'on a laissée vide.
     ...adresseDemandee(arg),
   }); }
+
+  transaction.valider();
 
   // Rendre compte de ce qui a été ÉCRIT, et non de ce qu'on croit avoir demandé : la
   // lecture vit dans `recu`, partagée avec la couture, et cette commande ne fait que la
@@ -629,6 +704,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const lignes = [
     `texte    ${ecrit.texte.slice(0, 70)}${ecrit.texte.length > 70 ? "…" : ""}`,
     `langue   ${ecrit.langue}`,
+    // LU DE LA BASE, et non de l'argument. Le premier jet de cette ligne affichait
+    // `arg("role")` : c'est « rendre compte de ce qu'on croit avoir demandé », ce que
+    // l'en-tête du reçu interdit deux lignes plus bas. Un rôle refusé plus loin dans la
+    // chaîne se serait affiché quand même.
+    ...(ecrit.role !== "original" ? [`rôle     ${ecrit.role}`] : []),
+    ...(ecrit.oeuvre
+      ? [`œuvre    ${ecrit.oeuvre}${ecrit.oeuvreTri !== ecrit.oeuvre
+          ? `   [rangée sous « ${ecrit.oeuvreTri} »]` : ""}`]
+      : []),
+    ...(ecrit.auteurs.length ? [`auteur   ${ecrit.auteurs.join(", ")}`] : []),
     ...(ecrit.source ? [`source   ${ecrit.source}`] : []),
     ...(ecrit.page ? [`page     ${ecrit.page}`] : []),
     ...(ecrit.adresse

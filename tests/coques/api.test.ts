@@ -861,3 +861,64 @@ describe("un refus du noyau devient une réponse, jamais une sortie du service",
     }
   });
 });
+
+describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", () => {
+  // LE TROU. La ligne de commande demande l'œuvre, son auteur et leurs formes à trier
+  // depuis toujours ; l'écran ne les demandait pas. Une citation saisie à l'écran ne
+  // pouvait donc jamais paraître sous les niveaux « auteur » et « œuvre » de l'index
+  // locorum — celui que tout REN-2 a construit — et il fallait repasser par le terminal
+  // pour un geste que le formulaire avait sous la main.
+  //
+  // Le rôle manquait aux DEUX portes : toute citation entrée était « original », donc
+  // une traduction saisie seule devenait l'original de son passage.
+
+  const poser = async (db: ReturnType<typeof ouvrir>, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: "/api/citer", parametres: new URLSearchParams(), corps });
+
+  test("l'œuvre, l'auteur et le rôle entrent, et le reçu les relit de la base", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poser(db, {
+      texte: "Représente-toi maintenant", langue: "fr", role: "translation",
+      oeuvre: "La République", "oeuvre-tri": "République, La",
+      auteur: "Platon", "auteur-tri": "Platon",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const c = r.corps as { role: string; oeuvre: string; oeuvreTri: string; auteurs: string[] };
+    assert.equal(c.role, "translation");
+    assert.equal(c.oeuvre, "La République");
+    // La forme à trier SÉPARÉMENT : c'est la seule chose qui distingue une œuvre qui se
+    // rangera où on l'espère d'une œuvre qui se rangera sous son article. Le libellé est
+    // impeccable dans les deux cas.
+    assert.equal(c.oeuvreTri, "République, La");
+    assert.deepEqual(c.auteurs, ["Platon"]);
+  });
+
+  test("un auteur sans œuvre est refusé : il s'attache à l'œuvre, pas au passage", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poser(db, { texte: "x", langue: "fr", auteur: "Platon" });
+    assert.equal(r.statut, 400);
+    assert.match((r.corps as { erreur: string }).erreur, /s'attache à une œuvre/);
+  });
+
+  test("une citation refusée ne laisse derrière elle ni œuvre ni personne", async (ctx) => {
+    // L'œuvre s'écrit AVANT la citation, parce que `saisir` attend un identifiant qui
+    // existe déjà. Un refus après coup laissait donc une œuvre et une personne sans
+    // aucun passage, invisibles jusqu'à ce qu'on liste les œuvres. Le point de reprise
+    // du 22 septembre rend les trois écritures solidaires.
+    const db = neuve(ctx);
+    const r = await poser(db, {
+      texte: "x", langue: "fr", role: "paraphrase",
+      oeuvre: "Œuvre fantôme", auteur: "Auteur fantôme",
+    });
+    assert.equal(r.statut, 400, JSON.stringify(r.corps));
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM work").get() as { n: number }).n), 0);
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM person").get() as { n: number }).n), 0);
+  });
+
+  test("les rôles servis à l'écran viennent du noyau, et non d'une seconde liste", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await traiter(db, q("/api/saisie"));
+    assert.deepEqual((r.corps as { roles: string[] }).roles,
+                     ["original", "translation", "transliteration", "modernized"]);
+  });
+});

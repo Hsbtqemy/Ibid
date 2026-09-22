@@ -29,10 +29,12 @@ import {
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, recu, type Trouvee,
+  parVersion, saisir, systemes, recu, ROLES, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
+import { commencer } from "../../noyau/modele/transaction.ts";
+import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
   from "../../noyau/modele/entree.ts";
 import {
@@ -395,11 +397,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       return { statut: 200, corps: {
         systemes: systemes(db),
         editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle })),
+        // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
+        // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
+        roles: [...ROLES],
       } };
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
-      const dit = seulement(r.corps, ["texte", "langue", "edition", ...CHAMPS_ADRESSE]);
+      const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
+                                      "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
+                                      ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
       // « comment s'appelle ce champ ? », pas une ligne de commande. Une troisième copie
@@ -411,8 +418,28 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       };
       const texte = champ("texte") ?? "";
       const edition = champ("edition") || undefined;
+      const titre = champ("oeuvre")?.trim() || undefined;
+      const nomAuteur = champ("auteur")?.trim() || undefined;
+      // L'ÉCRAN NE DEMANDAIT NI L'ŒUVRE NI L'AUTEUR, que la ligne de commande demande
+      // depuis toujours. Une citation saisie à l'écran ne pouvait donc jamais paraître
+      // sous les niveaux « auteur » et « œuvre » de l'index locorum — celui que tout
+      // REN-2 a construit. Il fallait repasser par le terminal pour un geste que le
+      // formulaire avait sous la main.
+      if (nomAuteur && !titre)
+        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
+                        "aussi l'œuvre.");
+      // TOUT OU RIEN, comme à la ligne de commande : une citation refusée ne doit pas
+      // laisser derrière elle une œuvre et une personne sans passage.
+      const transaction = commencer(db);
       try {
+        const oeuvre = titre
+          ? oeuvreDeTitre(db, titre, champ("oeuvre-tri")?.trim() || undefined)
+          : undefined;
+        if (oeuvre && nomAuteur)
+          auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);
         const pose = saisir(db, {
+          ...(oeuvre ? { oeuvre } : {}),
+          ...(champ("role") ? { role: champ("role") as Role } : {}),
           texte,
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
@@ -421,6 +448,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           ...(edition ? { edition } : {}),
           ...adresseDemandee(champ),
         });
+        transaction.valider();
         const ecrit = recu(db, pose);
         return {
           statut: 200,
@@ -440,6 +468,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
+        transaction.annuler();
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }

@@ -25,31 +25,24 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
-import { autoriteParDefaut, EditionInconnue } from "./saisie.ts";
+import {
+  autoriteParDefaut, EditionInconnue, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
+  verifierVocabulaire,
+} from "./saisie.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { LocatorEtiquete } from "./saisie.ts";
 import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
+
+// Ré-exportés : le vocabulaire d'une version vit à la porte principale, mais il est
+// légitime de le demander à celle-ci.
+export { ROLES, AUTORITES, RoleInconnue, AutoriteInconnue };
 import { avisDeLangueNeuve } from "./saisie.ts";
 import { Refusable } from "../refus.ts";
 
 export class PassageInconnu extends Refusable {}
 export class VersionEtrangere extends Refusable {}
 export class TexteVide extends Refusable {}
-export class AutoriteInconnue extends Refusable {}
-export class RoleInconnue extends Refusable {}
-
-/** Les quatre rôles que le schéma admet, et le seul endroit qui les liste.
- *
- *  La ligne de commande les contrôlait, la couture web non : un rôle inventé par l'écran
- *  sortait en `CHECK constraint failed`, avec la pile, hors de `traiter`. Troisième fois
- *  dans la journée que la même règle tient à un endroit sur deux — d'où le contrôle DANS
- *  la fonction, que toutes les portes héritent. */
-export const ROLES = ["original", "translation", "transliteration", "modernized"] as const;
-
-/** Les trois autorités que le schéma admet. Écrites ici plutôt que devinées d'un CHECK :
- *  un refus doit pouvoir les NOMMER. */
-export const AUTORITES = ["published", "own", "unpublished_other"] as const;
 
 export type Role = (typeof ROLES)[number];
 
@@ -102,12 +95,10 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
       "  Les rapatrier de Zotero : npm run importer\n" +
       '  En nommer une que Zotero ne connaît pas : npm run editions -- --nommer "…"');
   }
-  if (a.role && !ROLES.includes(a.role))
-    throw new RoleInconnue(
-      `rôle inconnu : ${a.role}\nCeux qui existent : ${ROLES.join(", ")}`);
-  if (a.autorite && !AUTORITES.includes(a.autorite))
-    throw new AutoriteInconnue(
-      `autorité inconnue : ${a.autorite}\nCelles qui existent : ${AUTORITES.join(", ")}`);
+  // Le MÊME contrôle qu'à la saisie, par la même fonction. Il vivait ici seulement, et
+  // le commentaire de `ROLES` prétendait déjà que « toutes les portes en héritent » —
+  // ce qui était faux de la porte principale.
+  verifierVocabulaire(a.role, a.autorite);
 
   if (a.derivedeDe) {
     const d = db.prepare("SELECT passage_id FROM text_version WHERE id = ?")
