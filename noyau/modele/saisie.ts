@@ -17,6 +17,7 @@ import { AVIS_MUETTE } from "./indexer.ts";
 import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
+import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
 
 export type Adresse = {
   systeme: string;
@@ -105,6 +106,12 @@ export const autoriteParDefaut = (edition: string | null | undefined) =>
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (!c.texte.trim()) throw new CitationVide("une citation sans texte n'est pas une citation");
   if (c.locator && !c.typeLocator) throw new LocatorSansType("un locator sans son type n'est pas lisible");
+  // La langue AVANT tout le reste : elle décide du sens d'écriture, de la collation et
+  // de ce qu'une recherche par langue rend. « francais » et « fr » font deux langues, et
+  // la recherche restreinte à l'une rend moins que ce qu'on demande — en silence.
+  const langueFautive = plainteDeLangue(c.langue);
+  if (langueFautive) throw new LangueMalformee(langueFautive);
+
   const etiquete = c.locator ? plainteDuLocator(c.locator, c.typeLocator ?? null) : null;
   if (etiquete) throw new LocatorEtiquete(etiquete);
 
@@ -381,6 +388,23 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
     .map((l) => enTrouvee(l as Record<string, unknown>));
 }
 
+/** L'avis sur une étiquette de langue, la PREMIÈRE FOIS qu'une base la voit.
+ *
+ *  Un avis qu'on lit à chaque citation est un avis qu'on apprend à ne plus lire, et il
+ *  couvre alors la fois où il aurait servi. Un corpus d'hébreu biblique en aurait reçu un
+ *  par citation, pour dire chaque fois la même chose de `hbo`.
+ *
+ *  Le compte se lit APRÈS l'écriture : une seule version dans cette langue, c'est celle
+ *  qu'on vient d'entrer, donc la première. La fois suivante, la base la connaît — et une
+ *  faute de frappe, elle, n'est jamais connue de la base, donc elle est dite. */
+export function avisDeLangueNeuve(db: DatabaseSync, langue: string): string | null {
+  const avis = avisDeLangue(langue);
+  if (!avis) return null;
+  const { n } = db.prepare("SELECT count(*) AS n FROM text_version WHERE language = ?")
+    .get(langue.trim()) as { n: number };
+  return Number(n) <= 1 ? avis : null;
+}
+
 // ─── ligne de commande ────────────────────────────────────────────────────────
 // Provisoire et assumée comme telle : c'est une béquille jusqu'à ce qu'il y ait une
 // coque. Elle existe pour qu'une citation réelle puisse entrer dès ce soir, parce
@@ -574,7 +598,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     try { return poser(); } catch (e) {
       if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
           || e instanceof CitationVide || e instanceof LocatorSansType
-          || e instanceof LocatorEtiquete || e instanceof LocusSansOrdre)
+          || e instanceof LocatorEtiquete || e instanceof LangueMalformee
+          || e instanceof LocusSansOrdre)
         { console.error(e.message); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme
@@ -618,5 +643,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       : [`retrouvable par : ${ecrit.repli.slice(0, 60)}${ecrit.repli.length > 60 ? "…" : ""}`]),
   ];
   console.log(lignes.join("\n"));
+  // L'AVIS, APRÈS le reçu et non à la place : l'étiquette est bien formée, la citation
+  // est entrée, et c'est justement pour ça qu'il faut le dire — `hbo` est juste, une
+  // faute de frappe ne l'est pas, et rien d'autre ne les distingue.
+  const avis = avisDeLangueNeuve(db, arg("langue") ?? "fr");
+  if (avis) console.log(`\n${avis}`);
   db.close();
 }

@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**La langue est contrôlée comme une étiquette.** N'importe quelle chaîne entrait :
+« francais », « Grec ancien », « zzz ». Trois conséquences muettes — la facette se
+dédouble et une recherche restreinte à `fr` rend moins que demandé ; le sens d'écriture se
+décide là-dessus, donc un hébreu entré « hébreu » se rend de gauche à droite ; la
+collation aussi. Seule la FORME est contrôlée, jamais la langue : `hbo`, `xcl`, `akk`,
+`sux`, `grc-x-ibycus` passent. Ce qu'ICU ignore rend un avis, une fois par base, jamais un
+refus. Et à l'écran, une langue vidée ne devient plus « fr » en silence.
+
 **Les deux écritures d'une option disent enfin la même chose.** `chercher "e" --tag=mimèsis`
 rendait quatre citations au lieu d'une : le critère disparaissait, et l'en-tête ne
 mentionnait même pas le tag — la liste était donc cohérente avec une question qu'on

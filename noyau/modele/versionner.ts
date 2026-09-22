@@ -29,6 +29,8 @@ import { autoriteParDefaut, EditionInconnue } from "./saisie.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { LocatorEtiquete } from "./saisie.ts";
+import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { avisDeLangueNeuve } from "./saisie.ts";
 
 export class PassageInconnu extends Error {}
 export class VersionEtrangere extends Error {}
@@ -75,8 +77,11 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
   const texte = a.texte.trim();
   if (!texte) throw new TexteVide("une version sans texte n'en est pas une");
 
-  // La MÊME règle qu'à la saisie, par la même fonction : une convention tenue à une
-  // porte sur deux n'est pas une convention.
+  // La MÊME règle qu'à la saisie, par les mêmes fonctions : une règle tenue à une porte
+  // sur deux n'est pas une règle.
+  const langueFautive = plainteDeLangue(a.langue);
+  if (langueFautive) throw new LangueMalformee(langueFautive);
+
   const etiquete = a.locator ? plainteDuLocator(a.locator, a.typeLocator ?? null) : null;
   if (etiquete) throw new LocatorEtiquete(etiquete);
 
@@ -258,7 +263,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     });
   } catch (e) {
     if (!(e instanceof TexteVide) && !(e instanceof PassageInconnu)
-        && !(e instanceof LocatorEtiquete)
+        && !(e instanceof LocatorEtiquete) && !(e instanceof LangueMalformee)
         && !(e instanceof VersionEtrangere) && !(e instanceof EditionInconnue)
         && !(e instanceof AutoriteInconnue) && !(e instanceof RoleInconnue)) throw e;
     console.error((e as Error).message);
@@ -273,5 +278,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
                 `${v.texte.slice(0, 44)}${v.texte.length > 44 ? "…" : ""}`);
   console.log("\n★ la base — le texte par lequel le passage est entré. Changer de base est" +
               "\n  un autre geste, qui n'existe pas encore.");
+  const avis = avisDeLangueNeuve(db, langue);
+  if (avis) console.log(`\n${avis}`);
   fin();
 }

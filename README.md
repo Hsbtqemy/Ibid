@@ -92,6 +92,12 @@ répondait « rien pour… ». Un drapeau, lui, ne prend pas de valeur : `--ecri
 au rendu, qui seul sait qu'une page s'annonce « p. » et qu'une position EPUB ne s'abrège
 pas ; stockée ici, elle sortirait deux fois. La commande refuse et montre le doublon.
 
+**La langue est une ÉTIQUETTE, pas un nom.** `--langue grc`, jamais `--langue "Grec
+ancien"` : l'étiquette décide du sens d'écriture, de la collation et de ce qu'une recherche
+par langue rend, donc deux orthographes font deux langues. La forme est contrôlée ; la
+langue elle-même ne l'est pas — `hbo`, `xcl`, `akk` passent, et la première fois qu'une
+base voit une étiquette qu'ICU ignore, elle le signale une fois.
+
 **Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
 intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
 le refuse et dit pourquoi.

@@ -35,6 +35,7 @@ import {
   LocusSansOrdre, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
+import { LangueMalformee } from "../../noyau/typo/langue.ts";
 import { adresseDemandee, AdresseIncomplete, OPTIONS_DE_L_ADRESSE }
   from "../../noyau/modele/entree.ts";
 import {
@@ -404,7 +405,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       try {
         const pose = saisir(db, {
           texte,
-          langue: champ("langue") || "fr",
+          // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
+          // devenait « fr » en silence, et une citation grecque entrait en français.
+          // Absent, le défaut s'applique ; vidé, `saisir` refuse et le dit.
+          langue: "langue" in dit ? (champ("langue") ?? "") : "fr",
           ...(edition ? { edition } : {}),
           ...adresseDemandee(champ),
         });
@@ -428,7 +432,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         };
       } catch (e) {
         if (e instanceof CitationVide || e instanceof LocatorSansType
-            || e instanceof LocatorEtiquete
+            || e instanceof LocatorEtiquete || e instanceof LangueMalformee
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
             || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
             || e instanceof RangeError)
@@ -658,7 +662,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       } catch (e) {
         if (e instanceof LectureOubliee || e instanceof RienAEnregistrer
             || e instanceof CitationVide || e instanceof LocatorSansType
-            || e instanceof LocatorEtiquete
+            || e instanceof LocatorEtiquete || e instanceof LangueMalformee
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
             || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
             || e instanceof RangeError)

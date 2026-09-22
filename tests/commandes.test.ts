@@ -1487,6 +1487,42 @@ describe("les deux écritures d'une option disent la même chose", () => {
   });
 });
 
+describe("la langue est une étiquette, et les trois portes le tiennent", () => {
+  test("« Grec ancien » est refusé à la saisie comme au versionnement", () => {
+    // Mesuré le 22 septembre : n'importe quelle chaîne entrait. « fr » et « francais »
+    // faisaient deux langues, et une recherche restreinte à `fr` rendait MOINS que ce
+    // qu'on demandait, sans le dire.
+    const b = join(dossierTemporaire("ibid-cmd-lang-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "un texte", "--langue", "Grec ancien");
+    assert.equal(r.code, 1, r.texte);
+    assert.match(r.texte, /n'est pas une étiquette de langue/);
+    assert.doesNotMatch(r.texte, PILE);
+
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un texte", "--langue", "grc").code, 0);
+    const v = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "un texte",
+                       "--texte", "sa traduction", "--langue", "fr_FR");
+    assert.equal(v.code, 1, v.texte);
+    assert.match(v.texte, /n'est pas une étiquette de langue/);
+  });
+
+  test("une étiquette qu'ICU ignore passe, et se signale UNE fois", () => {
+    // `hbo` est juste. L'avis sert la première fois ; répété à chaque citation d'un
+    // corpus d'hébreu, il deviendrait un avis qu'on apprend à ne plus lire — et il
+    // couvrirait alors la fois où il aurait servi.
+    const b = join(dossierTemporaire("ibid-cmd-lang2-"), "t.db");
+    const un = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                        "--texte", "un psaume", "--langue", "hbo");
+    assert.equal(un.code, 0, un.texte);
+    assert.match(un.texte, /aucune langue connue n'y répond/);
+    const deux = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un autre psaume", "--langue", "hbo");
+    assert.equal(deux.code, 0, deux.texte);
+    assert.doesNotMatch(deux.texte, /aucune langue connue/);
+  });
+});
+
 describe("ce que les commandes demandent à Node", () => {
   // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
   // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux
