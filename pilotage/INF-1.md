@@ -75,8 +75,9 @@ renommage du dépôt sur GitHub.
 - [x] Le noyau se monte sur une machine qui a Node — cloner, `npm install`, `npm start`,
       une seule dépendance d'exécution ; TRANCHÉ le 21 septembre, raisons ci-dessous
 - [ ] Un installeur signé — DIFFÉRÉ : on ne paie ni Apple ni Microsoft pour l'instant
-- [ ] `main` reçoit le travail de la semaine — la branche par défaut a 82 commits de
-      retard, et c'est elle que `git clone` donne
+- [x] `main` reçoit le travail — 98 commits avancés d'un fast-forward le 22 septembre ;
+      le mode d'emploi n'a plus à nommer une autre branche, et les fiches `livré` ne sont
+      plus démenties
 - [ ] Un exécutant d'océrisation par défaut, qui est le seul point où un paquet apporterait
       autre chose qu'une commodité
 - [ ] L'organisation visuelle des écrans est pensée comme un tout, et non écran par écran
@@ -409,9 +410,10 @@ et n'a pas ce que le fichier décrit — le pire des trois états, puisque les d
 succès font croire au troisième. Le même retard est ce qui dément déjà les trois fiches
 `livré` à l'écran du journal : la cause est une, la conséquence se voit à deux endroits.
 
-Les lignes disent maintenant `-b dev`, et disent pourquoi. C'est un pansement honnête, pas
-le remède : le remède est que `main` reçoive ce travail, ce qui se décide et ne se fait pas
-en passant.
+Les lignes ont dit `-b dev` pendant une journée, et disaient pourquoi. C'était un
+pansement honnête, pas le remède : le remède était que `main` reçoive ce travail, ce qui
+se décide et ne se fait pas en passant. Décidé le 22 septembre au soir — `main` avance de
+quatre-vingt-dix-huit commits, sans fusion ni rebasage, et le pansement est retiré.
 
 **Ce qui s'éprouve là-dedans, et ce qui ne s'éprouve pas.** La topologie des branches, non :
 aucun essai ne tourne sur une branche pour en juger une autre. La forme, oui — un essai
