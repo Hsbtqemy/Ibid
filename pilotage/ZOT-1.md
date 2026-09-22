@@ -59,6 +59,7 @@ pas la bibliothèque personnelle par le même nom.
 - [x] Un refus de l'API locale n'est pas confondu avec son absence, et nomme sa cause
 - [x] L'identifiant part tel quel à l'API locale, qui le vérifie — rien ne le remplace en chemin
 - [x] Une bibliothèque entrée sous un mauvais nom se retire sans qu'aucune citation disparaisse
+- [x] Le refus d'`oublier` dit les deux raisons qui retiennent une citation — un usage, une dérivée — au lieu de prêter la première à toutes
 - [x] Une règle d'affichage corrigée se propage depuis le cache, sans rouvrir Zotero
 - [x] Le cache porte la forme CSL-JSON d'une notice, telle que Zotero la produit
 - [x] Une citation nomme sa source et compose sa référence CSL sans que Zotero soit ouvert

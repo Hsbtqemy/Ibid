@@ -5,7 +5,11 @@ statut: interrompu
 
 # MOD-4 — les portes d'entrée qui manquaient
 
-**Arrêté sur** — le jeu d'essai passé par les portes, commit `24447d8`, 21 septembre : il
+**Arrêté sur** — la porte du traducteur, commit `9583f93`, 22 septembre : `text_version_creator`
+était dans le schéma depuis la première migration et rien ne l'écrivait, pas même le jeu
+d'essai — le même cas que `work_creator`, trouvé par la vérification de ce qui pend d'une
+citation (MOD-1, même jour). Avant elle, le jeu d'essai passé par les portes, commit
+`24447d8`, 21 septembre : il
 n'écrit plus qu'un champ à la main, `origin`, et pour une raison qui tient. Avant lui, la
 composition des transactions, commit `0b87b7e` — seize fonctions ouvraient `BEGIN` à plat,
 donc aucune ne pouvait être appelée depuis une autre. Avant elle, la troisième porte,
@@ -37,6 +41,11 @@ l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les re
 - [x] `is_base` ne bouge pas, et la commande dit qu'elle ne sait pas changer de base
 - [x] Une version sans langue est refusée : sans elle, la facette de langue est infaisable
 - [x] La clé de pliage naît avec le texte : une version qu'aucun mot ne retrouve paraîtrait perdue
+- [x] Une version nomme qui l'a faite, aux deux portes, et le nom sort avec la citation partout où
+      la source s'affiche — `text_version_creator` avait une table et aucune porte
+- [x] Le mot suit le rôle — traducteur, translittérateur, moderniseur — et un original n'en a
+      aucun : son auteur est celui de l'œuvre
+- [ ] L'écran prend le traducteur, aux deux formulaires qui prennent déjà le rôle — c'est IHM-1
 - [x] Le jeu d'essai passe par ces portes, au lieu d'écrire dans `text_version` et `locus` ;
       il ne pose plus à la main que `origin`, qu'aucune porte ne doit savoir écrire
 
