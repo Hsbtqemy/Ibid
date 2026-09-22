@@ -5,7 +5,7 @@ statut: livré
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — l'annonce de `supprimer` rattrapée sur ce que les chantiers suivants ont fait pendre d'une citation, commit `e28bf60`, 22 septembre. Le chantier était complet avant ça : Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
+**Arrêté sur** — `voir`, qui lit en un seul endroit tout ce qui pend d'une citation, commit `3174b10`, 22 septembre : le seul relevé complet était l'annonce de `supprimer`. Avant lui, cette annonce rattrapée sur ce que les chantiers suivants ont fait pendre d'une citation, commit `e28bf60`, même jour. Le chantier était complet avant ça : Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
 
 ## Reste
 
@@ -45,6 +45,7 @@ statut: livré
 - [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie
 - [x] L'annonce de `supprimer` compte ce que MEM-1, OCR-1 et MOD-2 ont fait pendre d'une citation depuis : cartes, lecture du moteur, tags du passage
 - [x] Une version dont une autre dérive ne s'efface pas sous sa dérivée, et le refus se lit avant d'écrire
+- [x] Tout ce qui pend d'une citation se lit en un seul endroit, par les mêmes lectures que les commandes qui agissent, sans avoir à menacer de la supprimer
 - [x] La base entière sort dans un fichier lisible, et y rentre à l'identique
 - [x] Une restauration refuse une base déjà peuplée plutôt que de mélanger deux états
 - [x] Une sauvegarde refuse d'écrire sur une base, et une écriture interrompue laisse la précédente entière
@@ -75,7 +76,7 @@ l'édition et l'œuvre, par l'invariant 4.
 
 `supprimer` ne disait que la première ligne de cette liste : l'annonce datait du schéma
 d'origine, et trois chantiers avaient depuis fait pendre des choses d'une citation sans
-que l'annonce y passe. Rattrapé au commit `e28bf60`. Reste ouvert, hors de ce chantier :
+que l'annonce y passe. Rattrapé au commit `e28bf60`, et la lecture qui manquait — la même liste sans menacer — est `voir`, commit `3174b10`. Reste ouvert, hors de ce chantier :
 `oublier` compte les citations que `supprimer` retient sous la phrase « employées dans
 un travail », qui est fausse quand c'est une dérivée qui retient — ZOT-1 à reprendre si
 le cas se présente.
