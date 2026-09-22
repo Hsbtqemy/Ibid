@@ -7,7 +7,7 @@
 
 import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex,
-  phraseDesMuettes,
+  phraseDesMuettes, phraseDuRetrait, ligneDUsage,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -193,6 +193,53 @@ function gestes(t) {
   titre.textContent = "Ranger, classer, ajouter une version";
   pli.append(titre);
 
+  // OÙ ELLE EST DÉJÀ CITÉE, et le moyen de défaire un rangement. Chargé à l'ouverture
+  // seulement : la liste sert à lire, et une requête par résultat pour un pli fermé
+  // coûterait pour rien. Le retrait se fait en deux clics — le premier ANNONCE ce qui
+  // partirait, le second confirme avec l'annonce sous les yeux — exactement le geste
+  // de `ranger --retirer`, qui n'écrit pas sans `--ecrire`.
+  const usages = document.createElement("div");
+  usages.className = "usages";
+  const montrerLesUsages = async () => {
+    usages.replaceChildren();
+    const legende = document.createElement("p");
+    legende.className = "marge";
+    let liste;
+    try { liste = (await appeler("/api/usages", { version: t.version })).usages; }
+    catch (e) { dire("alerte", e.message); return; }
+    legende.textContent = liste.length
+      ? `Déjà citée ${liste.length} fois :`
+      : "Citée dans aucun travail encore.";
+    usages.append(legende);
+    for (const u of liste) {
+      const ligne = document.createElement("p");
+      ligne.className = "usage";
+      const mots = document.createElement("span");
+      mots.textContent = ligneDUsage(u);
+      const bouton = document.createElement("button");
+      bouton.type = "button";
+      bouton.textContent = "Retirer…";
+      const dit = document.createElement("span");
+      dit.className = "fait";
+      let annonce = false;
+      bouton.addEventListener("click", async () => {
+        try {
+          const r = await appeler("/api/retirer", {}, { usage: u.id, ...(annonce ? { ecrire: true } : {}) });
+          dit.textContent = phraseDuRetrait(r);
+          if (r.ecrit) { bouton.remove(); return; }
+          annonce = true;
+          bouton.textContent = "Confirmer le retrait";
+        } catch (e) {
+          dire("alerte", e.message);
+        }
+      });
+      ligne.append(mots, " ", bouton, " ", dit);
+      usages.append(ligne);
+    }
+  };
+  pli.addEventListener("toggle", () => { if (pli.open) void montrerLesUsages(); });
+  pli.append(usages);
+
   pli.append(geste("Dans quel travail, et pour établir quoi",
     [{ nom: "collection", invite: "Chapitre I", taille: 18 },
      { nom: "tri", invite: "forme à trier, si elle diffère", taille: 22 },
@@ -200,6 +247,8 @@ function gestes(t) {
     "Ranger",
     async (v) => {
       const r = await appeler("/api/ranger", { version: t.version, ...v });
+      // La liste du dessus se remet à jour : l'usage qu'on vient de poser y est.
+      void montrerLesUsages();
       return `rangée dans « ${r.collection} » — ${r.usages} usage(s)`;
     }));
 

@@ -165,6 +165,25 @@ export function lignesDuRecu(recu) {
   ];
 }
 
+/** Ce qu'un retrait d'usage emporte, ou a emporté — en une phrase, à lire AVANT de
+ *  confirmer. Les mêmes lignes que la commande `ranger --retirer`, et la même règle :
+ *  chaque morceau n'apparaît que s'il est vrai de CET usage. La citation, elle, reste
+ *  toujours, et la phrase le dit toujours. */
+export function phraseDuRetrait(r) {
+  const part = [
+    r.claim ? `ce qu'il établissait — « ${r.claim} »` : "aucun claim",
+    ...(r.carte ? ["sa carte de thème (son journal de réponses reste)"] : []),
+  ].join(", ");
+  return r.ecrit
+    ? `Retiré : ${part}. La citation reste entière.`
+    : `Partiraient avec l'usage : ${part}. La citation resterait entière.`;
+}
+
+/** Une ligne d'usage, telle que la liste sous la citation la montre. */
+export function ligneDUsage(u) {
+  return `[${u.collection ?? "détaché"}] ${u.claim ?? "— sans claim"}${u.contexte ? `  (${u.contexte})` : ""}`;
+}
+
 /** Par quels mots la citation se retrouvera — ou l'avis qu'aucun ne la retrouvera.
  *
  *  L'avis vient du noyau et n'est pas réécrit ici : la même règle dite en deux endroits

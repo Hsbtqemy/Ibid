@@ -17,7 +17,8 @@ import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
-  collections, contenu, citer as citerDans, creerCollection,
+  collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
+  collection as collectionDe,
 } from "../../noyau/modele/collections.ts";
 import {
   creer as creerConcept, affecter, retirer, conceptsDe,
@@ -520,6 +521,47 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             usages: contenu(db, col.id).length,
           },
         };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // ─── les usages d'une citation, et en retirer un ─────────────────────────
+    //
+    // L'écran savait RANGER une citation et ne savait pas montrer où elle l'était déjà,
+    // ni défaire un rangement : le geste `ranger --retirer` existait au terminal seul.
+    // Une citation citée depuis l'écran y était donc ineffaçable, et le refus de
+    // `supprimer` renvoyait vers une commande.
+
+    if (r.methode === "GET" && chemin === "/api/usages") {
+      const version = p.get("version") ?? "";
+      try {
+        const d = designer(db, { version });
+        return {
+          statut: 200,
+          corps: {
+            usages: usagesDe(db, d.passage).map((u) => ({
+              id: u.id, claim: u.claim, contexte: u.contexte,
+              collection: u.collection ? collectionDe(db, u.collection).label : null,
+            })),
+          },
+        };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/retirer") {
+      const dit = seulement(r.corps, ["usage", "ecrire"]);
+      const usage = typeof dit.usage === "string" ? dit.usage : "";
+      if (!usage) throw new Refus("il faut dire quel usage retirer");
+      try {
+        // ANNONCER D'ABORD, comme au terminal : sans `ecrire`, la route dit ce qui
+        // partirait et ne touche à rien. L'écran fait deux appels, et c'est voulu — le
+        // second est la confirmation, avec l'annonce sous les yeux.
+        return { statut: 200, corps: retirerUsage(db, usage, { ecrire: oui(dit, "ecrire") }) };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;

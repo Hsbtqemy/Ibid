@@ -763,6 +763,37 @@ describe("les trois gestes qui restaient au terminal", () => {
     assert.deepEqual(portees.map((x) => x.sens), ["ltr", "ltr"]);
   });
 
+  test("l'écran montre où une citation est citée, et sait retirer un usage en deux temps", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    assert.deepEqual(corps(await traiter(db, q("/api/usages", `version=${v.version}`))).usages, []);
+    const range = await appel(db, "/api/ranger", { version: v.version, collection: "chapitre II", claim: "un claim" });
+    assert.equal(range.statut, 200, JSON.stringify(range.corps));
+
+    const liste = corps(await traiter(db, q("/api/usages", `version=${v.version}`))).usages as
+      unknown as Array<Record<string, unknown>>;
+    assert.equal(liste.length, 1);
+    assert.equal(liste[0]!.collection, "chapitre II");
+    assert.equal(liste[0]!.claim, "un claim");
+    const usage = String(liste[0]!.id);
+
+    // Premier temps : l'annonce, et rien d'écrit.
+    const annonce = await appel(db, "/api/retirer", { usage });
+    assert.equal(annonce.statut, 200, JSON.stringify(annonce.corps));
+    assert.equal(corps(annonce).ecrit, false);
+    assert.equal(corps(annonce).claim, "un claim");
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_use").get()!.n, 1);
+    // Second temps : le retrait, et la citation reste.
+    const fait = await appel(db, "/api/retirer", { usage, ecrire: true });
+    assert.equal(corps(fait).ecrit, true);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_use").get()!.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+    // Un usage inconnu se dit en phrase, pas en 500.
+    const inconnu = await appel(db, "/api/retirer", { usage: "PAS_UN_USAGE", ecrire: true });
+    assert.equal(inconnu.statut, 400);
+    assert.match((inconnu.corps as { erreur: string }).erreur, /aucun usage PAS_UN_USAGE/);
+  });
+
   test("une version ajoutée depuis l'écran nomme qui l'a faite", async (ctx) => {
     const db = neuve(ctx);
     const v = une(db);

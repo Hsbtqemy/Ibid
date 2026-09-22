@@ -60,6 +60,8 @@ export type Recu = {
   oeuvre?: string | null;
   oeuvreTri?: string | null;
   auteurs?: string[];
+  /** Qui a fait cette version — relu de la base, comme le rôle. */
+  traducteurs?: string[];
   /** L'avis du noyau quand aucun mot ne retrouvera la citation. */
   avisMuette: string | null;
 };
@@ -67,6 +69,18 @@ export type Recu = {
 export function lignesDuRecu(recu: Recu): Array<[string, string]>;
 export function phraseDeLaTrouvabilite(recu: Pick<Recu, "repli" | "avisMuette">):
   { grave: boolean; texte: string };
+
+/** Ce que le noyau rend d'un retrait d'usage, annoncé ou fait. */
+export type Retrait = {
+  usage: string;
+  claim: string | null;
+  collection: string | null;
+  versions: number;
+  carte: boolean;
+  ecrit: boolean;
+};
+export function phraseDuRetrait(r: Retrait): string;
+export function ligneDUsage(u: { collection: string | null; claim: string | null; contexte: string | null }): string;
 
 /** Le choix « aucune source » en tête d'une liste, et ce qu'il dit quand elle est vide. */
 export function libelleSansSource(combien: number): string;
