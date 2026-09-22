@@ -5,7 +5,7 @@ statut: livré
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — le chantier est complet. Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
+**Arrêté sur** — l'annonce de `supprimer` rattrapée sur ce que les chantiers suivants ont fait pendre d'une citation, commit `e28bf60`, 22 septembre. Le chantier était complet avant ça : Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
 
 ## Reste
 
@@ -43,6 +43,8 @@ statut: livré
 - [x] Le texte d'une citation se recoupe sans SQL, et reste retrouvable aussitôt par ses nouveaux mots
 - [x] Une citation se supprime, et l'outil dit ce qui disparaît avec elle
 - [x] Une citation employée dans un usage ne s'efface pas sous le travail qui l'emploie
+- [x] L'annonce de `supprimer` compte ce que MEM-1, OCR-1 et MOD-2 ont fait pendre d'une citation depuis : cartes, lecture du moteur, tags du passage
+- [x] Une version dont une autre dérive ne s'efface pas sous sa dérivée, et le refus se lit avant d'écrire
 - [x] La base entière sort dans un fichier lisible, et y rentre à l'identique
 - [x] Une restauration refuse une base déjà peuplée plutôt que de mélanger deux états
 - [x] Une sauvegarde refuse d'écrire sur une base, et une écriture interrompue laisse la précédente entière
@@ -58,6 +60,26 @@ statut: livré
 - [x] Deux appareils créant chacun une citation hors ligne ne produisent aucune collision d'identifiant
 
 ## Contexte
+
+### Ce qui pend d'une citation, vérifié le 22 septembre
+
+La question était : qu'est-ce qui est associé à une citation, et l'outil le sait-il ? Le
+schéma répond par ses clés étrangères. D'une **version** pendent, en cascade : sa clé de
+repli, ce que Zotero disait de son annotation, la lecture du moteur si elle est océrisée,
+ses cartes de révision — texte à trous, source dans les deux sens, confrontation qui la
+nomme — et la carte suit sa liaison par déclencheur. Ce qui la **bloque** : un usage qui
+la cite, nommément ou par le texte de base, et une version qui en dérive (clé différée,
+donc refus à la validation). Du **passage**, quand il part avec sa dernière version :
+ses adresses et ses tags. Ce qui **reste** : le journal des réponses, par choix, et
+l'édition et l'œuvre, par l'invariant 4.
+
+`supprimer` ne disait que la première ligne de cette liste : l'annonce datait du schéma
+d'origine, et trois chantiers avaient depuis fait pendre des choses d'une citation sans
+que l'annonce y passe. Rattrapé au commit `e28bf60`. Reste ouvert, hors de ce chantier :
+`oublier` compte les citations que `supprimer` retient sous la phrase « employées dans
+un travail », qui est fausse quand c'est une dérivée qui retient — ZOT-1 à reprendre si
+le cas se présente.
+
 
 Le point qui commande tout le reste : une citation ne pend pas d'une édition mais d'un
 `passage`, qui est un lieu textuel dans l'œuvre, indépendant de toute édition. Chaque
