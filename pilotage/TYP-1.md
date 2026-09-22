@@ -16,8 +16,9 @@ droite parce que la liste des écritures droite-à-gauche ne portait que de l'IS
 commit `d712d25`, 20 septembre ; puis la barre de fraction, qui rendait « ½ »
 introuvable par « 1/2 », commit `58cbf58` — et qui a fait servir le numéro de règle pour
 la première fois ; puis la ponctuation, qui rendait muettes quatre façons normales de
-chercher sur cinq, commit `7998c1f`, 21 septembre. Ne restent que les deux arbitrages :
-le repli optionnel des accents grecs, et le périmètre linguistique.
+chercher sur cinq, commit `7998c1f`, 21 septembre. Puis l'étiquette de
+langue contrôlée pour ce qu'elle décide, commit `e5a6197`, 22 septembre. Ne restent que
+les deux arbitrages : le repli optionnel des accents grecs, et le périmètre linguistique.
 
 ## Reste
 
@@ -28,6 +29,14 @@ le repli optionnel des accents grecs, et le périmètre linguistique.
 - [x] Trancher si la clé de recherche est une colonne stockée ou un index calculé
 - [ ] Trancher si le repli des accents grecs est systématique ou optionnel à la requête
 - [ ] Trancher le périmètre linguistique : l'hébreu reste-t-il un cas porteur, ou l'effort se concentre-t-il sur les écritures européennes
+
+### L'étiquette de langue
+- [x] Deux écritures d'une même étiquette désignent la même langue — `fr-CA` vaut `fr`
+- [x] Ce qui n'est pas une étiquette est REFUSÉ : « Grec ancien », « fr_FR », le vide
+- [x] La forme seule est contrôlée, jamais la langue : `hbo`, `xcl`, `akk`, `sux` passent
+- [x] Ce qu'ICU ignore rend un AVIS, une fois par base — jamais un refus
+- [x] Les trois portes le tiennent : saisie, versionnement, couture ; et une langue VIDÉE
+      à l'écran ne devient plus « fr » en silence
 
 ### Unicode
 - [x] Un mot grec saisi en caractères combinants et le même en précomposés produisent la même clé de recherche
@@ -400,3 +409,41 @@ la propriété — se retrouver — puisque c'est elle qui doit tenir.
 d'elle-même « 6 citations ont une clé périmée et n'apparaissent dans AUCUN résultat. Cette
 liste est donc incomplète », avec la commande pour la compléter. C'est l'invariant 7 tenu
 par le mécanisme prévu, et non par la vigilance de celui qui cherche.
+
+
+## L'étiquette de langue, le 22 septembre
+
+Trouvé en sondant la couture, qui venait de rater trois règles gagnées par la ligne de
+commande. N'importe quelle chaîne entrait comme langue, et la mesure est plus parlante que
+l'argument : `citer --langue "Grec ancien"` entrait, et la base portait six langues dont
+« francais », « Grec ancien » et « zzz », toutes rendues de gauche à droite.
+
+**Trois conséquences, aucune immédiate.** La facette se dédouble — « fr » et « francais »
+sont deux langues, donc une recherche restreinte à `fr` rend MOINS que ce qu'on demande,
+en silence, ce que l'invariant 7 interdit. Le sens d'écriture se décide là-dessus : un
+hébreu entré « hébreu » au lieu de `hbo` se rend de gauche à droite, et le document est
+faux. La collation aussi.
+
+**La décision qui compte : un refus sur la FORME, un avis sur le reste, et jamais de
+liste.** Une liste fermée de langues serait une faute contre ce projet — les humanités
+citent l'akkadien, le copte, le vieux-norrois. Trente étiquettes du domaine ont été
+mesurées AVANT d'écrire une ligne, et c'est la mesure qui a tranché : le contrôle de forme
+accepte tout le domaine, et ICU connaît presque tout — sauf `hbo`, l'hébreu biblique, et
+`xcl`, l'arménien classique. Deux langues réelles du public visé. Refuser sur la
+méconnaissance d'ICU leur aurait fermé la porte ; c'est donc un avis.
+
+**Et l'avis ne se dit qu'une fois par base.** Un corpus d'hébreu en aurait reçu un par
+citation, pour répéter la même chose de `hbo`. Un avis qu'on lit à chaque fois est un avis
+qu'on apprend à ne plus lire, et il couvre alors la fois où il aurait servi.
+
+**Ce que ça dit de `memeLangue`.** Cette fonction a été écrite contre le même écart, par
+l'autre bout : elle réunit deux écritures d'une même étiquette, pour qu'une recherche « en
+français » rende le même ensemble que la facette « français ». Elle ne pouvait rien contre
+une étiquette qui n'en est pas une — et l'en-tête de son fichier disait déjà que « cet
+écart-là ne se voit pas ».
+
+**Une faute de méthode, notée pour ne pas la refaire.** Le premier jet de ce contrôle a
+été écrit dans un fichier neuf `typo/langue.ts` — qui existait déjà, et que l'écriture a
+écrasé. Récupéré par `git checkout` sans perte, et le contrôle est finalement allé
+exactement là où il devait, à côté de `memeLangue`. La leçon est celle du dépôt, appliquée
+à soi : regarder ce qu'on écrase avant d'écrire.
