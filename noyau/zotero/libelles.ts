@@ -54,11 +54,13 @@ export function relibeller(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "ecrire"],
+    "les libellés auraient été recalculés ailleurs, ou pas du tout.");
   const arg = lecteur(args);
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : relibeller [--ecrire] [--base FICHIER]\n\n" +
       "  Recalcule les libellés d'édition à partir du cache Zotero déjà en base.\n" +
@@ -71,13 +73,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const db = baseOuSortirNommee(arg("base"));
   migrer(db);
-  const c = relibeller(db, { ecrire: args.includes("--ecrire") });
+  const c = relibeller(db, { ecrire: drapeau(args, "ecrire") });
 
   if (!c.length) console.log("Tous les libellés sont à jour.");
   else {
     for (const x of c) console.log(`  ${x.avant}\n→ ${x.apres}\n`);
     console.log(c.length === 1 ? "1 libellé." : `${c.length} libellés.`);
-    console.log(args.includes("--ecrire") ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.");
+    console.log(drapeau(args, "ecrire") ? "Écrit." : "Rien n'a été écrit. Relancer avec --ecrire.");
   }
   db.close();
 }

@@ -114,12 +114,14 @@ function rendreKobo(r: ReleveKobo): string {
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { readFileSync } = await import("node:fs");
   const args = process.argv.slice(2);
-  const { lecteur } = await import("../modele/entree.ts");
+  const { lecteur, drapeau, refuserLesInconnues } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, ["clippings", "kobo", "json"],
+    "le relevé aurait porté sur un autre fichier, ou sur aucun.");
   const arg = lecteur(args);
 
   const clippings = arg("clippings");
   const kobo = arg("kobo");
-  if ((!clippings && !kobo) || args.includes("--help")) {
+  if ((!clippings && !kobo) || drapeau(args, "help")) {
     console.error(
       "usage : relever --clippings \"My Clippings.txt\"\n" +
       "        relever --kobo KoboReader.sqlite\n\n" +
@@ -134,7 +136,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const json = args.includes("--json");
+  const json = drapeau(args, "json");
   const morceaux: string[] = [];
   const rendus: unknown[] = [];
 

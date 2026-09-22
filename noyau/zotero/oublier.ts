@@ -138,12 +138,14 @@ export function oublier(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "avec-citations", "bibliotheque", "ecrire"],
+    "l'oubli aurait visé une autre bibliothèque — et il détruit.");
   const arg = lecteur(args);
   const bibliotheque = arg("bibliotheque");
-  if (!bibliotheque || args.includes("--help")) {
+  if (!bibliotheque || drapeau(args, "help")) {
     console.error(
       "usage : oublier --bibliotheque ID [--ecrire] [--base FICHIER]\n\n" +
       "  Retire de la base les notices, éditions et œuvres d'une bibliothèque Zotero\n" +
@@ -163,7 +165,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const db = baseOuSortirNommee(arg("base"));
   migrer(db);
   const b = oublier(db, bibliotheque, {
-    ecrire: args.includes("--ecrire"), avecCitations: args.includes("--avec-citations"),
+    ecrire: drapeau(args, "ecrire"), avecCitations: drapeau(args, "avec-citations"),
   });
 
   console.log([
@@ -173,7 +175,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `  œuvres        ${b.oeuvres}   — seulement celles que plus aucun passage n'utiliserait`,
     `  synchro       ${b.synchro}`,
     `  citations     ${b.citations}` +
-      (b.citations && args.includes("--avec-citations")
+      (b.citations && drapeau(args, "avec-citations")
         ? (b.ecrit ? "   — supprimées avec la bibliothèque, à la demande"
                    : "   — elles partiraient avec la bibliothèque, à la demande")
         : ""),
@@ -190,7 +192,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(1);
   }
 
-  if (b.citations > 0 && !args.includes("--avec-citations")) {
+  if (b.citations > 0 && !drapeau(args, "avec-citations")) {
     console.error([
       `${b.citations} citation(s) pendent encore de ces éditions : rien n'a été retiré.`,
       "Les retirer leur ferait perdre leur source, et l'invariant 4 veut qu'une citation",

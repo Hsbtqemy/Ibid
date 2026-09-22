@@ -101,14 +101,18 @@ export function repartition(db: DatabaseSync, maintenant: Date): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
   const { profil, ProfilIllisible } = await import("../rendu/profils.ts");
   const { EntreeIllisible } = await import("../modele/entree.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "carte", "collection", "contre", "creer", "ecrire", "intervalle-max", "mode",
+     "note", "paliers", "paliers-reapprentissage", "parametres-depuis", "profil",
+     "reglage", "reglage-defaut", "reprendre", "retention", "trous", "version", "verso"],
+    "la séance aurait répondu à une autre question, ou le réglage serait resté celui d'avant.");
   const arg = lecteur(args);
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : reviser                              ce qui est dû, et le recto de la première\n" +
       "        reviser --carte ID --verso           retourne la carte\n" +
@@ -167,7 +171,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         ? { parametres: parametresDeFichier(arg("parametres-depuis")!) }
         : {}),
     };
-    if (args.includes("--reglage-defaut")) {
+    if (drapeau(args, "reglage-defaut")) {
       const change = oublierReglage(db);
       dire((change ? "Réglage oublié.\n" : "Cette base ne fixait rien.\n") + etatDuReglage(db));
     }
@@ -181,7 +185,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         etatDuReglage(db),
       ].join("\n"));
     }
-    if (args.includes("--reglage")) dire(etatDuReglage(db));
+    if (drapeau(args, "reglage")) dire(etatDuReglage(db));
 
     const maintenant = new Date();
     const regles: Profil = profil(arg("profil") ?? "francais");
@@ -217,7 +221,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         const { trouer } = await import("./seance.ts");
         const vu = trouer(texte, trous);
         const bornes = trous.map((t) => `${t.debut}-${t.fin}`).join(",");
-        if (!args.includes("--ecrire"))
+        if (!drapeau(args, "ecrire"))
           dire([arg("trous") ? "Ce masque :" : "Masque proposé — à confirmer :",
                 "", `  ${vu.troue}`, "",
                 `  trous     ${bornes}`,
@@ -237,7 +241,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           plaindre("une confrontation ne se pose pas par lot : un passage à trois versions\n" +
                    "donne trois couples, et rien ne dit lequel on veut réviser.\n" +
                    "La poser sur un couple : --version ID --contre ID");
-        if (!args.includes("--ecrire"))
+        if (!drapeau(args, "ecrire"))
           dire(`Confronterait ${a} à ${b}.\nPoser : ajouter --ecrire`);
         dire(`Carte posée : ${creerConfrontation(db, a!, b!, maintenant)}`);
       }
@@ -245,7 +249,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const col = arg("collection");
       if (!col)
         plaindre(`${LIBELLE[creer]} se pose par lot sur une collection : --collection ID`);
-      const lot = parLot(db, creer, col!, { ecrire: args.includes("--ecrire"), maintenant });
+      const lot = parLot(db, creer, col!, { ecrire: drapeau(args, "ecrire"), maintenant });
       dire([
         `${LIBELLE[creer]} — ${lot.aPoser.length} carte(s) ${lot.ecrit ? "posée(s)" : "à poser"}.`,
         ...(lot.deja ? [`  ${lot.deja} en avaient déjà une`] : []),
@@ -265,7 +269,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         dire([`Masque refait sur ${cible}.`, "", afficher(presenter(db, cible, regles).recto)]
           .join("\n"));
       }
-      if (args.includes("--reprendre")) {
+      if (drapeau(args, "reprendre")) {
         const repris = reprendre(db, cible);
         dire(repris ? `Carte ${cible} reprise.` : `La carte ${cible} n'était pas en attente.`);
       }
@@ -285,10 +289,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
         ].join("\n"));
       }
       const p = presenter(db, cible, regles);
-      const face = args.includes("--verso") ? p.verso : p.recto;
-      dire([`${LIBELLE[p.mode]} — ${args.includes("--verso") ? "verso" : "recto"}`,
+      const face = drapeau(args, "verso") ? p.verso : p.recto;
+      dire([`${LIBELLE[p.mode]} — ${drapeau(args, "verso") ? "verso" : "recto"}`,
             "", afficher(face), "",
-            args.includes("--verso")
+            drapeau(args, "verso")
               ? `Noter : reviser --carte ${cible} --note bien`
               : `Retourner : reviser --carte ${cible} --verso`].join("\n"));
     }

@@ -292,15 +292,18 @@ export function tous(db: DatabaseSync, langue = "fr"): Concept[] {
 // base — « qu'est-ce que j'ai tagué, et sous quoi ? » — resterait sans réponse.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "citations", "ecrire", "en", "langue", "liste", "promouvoir", "renommer", "retirer",
+     "sous", "supprimer", "tag", "tri", "trouve", "version"],
+    "le thème serait posé sans ce qu'il porte — sa forme à trier, son parent.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
-  const lister = args.includes("--liste") || args.length === 0;
+  const lister = drapeau(args, "liste") || args.length === 0;
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : classer --liste\n" +
       "        classer --tag \"métaphore\" --trouve \"mots de la citation\"\n" +
@@ -383,7 +386,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       const plainte = avertirArticle(c.label, "--tri");
       if (plainte) console.error(plainte);
     }
-    if (args.includes("--retirer")) {
+    if (drapeau(args, "retirer")) {
       retirer(db, d!.passage, c.id);
       console.log(`« ${c.label} » retiré de : ${d!.texte.slice(0, 60)}…`);
     } else {
@@ -396,7 +399,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else if (arg("supprimer")) {
     const c = exigerNoeud(arg("supprimer")!);
     const portees = passages(db, c.id, { strict: true }).length;
-    if (!args.includes("--ecrire")) {
+    if (!drapeau(args, "ecrire")) {
       console.log(`« ${c.label} » est posé sur ${portees} citation(s).`);
       console.log("Le supprimer retire ces affectations, et aucune citation.");
       console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");

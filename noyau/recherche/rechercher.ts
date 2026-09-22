@@ -5,7 +5,8 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortirNommee, lecteur } from "../modele/entree.ts";
+import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues }
+  from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
@@ -33,6 +34,15 @@ const AVEC_VALEUR = new Set([
   "base", "texte",
 ]);
 
+// UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
+// « fr Chante » : le nom inconnu était sauté, sa valeur comptée comme un mot. La réponse
+// « rien » était alors indiscernable de « votre citation n'y est pas ». C'est l'invariant 7
+// pris à revers — la liste est intègre, mais d'une question qu'on n'a pas posée. Et le
+// commentaire d'`AVEC_VALEUR` juste au-dessus décrit la moitié du problème depuis le début.
+refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "malgre-la-synchro"],
+  "sa valeur serait devenue un mot de la requête, et « rien » aurait voulu dire\n" +
+  "« rien pour une question que vous n'avez pas posée ».");
+
 /** Ce qui n'est ni une option ni la valeur d'une option. */
 function positionnels(): string[] {
   const libres: string[] = [];
@@ -44,7 +54,7 @@ function positionnels(): string[] {
   return libres;
 }
 
-if (args.includes("--help") || args.length === 0) {
+if (drapeau(args, "help") || args.length === 0) {
   console.error(
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
@@ -147,7 +157,7 @@ const libelle = (p: Predicat, texte?: string) => [
 
 // ─── les recherches enregistrées ──────────────────────────────────────────────
 
-if (args.includes("--recherches")) {
+if (drapeau(args, "recherches")) {
   const liste = recherches(db);
   if (!liste.length) console.log("Aucune recherche enregistrée. En sauver une : --sauver \"…\"");
   for (const r of liste) {
@@ -202,7 +212,7 @@ const texte = libres[0] ?? arg("texte");
 const predicat: Predicat = {
   texte,
   concepts: idsDe(tous("tag"), "tag"),
-  conceptsStricts: args.includes("--strict"),
+  conceptsStricts: drapeau(args, "strict"),
   collections: idsDe(tous("dans"), "collection"),
   langues: tous("langue"),
 };

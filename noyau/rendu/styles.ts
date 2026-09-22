@@ -172,7 +172,9 @@ export function lireStyle(designation: string, i: Installation): string {
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const { lecteur } = await import("../modele/entree.ts");
+  const { lecteur, drapeau, refuserLesInconnues } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, ["dossier", "liste"],
+    "les styles auraient été cherchés ailleurs.");
   const arg = lecteur(args);
 
   const choisi = arg("dossier");
@@ -195,12 +197,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(`\n${i.dossier}`);
     console.log(`  styles    ${i.styles.length}`);
     console.log(`  locales   ${i.locales.length}${i.locales.length ? "" : "   — probablement embarquées dans l'application"}`);
-    if (args.includes("--liste")) {
+    if (drapeau(args, "liste")) {
       console.log("");
       for (const s of i.styles)
         console.log(`    ${s.titre ?? "(illisible)"}\n      ${s.fichier}` +
                     `   [${s.format ?? "format inconnu"}${s.locale ? `, ${s.locale}` : ""}]`);
     }
   }
-  if (!args.includes("--liste")) console.log("\nLes lister : npm run styles -- --liste");
+  if (!drapeau(args, "liste")) console.log("\nLes lister : npm run styles -- --liste");
 }

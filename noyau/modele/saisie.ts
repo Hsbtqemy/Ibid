@@ -16,6 +16,7 @@ import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
+import { plainteDuLocator } from "../rendu/formes.ts";
 
 export type Adresse = {
   systeme: string;
@@ -75,6 +76,8 @@ export class EditionInconnue extends Error {}
 // toutes, un texte vide, serait sortie en 500 avec une pile d'appels.
 export class CitationVide extends Error {}
 export class LocatorSansType extends Error {}
+/** Un locator qui porte déjà l'étiquette que le rendu lui ajoutera. */
+export class LocatorEtiquete extends Error {}
 
 /** Les systèmes de référence que la base connaît.
  *
@@ -102,6 +105,8 @@ export const autoriteParDefaut = (edition: string | null | undefined) =>
 export function saisir(db: DatabaseSync, c: Citation): Saisie {
   if (!c.texte.trim()) throw new CitationVide("une citation sans texte n'est pas une citation");
   if (c.locator && !c.typeLocator) throw new LocatorSansType("un locator sans son type n'est pas lisible");
+  const etiquete = c.locator ? plainteDuLocator(c.locator, c.typeLocator ?? null) : null;
+  if (etiquete) throw new LocatorEtiquete(etiquete);
 
   // Une édition qu'on nomme et que la base ne connaît pas : dit ici, plutôt que par une
   // violation de clé étrangère trois lignes plus bas. C'est la même erreur, et l'une des
@@ -382,7 +387,7 @@ export function retrouver(db: DatabaseSync, requete: string): Trouvee[] {
 // qu'aucune n'est jamais entrée.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur, drapeau } = await import("./entree.ts");
   const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
@@ -429,8 +434,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   // `--sans-source` est un DRAPEAU : le lire par le lecteur de valeurs le ferait refuser
   // dès qu'une option le suit, c'est-à-dire toujours.
-  if (!texte || (!cleItem && !arg("edition") && !args.includes("--sans-source"))
-      || args.includes("--help")) {
+  if (!texte || (!cleItem && !arg("edition") && !drapeau(args, "sans-source"))
+      || drapeau(args, "help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.
@@ -472,7 +477,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // `--source` rapatrie une notice Zotero ; `--edition` désigne une édition que nous
   // avons nommée ; `--sans-source` dit qu'il n'y en a pas. Donner deux réponses, c'est
   // en laisser une sans effet — et c'est toujours celle qu'on n'a pas relue.
-  if (args.includes("--sans-source") && arg("edition") !== undefined) {
+  if (drapeau(args, "sans-source") && arg("edition") !== undefined) {
     console.error(
       "--sans-source et --edition se contredisent : une citation qui porte une édition A\n" +
       "une source. Elle n'est simplement pas dans Zotero.\n" +
@@ -487,7 +492,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --edition une édition que nous avons nommée, que Zotero ne connaît pas");
     process.exit(2);
   }
-  if (cleItem && args.includes("--sans-source")) {
+  if (cleItem && drapeau(args, "sans-source")) {
     console.error(
       "--source et --sans-source se contredisent : l'un rapatrie une notice, l'autre dit\n" +
       "qu'il n'y en a pas. N'en donner qu'un.");
@@ -568,7 +573,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const pose = ((): Saisie => {
     try { return poser(); } catch (e) {
       if (e instanceof SystemeInconnu || e instanceof AdresseIncomplete || e instanceof EditionInconnue
-          || e instanceof CitationVide || e instanceof LocatorSansType || e instanceof LocusSansOrdre)
+          || e instanceof CitationVide || e instanceof LocatorSansType
+          || e instanceof LocatorEtiquete || e instanceof LocusSansOrdre)
         { console.error(e.message); db.close(); process.exit(1); }
       if (!(e instanceof RangeError)) throw e;
       // Le noyau dit la règle, la ligne de commande dit son geste : un message qui nomme

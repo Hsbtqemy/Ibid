@@ -299,6 +299,9 @@ export function rendreReleve(r: Releve, chemin: string, oeuvres: readonly Ouvrag
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { readFileSync } = await import("node:fs");
   const args = process.argv.slice(2);
+  const { baseOuSortir, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "json"],
+    "la relecture aurait porté sur une autre base.");
   // La VALEUR d'un mot à valeur n'est pas un document. Écarter les mots qui commencent
   // par deux tirets ne suffit pas : `--base ibid.db` laissait passer `ibid.db` dans la
   // liste des documents, et la commande annonçait que la base n'était pas une archive.
@@ -321,7 +324,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const json = args.includes("--json");
+  const json = drapeau(args, "json");
   const iBase = args.indexOf("--base");
   const chemin = iBase >= 0 ? args[iBase + 1] : undefined;
   const rendus: unknown[] = [];
@@ -332,7 +335,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // et l'ouvrir sans raison créerait une base vide au premier chemin mal tapé.
   let db: DatabaseSync | null = null;
   if (chemin !== undefined) {
-    const { baseOuSortir } = await import("../modele/entree.ts");
     const { migrer } = await import("../modele/migrer.ts");
     db = baseOuSortir(chemin);
     migrer(db);

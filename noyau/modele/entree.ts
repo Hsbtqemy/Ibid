@@ -41,6 +41,60 @@ const colle = (args: readonly string[], nom: string): string | undefined => {
   return vu === undefined ? undefined : vu.slice(p.length);
 };
 
+/** Refuse une option que la commande ne connaît pas, en nommant ce qu'elle aurait coûté.
+ *
+ *  SIX COMMANDES SUR VINGT-CINQ le faisaient, et c'est la moitié de l'histoire : les
+ *  dix-neuf autres ne se contentaient pas d'ignorer l'option, elles en avalaient la
+ *  VALEUR. `rendre --stlye chicago "Miserere"` cherchait « chicago Miserere » et
+ *  répondait « rien » ; `chercher --lange la` cherchait « la ». La réponse est vide, elle
+ *  est plausible, et rien ne distingue « votre citation n'y est pas » de « votre option
+ *  est mal tapée ».
+ *
+ *  C'est l'invariant 7 pris à revers : ce qui est donné pour une liste de résultats l'est
+ *  intégralement — mais une requête qui n'est pas celle qu'on a demandée rend une liste
+ *  intègre de la mauvaise question.
+ *
+ *  `consequence` dit ce que l'option ignorée aurait fait ICI. Une phrase qui nomme
+ *  l'effet vieillit mieux qu'une qui nomme la cause. */
+export function refuserLesInconnues(
+  args: readonly string[], connues: readonly string[], consequence: string,
+): void {
+  const permises = new Set([...connues, "help", "aide"]);
+  const inconnues = args.filter((a) => a.startsWith("--"))
+    .map((a) => a.replace(/^--/, "").split("=")[0]!)
+    .filter((n) => n !== "" && !permises.has(n));
+  if (!inconnues.length) return;
+  console.error(
+    `option inconnue : ${inconnues.map((n) => `--${n}`).join(", ")}\n` +
+    `Ignorée, ${consequence}\n` +
+    `Celles qui existent : ${[...permises].map((n) => `--${n}`).join(" ")}`);
+  process.exit(2);
+}
+
+/** Un drapeau : présent ou absent, et jamais « présent avec une valeur ».
+ *
+ *  `--ecrire=oui` passait le contrôle des options — le nom est connu — puis n'était vu
+ *  par personne, puisqu'un drapeau se lit par `includes("--ecrire")`. La commande
+ *  annonçait donc ce qu'elle FERAIT, exactement comme si on n'avait rien demandé, à qui
+ *  venait de demander qu'elle le fasse. Et `--ecrire=non` donnait le même résultat, ce
+ *  qui est la pire des coïncidences : l'un des deux avait raison par accident.
+ *
+ *  Refusé, plutôt qu'interprété : « oui », « non », « true », « 0 » — aucune réponse
+ *  n'est meilleure que de dire que la question ne se pose pas. */
+export function drapeau(args: readonly string[], nom: string): boolean {
+  const avecValeur = args.find((a) => a.startsWith(`--${nom}=`));
+  if (avecValeur !== undefined) {
+    console.error(
+      `--${nom} ne prend pas de valeur : il est là ou il n'y est pas, et vous avez ` +
+      `écrit ${avecValeur}.\n` +
+      `Sans ce refus, l'option n'aurait été vue par personne — la commande aurait fait ` +
+      `comme si --${nom} n'avait pas été donné, en disant que tout allait bien.\n` +
+      `  Pour l'activer : --${nom}`);
+    process.exit(2);
+  }
+  return args.includes(`--${nom}`);
+}
+
 /** Le lecteur d'options d'une commande. À poser une fois : `const arg = lecteur(args);`
  *
  *  Refuse, plutôt que de rendre une valeur qui n'en est pas une : une option donnée sans
@@ -86,6 +140,9 @@ export function valeurFacultative(
   const valeur = args[i + 1];
   return valeur === undefined || valeur.startsWith("--") ? undefined : valeur;
 }
+
+/** Les options que `texteEntrant` lit, nommées une fois, pour la même raison. */
+export const OPTIONS_DU_TEXTE = ["texte", "fichier"] as const;
 
 /** Le texte passé à une commande, ou une erreur qui se lit. */
 export function texteEntrant(
@@ -379,6 +436,16 @@ export class AdresseIncomplete extends Error {}
  *  Trois morceaux, une seule adresse : le système et les rangs sont exigés ensemble, et le
  *  libellé seul comme la borne haute seule sont des adresses commencées qu'on refuse de
  *  jeter en silence. */
+/** Les options que `adresseDemandee` lit, nommées une fois.
+ *
+ *  Écrites ICI et non chez ses appelants : le jour où l'adresse gagne une option, une
+ *  liste tenue ailleurs la refuse comme inconnue, et le refus est d'autant plus déroutant
+ *  que l'option EXISTE. La couture de la coque tenait déjà sa propre copie de ces cinq
+ *  noms ; elle lit celle-ci. */
+export const OPTIONS_DE_L_ADRESSE = [
+  "systeme", "composantes", "jusqu-a", "libelle", "page",
+] as const;
+
 export function adresseDemandee(arg: (n: string) => string | undefined): {
   locator?: string; typeLocator?: "page"; adresse?: Adresse;
 } {

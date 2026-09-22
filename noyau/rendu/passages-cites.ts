@@ -334,6 +334,9 @@ export function rendreIndex(entrees: readonly Entree[], titre: string): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "collection", "detaches", "json", "niveaux"],
+    "l'index sortirait celui d'une autre collection, ou à d'autres niveaux.");
   const valeur = (mot: string) => {
     const i = args.indexOf(mot);
     return i >= 0 ? args[i + 1] : undefined;
@@ -341,7 +344,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const demandee = valeur("--collection");
   // Les usages détachés : ceux dont la collection a été supprimée. Une survie que rien
   // ne sait montrer est une survie nominale.
-  const detaches = args.includes("--detaches");
+  const detaches = drapeau(args, "detaches");
 
   // Les deux à la fois : `--detaches` était ignoré en silence, et l'index sortait celui
   // de la collection sous un titre qui n'était pas le sien. Deux modes, un seul à la
@@ -382,7 +385,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const { baseOuSortir, baseDemandee } = await import("../modele/entree.ts");
   const { migrer } = await import("../modele/migrer.ts");
   const db = baseOuSortir(baseDemandee(valeur("--base")));
   migrer(db);
@@ -418,7 +420,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const titre = trouvee ? `« ${trouvee.label} »` : "les usages détachés";
   const entrees = passagesCites(db, trouvee?.id ?? null, niveaux!);
   db.close();
-  console.log(args.includes("--json")
+  console.log(drapeau(args, "json")
     ? JSON.stringify({ collection: trouvee?.label ?? null, detaches: !trouvee,
                        niveaux, entrees }, null, 2)
     : rendreIndex(entrees, titre));

@@ -120,7 +120,7 @@ export function adressesDe(db: DatabaseSync, passage: string): Array<{
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, rangs, lecteur } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, rangs, lecteur, drapeau } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
@@ -140,8 +140,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  const lister = args.includes("--liste");
-  if (args.includes("--help") || args.includes("--aide")
+  const lister = drapeau(args, "liste");
+  if (drapeau(args, "help") || drapeau(args, "aide")
       || (!arg("trouve") && !arg("version"))
       || (!lister && !arg("systeme"))) {
     console.error(
@@ -195,7 +195,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       passage: d!.passage, systeme: arg("systeme")!, libelle: libelle!,
       debut: rangs(arg("composantes")),
       ...(arg("jusqu-a") ? { fin: rangs(arg("jusqu-a")) } : {}),
-      preferee: args.includes("--preferee"),
+      preferee: drapeau(args, "preferee"),
     });
     console.log(`adresse  ${pose.locus}`);
     if (pose.demise)

@@ -136,11 +136,13 @@ export function recenser(db: DatabaseSync): Recensement[] {
 // zone Zotero, pas le modèle.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE],
+    "les couleurs auraient été lues dans une autre base.");
   const arg = lecteur(args);
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : couleurs [--base FICHIER]\n\n" +
       "  Ce que les couleurs d'annotation sont devenues : leur tag actuel, son\n" +

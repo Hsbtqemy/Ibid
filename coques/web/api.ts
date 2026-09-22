@@ -31,10 +31,12 @@ import {
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
   parVersion, saisir, systemes, recu,
-  CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Trouvee,
+  CitationVide, LocatorSansType, LocatorEtiquete, SystemeInconnu, EditionInconnue,
+  LocusSansOrdre, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
-import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
+import { adresseDemandee, AdresseIncomplete, OPTIONS_DE_L_ADRESSE }
+  from "../../noyau/modele/entree.ts";
 import {
   lire as lireLaPage, ecrireRetenu, joindre, RienAEnregistrer, ChoixInvalide,
   LectureOubliee, type Attente,
@@ -142,7 +144,10 @@ function predicat(p: URLSearchParams): Predicat {
  *  Ce n'est pas de la rigueur pour la rigueur : un écran qui envoie `autorite` à une route
  *  qui ne la lit pas croit avoir posé une autorité. Le silence est ici, pas dans le
  *  noyau. */
-const CHAMPS_ADRESSE = ["systeme", "composantes", "jusqu-a", "libelle", "page"] as const;
+// La MÊME liste que les commandes : elle vit dans `entree.ts`, à côté de la fonction qui
+// la lit. Deux copies, et le jour où l'adresse gagne une option, une porte sur deux la
+// refuse — ce qui est la forme exacte des six fautes réparées cette semaine.
+const CHAMPS_ADRESSE = OPTIONS_DE_L_ADRESSE;
 
 function seulement(corps: unknown, lus: readonly string[]): Record<string, unknown> {
   const dit = (corps ?? {}) as Record<string, unknown>;
@@ -423,6 +428,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         };
       } catch (e) {
         if (e instanceof CitationVide || e instanceof LocatorSansType
+            || e instanceof LocatorEtiquete
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
             || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
             || e instanceof RangeError)
@@ -652,6 +658,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       } catch (e) {
         if (e instanceof LectureOubliee || e instanceof RienAEnregistrer
             || e instanceof CitationVide || e instanceof LocatorSansType
+            || e instanceof LocatorEtiquete
             || e instanceof SystemeInconnu || e instanceof EditionInconnue
             || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
             || e instanceof RangeError)

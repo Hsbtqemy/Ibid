@@ -82,30 +82,32 @@ export function corriger(db: DatabaseSync, version: string, texte: string): Corr
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { retrouver } = await import("./saisie.ts");
-  const { texteEntrant, EntreeIllisible } = await import("./entree.ts");
+  const { texteEntrant, EntreeIllisible, OPTIONS_DU_TEXTE } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DU_TEXTE, "defiger", "depuis-zotero", "figer", "relu", "trouve", "version"],
+    "la correction aurait porté sur autre chose que ce qu'on visait.");
   const arg = lecteur(args);
 
   const base = baseDemandee(arg("base"));
   const version = arg("version");
   const trouve = arg("trouve");
-  const revenir = args.includes("--depuis-zotero");
+  const revenir = drapeau(args, "depuis-zotero");
   // Figer ne demande aucun texte : c'est une déclaration sur la version, pas une
   // correction de son contenu.
-  const gel = args.includes("--figer") ? true : args.includes("--defiger") ? false : null;
+  const gel = drapeau(args, "figer") ? true : drapeau(args, "defiger") ? false : null;
   // « La relecture lève la marque, et c'est le geste de `corriger` qui sert. » Corriger le
   // texte la lève tout seul — on ne corrige pas un texte qu'on n'a pas lu, et c'est la
   // base qui le pose. Reste le texte qu'on accepte SANS y toucher, qui n'a aucun autre
   // moyen de se déclarer relu : c'est ce drapeau.
-  const relu = args.includes("--relu");
+  const relu = drapeau(args, "relu");
   let texte = "";
   let plainte: string | null = null;
   // `--depuis-zotero` fournit son propre texte : ne rien lire, et surtout pas
   // l'entrée standard.
-  if (!revenir && gel === null && !relu && (version || trouve) && !args.includes("--help")) {
+  if (!revenir && gel === null && !relu && (version || trouve) && !drapeau(args, "help")) {
     try { texte = texteEntrant(arg); }
     catch (e) {
       if (!(e instanceof EntreeIllisible)) throw e;
@@ -115,7 +117,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (plainte) { console.error(plainte); process.exit(2); }
   if ((!version && !trouve) || (!texte && !revenir && gel === null && !relu)
-      || args.includes("--help")) {
+      || drapeau(args, "help")) {
     console.error(
       // Pas de chevrons dans les exemples : sous `cmd`, « < » et « > » sont des
       // redirections, et un exemple copié tel quel va chercher un fichier.

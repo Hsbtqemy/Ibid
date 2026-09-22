@@ -11,6 +11,34 @@
 
 import type { Trouvee } from "../modele/saisie.ts";
 
+/** Ce que le locator NE DOIT PAS porter : l'étiquette que le rendu lui ajoutera.
+ *
+ *  LA CONVENTION ÉTAIT ÉCRITE ET N'ÉTAIT PAS TENUE. Le 19 septembre, le jeu d'essai
+ *  stockait « p. 273 » là où la convention veut « 273 », et toute référence sortait
+ *  « p. p. 273 ». La fixture a été corrigée, la convention notée là où l'on saisit — et
+ *  la porte a continué d'accepter la forme fautive. Quelqu'un qui tape la chose naturelle
+ *  obtient donc le même doublon, sans erreur et sans avertissement, visible seulement
+ *  dans le document rendu.
+ *
+ *  Le contrôle vit ICI, à côté de la fonction qui ajoute l'étiquette : c'est la même
+ *  connaissance, et la tenir à deux endroits, c'est la faire diverger. Rend la plainte,
+ *  ou `null`. */
+const ETIQUETTES: Array<[string, RegExp, string]> = [
+  ["page", /^(pp?\.\s*|pages?\s+)(?=\S)/i, "p."],
+  ["kindle_location", /^(empl\.\s*|emplacements?\s+|loc\.\s*)(?=\S)/i, "empl."],
+  ["epub_cfi", /^epub\s+(?=\S)/i, "EPUB"],
+];
+
+export function plainteDuLocator(locator: string, type: string | null): string | null {
+  const vu = ETIQUETTES.find(([t]) => t === type);
+  if (!vu || !vu[1].test(locator.trim())) return null;
+  const nu = locator.trim().replace(vu[1], "");
+  return `le locator se donne NU : « ${nu} », et non « ${locator.trim()} ».\n` +
+    `L'étiquette « ${vu[2]} » s'ajoute au RENDU, qui seul sait qu'une page s'annonce ` +
+    "ainsi\net qu'une position EPUB ne s'abrège pas. Stockée ici, elle sortirait deux " +
+    `fois :\n  « ${annoncerLocator(locator.trim(), type)} »`;
+}
+
 /** Comment s'annonce un locator, selon ce qu'il EST.
  *
  *  Écrire « p. » devant n'importe quoi faisait sortir une position EPUB en fausse page —

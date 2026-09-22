@@ -306,13 +306,15 @@ export async function demarrer(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../../noyau/modele/migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("../../noyau/modele/entree.ts");
   const { DejaOuverte } = await import("./verrou.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../../noyau/modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "executant", "port"],
+    "l'écran se serait ouvert sur une autre base, un autre port, ou sans exécutant.");
   const arg = lecteur(args);
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : coque [--base FICHIER] [--port N]\n\n" +
       "  Ouvre la base et sert un écran sur la boucle locale. L'adresse imprimée porte\n" +

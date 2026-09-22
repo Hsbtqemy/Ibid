@@ -81,6 +81,15 @@ argument.
 pas entrer une citation dont le texte est « --langue » : la commande s'arrête et le dit.
 Pour une valeur qui commence vraiment par deux tirets, la forme collée : `--texte=--ceci`.
 
+**Une option mal tapée est refusée par toutes les commandes**, et c'est ce qui rend « rien »
+digne de foi : sans ça, `rendre --stlye chicago "mimèsis"` cherchait « chicago mimèsis » et
+répondait « rien pour… ». Un drapeau, lui, ne prend pas de valeur : `--ecrire`, jamais
+`--ecrire=oui`, qui n'était vu par personne.
+
+**Le locator se donne NU** : `--page "273"`, jamais `--page "p. 273"`. L'étiquette s'ajoute
+au rendu, qui seul sait qu'une page s'annonce « p. » et qu'une position EPUB ne s'abrège
+pas ; stockée ici, elle sortirait deux fois. La commande refuse et montre le doublon.
+
 **Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
 intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
 le refuse et dit pourquoi.

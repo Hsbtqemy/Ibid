@@ -214,7 +214,7 @@ function rendre(c: Compte): string {
 }
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
-  const { lecteur, valeurFacultative } = await import("../modele/entree.ts");
+  const { lecteur, valeurFacultative, drapeau } = await import("../modele/entree.ts");
   const arg = lecteur(process.argv);
   const bibliotheque = arg("bibliotheque");
   if (!bibliotheque) {
@@ -229,7 +229,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture : ni dans Zotero, ni dans une base.");
     process.exit(2);
   }
-  const type = process.argv.includes("--groupe") ? "groups" : "users";
+  const type = drapeau(process.argv, "groupe") ? "groups" : "users";
   const plainte = verifierBibliotheque(bibliotheque, type);
   if (plainte) { console.error(plainte); process.exit(2); }
   // Une sonde à part, qui ne compte rien : elle montre ce que l'API rend en CSL-JSON
@@ -237,7 +237,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // REN-1 fera du moteur CSL — et qu'elle ne se devine pas.
   // `--csl` sans valeur prend la première notice venue : la question porte sur la forme
   // de la réponse, pas sur son contenu.
-  const veutCsl = process.argv.includes("--csl");
+  const veutCsl = drapeau(process.argv, "csl");
   // `--csl` prend une clé OU rien : le lecteur strict refuserait `--csl` seul, qui est
   // l'usage principal. La facultativité se déclare, elle ne se subit pas.
   const cleCsl = valeurFacultative(process.argv, "csl");
@@ -271,6 +271,6 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(e.message);
     process.exit(1);
   });
-    console.log(process.argv.includes("--json") ? JSON.stringify(compte, null, 2) : rendre(compte));
+    console.log(drapeau(process.argv, "json") ? JSON.stringify(compte, null, 2) : rendre(compte));
   }
 }

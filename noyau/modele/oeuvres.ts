@@ -166,7 +166,7 @@ export function detacherAuteur(db: DatabaseSync, oeuvre: string, personne: strin
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, lecteur, drapeau } = await import("./entree.ts");
   const { avertirArticle } = await import("../typo/collation.ts");
 
   const args = process.argv.slice(2);
@@ -184,7 +184,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  if (args.includes("--help") || args.includes("--aide")) {
+  if (drapeau(args, "help") || drapeau(args, "aide")) {
     console.error(
       "usage : oeuvres --liste\n" +
       "        oeuvres --renommer \"La République\" --tri \"République, La\"\n" +
@@ -242,7 +242,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     if (!titre) { console.error("--auteur veut --a \"titre de l'œuvre\"."); fin(2); }
     const o = oeuvreDeLibelle(db, titre!);
     if (!o) { console.error(`Aucune œuvre « ${titre} ».\n  Les lister : npm run oeuvres -- --liste`); fin(1); }
-    if (args.includes("--retirer")) {
+    if (drapeau(args, "retirer")) {
       const p = personneDeLibelle(db, auteur);
       if (!p) { console.error(`Aucune personne « ${auteur} ».`); fin(1); }
       const retire = detacherAuteur(db, o!.id, p!.id);

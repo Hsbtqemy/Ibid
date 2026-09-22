@@ -11,6 +11,20 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une option mal tapée n'entre plus dans la requête.** Cinq commandes sur vingt-cinq
+refusaient une option inconnue ; les vingt autres en avalaient la VALEUR.
+`rendre --stlye chicago "mimèsis"` cherchait « chicago mimèsis » et répondait « rien » —
+indiscernable de « votre citation n'y est pas ». Toutes refusent désormais, et le refus
+nomme ce que l'option ignorée aurait coûté.
+
+**Un drapeau ne prend pas de valeur.** `--ecrire=oui` passait le contrôle des options puis
+n'était vu par personne : la commande annonçait ce qu'elle FERAIT, à qui venait de
+demander qu'elle le fasse.
+
+**Le locator se donne nu, et les deux portes le tiennent.** « p. 273 » saisi tel quel
+sortait « p. p. 273 » au rendu. La convention existait depuis le 19 septembre, écrite là
+où l'on saisit, et aucune porte ne la tenait. Le refus montre le doublon qui serait sorti.
+
 **Une option donnée sans valeur ne prend plus la suivante.** `citer --texte --langue fr`
 enregistrait une citation dont le texte était « --langue », en annonçant que tout allait
 bien ; `--langue` en dernière position retombait en silence sur le français, donc une

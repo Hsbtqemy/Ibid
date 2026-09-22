@@ -12,7 +12,7 @@
 
 import { plainteRequeteMuette } from "../typo/regles.ts";
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortir, baseDemandee } from "../modele/entree.ts";
+import { baseOuSortir, baseDemandee, drapeau } from "../modele/entree.ts";
 import { retrouver } from "../modele/saisie.ts";
 import { parCollection } from "../modele/travail.ts";
 // Importée, pas recopiée : la mention que CPAL impose doit avoir un seul original.
@@ -20,6 +20,12 @@ import { ATTRIBUTION } from "./moteur.ts";
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
+  const { refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args,
+    [...OPTIONS_DE_LA_PORTE, "bibliographie", "brut", "collection", "docx", "dossier",
+     "html", "index", "niveaux", "profil", "style", "suite"],
+    "sa VALEUR serait devenue un mot de la requête : « rien » aurait voulu dire\n" +
+    "« rien pour une question que vous n'avez pas posée ».");
   let base: string | undefined;
   let nomStyle: string | null = null;
   // Le dossier de données de Zotero se déplace dans ses préférences : `styles` le
@@ -156,13 +162,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       process.exit(1);
     }
   }
-  const enBrut = args.includes("--brut");
+  const enBrut = drapeau(args, "brut");
   // « Ibid. » demande un document ; sans style, il n'y a pas de référence à répéter.
-  const enSuite = args.includes("--suite");
+  const enSuite = drapeau(args, "suite");
   // La bibliographie ne s'ajoute pas d'elle-même : coller UNE citation dans un chapitre
   // ne demande pas la liste des ouvrages cités, et l'exporter sans l'avoir demandée
   // ferait un document que personne n'a voulu.
-  const avecBiblio = args.includes("--bibliographie");
+  const avecBiblio = drapeau(args, "bibliographie");
   // L'index des passages cités, en annexe : notre ordre, et des renvois `PAGEREF` que le
   // traitement de texte résout en pages. Demandé, jamais d'office — une annexe dans un
   // document qu'on colle ailleurs est du bruit.
@@ -171,7 +177,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // qu'une fois par version ; c'est `--collection` qui donne les occurrences multiples,
   // le cas pour lequel un index locorum existe, parce qu'un travail cite un passage
   // autant de fois qu'il veut.
-  const avecIndex = args.includes("--index");
+  const avecIndex = drapeau(args, "index");
   let niveaux;
   {
     const { niveauxDemandes, NiveauInconnu } = await import("./passages-cites.ts");
@@ -190,7 +196,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     db.close();
     process.exit(2);
   }
-  const enXml = args.includes("--html");
+  const enXml = drapeau(args, "html");
 
   const { profil, ProfilIllisible } = await import("./profils.ts");
   let regles;

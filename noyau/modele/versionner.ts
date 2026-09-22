@@ -27,6 +27,8 @@ import { ulid } from "./id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { autoriteParDefaut, EditionInconnue } from "./saisie.ts";
 import { commencer } from "./transaction.ts";
+import { plainteDuLocator } from "../rendu/formes.ts";
+import { LocatorEtiquete } from "./saisie.ts";
 
 export class PassageInconnu extends Error {}
 export class VersionEtrangere extends Error {}
@@ -72,6 +74,11 @@ export type Ajout = {
 export function versionner(db: DatabaseSync, a: Ajout): string {
   const texte = a.texte.trim();
   if (!texte) throw new TexteVide("une version sans texte n'en est pas une");
+
+  // La MÊME règle qu'à la saisie, par la même fonction : une convention tenue à une
+  // porte sur deux n'est pas une convention.
+  const etiquete = a.locator ? plainteDuLocator(a.locator, a.typeLocator ?? null) : null;
+  if (etiquete) throw new LocatorEtiquete(etiquete);
 
   const existe = db.prepare("SELECT 1 FROM passage WHERE id = ?").get(a.passage);
   if (!existe) throw new PassageInconnu(`aucun passage ${a.passage}`);
@@ -160,7 +167,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const args = process.argv.slice(2);
   const arg = lecteur(args);
 
-  const { OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  const { OPTIONS_DE_LA_PORTE, drapeau } = await import("./entree.ts");
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "trouve", "version", "texte", "fichier",
                    "langue", "role", "page", "edition", "autorite", "sans-source",
                    "help", "aide"];
@@ -182,7 +189,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(1);
   }
 
-  if (args.includes("--help") || args.includes("--aide") || !texte
+  if (drapeau(args, "help") || drapeau(args, "aide") || !texte
       || (!arg("trouve") && !arg("version"))) {
     console.error(
       "usage : versionner --trouve \"mots de la citation\" --texte \"…\" --langue fr\n\n" +
@@ -251,6 +258,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     });
   } catch (e) {
     if (!(e instanceof TexteVide) && !(e instanceof PassageInconnu)
+        && !(e instanceof LocatorEtiquete)
         && !(e instanceof VersionEtrangere) && !(e instanceof EditionInconnue)
         && !(e instanceof AutoriteInconnue) && !(e instanceof RoleInconnue)) throw e;
     console.error((e as Error).message);

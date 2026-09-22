@@ -194,15 +194,17 @@ export function lire(chemin: string): Sauvegarde {
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "depuis", "vers"],
+    "la sauvegarde serait partie ailleurs, ou n'aurait rien écrit.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
   const vers = arg("vers");
   const depuis = arg("depuis");
 
-  if ((!vers && !depuis) || args.includes("--help")) {
+  if ((!vers && !depuis) || drapeau(args, "help")) {
     console.error(
       "usage : sauvegarder --vers FICHIER.json [--base FICHIER]\n" +
       "        sauvegarder --depuis FICHIER.json [--base FICHIER]\n\n" +

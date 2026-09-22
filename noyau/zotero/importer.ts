@@ -434,16 +434,18 @@ export const lienZotero = (cleAnnotation: string): string =>
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("../modele/migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("../modele/entree.ts");
   const { ClientZotero, verifierBibliotheque, CleAbsente, cleZotero } = await import("./client.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "bibliotheque", "disparues", "ecrire", "rapide"],
+    "l'import aurait porté sur une autre bibliothèque, ou n'aurait rien écrit.");
   const arg = lecteur(args);
   const bibliotheque = arg("bibliotheque");
 
   // Sans bibliothèque : on ne lit rien, on dit seulement ce qui est déjà marqué. Un
   // registre qu'on ne peut consulter qu'en relançant un import n'est pas consultable.
-  if (args.includes("--disparues") && !bibliotheque) {
+  if (drapeau(args, "disparues") && !bibliotheque) {
     const { ouvrir, migrer } = await import("../modele/migrer.ts");
     const { disparus } = await import("./disparition.ts");
     const db = baseOuSortirNommee(arg("base"));
@@ -503,7 +505,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
   // pile d'appels qui n'apprend rien.
   const r = await importer(db, client, bibliotheque,
-                           { ecrire: args.includes("--ecrire"), rapide: args.includes("--rapide") })
+                           { ecrire: drapeau(args, "ecrire"), rapide: drapeau(args, "rapide") })
     .catch((e: unknown) => {
       if (!(e instanceof CleAbsente)) throw e;
       console.error(e.message);

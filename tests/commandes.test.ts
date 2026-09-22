@@ -1356,6 +1356,66 @@ describe("une option sans valeur n'avale pas la suivante", () => {
   });
 });
 
+describe("une option que la commande ne connaît pas n'entre pas dans la requête", () => {
+  // CINQ COMMANDES SUR VINGT-CINQ refusaient une option inconnue. Les vingt autres ne se
+  // contentaient pas de l'ignorer : elles en avalaient la VALEUR. `rendre --stlye chicago
+  // "Chante"` cherchait « chicago Chante » et répondait « rien » ; `chercher --lange fr`
+  // cherchait « fr ». La réponse est vide, elle est plausible, et rien ne distingue
+  // « votre citation n'y est pas » de « votre option est mal tapée ».
+
+  test("la valeur d'une option mal tapée ne devient pas un mot de la requête", () => {
+    const b = join(dossierTemporaire("ibid-cmd-inc-"), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "Chante, déesse", "--langue", "fr").code, 0);
+    for (const [fichier, args] of [
+      ["noyau/rendu/rendre.ts", ["--stlye", "chicago", "--brut", "Chante"]],
+      ["noyau/recherche/rechercher.ts", ["--texte", "Chante", "--lange", "fr"]],
+    ] as const) {
+      const r = commande(fichier, "--base", b, ...args);
+      assert.equal(r.code, 2, r.texte);
+      assert.match(r.texte, /option inconnue/);
+      // Ce qui compte : le refus dit pourquoi ça se voyait si mal.
+      assert.match(r.texte, /question que vous n'avez pas posée/);
+      assert.doesNotMatch(r.texte, PILE);
+    }
+  });
+
+  test("un drapeau ne prend pas de valeur, plutôt que de n'être vu par personne", () => {
+    // `--ecrire=oui` passait le contrôle des options — le nom est connu — puis n'était vu
+    // par personne, un drapeau se lisant par présence. La commande annonçait donc ce
+    // qu'elle FERAIT, à qui venait de demander qu'elle le fasse.
+    const b = join(dossierTemporaire("ibid-cmd-drap-"), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "à supprimer", "--langue", "fr").code, 0);
+    const r = commande("noyau/modele/supprimer.ts", "--base", b, "--trouve", "supprimer",
+                       "--ecrire=oui");
+    assert.equal(r.code, 2, r.texte);
+    assert.match(r.texte, /ne prend pas de valeur/);
+    // Et la citation est toujours là : le refus n'a pas fait à moitié ce qu'il refuse.
+    assert.match(commande("noyau/modele/trouver.ts", "--base", b, "supprimer").texte,
+                 /à supprimer/);
+  });
+
+  test("le locator se donne nu, aux DEUX portes, et le refus montre le doublon", () => {
+    // Le 19 septembre, le jeu d'essai stockait « p. 273 » et toute référence sortait
+    // « p. p. 273 ». La fixture a été corrigée, la convention écrite là où l'on saisit,
+    // et la porte a continué d'accepter la forme fautive pendant trois jours.
+    const b = join(dossierTemporaire("ibid-cmd-loc-"), "t.db");
+    const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                       "--texte", "un texte", "--langue", "fr", "--page", "p. 273");
+    assert.equal(r.code, 1, r.texte);
+    assert.match(r.texte, /« p\. p\. 273 »/, "le refus montre ce qui serait sorti");
+    assert.doesNotMatch(r.texte, PILE);
+
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un texte", "--langue", "fr", "--page", "273").code, 0);
+    const v = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "un texte",
+                       "--texte", "sa traduction", "--langue", "grc", "--page", "pp. 12-14");
+    assert.equal(v.code, 1, v.texte);
+    assert.match(v.texte, /se donne NU/);
+  });
+});
+
 describe("ce que les commandes demandent à Node", () => {
   // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
   // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux

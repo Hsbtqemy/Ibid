@@ -230,14 +230,17 @@ export function versionsEnLangue(db: DatabaseSync, langue: string): string[] {
 // citation dans un travail en disant ce qu'elle y sert à établir.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { designer, expliquer } = await import("./designer.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DU_TEXTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DU_TEXTE, "claim", "contenu", "contexte", "dans", "ecrire", "langue",
+     "liste", "note", "supprimer", "tri-langue", "trouve", "usages", "version"],
+    "l'usage serait entré sans ce qu'il porte, et la commande aurait dit que tout allait bien.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : ranger --dans \"chapitre II\" --trouve \"mots\" --claim \"ce qu'elle établit\"\n" +
       "        ranger --liste\n" +
@@ -281,7 +284,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (supprime) {
     const id = exigerCollection(supprime);
     const dedans = contenu(db, id);
-    if (!args.includes("--ecrire")) {
+    if (!drapeau(args, "ecrire")) {
       console.log(`« ${supprime} » contient ${dedans.length} usage(s).`);
       console.log("Ils survivraient, détachés : un claim est du travail, il ne meurt pas");
       console.log("avec le chapitre qui l'a fait naître. Aucune citation ne disparaît.");
@@ -317,7 +320,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       console.log(`  la même citation sert déjà ${autres.length} autre(s) fois, ailleurs, ` +
                   "avec son propre claim.");
     fin();
-  } else if (args.includes("--usages")) {
+  } else if (drapeau(args, "usages")) {
     let d;
     try { d = designer(db, { trouve: arg("trouve"), version: arg("version") }, (m) => console.error(`${m}\n`)); }
     catch (e) { console.error(expliquer(e)); fin(1); }

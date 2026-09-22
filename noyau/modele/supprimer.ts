@@ -133,19 +133,21 @@ export function supprimer(
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, lecteur } = await import("./entree.ts");
   const { retrouver } = await import("./saisie.ts");
   const { reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
 
   const args = process.argv.slice(2);
+  const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "ecartees", "ecrire", "raison", "reprendre", "trouve", "version"],
+    "la suppression aurait visé autre chose — et elle détruit.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
   const version = arg("version");
   const trouve = arg("trouve");
   const repris = arg("reprendre");
-  const lister = args.includes("--ecartees");
+  const lister = drapeau(args, "ecartees");
 
-  if ((!version && !trouve && !repris && !lister) || args.includes("--help")) {
+  if ((!version && !trouve && !repris && !lister) || drapeau(args, "help")) {
     console.error(
       "usage : supprimer --trouve \"mots\" [--ecrire]\n" +
       "        supprimer --version IDENTIFIANT [--ecrire]\n\n" +
@@ -203,7 +205,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     cible = candidates[0]!.version;
   }
 
-  const ecrire = args.includes("--ecrire");
+  const ecrire = drapeau(args, "ecrire");
   // `Introuvable` portait déjà la bonne phrase ; personne ne l'attrapait, et elle
   // sortait sous une pile d'appels. Un identifiant mal recopié est la faute la plus
   // courante de cette commande.

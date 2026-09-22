@@ -143,11 +143,13 @@ export function chercher(db: DatabaseSync, requete: string): string[] {
 // lui dire que son index est en retard.
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortirNommee, lecteur } = await import("./entree.ts");
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE],
+    "l'indexation aurait porté sur une autre base.");
   const arg = lecteur(args);
 
-  if (args.includes("--help")) {
+  if (drapeau(args, "help")) {
     console.error(
       "usage : indexer [--base FICHIER]\n\n" +
       "  Recalcule les clés de rapprochement qui manquent ou qui datent d'une règle\n" +

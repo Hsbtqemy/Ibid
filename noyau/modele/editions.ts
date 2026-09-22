@@ -157,7 +157,7 @@ export function renommerEdition(db: DatabaseSync, id: string, libelle: string): 
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortir, baseDemandee, OPTIONS_DE_LA_PORTE, lecteur } = await import("./entree.ts");
+  const { baseOuSortir, baseDemandee, OPTIONS_DE_LA_PORTE, lecteur, drapeau } = await import("./entree.ts");
   const { oeuvreDeTitre } = await import("./oeuvres.ts");
 
   const args = process.argv.slice(2);
@@ -176,7 +176,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     process.exit(2);
   }
 
-  if (args.includes("--help") || args.includes("--aide")) {
+  if (drapeau(args, "help") || drapeau(args, "aide")) {
     console.error(
       "usage : editions\n" +
       "        editions --nommer \"Les Belles Lettres, 1932\" --de \"La République\"\n" +

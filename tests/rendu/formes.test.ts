@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { enTexte, enHtml, enNote, enNoteHtml, enBlocTexte, enBlocHtml, reference, annoncerLocator } from "../../noyau/rendu/formes.ts";
+import { enTexte, enHtml, enNote, enNoteHtml, enBlocTexte, enBlocHtml, reference, annoncerLocator,
+  plainteDuLocator } from "../../noyau/rendu/formes.ts";
 import type { Trouvee } from "../../noyau/modele/saisie.ts";
 
 const t = (o: Partial<Trouvee> = {}): Trouvee => ({
@@ -126,5 +127,31 @@ describe("un saut de ligne est un saut de ligne", () => {
     // L'attribut est entier : ce qui suit n'est plus du balisage, c'est du texte dans une
     // valeur. Avant, `lang="fr"` se fermait et `data-x` devenait un attribut.
     assert.match(html, /<p lang="fr&quot; data-x=&quot;">/);
+  });
+});
+
+describe("le locator se donne nu, et le contrôle vit là où l'étiquette s'ajoute", () => {
+  test("ce qui porte déjà son étiquette est refusé, et le refus montre le doublon", () => {
+    const p = plainteDuLocator("p. 273", "page");
+    assert.ok(p, "« p. 273 » devrait être refusé");
+    assert.match(p!, /« 273 »/, "il dit la forme attendue");
+    assert.match(p!, /p\. p\. 273/, "il montre ce qui serait sorti");
+    assert.ok(plainteDuLocator("pp. 12-14", "page"));
+    assert.ok(plainteDuLocator("Page 5", "page"));
+    assert.ok(plainteDuLocator("empl. 1234", "kindle_location"));
+    assert.ok(plainteDuLocator("EPUB epubcfi(/6/14)", "epub_cfi"));
+  });
+
+  test("et ce qui commence seulement PAR la même lettre passe", () => {
+    // La borne qui compte : un contrôle trop large refuserait des locators réels et
+    // fermerait la porte à qui n'a rien fait de mal. « passim » commence par p, « xii »
+    // est une page liminaire, et un CFI commence littéralement par « epubcfi ».
+    for (const [v, t] of [["273", "page"], ["passim", "page"], ["xii", "page"],
+                          ["pl. IV", "page"], ["1234", "kindle_location"],
+                          ["epubcfi(/6/14[chap05]!/4/2/16)", "epub_cfi"]] as const)
+      assert.equal(plainteDuLocator(v, t), null, `${v} (${t}) devrait passer`);
+    // Un type que le rendu n'étiquette pas n'a rien à refuser.
+    assert.equal(plainteDuLocator("p. 3", "other"), null);
+    assert.equal(plainteDuLocator("p. 3", null), null);
   });
 });

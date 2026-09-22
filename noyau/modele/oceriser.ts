@@ -391,7 +391,6 @@ export function numeroter(p: Proposition): string {
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { migrer } = await import("./migrer.ts");
-  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur } = await import("./entree.ts");
   const { executant, ExecutantIllisible, ContratRompu } = await import("../../outils/ocr/contrat.ts");
   const {
     ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
@@ -400,6 +399,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { execFileSync } = await import("node:child_process");
 
   const args = process.argv.slice(2);
+  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DE_L_ADRESSE } = await import("./entree.ts");
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DE_L_ADRESSE, "ecrire", "edition", "executant", "image",
+     "je-accepte-que-ca-sorte", "langue", "lignes", "rediger", "tout", "vers"],
+    "la page serait lue par un autre exécutant, dans une autre langue, ou enregistrée entière.");
   const arg = lecteur(args);
   const tous = (n: string) => args.flatMap((a, i) => (a === `--${n}` ? [args[i + 1]] : []))
     .filter((x): x is string => Boolean(x));
@@ -409,7 +412,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Le contrat dit qu'aucun moteur ne la devine ; un défaut la devinerait à sa place, et
   // une page de grec lue en croyant lire du français ne rend pas d'erreur — elle rend du
   // latin plausible, et la faute se découvre au moment de citer.
-  if (!images.length || !arg("executant") || !arg("langue") || args.includes("--help")) {
+  if (!images.length || !arg("executant") || !arg("langue") || drapeau(args, "help")) {
     console.error(
       "usage : oceriser --executant CHEMIN.json --langue grc --image page.jpg\n" +
       "        oceriser … --lignes 4-9 --ecrire\n" +
@@ -453,11 +456,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const dire = (s: string) => { console.log(s); db.close(); process.exit(0); };
   const plaindre = (s: string) => { console.error(s); db.close(); process.exit(1); };
 
-  const ecrire = args.includes("--ecrire");
-  const rediger = args.includes("--rediger");
+  const ecrire = drapeau(args, "ecrire");
+  const rediger = drapeau(args, "rediger");
   const lignes = arg("lignes");
-  const tout = args.includes("--tout");
-  const vers = args.includes("--vers");
+  const tout = drapeau(args, "tout");
+  const vers = drapeau(args, "vers");
   // Trois façons de choisir, et une seule à la fois. Données ensemble, l'une l'emportait
   // en silence — trois instructions contradictoires, une retenue sans un mot, et le
   // passage enregistré n'était pas celui qu'on croyait avoir demandé.
@@ -602,7 +605,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       },
     }, choisir, {
       ecrire,
-      ...(args.includes("--je-accepte-que-ca-sorte") ? { jAccepteQueCaSorte: true } : {}),
+      ...(drapeau(args, "je-accepte-que-ca-sorte") ? { jAccepteQueCaSorte: true } : {}),
     });
 
     const p = fait.proposition;
