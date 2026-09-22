@@ -45,7 +45,7 @@ l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les re
       la source s'affiche — `text_version_creator` avait une table et aucune porte
 - [x] Le mot suit le rôle — traducteur, translittérateur, moderniseur — et un original n'en a
       aucun : son auteur est celui de l'œuvre
-- [ ] L'écran prend le traducteur, aux deux formulaires qui prennent déjà le rôle — c'est IHM-1
+- [x] L'écran prend le traducteur, aux deux formulaires qui prennent déjà le rôle — fait sous IHM-1
 - [x] Le jeu d'essai passe par ces portes, au lieu d'écrire dans `text_version` et `locus` ;
       il ne pose plus à la main que `origin`, qu'aucune porte ne doit savoir écrire
 

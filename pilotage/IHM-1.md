@@ -5,7 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le refus fait type, commit `b53bfb2`, 22 septembre : une langue mal
+**Arrêté sur** — les usages sous la citation, et le retrait en deux temps, commit `5690600`,
+22 septembre : l'écran savait ranger et ne savait ni montrer où, ni défaire. Avant lui, le
+traducteur aux trois portes de l'écran, commit `3b8d156`, même jour, dans la foulée de la
+porte que MOD-4 venait d'ouvrir. Avant lui, le refus fait type, commit `b53bfb2`, 22
+septembre : une langue mal
 écrite depuis l'écran faisait SORTIR le service au lieu de répondre, parce que chaque
 route énumérait les erreurs qu'elle sait rendre lisibles. Avant lui, la liste des sources
 dédoublée et sa phrase fausse, commit `7e4c2a5`,
@@ -96,6 +100,8 @@ depuis l'écran — qui attend IMP-1.
 - [x] Ajouter une version — traduction, translittération — à un passage déjà saisi
 - [ ] Importer un EPUB, un PDF, un surlignage de liseuse depuis l'écran — décidé, et à écrire quand IMP-1 existera
 - [x] Ranger une citation dans une collection, et la classer, depuis l'écran
+- [x] Voir sous une citation où elle est déjà citée, et retirer un usage : l'annonce d'abord, l'écriture au second clic
+- [x] Le traducteur entre par les deux formulaires et par le geste d'ajout de version, et le reçu le relit
 
 ### Un service local est un service
 - [x] Le service n'écoute que sur la boucle locale
