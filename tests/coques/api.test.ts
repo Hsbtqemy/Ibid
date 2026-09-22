@@ -342,6 +342,23 @@ describe("saisir une citation depuis l'écran", () => {
     assert.equal(parVersionDeTest(db, String(c.version)), "μῆνιν ἄειδε θεά");
   });
 
+  test("le traducteur entre par l'écran, et le reçu le relit", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poste(db, {
+      texte: "car c'est le même, penser et être", langue: "fr", role: "translation",
+      traducteur: "Beaufret, Jean", "traducteur-tri": "Beaufret, Jean",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.deepEqual((r.corps as { traducteurs: string[] }).traducteurs, ["Beaufret, Jean"]);
+    // Un original qui nommerait un traducteur : le refus du noyau, en phrase, et rien
+    // d'écrit — ni passage, ni personne.
+    const refus = await poste(db, { texte: "un original", langue: "grc", traducteur: "X" });
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /un original n'a pas de traducteur/);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM person").get()!.n, 1);
+  });
+
   const parVersionDeTest = (db: ReturnType<typeof ouvrir>, id: string) =>
     String((db.prepare("SELECT text_raw FROM text_version WHERE id = ?").get(id) as
       { text_raw: string }).text_raw);
@@ -744,6 +761,18 @@ describe("les trois gestes qui restaient au terminal", () => {
     // Le SENS D'ÉCRITURE vient du noyau, comme partout ailleurs dans cette couture : le
     // navigateur devinerait d'après les caractères.
     assert.deepEqual(portees.map((x) => x.sens), ["ltr", "ltr"]);
+  });
+
+  test("une version ajoutée depuis l'écran nomme qui l'a faite", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    const r = await appel(db, "/api/versionner", {
+      version: v.version, langue: "fr", texte: "Chante, déesse, la colère",
+      traducteur: "Bréan, Simon",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const portees = corps(r).versions as unknown as Array<Record<string, unknown>>;
+    assert.deepEqual(portees.map((x) => x.traducteurs), [[], ["Bréan, Simon"]]);
   });
 
   test("une forme à trier donnée s'applique, même sur une ligne déjà là", async (ctx) => {

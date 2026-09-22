@@ -147,6 +147,9 @@ export function lignesDuRecu(recu) {
           : recu.oeuvre]]
       : []),
     ...(recu.auteurs?.length ? [["auteur", recu.auteurs.join(", ")]] : []),
+    // QUI A FAIT CETTE VERSION, relu de la base comme le reste : un traducteur refusé
+    // par le noyau ne s'affiche pas parce qu'on l'a tapé.
+    ...(recu.traducteurs?.length ? [["trad.", recu.traducteurs.join(", ")]] : []),
     ...(recu.source ? [["source", recu.source]] : []),
     ...(recu.page ? [["page", recu.page]] : []),
     recu.adresse

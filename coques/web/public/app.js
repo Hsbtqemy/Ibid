@@ -215,12 +215,16 @@ function gestes(t) {
   pli.append(geste("Une autre version du MÊME passage — la traduction, la translittération",
     [{ nom: "langue", invite: "fr", taille: 4 },
      { nom: "page", invite: "p.", taille: 5 },
+     { nom: "traducteur", invite: "qui l'a faite", taille: 14 },
      { nom: "texte", invite: "le texte de cette version", long: true }],
     "Ajouter",
     async (v) => {
       const r = await appeler("/api/versionner", { version: t.version, ...v });
+      // Le traducteur se dit avec sa langue : c'est ce qui distingue deux traductions
+      // françaises du même passage, et la seule chose que l'écran ait à montrer d'elles.
       return `ce passage porte ${r.versions.length} version(s) : ` +
-             r.versions.map((x) => x.langue).join(", ");
+             r.versions.map((x) => x.langue + (x.traducteurs?.length ? ` (trad. ${x.traducteurs.join(", ")})` : ""))
+               .join(", ");
     }));
 
   return pli;

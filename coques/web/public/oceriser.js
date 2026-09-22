@@ -193,6 +193,8 @@ $("ecriture").addEventListener("submit", async (e) => {
       "oeuvre-tri": $("oeuvre-tri").value,
       auteur: $("auteur").value,
       "auteur-tri": $("auteur-tri").value,
+      traducteur: $("traducteur").value,
+      "traducteur-tri": $("traducteur-tri").value,
     });
     montrerLeRecu(recu);
     // L'atelier s'en va avec l'image : la lecture est consommée, et la garder à l'écran

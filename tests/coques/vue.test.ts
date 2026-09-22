@@ -145,6 +145,12 @@ describe("le reçu d'une saisie", () => {
     assert.equal("clé de tri" in dit(nu), false);
   });
 
+  test("le traducteur s'affiche quand la version en a un, et jamais sinon", () => {
+    assert.equal("trad." in dit(recu), false);
+    const traduite = { ...recu, traducteurs: ["Bréan, Simon"] };
+    assert.equal(dit(traduite)["trad."], "Bréan, Simon");
+  });
+
   test("la source et la page ne s'affichent que quand il y en a une", () => {
     assert.equal("source" in dit(recu), false);
     assert.equal("page" in dit(recu), false);

@@ -406,6 +406,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     if (r.methode === "POST" && chemin === "/api/citer") {
       const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
+                                      "traducteur", "traducteur-tri",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -440,6 +441,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const pose = saisir(db, {
           ...(oeuvre ? { oeuvre } : {}),
           ...(champ("role") ? { role: champ("role") as Role } : {}),
+          // QUI A FAIT CETTE VERSION, comme aux deux commandes : le noyau refuse un
+          // original qui en nommerait un, et le refus arrive en phrase.
+          ...(champ("traducteur")?.trim()
+            ? { traducteur: champ("traducteur")!.trim(),
+                ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+            : {}),
           texte,
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
@@ -548,7 +555,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "POST" && chemin === "/api/versionner") {
       const dit = seulement(r.corps,
-                            ["version", "texte", "langue", "role", "edition", "page"]);
+                            ["version", "texte", "langue", "role", "edition", "page",
+                             "traducteur", "traducteur-tri"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
       // Pas de contrôle de langue ICI : `versionner` le fait, et son message est le même
@@ -562,6 +570,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           ...(mot("role") ? { role: mot("role") as Role } : {}),
           ...(mot("edition") ? { edition: mot("edition") } : {}),
           ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
+          ...(mot("traducteur")?.trim()
+            ? { traducteur: mot("traducteur")!.trim(), traducteurTri: mot("traducteur-tri")?.trim() || null }
+            : {}),
           // Tirée de la version DÉSIGNÉE, comme au terminal : « la traduction de ce
           // texte-là », et non une supposition.
           derivedeDe: d.version,
@@ -666,7 +677,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const dit = seulement(r.corps,
         ["lecture", "texte", "langue", "edition", "tout", "role",
-         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", ...CHAMPS_ADRESSE]);
+         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+         ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
@@ -695,6 +707,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
             ...(champ("role") ? { role: champ("role") as Role } : {}),
+            ...(champ("traducteur")?.trim()
+              ? { traducteur: champ("traducteur")!.trim(),
+                  ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+              : {}),
             ...adresseDemandee(champ),
           }, oui(dit, "tout"), oeuvreDemandee);
         const ecrit = recu(db, pose);
