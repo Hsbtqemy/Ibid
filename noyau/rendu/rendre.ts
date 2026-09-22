@@ -20,12 +20,13 @@ import { ATTRIBUTION } from "./moteur.ts";
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const { refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
+  const { refuserLesInconnues, OPTIONS_DE_LA_PORTE, lecteur, motsLibres } = await import("../modele/entree.ts");
   refuserLesInconnues(args,
     [...OPTIONS_DE_LA_PORTE, "bibliographie", "brut", "collection", "docx", "dossier",
      "html", "index", "niveaux", "profil", "style", "suite"],
     "sa VALEUR serait devenue un mot de la requête : « rien » aurait voulu dire\n" +
     "« rien pour une question que vous n'avez pas posée ».");
+  const arg = lecteur(args);
   let base: string | undefined;
   let nomStyle: string | null = null;
   // Le dossier de données de Zotero se déplace dans ses préférences : `styles` le
@@ -41,19 +42,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // dans l'ordre, un passage autant de fois qu'il est cité.
   let travail: string | null = null;
   let niveauxDonnes: string | null = null;
-  const mots: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--base") { base = args[++i] ?? base; continue; }
-    if (args[i] === "--style") { nomStyle = args[++i] ?? null; continue; }
-    if (args[i] === "--dossier") { dossierZotero = args[++i] ?? null; continue; }
-    if (args[i] === "--profil") { nomProfil = args[++i] ?? nomProfil; continue; }
-    if (args[i] === "--docx") { docxVers = args[++i] ?? null; continue; }
-    if (args[i] === "--collection") { travail = args[++i] ?? null; continue; }
-    if (args[i] === "--niveaux") { niveauxDonnes = args[++i] ?? null; continue; }
-    if (args[i]!.startsWith("--")) continue;
-    mots.push(args[i]!);
-  }
-  const requete = mots.join(" ");
+  // LES SEPT OPTIONS À VALEUR, nommées une fois : `motsLibres` les saute, et le lecteur
+  // les lit. La boucle d'avant faisait les deux à la main et ne voyait pas la forme
+  // collée — `rendre --style=chicago` rendait SANS le style, en silence, ce qui donne un
+  // texte nu qu'on colle dans un mémoire en croyant qu'il porte sa référence.
+  const A_VALEUR = ["base", "style", "dossier", "profil", "docx", "collection", "niveaux"];
+  base = arg("base") ?? base;
+  nomStyle = arg("style") ?? null;
+  dossierZotero = arg("dossier") ?? null;
+  nomProfil = arg("profil") ?? nomProfil;
+  docxVers = arg("docx") ?? null;
+  travail = arg("collection") ?? null;
+  niveauxDonnes = arg("niveaux") ?? null;
+  const requete = motsLibres(args, A_VALEUR).join(" ");
 
   if (!requete && !travail) {
     console.error(

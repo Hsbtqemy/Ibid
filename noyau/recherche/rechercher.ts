@@ -5,7 +5,7 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues }
+import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs }
   from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
@@ -18,9 +18,10 @@ import {
 
 const args = process.argv.slice(2);
 const arg = lecteur(args);
-/** Un axe se répète : `--tag a --tag b` coche deux cases de la même liste. */
-const tous = (n: string) => args.reduce<string[]>(
-  (acc, a, i) => (a === `--${n}` && args[i + 1] ? [...acc, args[i + 1]!] : acc), []);
+/** Un axe se répète : `--tag a --tag b` coche deux cases de la même liste. Par
+ *  `valeurs`, qui lit AUSSI la forme collée — celui d'ici ne la voyait pas, et le
+ *  critère disparaissait sans un mot. */
+const tous = (n: string) => valeurs(args, n);
 
 /** Les options qui prennent une valeur, énumérées plutôt que devinées.
  *

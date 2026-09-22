@@ -80,6 +80,8 @@ argument.
 **Une option donnée sans valeur est refusée, pas avalée.** `--texte --langue fr` ne fait
 pas entrer une citation dont le texte est « --langue » : la commande s'arrête et le dit.
 Pour une valeur qui commence vraiment par deux tirets, la forme collée : `--texte=--ceci`.
+Les deux écritures disent la même chose partout — `--tag=mimèsis` restreint autant que
+`--tag mimèsis`.
 
 **Une option mal tapée est refusée par toutes les commandes**, et c'est ce qui rend « rien »
 digne de foi : sans ça, `rendre --stlye chicago "mimèsis"` cherchait « chicago mimèsis » et

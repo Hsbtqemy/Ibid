@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Les deux écritures d'une option disent enfin la même chose.** `chercher "e" --tag=mimèsis`
+rendait quatre citations au lieu d'une : le critère disparaissait, et l'en-tête ne
+mentionnait même pas le tag — la liste était donc cohérente avec une question qu'on
+n'avait pas posée. `trouver --base=fichier` ouvrait `ibid.db`, en créait un vide au
+passage, et annonçait « Aucune citation dans undefined ». `rendre --style=nom` rendait
+sans le style. Trois lecteurs faits à la main ne voyaient pas la forme collée ; il n'y en
+a plus qu'un de chaque sorte.
+
 **Une option mal tapée n'entre plus dans la requête.** Cinq commandes sur vingt-cinq
 refusaient une option inconnue ; les vingt autres en avalaient la VALEUR.
 `rendre --stlye chicago "mimèsis"` cherchait « chicago mimèsis » et répondait « rien » —

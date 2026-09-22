@@ -399,13 +399,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { execFileSync } = await import("node:child_process");
 
   const args = process.argv.slice(2);
-  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DE_L_ADRESSE } = await import("./entree.ts");
+  const { baseOuSortirNommee, adresseDemandee, AdresseIncomplete, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DE_L_ADRESSE, valeurs } = await import("./entree.ts");
   refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DE_L_ADRESSE, "ecrire", "edition", "executant", "image",
      "je-accepte-que-ca-sorte", "langue", "lignes", "rediger", "tout", "vers"],
     "la page serait lue par un autre exécutant, dans une autre langue, ou enregistrée entière.");
   const arg = lecteur(args);
-  const tous = (n: string) => args.flatMap((a, i) => (a === `--${n}` ? [args[i + 1]] : []))
-    .filter((x): x is string => Boolean(x));
+  // Par `valeurs` : la forme collée `--image=page.jpg` était invisible d'ici, donc
+  // une page du lot disparaissait sans que le compte le dise.
+  const tous = (n: string) => valeurs(args, n);
 
   const images = tous("image");
   // La langue est OBLIGATOIRE, et c'est la seule option sans défaut de toute la commande.
@@ -595,7 +596,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   try {
     const fait = geste(db, executant(arg("executant")!), {
       langue: arg("langue")!,
-      pages: images.map((chemin, i) => ({ id: `p${i + 1}`, chemin })),
+      pages: images.map((chemin: string, i: number) => ({ id: `p${i + 1}`, chemin })),
       citation: {
         // La même lecture d'adresse que `citer`, et pas une seconde copie : celle-ci
         // avait divergé le jour même — elle ne coupait pas sur la virgule et exigeait un

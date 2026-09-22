@@ -125,6 +125,60 @@ export function lecteur(args: readonly string[]): (nom: string) => string | unde
   };
 }
 
+/** Ce qui reste quand on retire les options et leurs valeurs : les mots d'une requête.
+ *
+ *  Trois commandes en tenaient chacune leur version, et les trois sautaient une option
+ *  inconnue en laissant sa VALEUR tomber dans les mots. Maintenant qu'une option inconnue
+ *  est refusée en amont, il ne reste qu'à sauter ce qu'on connaît — mais le faire ici
+ *  plutôt qu'à trois endroits est ce qui garantit qu'ils sautent la même chose.
+ *
+ *  `aValeur` énumère les options qui en prennent une : sans cette liste, la valeur d'une
+ *  option devient un mot de la requête. C'est arrivé, et le résultat est une liste juste
+ *  pour une question qu'on n'a pas posée. */
+export function motsLibres(args: readonly string[], aValeur: readonly string[]): string[] {
+  const prend = new Set(aValeur);
+  const mots: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a.startsWith("--")) {
+      if (!a.includes("=") && prend.has(a.slice(2))) i++;
+      continue;
+    }
+    mots.push(a);
+  }
+  return mots;
+}
+
+/** Les valeurs d'une option qui se RÉPÈTE : `--tag a --tag b` coche deux cases.
+ *
+ *  Les deux formes, et c'est tout l'objet. Trois commandes tenaient chacune leur petit
+ *  lecteur de répétitions, et aucun ne voyait la forme collée : `chercher "e" --tag=X`
+ *  rendait QUATRE citations au lieu d'une, sans le tag, et l'en-tête ne mentionnait même
+ *  pas le tag — la liste était donc cohérente avec une question qui n'était pas celle
+ *  qu'on avait posée. Rendre PLUS que ce qu'on demande, en silence, est ce que
+ *  l'invariant 7 interdit, et le commentaire d'`AVEC_VALEUR` le disait déjà pour le cas
+ *  inverse. */
+export function valeurs(args: readonly string[], nom: string): string[] {
+  const sortie: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a.startsWith(`--${nom}=`)) { sortie.push(a.slice(nom.length + 3)); continue; }
+    if (a !== `--${nom}`) continue;
+    const valeur = args[i + 1];
+    if (valeur === undefined || valeur.startsWith("--")) {
+      console.error(
+        `--${nom} attend une valeur` +
+        (valeur === undefined ? ", et il n'y a rien après." : `, et la suivante est ${valeur}.`) +
+        `\nSans ce refus, le critère aurait DISPARU : la liste serait plus longue que ` +
+        "ce qu'on a demandé, et rien ne l'aurait dit.");
+      process.exit(2);
+    }
+    sortie.push(valeur);
+    i++;
+  }
+  return sortie;
+}
+
 /** La valeur d'une option qui peut n'en pas avoir — `--csl` seul, ou `--csl CLE`.
  *
  *  À part, et pas par défaut : rendre `undefined` quand la valeur manque est exactement

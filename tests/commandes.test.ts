@@ -1416,6 +1416,77 @@ describe("une option que la commande ne connaît pas n'entre pas dans la requêt
   });
 });
 
+describe("les deux écritures d'une option disent la même chose", () => {
+  // LA FORME COLLÉE A ÉTÉ AJOUTÉE LE 22 SEPTEMBRE, et trois lecteurs faits à la main ne
+  // la voyaient pas. Le pire : `chercher "e" --tag=X` rendait QUATRE citations au lieu
+  // d'une — le critère disparaissait, et l'en-tête ne mentionnait même pas le tag, donc
+  // la liste était cohérente avec une question qu'on n'avait pas posée. Rendre PLUS que
+  // ce qu'on demande, en silence, est ce que l'invariant 7 interdit.
+
+  const monterLaBase = (nom: string) => {
+    const b = join(dossierTemporaire(nom), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "Chante, déesse", "--langue", "fr").code, 0);
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "une autre citation", "--langue", "fr").code, 0);
+    assert.equal(commande("noyau/modele/concepts.ts", "--base", b, "--tag", "mimèsis",
+                          "--trouve", "Chante").code, 0);
+    return b;
+  };
+
+  test("un axe répétable restreint autant collé qu'espacé", () => {
+    const b = monterLaBase("ibid-cmd-colle-");
+    const espace = commande("noyau/recherche/rechercher.ts", "--base", b, "citation",
+                            "--tag", "mimèsis");
+    const colle = commande("noyau/recherche/rechercher.ts", "--base", b, "citation",
+                           "--tag=mimèsis");
+    // Le même compte, et pas seulement « ça marche » : c'est l'écart entre les deux qui
+    // était le défaut, et il était muet.
+    const compte = (t: string) => t.match(/(\d+) citation\(s\)/)?.[1];
+    assert.equal(compte(colle.texte), compte(espace.texte), colle.texte);
+    assert.match(colle.texte, /tag mimèsis/, "le tag doit être annoncé");
+    // Et il RESTREINT : sans lui, « citation » en ramène davantage.
+    const sans = commande("noyau/recherche/rechercher.ts", "--base", b, "citation");
+    assert.notEqual(compte(sans.texte), compte(colle.texte),
+                    "le tag ne restreint rien : il a disparu");
+  });
+
+  test("« --base=fichier » ouvre CETTE base, et n'en crée pas une vide à côté", () => {
+    const b = monterLaBase("ibid-cmd-colle2-");
+    const r = commande("noyau/modele/trouver.ts", `--base=${b}`, "Chante");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Chante, déesse/);
+    // La boucle d'avant ne voyait pas cette forme : elle ouvrait `ibid.db` du dossier
+    // courant, en créait un vide au passage, et annonçait « Aucune citation dans
+    // undefined » — une valeur de JavaScript à l'écran.
+    assert.doesNotMatch(r.texte, /ibid\.db n'existait pas/);
+    assert.doesNotMatch(r.texte, /undefined/);
+  });
+
+  test("un DRAPEAU n'avale pas le mot qui le suit", () => {
+    // La correction de la forme collée a failli poser ce défaut-là : sauter le mot
+    // d'après une option vaut pour celles qui prennent une valeur, et
+    // `--malgre-la-synchro` n'en prend pas. Le premier mot de la requête y passait.
+    const b = monterLaBase("ibid-cmd-colle3-");
+    const r = commande("noyau/modele/trouver.ts", "--base", b, "--malgre-la-synchro",
+                       "Chante");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /Chante, déesse/);
+  });
+
+  test("« --style=nom » est lu comme « --style nom »", () => {
+    const b = monterLaBase("ibid-cmd-colle4-");
+    const espace = commande("noyau/rendu/rendre.ts", "--base", b, "--style",
+                            "nimportequoi", "Chante");
+    const colle = commande("noyau/rendu/rendre.ts", "--base", b, "--style=nimportequoi",
+                           "Chante");
+    // Sans le style, la commande rendrait le texte SANS référence et sans se plaindre :
+    // un texte nu qu'on colle dans un mémoire en croyant qu'il porte sa source.
+    assert.equal(colle.code, espace.code, colle.texte);
+    assert.match(colle.texte, /n'est pas un chemin de fichier|style introuvable/);
+  });
+});
+
 describe("ce que les commandes demandent à Node", () => {
   // Le 21 septembre, en mesurant ce qu'il faut sur une machine nue pour monter Ibid :
   // vingt-quatre scripts de `package.json` passaient `--experimental-sqlite`, et deux

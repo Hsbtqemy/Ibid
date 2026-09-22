@@ -5,20 +5,26 @@
 
 import { plainteRequeteMuette } from "../typo/regles.ts";
 import { migrer } from "./migrer.ts";
-import { baseOuSortir, baseDemandee } from "./entree.ts";
+import { baseOuSortir, baseDemandee, lecteur, refuserLesInconnues, motsLibres,
+         OPTIONS_DE_LA_PORTE } from "./entree.ts";
 import { retrouver } from "./saisie.ts";
 import { avertirIndex } from "./indexer.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 
 const args = process.argv.slice(2);
-let base: string | undefined;
-const mots: string[] = [];
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--base") { base = args[++i] ?? base; continue; }
-  if (args[i]!.startsWith("--")) continue;
-  mots.push(args[i]!);
-}
-const requete = mots.join(" ");
+// UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE, et sa valeur avec : `trouver --bse x
+// "mot"` cherchait « x mot » et répondait « rien ». Rien ne distinguait ça de « votre
+// citation n'y est pas ».
+refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE],
+  "sa valeur serait devenue un mot de la requête, et « rien » aurait voulu dire\n" +
+  "« rien pour une question que vous n'avez pas posée ».");
+const arg = lecteur(args);
+// `--base=fichier` était invisible de cette boucle : la commande ouvrait `ibid.db`,
+// en créait un vide au passage, et disait « Aucune citation dans undefined ».
+const base = arg("base");
+// Les options À VALEUR, et elles seules : `--malgre-la-synchro` est un DRAPEAU, et le
+// lui passer ferait sauter le mot d'après — le premier mot de la requête.
+const requete = motsLibres(args, ["base"]).join(" ");
 
 if (!requete) {
   console.error("usage : trouver <mots> [--base <fichier>]\n\n" +
@@ -42,7 +48,8 @@ const total = db.prepare("SELECT count(*) AS n FROM text_version").get()!.n as n
 const trouvees = retrouver(db, requete);
 
 if (total === 0) {
-  console.log(`Aucune citation dans ${base}. En saisir une : npm run citer -- --help`);
+  console.log(`Aucune citation dans ${baseDemandee(base)}. ` +
+              "En saisir une : npm run citer -- --help");
 } else if (trouvees.length === 0) {
   console.log(plainteRequeteMuette(requete)
     ?? `Rien pour « ${requete} » parmi ${total} citation(s).`);
