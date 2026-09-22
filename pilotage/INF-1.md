@@ -5,7 +5,10 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — le lecteur d'options unique, commit `b97a25b`, 22 septembre : vingt-deux
+**Arrêté sur** — les options inconnues refusées par les vingt-cinq commandes, commit
+`f07c7bc`, 22 septembre : une option mal tapée n'entre plus dans la requête, un drapeau ne
+prend pas de valeur, et le locator se donne nu. Avant, le lecteur d'options unique, commit
+`b97a25b`, 22 septembre : vingt-deux
 commandes lisaient chacune leurs options avec la même ligne, et la ligne avalait l'option
 suivante quand la valeur manquait. Avant lui, l'empaquetage tranché par la négative et les vingt-six copies d'un drapeau
 mort, commit `bc49c58`, 21 septembre : Ibid se monte avec Node seul, le README parle enfin à
@@ -55,6 +58,11 @@ renommage du dépôt sur GitHub.
 - [x] Une option donnée sans valeur est REFUSÉE, et n'avale pas la suivante — un seul
       lecteur pour les vingt-deux commandes, et la forme `--option=valeur` avec
 - [x] Une option facultative se DÉCLARE telle : `--csl` prend une clé ou rien, et le dit
+- [x] Une option INCONNUE est refusée par les vingt-cinq commandes — cinq le faisaient ;
+      les vingt autres en avalaient la valeur, qui entrait dans la requête
+- [x] Un drapeau ne prend pas de valeur : `--ecrire=oui` n'était vu par personne
+- [x] Les options lues indirectement — l'adresse, le texte — sont nommées une fois, à côté
+      des fonctions qui les lisent ; la couture lit la même liste
 
 ### Le nom du projet
 - [x] Le paquet, la base par défaut, le jeton de la coque et l'écran portent le nom d'aujourd'hui
@@ -445,3 +453,36 @@ elle, jamais parce que le lecteur est indulgent.
 Le contrôle de types a rattrapé les quinze imports manquants, un par un, ce qui est
 exactement le service qu'on attendait de lui en le posant. Et les vingt-deux commandes ont
 été lancées pour de bon après coup, y compris les sept qu'aucun essai ne couvre.
+
+
+## La suite de la passe, le même jour : ce que « rien » voulait dire
+
+Le lecteur d'options réparé le matin ne couvrait que la moitié du problème. L'autre moitié
+s'est vue en tapant `rendre --stlye chicago "Chante"` : la commande cherchait
+**« chicago Chante »** et répondait « rien ». `chercher --lange fr` cherchait « fr ».
+
+Cinq commandes sur vingt-cinq refusaient une option inconnue. Les vingt autres la
+SAUTAIENT, et sa valeur tombait dans les mots de la requête. La réponse est vide, elle est
+plausible, et rien ne distingue « votre citation n'y est pas » de « votre option est mal
+tapée ». C'est l'invariant 7 pris à revers : ce qui est donné pour une liste l'est
+intégralement — mais d'une question qu'on n'a pas posée. Et le commentaire d'`AVEC_VALEUR`
+dans `rechercher.ts` décrivait la moitié de ce défaut depuis le premier jour, pour le cas
+inverse.
+
+**Le drapeau valué est le même silence, par l'autre bout.** `--ecrire=oui` passe le
+contrôle des options — le nom est connu — puis n'est vu par personne, un drapeau se lisant
+par présence. La commande annonce donc ce qu'elle FERAIT à qui vient de demander qu'elle
+le fasse. Et `--ecrire=non` donne le même résultat, ce qui est la pire des coïncidences :
+l'un des deux avait raison par accident. Refusé plutôt qu'interprété — « oui », « non »,
+« true », « 0 », aucune réponse ne vaut mieux que de dire que la question ne se pose pas.
+
+**Ce que la substitution a appris, et que le relevé statique n'avait pas vu.** Deux
+familles d'options sont lues INDIRECTEMENT — `adresseDemandee` en lit cinq,
+`texteEntrant` deux — et ne figuraient dans aucune liste. Les essais les ont trouvées en
+deux échecs : `ranger --liste` et `oceriser --page`. Elles sont nommées une fois, à côté
+des fonctions qui les lisent, et la couture de la coque, qui tenait sa propre copie des
+cinq champs d'adresse, lit la même. Sans ça, le jour où l'adresse gagne une option, une
+porte sur deux la refuse — et le refus est d'autant plus déroutant que l'option EXISTE.
+
+**Vérifié dans les deux sens.** Un garde trop large ferme la porte à qui n'a rien fait de
+mal : les trente combinaisons documentées au README ont été lancées, aucune n'est refusée.

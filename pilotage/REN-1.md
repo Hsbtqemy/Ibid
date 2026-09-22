@@ -32,6 +32,8 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 
 ### Rendu
 - [x] Un locator s'annonce pour ce qu'il est — page, emplacement, CFI — ou ne s'annonce pas
+- [x] Et il est STOCKÉ nu : les deux portes refusent « p. 273 », qui sortait « p. p. 273 »
+      — la convention existait depuis le 19 septembre et aucune porte ne la tenait
 - [x] Un profil français produit les insécables aux emplacements attendus selon l'option retenue
 - [x] Une version en hébreu est encadrée par des isolants directionnels
 - [ ] Une citation hébraïque collée dans Word conserve sa ponctuation du bon côté
@@ -908,3 +910,23 @@ La bibliographie, elle, reste ce qu'on n'aurait pas dû faire ici. Et l'`uris` �
 porter à une bibliothèque son type pour que nos champs soient indiscernables des siens —
 est abandonnée : c'est de la conformité pure, qui ne sert ni *mémoriser* ni *citer*.
 La case reste ouverte pour mémoire, sans être un travail à faire.
+
+
+## La convention écrite et non tenue, jusqu'au 22 septembre
+
+Le 19 septembre, le jeu d'essai stockait « p. 273 » là où la convention veut « 273 », et
+toute référence sortait « p. p. 273 ». Le jeu a été corrigé, et la convention notée — « la
+convention n'était écrite nulle part ; elle l'est maintenant, là où on saisit ».
+
+Écrite dans un commentaire. Pas tenue par la porte. Trois jours plus tard, `citer --page
+"p. 273"` entrait toujours, sans erreur et sans avertissement, et le doublon ne se voyait
+que dans le document rendu — c'est-à-dire tard, et chez quelqu'un d'autre.
+
+Le contrôle vit désormais à côté d'`annoncerLocator`, parce que c'est la MÊME connaissance :
+qui sait qu'une page s'annonce « p. » sait aussi ce qu'un locator ne doit pas porter. Le
+refus montre ce qui serait sorti, ce qui vaut mieux que de le décrire.
+
+**Ses bornes sont éprouvées par ce qui doit passer**, et c'est le plus important : un
+contrôle trop large refuserait des locators réels et fermerait la porte à qui n'a rien
+fait de mal. « passim » commence par p, « xii » est une page liminaire, « pl. IV » est une
+planche, et un CFI commence littéralement par « epubcfi ». Les quatre passent.
