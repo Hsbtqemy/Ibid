@@ -5,9 +5,11 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — la passe adverse, qui a trouvé qu'un usage sans version nommée ne
-protégeait pas la citation qu'il emploie, commit `dd3640d`, 19 septembre. Les quatre axes
-existent, et deux commandes les exercent : `classer` et `ranger`.
+**Arrêté sur** — le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans qu'il
+existe, commit `c28080f`, 22 septembre. Avant lui : la passe adverse, qui a trouvé qu'un usage
+sans version nommée ne protégeait pas la citation qu'il emploie, commit `dd3640d`, 19
+septembre. Les quatre axes existent, et deux commandes les exercent : `classer` et
+`ranger`.
 
 ## Reste
 
@@ -27,6 +29,7 @@ existent, et deux commandes les exercent : `classer` et `ranger`.
 - [x] La même citation portée par deux collections y porte deux `claim` distincts
 - [x] Supprimer une collection ne supprime aucune citation
 - [x] Une citation sans aucun usage déclaré reste retrouvable
+- [x] Un usage se retire par un geste nommé, qui annonce ce qui part avec lui et laisse la citation entière
 
 ### Ce que la passe adverse a ajouté
 - [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
@@ -44,6 +47,20 @@ existent, et deux commandes les exercent : `classer` et `ranger`.
 - [x] L'ordre alphabétique des concepts est celui de la langue, et non celui des octets
 
 ## Contexte
+
+### Le geste qui manquait, 22 septembre
+
+La vérification de ce qui pend d'une citation (voir MOD-1, même jour) a trouvé que deux
+refus du noyau — celui de `supprimer`, celui d'`oublier` — renvoyaient vers « retirer
+l'usage d'abord », et que rien ne le faisait. Supprimer une collection détache ses usages,
+exprès, parce qu'un claim est du travail qui survit au chapitre ; c'était la seule chose
+qui touchait un `passage_use`. Une citation citée une fois était donc ineffaçable.
+
+`retirerUsage` suit la forme de `supprimer` : annoncer, n'écrire que sur demande. Il n'a
+rien à refuser — un usage n'a pas de dépendant qu'on ne puisse perdre — mais il dit ce qui
+part : le claim, la carte de thème. Commit `c28080f`. Reste hors de ce chantier : l'écran ne
+liste pas les usages d'une citation et ne sait donc pas en retirer un, ce qui est à IHM-1.
+
 
 Quatre mécanismes distincts, parce qu'ils ne se comportent pas pareil : les collections
 sont des contenants de travail qui naissent et meurent ; le thésaurus est hiérarchique et
