@@ -28,8 +28,9 @@
 // le relevé d'une lecture.
 
 import type { DatabaseSync } from "node:sqlite";
+import { Refusable } from "../refus.ts";
 
-export class BaseKoboIllisible extends Error {}
+export class BaseKoboIllisible extends Refusable {}
 
 export type Colonne = {
   nom: string;

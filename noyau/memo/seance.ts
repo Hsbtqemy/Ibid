@@ -33,8 +33,9 @@ import { reference } from "../rendu/formes.ts";
 import { espacer, isoler, enBloc } from "../rendu/typographie.ts";
 import type { Profil } from "../rendu/profils.ts";
 import { lire, dues, masque, Introuvable, CarteSansAncrage, type Mode } from "./cartes.ts";
+import { Refusable } from "../refus.ts";
 
-export class Perimee extends Error {}
+export class Perimee extends Refusable {}
 
 /** Comment les cinq modes se NOMMENT, et dans quel ordre on les propose.
  *

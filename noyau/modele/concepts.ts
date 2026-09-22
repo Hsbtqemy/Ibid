@@ -11,6 +11,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier, avertirEtiquette, avertirArticle } from "../typo/collation.ts";
+import { Refusable } from "../refus.ts";
 
 export type Nature = "free" | "thesaurus";
 
@@ -29,10 +30,10 @@ export type Concept = {
   parent: string | null;
 };
 
-export class Introuvable extends Error {}
-export class DejaPris extends Error {}
-export class CycleRefuse extends Error {}
-export class NatureRefusee extends Error {}
+export class Introuvable extends Refusable {}
+export class DejaPris extends Refusable {}
+export class CycleRefuse extends Refusable {}
+export class NatureRefusee extends Refusable {}
 
 const lire = (db: DatabaseSync, id: string): Concept | null => {
   const l = db.prepare(
@@ -220,7 +221,7 @@ export function retirer(
   return Number(r.changes) > 0;
 }
 
-export class NoeudPorteur extends Error {}
+export class NoeudPorteur extends Refusable {}
 
 /** Supprime un concept. Ses affectations partent avec lui ; aucune citation ne bouge.
  *

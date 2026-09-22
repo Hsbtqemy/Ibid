@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une langue mal écrite depuis l'écran ne fait plus sortir le service.** Chaque route de
+la couture énumérait les erreurs qu'elle sait rendre lisibles, et la liste de
+`/api/versionner` ignorait deux refus ajoutés le jour même à celle de `/api/citer` : la
+requête mourait au lieu de répondre. Un refus que le noyau nomme est désormais un TYPE,
+que tout ce qui le rattrape reconnaît sans avoir à le connaître — une liste vieillit à
+chaque erreur ajoutée, un type non.
+
 **La langue est contrôlée comme une étiquette.** N'importe quelle chaîne entrait :
 « francais », « Grec ancien », « zzz ». Trois conséquences muettes — la facette se
 dédouble et une recherche restreinte à `fr` rend moins que demandé ; le sens d'écriture se

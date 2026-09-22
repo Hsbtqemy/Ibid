@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
@@ -26,7 +27,7 @@ export function lireMigrations(dossier: string = DOSSIER): Migration[] {
     .map((f) => ({ id: f.replace(/\.sql$/, ""), sql: readFileSync(join(dossier, f), "utf8") }));
 }
 
-export class BaseIllisible extends Error {}
+export class BaseIllisible extends Refusable {}
 
 /** Ouvre la base, ou dit pourquoi elle ne s'ouvre pas.
  *

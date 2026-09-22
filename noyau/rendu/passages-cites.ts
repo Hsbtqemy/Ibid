@@ -81,7 +81,7 @@ export type Palier = {
 
 export const libelleDuPalier = (p: Palier): string => p.libelle ?? SANS[p.axe];
 
-export class NiveauInconnu extends Error {}
+export class NiveauInconnu extends Refusable {}
 
 /** Les niveaux demandés, lus d'une chaîne « auteur,concept ». */
 export function niveauxDemandes(donne: string | undefined): Niveau[] {
@@ -454,6 +454,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
 import type { Paragraphe } from "./docx.ts";
 import { echapper } from "./docx.ts";
+import { Refusable } from "../refus.ts";
 
 /** Une citation telle que le document la porte : de quoi l'indexer et la retrouver. */
 export type Cite = {

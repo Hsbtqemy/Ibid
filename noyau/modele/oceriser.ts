@@ -36,9 +36,10 @@ import { dansUnAtelier, type Atelier } from "../../outils/ocr/atelier.ts";
 import { parLot, type Demande, type Options } from "../../outils/ocr/invoquer.ts";
 import type { Executant, Resultat } from "../../outils/ocr/contrat.ts";
 import { ulid } from "./id.ts";
+import { Refusable } from "../refus.ts";
 
-export class RienAEnregistrer extends Error {}
-export class ChoixInvalide extends Error {}
+export class RienAEnregistrer extends Refusable {}
+export class ChoixInvalide extends Refusable {}
 
 /** Ce que le moteur a proposé, prêt à être choisi. */
 export type Proposition = {
@@ -99,7 +100,7 @@ export function proposition(r: Resultat): Proposition {
 // tenu que la ligne de commande, où la page vit jusqu'à la fermeture de l'éditeur : ici,
 // la page reste sous les yeux parce qu'elle est chez celui qui regarde, pas chez nous.
 
-export class LectureOubliee extends Error {}
+export class LectureOubliee extends Refusable {}
 
 /** Une lecture retenue entre les deux temps du geste. */
 export type Retenue = {

@@ -24,8 +24,9 @@ import { encoderIntervalle, type Composante } from "./locus.ts";
 import { SystemeInconnu, LocusSansOrdre, systemes } from "./saisie.ts";
 import { PassageInconnu } from "./versionner.ts";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
-export class AdresseDejaPrise extends Error {}
+export class AdresseDejaPrise extends Refusable {}
 
 export type Adressage = {
   passage: string;

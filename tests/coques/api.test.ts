@@ -805,3 +805,59 @@ describe("les trois gestes qui restaient au terminal", () => {
     }
   });
 });
+
+describe("un refus du noyau devient une réponse, jamais une sortie du service", () => {
+  // LE DÉFAUT MESURÉ le 22 septembre. Chaque route énumérait les erreurs qu'elle sait
+  // rendre lisibles. `LocatorEtiquete` puis `LangueMalformee` ont été ajoutées à la liste
+  // de `/api/citer` et pas à celle de `/api/versionner` : une langue mal écrite envoyée
+  // depuis l'écran ne rendait pas un refus, elle SORTAIT du service avec sa pile — donc
+  // une requête morte, et un écran qui ne dit rien.
+  //
+  // Une liste vieillit à chaque erreur ajoutée, et son défaut ne se voit qu'en tombant
+  // sur le cas. Le TYPE ne vieillit pas : cet essai tient que les routes qui écrivent le
+  // lisent toutes, et il tombe le jour où l'une d'elles réénumère.
+
+  const poser = async (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  test("les quatre routes qui écrivent refusent lisiblement, et ne lèvent pas", async (ctx) => {
+    const db = neuve(ctx);
+    const s = saisir(db, { texte: "Chante, déesse", langue: "fr" });
+    const cas: Array<[string, Record<string, unknown>, RegExp]> = [
+      ["/api/citer", { texte: "un texte", langue: "Grec ancien" },
+       /n'est pas une étiquette/],
+      ["/api/citer", { texte: "un texte", langue: "fr", page: "p. 3" }, /se donne NU/],
+      ["/api/citer", { texte: "un texte", langue: "fr", edition: "01PASUNEEDITION" },
+       /aucune édition/],
+      ["/api/citer", { texte: "   ", langue: "fr" }, /sans texte/],
+      // Celles-ci SORTAIENT du service : la route ne connaissait pas les deux refus
+      // ajoutés le jour même à sa voisine.
+      ["/api/versionner", { version: s.version, texte: "x", langue: "Grec ancien" },
+       /n'est pas une étiquette/],
+      ["/api/versionner", { version: s.version, texte: "x", langue: "fr", page: "pp. 1-2" },
+       /se donne NU/],
+      ["/api/versionner", { version: s.version, texte: "x", langue: "" },
+       /la langue manque/],
+      ["/api/versionner", { version: "01PASUNEVERSION", texte: "x", langue: "fr" },
+       /aucune version/],
+      ["/api/ranger", { version: s.version, collection: "" }, /il faut un travail/],
+      ["/api/ranger", { version: "01PASUNEVERSION", collection: "ch. II" }, /aucune version/],
+      ["/api/classer", { version: s.version, tag: "" }, /il faut un thème/],
+      ["/api/memo/repondre", { carte: "01PASUNECARTE", note: 3 }, /aucune carte/],
+    ];
+    for (const [chemin, corps, motif] of cas) {
+      // `traiter` ne doit RIEN laisser passer : un rejet de promesse ici est exactement
+      // ce que le service voyait, et il n'a rien à répondre à l'écran.
+      const r = await poser(db, chemin, corps);
+      assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(corps)} → ${r.statut}`);
+      const erreur = (r.corps as { erreur?: string }).erreur ?? "";
+      assert.match(erreur, motif, chemin);
+      // Et le message ne COMMENCE pas par une option de ligne de commande. Celui de
+      // `/api/versionner` disait « --langue manque » à qui est devant un navigateur et
+      // n'a pas de ligne de commande sous les yeux. Nommer une commande DANS le texte
+      // reste juste — « npm run editions » est le seul remède quand l'écran ne sait pas
+      // encore nommer une édition —, mais ouvrir dessus, non.
+      assert.doesNotMatch(erreur, /^--[a-z]/, `${chemin} ouvre sur une option`);
+    }
+  });
+});

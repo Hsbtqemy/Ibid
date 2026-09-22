@@ -21,6 +21,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { commencer } from "../modele/transaction.ts";
+import { Refusable } from "../refus.ts";
 
 export type Disparition = {
   cle: string;
@@ -31,7 +32,7 @@ export type Disparition = {
   citations: number;
 };
 
-export class LectureVide extends Error {}
+export class LectureVide extends Refusable {}
 
 function decrire(db: DatabaseSync, bibliotheque: string, cles: readonly string[]): Disparition[] {
   return cles.map((cle) => {

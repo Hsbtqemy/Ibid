@@ -21,8 +21,9 @@ import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { ecarter } from "../zotero/ecarter.ts";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
-export class Introuvable extends Error {}
+export class Introuvable extends Refusable {}
 
 export type Consequence = {
   version: string;

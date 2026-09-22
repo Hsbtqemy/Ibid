@@ -18,6 +18,7 @@ import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { Refusable } from "../refus.ts";
 
 export type Adresse = {
   systeme: string;
@@ -65,20 +66,20 @@ export type Lecture = {
 
 export type Saisie = { passage: string; version: string; locus: string | null };
 
-export class SystemeInconnu extends Error {}
+export class SystemeInconnu extends Refusable {}
 /** Des rangs donnés à une cote, ou refusés à un lieu du texte : dans les deux cas
  *  l'adresse et son système ne parlent pas du même genre de lieu. */
-export class LocusSansOrdre extends Error {}
-export class EditionInconnue extends Error {}
+export class LocusSansOrdre extends Refusable {}
+export class EditionInconnue extends Refusable {}
 // Nommés, et c'est ce qui décide de leur sort. La règle du dépôt est écrite en tête de la
 // couture : « les refus que le noyau nomme deviennent des réponses lisibles ; ce qui n'est
 // pas nommé remonte ». Ces deux-là étaient des `Error` nues — devant un terminal, une
 // commande les arrêtait avant `saisir` ; depuis un écran, la faute la plus ordinaire de
 // toutes, un texte vide, serait sortie en 500 avec une pile d'appels.
-export class CitationVide extends Error {}
-export class LocatorSansType extends Error {}
+export class CitationVide extends Refusable {}
+export class LocatorSansType extends Refusable {}
 /** Un locator qui porte déjà l'étiquette que le rendu lui ajoutera. */
-export class LocatorEtiquete extends Error {}
+export class LocatorEtiquete extends Refusable {}
 
 /** Les systèmes de référence que la base connaît.
  *

@@ -104,7 +104,9 @@ export const REGLAGE_DEFAUT: Reglage = {
   intervalleMax: 36500,
 };
 
-export class ReglageInvalide extends Error {}
+import { Refusable } from "../refus.ts";
+
+export class ReglageInvalide extends Refusable {}
 
 /** Refuse un réglage au lieu de l'appliquer. Un paramètre hors bornes ne se voit pas
  *  dans le résultat : il rend des intervalles plausibles et faux. */
@@ -248,7 +250,7 @@ function brouiller(m: Machine, jours: number): number {
   return Math.min(Math.round(m.r.alea() * (haut - bas + 1) + bas), m.r.intervalleMax);
 }
 
-export class NoteInconnue extends Error {}
+export class NoteInconnue extends Refusable {}
 
 /** Une carte neuve, due tout de suite. Elle n'a ni stabilité ni difficulté : elle n'a
  *  encore rien appris d'elle-même. */

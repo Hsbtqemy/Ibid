@@ -31,12 +31,13 @@ import { plainteDuLocator } from "../rendu/formes.ts";
 import { LocatorEtiquete } from "./saisie.ts";
 import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { avisDeLangueNeuve } from "./saisie.ts";
+import { Refusable } from "../refus.ts";
 
-export class PassageInconnu extends Error {}
-export class VersionEtrangere extends Error {}
-export class TexteVide extends Error {}
-export class AutoriteInconnue extends Error {}
-export class RoleInconnue extends Error {}
+export class PassageInconnu extends Refusable {}
+export class VersionEtrangere extends Refusable {}
+export class TexteVide extends Refusable {}
+export class AutoriteInconnue extends Refusable {}
+export class RoleInconnue extends Refusable {}
 
 /** Les quatre rôles que le schéma admet, et le seul endroit qui les liste.
  *

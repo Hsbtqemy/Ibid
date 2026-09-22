@@ -20,8 +20,9 @@
 // moteur se révèle suspect.
 
 import type { DatabaseSync } from "node:sqlite";
+import { Refusable } from "../refus.ts";
 
-export class SansLecture extends Error {}
+export class SansLecture extends Refusable {}
 
 export type Lecture = {
   version: string;

@@ -14,16 +14,17 @@ import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { ulid } from "../modele/id.ts";
 import { commencer } from "../modele/transaction.ts";
+import { Refusable } from "../refus.ts";
 import { reviser, carteNeuve, joursEcoules, REGLAGE_DEFAUT,
          type Carte, type Note, type Reglage } from "./fsrs.ts";
 
 export type Mode = "cloze" | "claim_to_quote" | "quote_to_source" | "source_to_quote"
                  | "version_confrontation";
 
-export class Introuvable extends Error {}
-export class MasqueInvalide extends Error {}
-export class CarteSansAncrage extends Error {}
-export class MasqueAReprendre extends Error {}
+export class Introuvable extends Refusable {}
+export class MasqueInvalide extends Refusable {}
+export class CarteSansAncrage extends Refusable {}
+export class MasqueAReprendre extends Refusable {}
 
 /** L'empreinte d'un `text_raw`. Sa seule fonction est de DÉMENTIR : un masque dont
  *  l'empreinte ne correspond plus au texte ne pointe plus sur les mots qu'il masquait. */

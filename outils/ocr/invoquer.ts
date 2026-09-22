@@ -28,11 +28,12 @@ import {
   type Executant, type Page, type PageRendue, type Resultat, type Travail,
 } from "./contrat.ts";
 import { memeLangue } from "../../noyau/typo/langue.ts";
+import { Refusable } from "../../noyau/refus.ts";
 
-export class ExecutantAbsent extends Error {}
-export class LangueNonPrise extends Error {}
-export class SortieNonConsentie extends Error {}
-export class ExecutantEnPanne extends Error {}
+export class ExecutantAbsent extends Refusable {}
+export class LangueNonPrise extends Refusable {}
+export class SortieNonConsentie extends Refusable {}
+export class ExecutantEnPanne extends Refusable {}
 
 /** Une page à océriser, du côté de l'appelant : soit des octets qu'on vient de
  *  photographier, soit un fichier qu'on désigne. */

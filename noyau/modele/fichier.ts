@@ -13,8 +13,9 @@
 
 import { openSync, readSync, closeSync, writeFileSync, renameSync } from "node:fs";
 import { resolve } from "node:path";
+import { Refusable } from "../refus.ts";
 
-export class CibleEstUneBase extends Error {}
+export class CibleEstUneBase extends Refusable {}
 
 // Les seize premiers octets de tout fichier SQLite. La signature plutôt que l'extension :
 // on refuse TOUTE base, y compris celle d'à côté, qui n'est pas moins précieuse que celle

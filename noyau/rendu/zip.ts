@@ -12,6 +12,7 @@
 // qu'une date de modification que personne ne lit.
 
 import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { Refusable } from "../refus.ts";
 
 export type Entree = { chemin: string; contenu: string | Uint8Array };
 
@@ -117,7 +118,7 @@ export function zipper(entrees: readonly Entree[]): Uint8Array {
 // données — c'est licite, et un écrivain qui diffuse son archive au fil de l'eau le fait.
 // Le répertoire central, lui, est l'index que le format donne pour autorité.
 
-export class ArchiveIllisible extends Error {}
+export class ArchiveIllisible extends Refusable {}
 
 const FIN_CENTRAL = 0x06054b50;
 const FICHE_CENTRAL = 0x02014b50;

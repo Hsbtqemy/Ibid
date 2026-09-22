@@ -33,6 +33,7 @@
 // sortirait deux fois parce qu'il existe en grec et en traduction.
 
 import { plier, plainteRequeteMuette } from "../typo/regles.ts";
+import { Refusable } from "../refus.ts";
 
 export type Predicat = {
   /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
@@ -52,8 +53,8 @@ export type Predicat = {
   editions?: readonly string[];
 };
 
-export class PredicatVide extends Error {}
-export class TexteIndicible extends Error {}
+export class PredicatVide extends Refusable {}
+export class TexteIndicible extends Refusable {}
 
 /** La clé sur laquelle un texte se cherche — et le refus quand il n'y en a pas.
  *

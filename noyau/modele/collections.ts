@@ -17,6 +17,7 @@ import { ulid } from "./id.ts";
 import { trier, avertirEtiquette } from "../typo/collation.ts";
 import { base } from "../typo/langue.ts";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
 export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
 
@@ -31,9 +32,9 @@ export type Usage = {
   versions: string[];
 };
 
-export class Introuvable extends Error {}
-export class DejaPris extends Error {}
-export class HorsDuPassage extends Error {}
+export class Introuvable extends Refusable {}
+export class DejaPris extends Refusable {}
+export class HorsDuPassage extends Refusable {}
 
 // ─── collections ──────────────────────────────────────────────────────────────
 

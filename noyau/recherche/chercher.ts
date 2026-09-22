@@ -42,6 +42,7 @@ import { descendants } from "../modele/concepts.ts";
 import { avertirIndex } from "../modele/indexer.ts";
 import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
+import { Refusable } from "../refus.ts";
 
 export type Trouvaille = {
   passage: string;
@@ -74,7 +75,7 @@ export type Reponse = {
   avertissement: string | null;
 };
 
-export class RechercheVide extends Error {}
+export class RechercheVide extends Refusable {}
 
 /** Les identifiants qu'un prédicat référence et que la base ne connaît plus.
  *

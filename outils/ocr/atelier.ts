@@ -37,6 +37,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, statSync, c
   from "node:fs";
 import { join, resolve, basename } from "node:path";
 import { tmpdir } from "node:os";
+import { Refusable } from "../../noyau/refus.ts";
 
 const PREFIXE = "ibid-ocr-";
 // Le projet s'appelait Sitacion. Un atelier abandonné sous l'ancien préfixe ne serait
@@ -46,9 +47,9 @@ const PREFIXES = [PREFIXE, "sitacion-ocr-"];
 /** Au-delà, un atelier est forcément abandonné. */
 export const PEREMPTION_MS = 6 * 60 * 60 * 1000;
 
-export class AtelierFerme extends Error {}
-export class NomHorsAtelier extends Error {}
-export class NomDejaPris extends Error {}
+export class AtelierFerme extends Refusable {}
+export class NomHorsAtelier extends Refusable {}
+export class NomDejaPris extends Refusable {}
 
 export type Atelier = {
   /** Le dossier, absolu. */

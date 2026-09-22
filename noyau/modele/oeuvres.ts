@@ -17,9 +17,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier } from "../typo/collation.ts";
+import { Refusable } from "../refus.ts";
 
-export class Introuvable extends Error {}
-export class DejaPris extends Error {}
+export class Introuvable extends Refusable {}
+export class DejaPris extends Refusable {}
 
 export type Oeuvre = { id: string; titre: string; tri: string; auteurs: string[] };
 export type Personne = { id: string; nom: string; tri: string };

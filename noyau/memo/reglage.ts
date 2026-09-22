@@ -16,6 +16,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { REGLAGE_DEFAUT, verifierReglage, ReglageInvalide, type Reglage } from "./fsrs.ts";
+import { Refusable } from "../refus.ts";
 
 /** Ce qu'on peut fixer. Tout est facultatif : ce qui n'est pas fixé suit le code. */
 export type Consigne = {
@@ -26,7 +27,7 @@ export type Consigne = {
   intervalleMax?: number;
 };
 
-export class ReglageIllisible extends Error {}
+export class ReglageIllisible extends Refusable {}
 
 const listeDeNombres = (brut: unknown, quoi: string): number[] => {
   let v: unknown;

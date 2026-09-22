@@ -13,6 +13,7 @@ import { ulid } from "../modele/id.ts";
 import { trier } from "../typo/collation.ts";
 import { cleDeTexte, ecrire, lire, vide, type Predicat } from "./predicat.ts";
 import { chercher, type Reponse } from "./chercher.ts";
+import { Refusable } from "../refus.ts";
 
 export type Recherche = {
   id: string;
@@ -22,8 +23,8 @@ export type Recherche = {
   note: string | null;
 };
 
-export class Introuvable extends Error {}
-export class SansCritere extends Error {}
+export class Introuvable extends Refusable {}
+export class SansCritere extends Refusable {}
 
 function depuisLigne(l: Record<string, unknown>): Recherche {
   return {

@@ -19,11 +19,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { creerSource, creerClaim, type Mode } from "./cartes.ts";
 import { modesPossibles } from "./seance.ts";
 import { collection } from "../modele/collections.ts";
+import { Refusable } from "../refus.ts";
 
 /** Les modes qui se déduisent, donc qui se posent par lot. */
 export const PAR_LOT: readonly Mode[] = ["quote_to_source", "source_to_quote", "claim_to_quote"];
 
-export class LotImpossible extends Error {}
+export class LotImpossible extends Refusable {}
 
 export type Lot = {
   mode: Mode;

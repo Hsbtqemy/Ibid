@@ -23,6 +23,7 @@ import { versionner } from "./versionner.ts";
 import { adresser } from "./adresser.ts";
 import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { nommerEdition } from "./editions.ts";
+import { Refusable } from "../refus.ts";
 
 type Version = {
   role: "original" | "translation" | "transliteration" | "modernized";
@@ -131,7 +132,7 @@ export const CAS: Cas[] = [
 
 export type Charge = Record<string, { passage: string; versions: string[] }>;
 
-export class BaseHabitee extends Error {}
+export class BaseHabitee extends Refusable {}
 
 /** Charge le jeu dans une base migrée et VIDE. Aucune intervention : tout ce qu'il faut
  *  est ici, y compris les œuvres, les personnes et les éditions.

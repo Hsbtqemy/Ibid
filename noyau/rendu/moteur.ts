@@ -62,4 +62,6 @@ export function monterLeMoteur(CSL: Csl, sys: unknown, styleXml: string): Moteur
 
 /** Levée quand le style ne s'analyse pas. Définie ici, avec le moteur qui la lève :
  *  elle vivait dans `reference.ts`, que `document.ts` importait pour elle seule. */
-export class StyleIllisible extends Error {}
+import { Refusable } from "../refus.ts";
+
+export class StyleIllisible extends Refusable {}

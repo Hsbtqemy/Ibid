@@ -36,13 +36,14 @@
 // laissait le défaut s'appliquer pendant que le fichier déclarait autre chose.
 
 import { readFileSync } from "node:fs";
+import { Refusable } from "../../noyau/refus.ts";
 
 /** Le numéro de format, des deux côtés. Un exécutant écrit pour une version future doit
  *  être refusé en bloc plutôt qu'interprété à moitié. */
 export const FORMAT = 1;
 
-export class ContratRompu extends Error {}
-export class ExecutantIllisible extends Error {}
+export class ContratRompu extends Refusable {}
+export class ExecutantIllisible extends Refusable {}
 
 /** Comment invoquer un exécutant. Un fichier JSON, comme un profil de rendu : un
  *  exécutant se reçoit, se range où l'on veut, et se désigne par le chemin de son

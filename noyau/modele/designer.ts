@@ -20,9 +20,10 @@ import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { retrouver, type Trouvee } from "./saisie.ts";
 import { avertirIndex } from "./indexer.ts";
+import { Refusable } from "../refus.ts";
 
-export class Aucune extends Error {}
-export class Ambigue extends Error {
+export class Aucune extends Refusable {}
+export class Ambigue extends Refusable {
   // Déclarée puis affectée, et non en propriété de paramètre : le type-stripping de
   // Node ne réécrit rien, il efface — et une propriété de paramètre est du code à
   // produire, pas un type à retirer.

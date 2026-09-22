@@ -35,11 +35,12 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
+import { Refusable } from "../refus.ts";
 
-export class Introuvable extends Error {}
-export class Ambigue extends Error {}
-export class SousZotero extends Error {}
-export class LibelleVide extends Error {}
+export class Introuvable extends Refusable {}
+export class Ambigue extends Refusable {}
+export class SousZotero extends Refusable {}
+export class LibelleVide extends Refusable {}
 
 export type Edition = {
   id: string;

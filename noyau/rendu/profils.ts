@@ -16,6 +16,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { Refusable } from "../refus.ts";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "profils");
 
@@ -64,7 +65,7 @@ export type Profil = {
   isolantsBidi: boolean;
 };
 
-export class ProfilIllisible extends Error {}
+export class ProfilIllisible extends Refusable {}
 
 const ESPACES_CONNUES: readonly Espaces[] = ["imprimerie-nationale", "insecable", "aucune"];
 const APPELS_CONNUS: readonly AppelDeNote[] = ["avant-ponctuation", "apres-ponctuation"];

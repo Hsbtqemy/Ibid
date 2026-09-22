@@ -18,11 +18,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { plier, REGLE_VERSION, plainteRequeteMuette } from "../typo/regles.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
 export type Correction = { avant: string; apres: string; importe: string | null };
 
-export class Introuvable extends Error {}
-export class RienAFaire extends Error {}
+export class Introuvable extends Refusable {}
+export class RienAFaire extends Refusable {}
 
 /** Déclare — ou lève — le gel typographique d'une version.
  *

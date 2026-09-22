@@ -13,8 +13,9 @@ import { readFileSync, existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { ouvrir, BaseIllisible } from "./migrer.ts";
+import { Refusable } from "../refus.ts";
 
-export class EntreeIllisible extends Error {}
+export class EntreeIllisible extends Refusable {}
 
 // ─── la valeur d'une option, lue une seule fois ──────────────────────────────
 //
@@ -33,7 +34,7 @@ export class EntreeIllisible extends Error {}
 // les autres. Elle refuse désormais, et elle lit la forme collée, qui est à la fois ce que
 // les gens tapent et l'issue pour une valeur qui commence vraiment par deux tirets.
 
-export class ValeurManquante extends Error {}
+export class ValeurManquante extends Refusable {}
 
 const colle = (args: readonly string[], nom: string): string | undefined => {
   const p = `--${nom}=`;
@@ -286,7 +287,7 @@ export const commandeDeRenommage = (de: string, vers: string) =>
 // s'appeler Dropbox sans l'être. D'où un mot pour passer outre, qui est un choix
 // conscient et non un défaut.
 
-export class BaseSynchronisee extends Error {}
+export class BaseSynchronisee extends Refusable {}
 
 /** Ce qu'on reconnaît, et comment. Les noms d'abord — ce sont ceux que les services
  *  posent eux-mêmes dans le chemin —, les marques ensuite, qui valent mieux : un nom
@@ -474,7 +475,7 @@ export type Adresse = {
   debut: Array<string | number>; fin?: Array<string | number>;
 };
 
-export class AdresseIncomplete extends Error {}
+export class AdresseIncomplete extends Refusable {}
 
 /** Ce qu'une ligne de commande dit du LIEU d'une citation : sa page, et son adresse
  *  canonique. Rendu sous la forme que `saisir` attend.

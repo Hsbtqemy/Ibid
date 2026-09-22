@@ -58,15 +58,17 @@ export function memeLangue(a: string, b: string): boolean {
 // public visé. Mieux vaut dire « je ne connais pas celle-ci » et laisser passer.
 
 /** Une étiquette de langue qui n'en est pas une. */
-export class LangueMalformee extends Error {}
+import { Refusable } from "../refus.ts";
+
+export class LangueMalformee extends Refusable {}
 
 /** Le refus, ou `null`. La forme seule : ce qui est syntaxiquement une étiquette passe,
  *  quelle que soit la langue qu'elle nomme. */
 export function plainteDeLangue(etiquette: string): string | null {
   const propre = etiquette.trim();
   if (!propre)
-    return "une citation sans langue n'est pas citable : la langue décide du sens\n" +
-      "d'écriture, de la collation, et de ce qu'une recherche par langue rend.\n" +
+    return "la langue manque, et sans elle ce texte n'est pas citable : elle décide du\n" +
+      "sens d'écriture, de la collation, et de ce qu'une recherche par langue rend.\n" +
       "  Les étiquettes sont celles de BCP 47 : fr, grc, la, hbo, ar…";
   try {
     Intl.getCanonicalLocales(propre);

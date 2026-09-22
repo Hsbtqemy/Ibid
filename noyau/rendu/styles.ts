@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { Refusable } from "../refus.ts";
 
 /** `format` est la seule chose qui décide vraiment : `note` veut des notes de bas de
  *  page, `author-date` un appel dans le texte, `numeric` un renvoi numéroté. Ce n'est
@@ -114,7 +115,7 @@ export function installation(dossiers = candidats()): Installation | null {
   return null;
 }
 
-export class StyleIntrouvable extends Error {}
+export class StyleIntrouvable extends Refusable {}
 
 /** Le XML d'un style désigné par le CHEMIN de son fichier, ou `null` si ce n'en est pas
  *  un. Aucune installation de Zotero n'est consultée.

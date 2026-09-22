@@ -62,7 +62,9 @@ const REPRISES_MAX = 3;
 export type Recul = { stocke: number; annonce: number };
 
 /** La bibliothèque a changé pendant qu'on la parcourait, plusieurs fois de suite. */
-export class BibliothequeMouvante extends Error {
+import { Refusable } from "../refus.ts";
+
+export class BibliothequeMouvante extends Refusable {
   constructor(reprises: number) {
     super(`la bibliothèque a changé pendant la lecture ${reprises} fois de suite : ` +
           `réessayer quand Zotero aura fini de synchroniser`);
@@ -113,7 +115,7 @@ export function verifierBibliotheque(id: string, type: "users" | "groups" = "use
   return null;
 }
 
-export class BibliothequeInvalide extends Error {}
+export class BibliothequeInvalide extends Refusable {}
 
 /** Ce qu'on demandait, quand on l'a sous la main : un 400 de l'API locale ne se
  *  diagnostique pas sans savoir quelle bibliothèque était visée. */
@@ -176,7 +178,7 @@ export function cleZotero(env: NodeJS.ProcessEnv = process.env): string | undefi
   return env[NOM_DE_LA_CLE] ?? env[ANCIEN_NOM_DE_LA_CLE];
 }
 
-export class CleAbsente extends Error {
+export class CleAbsente extends Refusable {
   constructor(constat: string) {
     super(
       `${constat}.\n\n` +

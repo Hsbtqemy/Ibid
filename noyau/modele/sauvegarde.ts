@@ -18,6 +18,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { ecrireFichier, estUneBase, CibleEstUneBase } from "./fichier.ts";
 import { commencer } from "./transaction.ts";
+import { Refusable } from "../refus.ts";
 
 /** Le numéro de format, à incrémenter dès qu'une sauvegarde ancienne cesserait d'être
  *  relisible telle quelle. Un fichier sans numéro serait indéchiffrable dans cinq ans,
@@ -99,9 +100,9 @@ export function sauvegarder(db: DatabaseSync): Sauvegarde {
   };
 }
 
-export class BaseNonVide extends Error {}
-export class FormatInconnu extends Error {}
-export class MigrationsManquantes extends Error {}
+export class BaseNonVide extends Refusable {}
+export class FormatInconnu extends Refusable {}
+export class MigrationsManquantes extends Refusable {}
 
 /** Relit une sauvegarde dans une base VIDE, et seulement vide.
  *
@@ -148,8 +149,8 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
   return comptes;
 }
 
-export class SourceEstUneBase extends Error {}
-export class SourceIntrouvable extends Error {}
+export class SourceEstUneBase extends Refusable {}
+export class SourceIntrouvable extends Refusable {}
 export { CibleEstUneBase };
 
 /** Écrit la sauvegarde dans un fichier. Le refus d'écrire sur une base et l'écriture en

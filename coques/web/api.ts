@@ -18,34 +18,27 @@ import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
   collections, contenu, citer as citerDans, creerCollection,
-  Introuvable as CollectionIntrouvable, DejaPris, HorsDuPassage,
 } from "../../noyau/modele/collections.ts";
 import {
   creer as creerConcept, affecter, retirer, conceptsDe,
 } from "../../noyau/modele/concepts.ts";
-import { designer, Aucune, Ambigue } from "../../noyau/modele/designer.ts";
+import { designer } from "../../noyau/modele/designer.ts";
 import {
-  versionner, versionsDe, TexteVide, PassageInconnu, AutoriteInconnue, RoleInconnue,
+  versionner, versionsDe,
   type Role,
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, recu,
-  CitationVide, LocatorSansType, LocatorEtiquete, SystemeInconnu, EditionInconnue,
-  LocusSansOrdre, type Trouvee,
+  parVersion, saisir, systemes, recu, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
-import { LangueMalformee } from "../../noyau/typo/langue.ts";
-import { adresseDemandee, AdresseIncomplete, OPTIONS_DE_L_ADRESSE }
+import { Refusable } from "../../noyau/refus.ts";
+import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
   from "../../noyau/modele/entree.ts";
 import {
-  lire as lireLaPage, ecrireRetenu, joindre, RienAEnregistrer, ChoixInvalide,
-  LectureOubliee, type Attente,
+  lire as lireLaPage, ecrireRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
-import {
-  ExecutantAbsent, LangueNonPrise, SortieNonConsentie, ExecutantEnPanne,
-} from "../../outils/ocr/invoquer.ts";
-import { ContratRompu, type Executant } from "../../outils/ocr/contrat.ts";
+import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
@@ -80,6 +73,22 @@ export type Reponse = { statut: number; corps: unknown };
  *  Un paramètre et non un module d'état : la couture reste une fonction de ses entrées,
  *  et les essais peuvent lui donner un exécutant de leur fabrication. */
 export type Contexte = { executant?: Executant | null; attente?: Attente };
+
+
+/** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
+ *
+ *  ÉNUMÉRÉ AUPARAVANT, route par route, et la liste manquait. Le 22 septembre,
+ *  le refus du locator étiqueté puis celui de la langue ont été ajoutés à la liste de
+ *  `/api/citer`
+ *  et pas à celle de `/api/versionner` : une langue mal écrite envoyée depuis l'écran ne
+ *  rendait pas un refus, elle SORTAIT du service avec sa pile. Une liste vieillit à
+ *  chaque erreur ajoutée et son défaut ne se voit qu'en tombant sur le cas.
+ *
+ *  `RangeError` en plus du type : elle vient de la lecture des rangs d'une adresse, où
+ *  elle est le refus normal d'un intervalle impossible. C'est la seule exception, et
+ *  elle est nommée ici plutôt que répétée cinq fois. */
+const estUnRefus = (e: unknown): boolean =>
+  e instanceof Refusable || e instanceof RangeError;
 
 export class Refus extends Error {}
 
@@ -431,12 +440,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        if (e instanceof CitationVide || e instanceof LocatorSansType
-            || e instanceof LocatorEtiquete || e instanceof LangueMalformee
-            || e instanceof SystemeInconnu || e instanceof EditionInconnue
-            || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
-            || e instanceof RangeError)
-          throw new Refus((e as Error).message);
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }
@@ -481,9 +485,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        if (e instanceof Aucune || e instanceof Ambigue || e instanceof CollectionIntrouvable
-            || e instanceof DejaPris || e instanceof HorsDuPassage)
-          throw new Refus((e as Error).message);
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }
@@ -510,8 +512,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        if (e instanceof Aucune || e instanceof Ambigue || e instanceof DejaPris)
-          throw new Refus((e as Error).message);
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }
@@ -521,10 +522,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
                             ["version", "texte", "langue", "role", "edition", "page"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
+      // Pas de contrôle de langue ICI : `versionner` le fait, et son message est le même
+      // des deux côtés. Celui qui vivait à cette place nommait `--langue`, une option de
+      // ligne de commande, dans une réponse que l'écran affiche.
       const langue = (mot("langue") ?? "").trim();
-      if (!langue)
-        throw new Refus("--langue manque : une version sans langue rend infaisable « une " +
-                        "requête restreinte à une langue ignore les autres versions ».");
       try {
         const d = designer(db, { version });
         const ajoutee = versionner(db, {
@@ -546,10 +547,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        if (e instanceof Aucune || e instanceof Ambigue || e instanceof TexteVide
-            || e instanceof PassageInconnu || e instanceof AutoriteInconnue
-            || e instanceof RoleInconnue || e instanceof EditionInconnue)
-          throw new Refus((e as Error).message);
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }
@@ -616,9 +614,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        for (const c of [ExecutantAbsent, LangueNonPrise, SortieNonConsentie,
-                         ExecutantEnPanne, ContratRompu, RienAEnregistrer, ChoixInvalide])
-          if (e instanceof c) throw new Refus((e as Error).message);
+        // Y COMPRIS CELLES DE L'EXÉCUTANT : une panne de l'outil d'océrisation est un
+        // refus nommé comme un autre, et le public de son message est celui qui a lancé
+        // la commande.
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }
@@ -660,12 +659,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           },
         };
       } catch (e) {
-        if (e instanceof LectureOubliee || e instanceof RienAEnregistrer
-            || e instanceof CitationVide || e instanceof LocatorSansType
-            || e instanceof LocatorEtiquete || e instanceof LangueMalformee
-            || e instanceof SystemeInconnu || e instanceof EditionInconnue
-            || e instanceof AdresseIncomplete || e instanceof LocusSansOrdre
-            || e instanceof RangeError)
+        if (estUnRefus(e))
           throw new Refus((e as Error).message);
         throw e;
       }
