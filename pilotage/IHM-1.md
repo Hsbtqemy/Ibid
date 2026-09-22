@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la liste des sources dédoublée et sa phrase fausse, commit `7e4c2a5`,
+**Arrêté sur** — le refus fait type, commit `b53bfb2`, 22 septembre : une langue mal
+écrite depuis l'écran faisait SORTIR le service au lieu de répondre, parce que chaque
+route énumérait les erreurs qu'elle sait rendre lisibles. Avant lui, la liste des sources
+dédoublée et sa phrase fausse, commit `7e4c2a5`,
 22 septembre : `editions()` existait en double, et « aucune n'est rapatriée » ne nommait
 plus qu'une des deux issues. Avant elle, la passe adverse sur la couture, commit `bd93fe4`,
 21 septembre :
@@ -58,6 +61,10 @@ depuis l'écran — qui attend IMP-1.
 - [x] Un saut de ligne de `text_raw` s'affiche : les quatre écrans le portent, REN-1 ayant tranché
 
 ### Ce que la passe du 22 septembre a ajouté
+- [x] Un refus du noyau devient une réponse, jamais une sortie du service — par le TYPE
+      et non par une liste que chaque route recopie
+- [x] Les quatre routes qui écrivent sont passées avec douze corps fautifs, une à une
+- [x] Un message de refus ne s'ouvre pas sur une option de ligne de commande
 - [x] Une seule fonction lit les éditions : l'écran et le noyau ne la tiennent plus chacun
 - [x] La couture n'envoie au formulaire que les champs qu'il lit
 - [x] La phrase de la liste vide vit dans `vue.js`, et non en un exemplaire par écran
@@ -575,3 +582,36 @@ vivait en deux exemplaires, un par écran ; corriger celui de la saisie laissait
 l'océrisation mentir. C'est mot pour mot ce que `vue.js` existe pour empêcher — son
 en-tête le dit : « les réécrire ici en ferait deux exemplaires, la faute qu'on a réparée
 six fois cette semaine ». Elle y est descendue, et un essai la tient sans navigateur.
+
+
+## Le refus fait type, le 22 septembre
+
+Sondage des sept routes qui écrivent, une à une, avec un corps fautif. Six ont répondu ce
+qu'il fallait. `/api/versionner`, recevant une langue mal écrite, n'a pas répondu du
+tout : elle est SORTIE du service, avec sa pile. Une requête morte, et un écran muet.
+
+**La cause est ma propre faute, deux fois dans la même journée.** Chaque route énumérait
+les erreurs qu'elle sait rendre lisibles. J'ai ajouté le refus du locator étiqueté, puis
+celui de la langue, à la liste de `/api/citer` — et pas à celle de sa voisine. C'est
+exactement « une règle appliquée à une route sur deux n'est pas une règle », que cette
+fiche et trois autres répètent depuis une semaine. Le point intéressant n'est donc pas la
+faute, c'est que la FORME la rendait inévitable : une liste par appelant ne peut pas être
+juste longtemps, et son défaut ne se voit qu'en tombant sur le cas.
+
+**Un type ne vieillit pas.** Les quatre-vingt-une erreurs nommées du noyau et des outils
+descendent de `Refusable`, et les cinq énumérations de la couture sont devenues une
+question — est-ce un refus ? Ce qui n'en descend pas garde son sens et remonte avec sa
+pile : c'est la distinction que les listes essayaient d'exprimer et qu'elles exprimaient
+mal. Le même remède vaudra pour les commandes, qui énumèrent encore.
+
+**Et l'essai porte sur la propriété, pas sur les cas.** Douze corps fautifs sur les quatre
+routes qui écrivent, chacun devant rendre un 400 lisible. Il tombe le jour où une route
+réénumère — ce qui est la seule chose qu'on veut savoir.
+
+**Deux suites, trouvées dans le même sondage.** Le refus d'une langue manquante vivait en
+double, et la copie de la couture disait « --langue manque » à qui est devant un
+navigateur et n'a pas de ligne de commande sous les yeux. Elle a disparu au profit de
+celle du noyau. Et un essai trop large a été resserré plutôt que gardé : il interdisait
+toute option dans un message, ce qui condamnait « npm run editions -- --nommer », qui est
+le seul remède tant que l'écran ne sait pas nommer une édition. Il n'interdit plus qu'un
+message qui S'OUVRE sur une option.
