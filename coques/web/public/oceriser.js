@@ -22,7 +22,8 @@
 // survit pas à la lecture — l'atelier s'ouvre et se referme dans l'appel. C'est plus tenu
 // que la ligne de commande, où la page vit jusqu'à la fermeture de l'éditeur.
 
-import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat } from "/vue.js";
+import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource }
+  from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
@@ -48,8 +49,7 @@ async function garnir() {
   ]);
   dire("etat", phraseDeLEtat(etat));
   options($("systeme"), quoi.systemes, "aucune");
-  options($("edition"), quoi.editions,
-          quoi.editions.length ? "sans source" : "sans source — aucune n'est rapatriée");
+  options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
 
   if (!ocr.executant) {
     // Un service lancé sans exécutant n'est pas en panne : il n'en a pas reçu. Le dire

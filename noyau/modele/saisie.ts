@@ -89,20 +89,6 @@ export function systemes(db: DatabaseSync): Array<{ id: string; libelle: string;
     });
 }
 
-/** Les éditions que le cache local connaît, pour choisir une source SANS réseau.
- *
- *  Invariant 4 : Zotero fait foi, nous en tenons un cache daté en lecture seule. Ce que
- *  rend cette fonction est donc ce qui a DÉJÀ été rapatrié, et rien d'autre : rapatrier
- *  demande le réseau et reste une commande. Un écran qui irait chercher chez Zotero au
- *  moment de saisir échangerait « l'écran s'ouvre et fonctionne sans aucun accès au
- *  réseau » contre une commodité. */
-export function editions(db: DatabaseSync): Array<{ id: string; libelle: string }> {
-  return db.prepare("SELECT id, label FROM edition ORDER BY label")
-    .all().map((l) => {
-      const r = l as { id: unknown; label: unknown };
-      return { id: String(r.id), libelle: String(r.label) };
-    });
-}
 
 /** L'autorité qu'on suppose faute de la connaître.
  *

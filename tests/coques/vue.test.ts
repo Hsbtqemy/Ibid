@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 // toute la raison de l'avoir séparé de son DOM.
 import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes,
+  libelleSansSource,
   lignesDuRecu, phraseDeLaTrouvabilite } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -160,5 +161,18 @@ describe("le reçu d'une saisie", () => {
     const muette = { repli: "", avisMuette: "aucun mot ne la retrouvera" };
     assert.deepEqual(phraseDeLaTrouvabilite(muette),
                      { grave: true, texte: "aucun mot ne la retrouvera" });
+  });
+});
+
+describe("le choix « aucune source » d'une liste de sources", () => {
+  test("une liste vide dit par où on en obtient une, et n'a pas l'air d'une panne", () => {
+    // Zéro source est l'état NORMAL d'une base neuve. La phrase d'avant disait
+    // « aucune n'est rapatriée », ce qui est devenu faux le 21 septembre : on peut en
+    // nommer une sans Zotero. Elle vivait en DEUX exemplaires, un par écran, et seul
+    // celui de la saisie avait été corrigé.
+    assert.match(libelleSansSource(0), /nommée ni rapatriée/);
+    assert.equal(libelleSansSource(3), "sans source");
+    // Et le mot « rapatriée » seul n'y est plus, qui ne nommait qu'une des deux issues.
+    assert.doesNotMatch(libelleSansSource(0), /^sans source — aucune n'est rapatriée$/);
   });
 });

@@ -25,7 +25,8 @@
 // l'espère d'une adresse qui s'ordonnera après tout le reste, et le libellé est impeccable
 // dans les deux cas.
 
-import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat } from "/vue.js";
+import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource }
+  from "/vue.js";
 import { appeler } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
@@ -47,10 +48,10 @@ async function garnir() {
   const [etat, quoi] = await Promise.all([appeler("/api/etat"), appeler("/api/saisie")]);
   dire("etat", phraseDeLEtat(etat));
   options($("systeme"), quoi.systemes, "aucune");
-  // Les sources qu'on peut choisir sont celles que le cache tient. Aucune, c'est le cas
-  // NORMAL d'une base neuve, et non une panne : le dire, plutôt que laisser une liste
-  // vide se faire interpréter comme un écran cassé.
-  options($("edition"), quoi.editions, quoi.editions.length ? "sans source" : "sans source — aucune n'est rapatriée");
+  // Les sources qu'on peut choisir sont celles que la base tient déjà : ce que l'import
+  // a rapatrié de Zotero, et ce qu'on a nommé soi-même. La phrase vit dans `vue.js`,
+  // parce que l'écran d'océrisation dit la même chose et que les deux avaient divergé.
+  options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
 }
 
 function montrerLeRecu(recu) {

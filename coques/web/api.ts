@@ -30,9 +30,10 @@ import {
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, editions, recu,
+  parVersion, saisir, systemes, recu,
   CitationVide, LocatorSansType, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Trouvee,
 } from "../../noyau/modele/saisie.ts";
+import { editions } from "../../noyau/modele/editions.ts";
 import { adresseDemandee, AdresseIncomplete } from "../../noyau/modele/entree.ts";
 import {
   lire as lireLaPage, ecrireRetenu, joindre, RienAEnregistrer, ChoixInvalide,
@@ -368,7 +369,18 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // ─── saisir une citation depuis l'écran ──────────────────────────────────
 
     if (r.methode === "GET" && chemin === "/api/saisie") {
-      return { statut: 200, corps: { systemes: systemes(db), editions: editions(db) } };
+      // CE QUI A DÉJÀ ÉTÉ RAPATRIÉ, et ce que nous avons nommé nous-mêmes — rien
+      // d'autre. Invariant 4 : Zotero fait foi, nous en tenons un cache daté en lecture
+      // seule, et rapatrier demande le réseau, donc reste une commande. Un écran qui
+      // irait chercher chez Zotero au moment de saisir échangerait « l'écran s'ouvre et
+      // fonctionne sans aucun accès au réseau » contre une commodité.
+      //
+      // La liste ne sort que ce que le formulaire lit : une réponse qui porte plus que
+      // ce qu'on lui demande finit par être lue pour autre chose.
+      return { statut: 200, corps: {
+        systemes: systemes(db),
+        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle })),
+      } };
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {

@@ -157,3 +157,21 @@ export function phraseDeLaTrouvabilite(recu) {
   const r = recu.repli ?? "";
   return { grave: false, texte: `retrouvable par : ${r.slice(0, 60)}${r.length > 60 ? "…" : ""}` };
 }
+
+/** Ce qu'on met en tête d'une liste de sources : le choix « aucune », et ce qu'il veut
+ *  dire quand la liste est vide.
+ *
+ *  ÉCRIT ICI PARCE QU'IL Y EN AVAIT DEUX. La saisie et l'océrisation portaient chacune
+ *  leur version de la phrase, et le 22 septembre la seconde est devenue fausse sans que
+ *  la première le soit : les éditions ne viennent plus seulement de Zotero, on peut en
+ *  nommer une. Une phrase corrigée à un endroit sur deux est exactement ce que ce fichier
+ *  existe pour empêcher.
+ *
+ *  Zéro source n'est pas une panne, c'est l'état NORMAL d'une base neuve — d'où une
+ *  phrase qui dit par où on en obtient une, plutôt qu'une liste vide qu'on prend pour un
+ *  écran cassé. */
+export function libelleSansSource(combien) {
+  return combien
+    ? "sans source"
+    : "sans source — aucune n'est encore nommée ni rapatriée";
+}

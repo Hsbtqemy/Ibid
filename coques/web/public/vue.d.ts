@@ -61,3 +61,6 @@ export type Recu = {
 export function lignesDuRecu(recu: Recu): Array<[string, string]>;
 export function phraseDeLaTrouvabilite(recu: Pick<Recu, "repli" | "avisMuette">):
   { grave: boolean; texte: string };
+
+/** Le choix « aucune source » en tête d'une liste, et ce qu'il dit quand elle est vide. */
+export function libelleSansSource(combien: number): string;
