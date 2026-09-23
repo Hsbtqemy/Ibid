@@ -5,9 +5,10 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — l'œuvre et l'auteur devenus deux axes de recherche, commit `4651d34`,
-23 septembre : ils s'entraient et se lisaient ensemble, et ni l'un ni l'autre ne se
-cherchait. Avant eux, le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans
+**Arrêté sur** — le traducteur comme axe de version, commit `423c7f0`, 23 septembre : ce
+qui répond est sa traduction, pas le texte de base. Avant lui, l'œuvre et l'auteur devenus
+deux axes de recherche, commit `4651d34`, même jour : ils s'entraient et se lisaient
+ensemble, et ni l'un ni l'autre ne se cherchait. Avant eux, le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans
 qu'il existe, commit `c28080f`, 22 septembre. Avant lui : la passe adverse, qui a trouvé qu'un usage
 sans version nommée ne protégeait pas la citation qu'il emploie, commit `dd3640d`, 19
 septembre. Les quatre axes existent, et deux commandes les exercent : `classer` et
@@ -38,7 +39,7 @@ septembre. Les quatre axes existent, et deux commandes les exercent : `classer` 
 - [x] Un traducteur n'est pas un auteur : chercher par auteur ne rend jamais les traductions comme telles
 - [x] Une œuvre ou une personne disparue s'annonce avec les manquants d'une recherche, comme un tag
 - [x] Les deux facettes de l'écran comptent en citations, et le compte est celui qu'un clic rend
-- [ ] Le traducteur comme axe à part — « mes citations dans la traduction de Chambry » — si le besoin se présente
+- [x] Le traducteur comme axe à part, de VERSION : « dans la traduction de Chambry » rend les mots de Chambry, jamais le texte de base
 
 ### Ce que la passe adverse a ajouté
 - [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
