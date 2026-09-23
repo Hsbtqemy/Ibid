@@ -119,6 +119,17 @@ function ligne(t) {
   p.className = "citation";
   p.textContent = t.texte;
 
+  // LES DEUX VERSIONS quand une traduction a répondu : la citation est le passage, et
+  // le texte de base vient sous les mots qui l'ont fait trouver, avec sa langue et son
+  // sens d'écriture, qui viennent du noyau comme pour le texte du dessus.
+  const base = t.base ? document.createElement("p") : null;
+  if (base) {
+    base.className = "citation base";
+    base.lang = t.base.langue;
+    base.dir = t.base.sens;
+    base.textContent = t.base.texte;
+  }
+
   const marge = document.createElement("p");
   marge.className = "marge";
   marge.textContent = margeDe(t);
@@ -138,7 +149,7 @@ function ligne(t) {
   copier.addEventListener("click", () => void copierCitation(t, fait));
   actions.append(copier, fait);
 
-  li.append(p, marge, ...(note ? [note] : []), actions, gestes(t));
+  li.append(p, ...(base ? [base] : []), marge, ...(note ? [note] : []), actions, gestes(t));
   return li;
 }
 

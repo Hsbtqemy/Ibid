@@ -151,6 +151,10 @@ function afficher(r: Reponse, quoi: string, depuis: number) {
       t.aVerifier ? "à vérifier" : null,
     ].filter(Boolean);
     console.log(`  — ${marges.join(" · ")}`);
+    // Les deux versions : ce qui a répondu est une traduction, et la citation est le
+    // passage. Le texte de base vient dessous, avec sa langue, pour qu'on lise les mots
+    // de Chambry ET le grec qu'ils traduisent.
+    if (t.base) console.log(`  = ${court(t.base.texte)}  [${t.base.langue}]`);
   }
 
   // Le compte porte sur les CITATIONS, et il est exact même quand la page ne l'est pas.

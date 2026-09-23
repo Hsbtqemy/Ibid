@@ -255,6 +255,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           trouvailles: reponse.trouvailles.map((t) => ({
             ...t,
             sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",
+            // Le texte de base, avec SON sens : une traduction française d'un psaume
+            // hébreu se lit de gauche à droite, et le psaume sous elle de droite à gauche.
+            base: t.base ? { ...t.base, sens: estDroiteAGauche(t.base.langue) ? "rtl" : "ltr" } : null,
             // Et de même pour le locator : « p. » devant n'importe quoi ferait sortir
             // une position EPUB en fausse page. C'est le noyau qui sait le dire.
             annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,

@@ -85,7 +85,10 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.deepEqual(traducteurs.map((t) => [t.nom, t.citations]), [["Benjamin Jowett", 1]]);
     const r = corps(await traiter(db, q("/api/chercher", `traducteur=${traducteurs[0]!.id}`)));
     assert.equal(r.total, 1);
-    assert.equal((r.trouvailles as unknown as Array<{ texte: string }>)[0]!.texte, "the cave");
+    const t = (r.trouvailles as unknown as Array<{ texte: string; base: { texte: string; langue: string; sens: string } | null }>)[0]!;
+    assert.equal(t.texte, "the cave");
+    // Les deux versions, et le sens du texte de base vient du noyau comme l'autre.
+    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
   });
 
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {

@@ -62,6 +62,12 @@ export type Trouvaille = {
    *  le résultat, parce qu'une marque qu'il faut aller chercher est une marque qu'un
    *  écran sur deux oubliera. */
   aVerifier: boolean;
+  /** LE TEXTE DE BASE du passage, quand ce n'est pas lui qui a répondu. Un axe de
+   *  version — la langue, l'édition, le traducteur — fait répondre une traduction ; la
+   *  citation, elle, est le passage, et le lecteur veut les deux : les mots de Chambry
+   *  ET le grec qu'ils traduisent. `null` quand la base a répondu elle-même, ou quand le
+   *  passage n'en a plus. */
+  base: { version: string; texte: string; langue: string } | null;
 };
 
 export type Reponse = {
@@ -243,6 +249,8 @@ export function chercher(
   const adresseDe = db.prepare(
     "SELECT label FROM locus WHERE passage_id = ? ORDER BY is_preferred DESC LIMIT 1");
   const sourceDe = db.prepare("SELECT label FROM edition WHERE id = ?");
+  const baseDe = db.prepare(
+    "SELECT id, text_raw, language FROM text_version WHERE passage_id = ? AND is_base = 1");
 
   const trouvailles = passages.map((passage) => {
     const l = laVersion.get(...valeurs as never[], passage) as Record<string, unknown>;
@@ -261,6 +269,11 @@ export function chercher(
         : null,
       versions: Number((combien.get(...valeurs as never[], passage) as { n: number }).n),
       aVerifier: l.a_verifier === 1,
+      base: (() => {
+        const b = baseDe.get(passage) as Record<string, unknown> | undefined;
+        if (!b || String(b.id) === String(l.id)) return null;
+        return { version: String(b.id), texte: String(b.text_raw), langue: String(b.language) };
+      })(),
     };
   });
 

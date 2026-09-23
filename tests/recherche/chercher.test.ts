@@ -156,6 +156,11 @@ describe("chercher", () => {
     const trad = chercher(db, { traducteurs: [chambry] });
     assert.equal(trad.total, 1);
     assert.equal(trad.trouvailles[0]!.texte, "Chambry le dit");
+    // Et LES DEUX VERSIONS : le texte de base vient avec la traduction qui a répondu.
+    assert.deepEqual(trad.trouvailles[0]!.base,
+                     { version: caverne.version, texte: "Représente-toi", langue: "fr" });
+    // Quand la base répond elle-même, rien à ajouter.
+    assert.equal(chercher(db, { oeuvres: [republique] }).trouvailles[0]!.base, null);
     assert.equal(chercher(db, { traducteurs: [platon] }).total, 0, "Platon n'a rien traduit");
     // Et il se croise avec l'auteur : la traduction de Chambry, d'une œuvre de Platon.
     assert.equal(chercher(db, { traducteurs: [chambry], auteurs: [platon] }).total, 1);
