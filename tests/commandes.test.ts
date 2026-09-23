@@ -409,6 +409,12 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     const croise = commande("noyau/recherche/rechercher.ts", "--base", base,
                             "--auteur", "Homère", "--oeuvre", "La République");
     assert.match(croise.texte, /Rien pour/);
+    // Le traducteur rend SA version : les mots de Chambry, pas le grec de la base.
+    const chambry = commande("noyau/recherche/rechercher.ts", "--base", base, "--traducteur", "Émile Chambry");
+    assert.equal(chambry.code, 0, chambry.texte);
+    assert.match(chambry.texte, /Représente-toi maintenant/);
+    assert.doesNotMatch(chambry.texte, /Μετὰ ταῦτα δή/);
+    assert.match(chambry.texte, /1 citation\(s\) pour traduction de Émile Chambry/);
     const inconnue = commande("noyau/recherche/rechercher.ts", "--base", base, "--oeuvre", "Le Banquet");
     assert.notEqual(inconnue.code, 0);
     assert.match(inconnue.texte, /Aucune œuvre « Le Banquet ».*npm run oeuvres/);

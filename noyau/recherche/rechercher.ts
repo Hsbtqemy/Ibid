@@ -33,7 +33,7 @@ const tous = (n: string) => valeurs(args, n);
  *  le plus ici : la liste reste plausible. */
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
-  "base", "texte", "oeuvre", "auteur",
+  "base", "texte", "oeuvre", "auteur", "traducteur",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -59,7 +59,7 @@ function positionnels(): string[] {
 if (drapeau(args, "help") || args.length === 0) {
   console.error(
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
-    "                 [--oeuvre TITRE] [--auteur NOM]\n" +
+    "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -72,6 +72,8 @@ if (drapeau(args, "help") || args.length === 0) {
     "  --oeuvre TITRE          les citations de cette œuvre ; répétable\n" +
     "  --auteur NOM            celles des œuvres de cet auteur ; répétable. L'auteur,\n" +
     "                          pas le traducteur — npm run oeuvres les liste\n" +
+    "  --traducteur NOM        les versions qu'il a faites ; répétable. Ce qui sort est\n" +
+    "                          SA traduction, pas le texte de base du passage\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -103,7 +105,7 @@ const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : 
 
 /** Un libellé tapé à la main devient un identifiant, ou la commande s'arrête. Deviner
  *  ferait chercher autre chose que ce qui a été demandé, et sans le dire. */
-const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "auteur") => {
+const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "auteur" | "traducteur") => {
   const ids: string[] = [];
   for (const l of libelles) {
     const trouve = quoi === "tag" ? tagParLibelle(db, l)
@@ -113,7 +115,8 @@ const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "aute
     if (!trouve) {
       console.error({ tag: `Aucun tag « ${l} ».`, collection: `Aucune collection « ${l} ».`,
                       oeuvre: `Aucune œuvre « ${l} ». Les lister : npm run oeuvres`,
-                      auteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres` }[quoi]);
+                      auteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres`,
+                      traducteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres` }[quoi]);
       fin(1);
     }
     ids.push(trouve!.id);
@@ -165,6 +168,7 @@ const libelle = (p: Predicat, texte?: string) => [
   tous("dans").length ? `collection ${tous("dans").join(" ou ")}` : null,
   tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
   tous("auteur").length ? `auteur ${tous("auteur").join(" ou ")}` : null,
+  tous("traducteur").length ? `traduction de ${tous("traducteur").join(" ou ")}` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -182,6 +186,7 @@ if (drapeau(args, "recherches")) {
       p.collections?.length ? `${p.collections.length} collection(s)` : null,
       p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
       p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
+      p.traducteurs?.length ? `${p.traducteurs.length} traducteur(s)` : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -232,6 +237,7 @@ const predicat: Predicat = {
   langues: tous("langue"),
   oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
   auteurs: idsDe(tous("auteur"), "auteur"),
+  traducteurs: idsDe(tous("traducteur"), "traducteur"),
 };
 
 const depuis = borne("depuis", 0);
@@ -242,7 +248,7 @@ try {
   if (e instanceof TexteIndicible) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
-  console.error("un --tag, une --dans, une --langue, une --oeuvre ou un --auteur.");
+  console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur ou un --traducteur.");
   fin(2);
 }
 

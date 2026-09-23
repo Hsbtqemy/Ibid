@@ -76,6 +76,7 @@ npm run voir -- --trouve "ἄειδε"          # tout ce qui pend d'une citatio
 npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
 npm run chercher -- --auteur "Platon"                # toutes ses œuvres
 npm run chercher -- --oeuvre "La République"         # cette œuvre seule
+npm run chercher -- --traducteur "Émile Chambry"     # ses traductions, dans ses mots
 ```
 
 Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le

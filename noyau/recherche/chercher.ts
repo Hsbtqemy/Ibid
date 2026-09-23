@@ -102,6 +102,7 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
     ...absents(p.editions, "edition").map((i) => `édition ${i}`),
     ...absents(p.oeuvres, "work").map((i) => `œuvre ${i}`),
     ...absents(p.auteurs, "person").map((i) => `auteur ${i}`),
+    ...absents(p.traducteurs, "person").map((i) => `traducteur ${i}`),
   ];
 }
 
@@ -137,6 +138,16 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
   if (p.editions?.length) {
     ou.push(`v.edition_id IN (${p.editions.map(() => "?").join(", ")})`);
     valeurs.push(...p.editions);
+  }
+
+  if (p.traducteurs?.length) {
+    // Un axe de VERSION, et c'est ce qui fait que la version qui répond est la
+    // traduction elle-même, pas le texte de base du passage : « dans la traduction de
+    // Chambry » rend les mots de Chambry. Tous les rôles d'une version — traduit,
+    // translittéré, modernisé — : c'est « qui a fait ce texte » qu'on demande.
+    ou.push(`v.id IN (SELECT version_id FROM text_version_creator
+                       WHERE person_id IN (${p.traducteurs.map(() => "?").join(", ")}))`);
+    valeurs.push(...p.traducteurs);
   }
 
   // ─── les axes du PASSAGE ───

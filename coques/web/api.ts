@@ -37,7 +37,7 @@ import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
   oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
-  citationsParOeuvre, citationsParAuteur,
+  citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
   from "../../noyau/modele/entree.ts";
@@ -149,6 +149,7 @@ function predicat(p: URLSearchParams): Predicat {
     editions: p.getAll("edition"),
     oeuvres: p.getAll("oeuvre"),
     auteurs: p.getAll("auteur"),
+    traducteurs: p.getAll("traducteur"),
   };
 }
 
@@ -291,6 +292,17 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // Les personnes qui sont AUTEURS d'au moins une œuvre citée : un traducteur seul
       // n'a rien à filtrer ici, et une facette qui ne rend rien est une facette qui ment.
       const comptes = citationsParAuteur(db);
+      return {
+        statut: 200,
+        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
+          .filter((x) => comptes.has(x.id))
+          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+      };
+    }
+    if (r.methode === "GET" && chemin === "/api/traducteurs") {
+      // Les personnes qui ont FAIT une version : la même liste de personnes, un autre
+      // rôle, une autre question — et la version qui répond est la leur.
+      const comptes = citationsParTraducteur(db);
       return {
         statut: 200,
         corps: toutesLesPersonnes(db, p.get("langue") || "fr")

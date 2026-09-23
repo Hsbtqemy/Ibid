@@ -24,9 +24,10 @@ const dire = (id, texte) => {
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
 async function poserLesFacettes() {
-  const [etat, concepts, cols, styles, oeuvres, auteurs] = await Promise.all([
+  const [etat, concepts, cols, styles, oeuvres, auteurs, traducteurs] = await Promise.all([
     appeler("/api/etat"), appeler("/api/concepts"), appeler("/api/collections"),
     appeler("/api/styles"), appeler("/api/oeuvres"), appeler("/api/auteurs"),
+    appeler("/api/traducteurs"),
   ]);
 
   $("etat").textContent = phraseDeLEtat(etat);
@@ -44,6 +45,9 @@ async function poserLesFacettes() {
   // Les comptes sont ceux qu'un clic rend, en citations — la même unité que la liste.
   for (const a of auteurs) $("auteurs").append(new Option(`${a.nom} (${a.citations})`, a.id));
   for (const o of oeuvres) $("oeuvres").append(new Option(`${o.titre} (${o.citations})`, o.id));
+  // Un traducteur est un axe de VERSION : ce qui répond est sa traduction, pas le texte
+  // de base — la liste montre alors les mots de Chambry, et c'est ce qu'on a demandé.
+  for (const t of traducteurs) $("traducteurs").append(new Option(`${t.nom} (${t.citations})`, t.id));
 
   for (const p of etat.profils) $("profils").append(new Option(p, p));
   $("profils").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
@@ -74,6 +78,7 @@ function critères() {
     collection: $("collections").value,
     auteur: $("auteurs").value,
     oeuvre: $("oeuvres").value,
+    traducteur: $("traducteurs").value,
     langue: $("langues").value,
   };
 }

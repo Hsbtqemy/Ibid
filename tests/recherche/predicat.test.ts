@@ -21,8 +21,9 @@ describe("le prédicat de recherche", () => {
   });
 
   test("l'œuvre et l'auteur s'écrivent, se relisent, et comptent comme critères", () => {
-    const p = { auteurs: ["P2", "P1"], oeuvres: ["W1"] };
-    assert.deepEqual(lire(ecrire(p)), { auteurs: ["P1", "P2"], oeuvres: ["W1"] });
+    const p = { auteurs: ["P2", "P1"], oeuvres: ["W1"], traducteurs: ["P3"] };
+    assert.deepEqual(lire(ecrire(p)), { auteurs: ["P1", "P2"], oeuvres: ["W1"], traducteurs: ["P3"] });
+    assert.equal(vide({ traducteurs: ["P3"] }), false);
     assert.equal(vide({ auteurs: ["P1"] }), false);
     assert.equal(vide({ oeuvres: [] }), true);
   });

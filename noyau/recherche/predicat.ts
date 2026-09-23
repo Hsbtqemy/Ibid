@@ -58,6 +58,10 @@ export type Predicat = {
    *  traducteur n'est pas un auteur, et la question « mes citations de Platon » ne veut
    *  pas des traductions de Chambry vers d'autres. */
   auteurs?: readonly string[];
+  /** Identifiants de personnes : les VERSIONS qu'elles ont faites — traduites,
+   *  translittérées, modernisées. Un axe de version, comme la langue : « mes citations
+   *  dans la traduction de Chambry » désigne un texte, pas un lieu de l'œuvre. */
+  traducteurs?: readonly string[];
 };
 
 export class PredicatVide extends Refusable {}
@@ -90,7 +94,8 @@ export function cleDeTexte(texte: string): string {
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
 export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
-      && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length;
+      && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
+      && !p.traducteurs?.length;
 }
 
 /** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
@@ -120,6 +125,8 @@ export function normaliser(p: Predicat): Predicat {
   if (oeuvres) n.oeuvres = oeuvres;
   const auteurs = liste(p.auteurs);
   if (auteurs) n.auteurs = auteurs;
+  const traducteurs = liste(p.traducteurs);
+  if (traducteurs) n.traducteurs = traducteurs;
   return n;
 }
 
@@ -154,6 +161,7 @@ export function lire(json: string): Predicat {
     editions: chaines(o.editions, "editions"),
     oeuvres: chaines(o.oeuvres, "oeuvres"),
     auteurs: chaines(o.auteurs, "auteurs"),
+    traducteurs: chaines(o.traducteurs, "traducteurs"),
   });
 }
 

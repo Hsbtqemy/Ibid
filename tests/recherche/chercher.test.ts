@@ -152,6 +152,14 @@ describe("chercher", () => {
     assert.equal(chercher(db, { auteurs: [platon] }).total, 2, "les deux œuvres de Platon");
     assert.equal(chercher(db, { auteurs: [homere] }).total, 1);
     assert.equal(chercher(db, { auteurs: [chambry] }).total, 0, "un traducteur n'est pas un auteur");
+    // Mais il a SON axe, de version : ce qui répond est sa traduction, pas le grec.
+    const trad = chercher(db, { traducteurs: [chambry] });
+    assert.equal(trad.total, 1);
+    assert.equal(trad.trouvailles[0]!.texte, "Chambry le dit");
+    assert.equal(chercher(db, { traducteurs: [platon] }).total, 0, "Platon n'a rien traduit");
+    // Et il se croise avec l'auteur : la traduction de Chambry, d'une œuvre de Platon.
+    assert.equal(chercher(db, { traducteurs: [chambry], auteurs: [platon] }).total, 1);
+    assert.equal(chercher(db, { traducteurs: [chambry], auteurs: [homere] }).total, 0);
     // À l'intérieur d'un axe, OU ; entre les axes, ET — comme partout.
     assert.equal(chercher(db, { auteurs: [platon, homere] }).total, 3);
     assert.equal(chercher(db, { auteurs: [platon], oeuvres: [republique] }).total, 1);

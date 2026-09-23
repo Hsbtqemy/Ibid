@@ -79,6 +79,13 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.equal(corps(await traiter(db, q("/api/chercher", `auteur=${platon}`))).total, 2);
     assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}`))).total, 1);
     assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}&auteur=${platon}`))).total, 1);
+
+    // Le traducteur a sa facette, et ce qu'un clic rend est SA version.
+    const traducteurs = (await traiter(db, q("/api/traducteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
+    assert.deepEqual(traducteurs.map((t) => [t.nom, t.citations]), [["Benjamin Jowett", 1]]);
+    const r = corps(await traiter(db, q("/api/chercher", `traducteur=${traducteurs[0]!.id}`)));
+    assert.equal(r.total, 1);
+    assert.equal((r.trouvailles as unknown as Array<{ texte: string }>)[0]!.texte, "the cave");
   });
 
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {

@@ -173,6 +173,16 @@ export function citationsParAuteur(db: DatabaseSync): Map<string, number> {
     .all() as Array<{ id: string; n: number }>).map((l) => [String(l.id), Number(l.n)]));
 }
 
+/** Combien de citations chaque personne a FAITES — traduites, translittérées,
+ *  modernisées —, par identifiant. En passages, comme les autres comptes. */
+export function citationsParTraducteur(db: DatabaseSync): Map<string, number> {
+  return new Map((db.prepare(`
+    SELECT tc.person_id AS id, count(DISTINCT v.passage_id) AS n
+      FROM text_version_creator tc JOIN text_version v ON v.id = tc.version_id
+     GROUP BY tc.person_id`)
+    .all() as Array<{ id: string; n: number }>).map((l) => [String(l.id), Number(l.n)]));
+}
+
 export function oeuvreDeLibelle(db: DatabaseSync, titre: string): Oeuvre | null {
   return oeuvres(db).find((o) => o.titre === titre || o.id === titre) ?? null;
 }
