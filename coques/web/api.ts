@@ -30,7 +30,8 @@ import {
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, recu, ROLES, type Trouvee,
+  parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
+  type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
@@ -153,6 +154,8 @@ function predicat(p: URLSearchParams): Predicat {
     aVerifier: p.get("a-verifier") === "1",
     moteur: p.get("moteur") ?? undefined,
     claim: p.get("claim") ?? undefined,
+    roles: p.getAll("role"),
+    autorites: p.getAll("autorite"),
     // Les mêmes noms de champs qu'au formulaire de saisie, lus par la même fonction
     // que la commande : « 514 a » veut dire la même chose partout.
     ...(p.get("systeme")
@@ -457,6 +460,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
         // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
         roles: [...ROLES],
+        // Les autorités, pour l'écran de recherche qui lit aussi cette liste : « mes
+        // traductions personnelles » est un rôle ET une autorité.
+        autorites: [...AUTORITES],
       } };
     }
 
@@ -833,7 +839,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // lus. Le reste remonte — une erreur inconnue déguisée en message d'utilisateur est
     // un défaut qu'on ne retrouve plus.
     if (e instanceof Refus || e instanceof RechercheVide || e instanceof TexteIndicible
-        || e instanceof AdresseIndicible || e instanceof ReglageIllisible)
+        || e instanceof AdresseIndicible || e instanceof RoleInconnue || e instanceof AutoriteInconnue
+        || e instanceof ReglageIllisible)
       return { statut: 400, corps: { erreur: (e as Error).message } };
     throw e;
   }

@@ -80,6 +80,7 @@ npm run chercher -- --traducteur "Émile Chambry"     # ses traductions, dans se
 npm run chercher -- --systeme stephanus --composantes "514" --jusqu-a "541"   # livre VII, dans l'ordre
 npm run chercher -- --a-verifier                     # ce qu'une machine a lu, à relire
 npm run chercher -- --claim "mimèsis"                # par ce qu'elle a servi à établir
+npm run chercher -- --role translation --autorite own   # mes traductions personnelles
 ```
 
 Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le

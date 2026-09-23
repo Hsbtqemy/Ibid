@@ -10,6 +10,7 @@ import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs, ran
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
+import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
 import { chercher, RechercheVide, AdresseIndicible, type Reponse } from "./chercher.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
@@ -34,7 +35,7 @@ const tous = (n: string) => valeurs(args, n);
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
   "base", "texte", "oeuvre", "auteur", "traducteur",
-  "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim",
+  "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim", "role", "autorite",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -63,6 +64,7 @@ if (drapeau(args, "help") || args.length === 0) {
     "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
     "                 [--systeme ID --composantes \"7\" [--jusqu-a \"7 541\"]]\n" +
     "                 [--a-verifier] [--moteur NOM] [--claim \"mots\"]\n" +
+    "                 [--role translation] [--autorite own]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -85,6 +87,11 @@ if (drapeau(args, "help") || args.length === 0) {
     "  --moteur NOM            ce que ce moteur a lu, relu ou non — tesseract, …\n" +
     "  --claim \"mots\"          dans ce que les usages servent à établir ; casse\n" +
     "                          indifférente, accents tels quels\n" +
+    "  --role MOT              original, translation, transliteration, modernized ;\n" +
+    "                          répétable. Ce qui sort est LA version de ce rôle\n" +
+    "  --autorite MOT          published, own, unpublished_other ; répétable.\n" +
+    "                          « Mes traductions personnelles » : --role translation\n" +
+    "                          --autorite own\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -189,6 +196,8 @@ const libelle = (p: Predicat, texte?: string) => [
   p.aVerifier ? "à vérifier" : null,
   p.moteur ? `lu par ${p.moteur}` : null,
   p.claim ? `claim « ${p.claim} »` : null,
+  p.roles?.length ? `rôle ${p.roles.join(" ou ")}` : null,
+  p.autorites?.length ? `autorité ${p.autorites.join(" ou ")}` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -211,6 +220,8 @@ if (drapeau(args, "recherches")) {
       p.aVerifier ? "à vérifier" : null,
       p.moteur ? `lu par ${p.moteur}` : null,
       p.claim ? `claim « ${p.claim} »` : null,
+      p.roles?.length ? p.roles.join(", ") : null,
+      p.autorites?.length ? p.autorites.join(", ") : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -265,6 +276,8 @@ const predicat: Predicat = {
   ...(drapeau(args, "a-verifier") ? { aVerifier: true } : {}),
   ...(arg("moteur") ? { moteur: arg("moteur") } : {}),
   ...(arg("claim") ? { claim: arg("claim") } : {}),
+  roles: tous("role"),
+  autorites: tous("autorite"),
   // Les mêmes mots qu'à la saisie — `rangs` lit « 514 a » comme `citer` —, et pas
   // `--page`, qui est ici la taille de la page de résultats.
   ...(arg("systeme") || rangs(arg("composantes")).length || rangs(arg("jusqu-a")).length || arg("libelle")
@@ -286,11 +299,12 @@ let reponse: Reponse;
 try {
   reponse = chercher(db, predicat, { page: borne("page", 20), depuis });
 } catch (e) {
-  if (e instanceof TexteIndicible || e instanceof AdresseIndicible) { console.error(e.message); fin(2); }
+  if (e instanceof TexteIndicible || e instanceof AdresseIndicible
+      || e instanceof RoleInconnue || e instanceof AutoriteInconnue) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
   console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur, un --traducteur,");
-  console.error("une adresse, --a-verifier, un --moteur ou un --claim.");
+  console.error("une adresse, --a-verifier, un --moteur, un --claim, un --role ou une --autorite.");
   fin(2);
 }
 

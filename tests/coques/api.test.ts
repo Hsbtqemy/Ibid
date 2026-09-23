@@ -120,6 +120,20 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.deepEqual((claim.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [main.passage]);
   });
 
+  test("le rôle et l'autorité se demandent depuis l'écran, et un mot inventé est une réponse", async (ctx) => {
+    const db = neuve(ctx);
+    saisir(db, { texte: "un original", langue: "grc" });
+    const mienne = saisir(db, { texte: "ma traduction", langue: "fr", role: "translation", autorite: "own" });
+    const r = corps(await traiter(db, q("/api/chercher", "role=translation&autorite=own")));
+    assert.deepEqual((r.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [mienne.passage]);
+    // Et la liste que l'écran propose est celle du noyau.
+    const s = corps(await traiter(db, q("/api/saisie")));
+    assert.deepEqual(s.autorites, ["published", "own", "unpublished_other"]);
+    const refus = await traiter(db, q("/api/chercher", "role=traduction"));
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /rôle inconnu : traduction/);
+  });
+
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {
     const db = neuve(ctx);
     const { parent, enfant } = meuble(db);

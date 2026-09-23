@@ -43,6 +43,7 @@ import { avertirIndex } from "../modele/indexer.ts";
 import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 import { encoderIntervalle } from "../modele/locus.ts";
+import { verifierVocabulaire } from "../modele/saisie.ts";
 import { Refusable } from "../refus.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
@@ -198,6 +199,20 @@ function clause(db: DatabaseSync, p: Predicat):
   if (p.moteur?.trim()) {
     ou.push("v.id IN (SELECT version_id FROM ocr_reading WHERE engine = ?)");
     valeurs.push(p.moteur.trim());
+  }
+
+  // LE RÔLE ET L'AUTORITÉ : le vocabulaire fermé du schéma, contrôlé par la même
+  // fonction qu'aux portes de saisie — un mot inventé rendrait une liste vide en
+  // silence, et « rien » voudrait dire « rien pour une question mal posée ».
+  if (p.roles?.length) {
+    for (const r of p.roles) verifierVocabulaire(r, undefined);
+    ou.push(`v.role IN (${p.roles.map(() => "?").join(", ")})`);
+    valeurs.push(...p.roles);
+  }
+  if (p.autorites?.length) {
+    for (const a of p.autorites) verifierVocabulaire(undefined, a);
+    ou.push(`v.authority IN (${p.autorites.map(() => "?").join(", ")})`);
+    valeurs.push(...p.autorites);
   }
 
   if (p.traducteurs?.length) {

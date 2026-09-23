@@ -477,6 +477,22 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.match(commande("noyau/recherche/rechercher.ts", "--base", b, "--a-verifier").texte, /· à vérifier/);
   });
 
+  test("chercher --role et --autorite : mes traductions personnelles, sur le jeu d'essai", () => {
+    // Héraclite y a une traduction personnelle, et elle seule est `own`.
+    const miennes = commande("noyau/recherche/rechercher.ts", "--base", base,
+                             "--role", "translation", "--autorite", "own");
+    assert.equal(miennes.code, 0, miennes.texte);
+    assert.match(miennes.texte, /À ceux qui descendent/);
+    assert.match(miennes.texte, /1 citation\(s\) pour rôle translation, autorité own/);
+    // Ce qui sort est la version du rôle, et le grec vient dessous comme texte de base.
+    assert.match(miennes.texte, /^  = ποταμοῖσι.*\[grc\]$/m);
+    const faux = commande("noyau/recherche/rechercher.ts", "--base", base, "--role", "traduction");
+    assert.notEqual(faux.code, 0);
+    assert.match(faux.texte, /rôle inconnu : traduction/);
+    assert.match(faux.texte, /original, translation, transliteration, modernized/);
+    assert.doesNotMatch(faux.texte, PILE);
+  });
+
   test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
     const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
     assert.equal(r.code, 0, r.texte);

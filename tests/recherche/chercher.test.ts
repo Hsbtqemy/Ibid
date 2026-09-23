@@ -257,6 +257,28 @@ describe("chercher", () => {
     assert.equal(chercher(db, { claim: "mimèsis", collections: [chapitre.id], texte: "poètes" }).total, 1);
   });
 
+  test("« mes traductions personnelles » : le rôle et l'autorité, sur le vocabulaire du schéma", async (ctx) => {
+    const db = monter(ctx);
+    const { RoleInconnue, AutoriteInconnue } = await import("../../noyau/modele/saisie.ts");
+    const grec = saisir(db, { texte: "τὸ γὰρ αὐτὸ νοεῖν", langue: "grc" });
+    ajouterVersion(db, { passage: grec.passage, texte: "ma traduction", langue: "fr", autorite: "own" });
+    ajouterVersion(db, { passage: grec.passage, texte: "celle de Beaufret", langue: "fr", autorite: "published" });
+    const perso = saisir(db, { texte: "un inédit à moi", langue: "fr", role: "translation", autorite: "own" });
+    saisir(db, { texte: "un original publié", langue: "la", autorite: "published" });
+
+    // Ce qui répond est LA version du rôle : la traduction, pas le grec.
+    const miennes = chercher(db, { roles: ["translation"], autorites: ["own"] });
+    assert.deepEqual(miennes.trouvailles.map((t) => [t.passage, t.texte]).sort(),
+                     [[grec.passage, "ma traduction"], [perso.passage, "un inédit à moi"]].sort());
+    assert.equal(chercher(db, { roles: ["translation"] }).total, 2);
+    assert.equal(chercher(db, { roles: ["translation"], autorites: ["published"] }).total, 1);
+    assert.equal(chercher(db, { roles: ["original"] }).total, 2);
+    assert.equal(chercher(db, { autorites: ["own", "published"] }).total, 3, "OU dans l'axe");
+    // Un mot inventé est REFUSÉ, nommément — pas une liste vide en silence.
+    assert.throws(() => chercher(db, { roles: ["traduction"] }), RoleInconnue);
+    assert.throws(() => chercher(db, { autorites: ["mine"] }), AutoriteInconnue);
+  });
+
   test("une cote se cherche par son libellé, et refuse des rangs", (ctx) => {
     const db = monter(ctx);
     const p = saisir(db, { texte: "] ἀνδρὸς [", langue: "grc",

@@ -51,6 +51,9 @@ async function poserLesFacettes() {
   // Les systèmes de référence sont ceux que la base connaît, comme au formulaire de
   // saisie : la liste EST le refus, en positif.
   for (const s of saisie.systemes) $("systeme").append(new Option(s.libelle, s.id));
+  // Le vocabulaire fermé du schéma, par le noyau : l'écran ne le réécrit pas.
+  for (const r of saisie.roles) $("role").append(new Option(r, r));
+  for (const a of saisie.autorites) $("autorite").append(new Option(a, a));
 
   for (const p of etat.profils) $("profils").append(new Option(p, p));
   $("profils").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
@@ -90,6 +93,8 @@ function critères() {
     "jusqu-a": $("jusqu-a").value,
     libelle: $("libelle").value,
     claim: $("claim").value,
+    role: $("role").value,
+    autorite: $("autorite").value,
     // « 1 » et non `true` : les critères partent dans l'URL, où un booléen n'existe pas.
     "a-verifier": $("a-verifier").checked ? "1" : "",
   };

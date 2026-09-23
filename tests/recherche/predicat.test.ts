@@ -47,6 +47,13 @@ describe("le prédicat de recherche", () => {
     assert.throws(() => lire(JSON.stringify({ aVerifier: "oui" })), TypeError);
   });
 
+  test("le rôle et l'autorité s'écrivent en listes, et comptent", () => {
+    assert.deepEqual(lire(ecrire({ roles: ["translation", "translation"], autorites: [" own "] })),
+                     { roles: ["translation"], autorites: ["own"] });
+    assert.equal(vide({ roles: ["original"] }), false);
+    assert.throws(() => lire(JSON.stringify({ roles: "translation" })), TypeError);
+  });
+
   test("un prédicat sans critère se reconnaît", () => {
     assert.equal(vide({}), true);
     assert.equal(vide({ texte: "  " }), true);

@@ -92,6 +92,12 @@ export type Predicat = {
    *  quels — un claim est du texte à nous, pas un texte de source, et il n'a pas de clé
    *  de repli. */
   claim?: string;
+  /** Ce que le texte EST — original, translation, transliteration, modernized — et par
+   *  qui il fait autorité — published, own, unpublished_other. Deux axes de version, sur
+   *  le vocabulaire fermé du schéma : « mes traductions personnelles » est `role:
+   *  translation` et `autorite: own`. Un mot inventé est refusé, nommément. */
+  roles?: readonly string[];
+  autorites?: readonly string[];
 };
 
 export class PredicatVide extends Refusable {}
@@ -126,7 +132,8 @@ export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
       && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
-      && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim();
+      && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim()
+      && !p.roles?.length && !p.autorites?.length;
 }
 
 /** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
@@ -170,6 +177,10 @@ export function normaliser(p: Predicat): Predicat {
   if (moteur) n.moteur = moteur;
   const claim = p.claim?.trim();
   if (claim) n.claim = claim;
+  const roles = liste(p.roles);
+  if (roles) n.roles = roles;
+  const autorites = liste(p.autorites);
+  if (autorites) n.autorites = autorites;
   return n;
 }
 
@@ -234,6 +245,8 @@ export function lire(json: string): Predicat {
     aVerifier: o.aVerifier as boolean | undefined,
     moteur: o.moteur as string | undefined,
     claim: o.claim as string | undefined,
+    roles: chaines(o.roles, "roles"),
+    autorites: chaines(o.autorites, "autorites"),
   });
 }
 
