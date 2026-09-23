@@ -5,7 +5,7 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — les deux versions quand une traduction répond, commit `aaa8e3e`, 23 septembre. Avant lui, le traducteur comme axe de version, commit `423c7f0`, même jour : ce
+**Arrêté sur** — trois axes de plus, commits `f2511e9` et `f78d831`, 23 septembre : l'adresse dans l'œuvre, qui filtre et ORDONNE — la phrase de l'invariant 6 avait enfin sa porte —, la marque « à vérifier » avec son moteur, et le claim. Avant eux, les deux versions quand une traduction répond, commit `aaa8e3e`, même jour. Avant lui, le traducteur comme axe de version, commit `423c7f0`, même jour : ce
 qui répond est sa traduction, pas le texte de base. Avant lui, l'œuvre et l'auteur devenus
 deux axes de recherche, commit `4651d34`, même jour : ils s'entraient et se lisaient
 ensemble, et ni l'un ni l'autre ne se cherchait. Avant eux, le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans
@@ -41,6 +41,10 @@ septembre. Les quatre axes existent, et deux commandes les exercent : `classer` 
 - [x] Les deux facettes de l'écran comptent en citations, et le compte est celui qu'un clic rend
 - [x] Le traducteur comme axe à part, de VERSION : « dans la traduction de Chambry » rend les mots de Chambry, jamais le texte de base
 - [x] Une traduction qui répond vient avec le texte de base : la citation est le passage, et on lit les deux versions
+- [x] « Mes citations du livre VII, dans l'ordre » : l'adresse filtre par les mêmes rangs qu'à la saisie, et la liste sort dans l'ordre du texte — invariant 6
+- [x] Une cote se cherche par son libellé, à l'identique, et refuse des rangs ; les refus d'adresse sont nommés avant la requête
+- [x] « Ce qu'il me reste à relire » et « ce que ce moteur a lu » se demandent, par la même sous-requête que la marque affichée
+- [x] Le claim se cherche, casse indifférente et accents tels quels : la citation par ce qu'elle a servi à établir
 
 ### Ce que la passe adverse a ajouté
 - [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
