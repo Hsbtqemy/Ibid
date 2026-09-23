@@ -435,8 +435,8 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                           "--systeme", "papyrus-inventory", "--libelle", "P.Oxy. 1234").texte, /ἀνδρὸς/);
     // Les refus se lisent : rangs sans système, intervalle en une composante, système inconnu.
     for (const [args, motif] of [
-      [["--composantes", "514 a"], /--systeme manque/],
-      [["--systeme", "stephanus", "--composantes", "514-517"], /intervalle écrit dans une seule composante/],
+      [["--composantes", "514 a"], /le système manque/],
+      [["--systeme", "stephanus", "--composantes", "514-517"], /rangerait après tous les rangs/],
       [["--systeme", "bekker-x", "--composantes", "1"], /système de référence inconnu/],
     ] as const) {
       const r = commande("noyau/recherche/rechercher.ts", "--base", base, ...args);
@@ -1912,6 +1912,47 @@ describe("une collection se désigne pareil aux quatre portes", () => {
                        "--collection", "chapitre");
     assert.equal(r.code, 0, r.texte);
     assert.doesNotMatch(r.texte, /désigne 2/);
+  });
+});
+
+describe("une désignation vide ne désigne rien", () => {
+  // MA FAUTE, du 22 puis du 23 septembre, trouvée en sondant mes propres corrections.
+  // Les deux désignations — l'édition, la collection — cherchent un fragment par
+  // `includes`, et `includes("")` est vrai de TOUT libellé. Une chaîne vide choisissait
+  // donc la seule édition de la base, ou refusait comme « ambiguë » s'il y en avait deux.
+  //
+  // Le cas de l'édition ÉCRIT : mesuré, `--edition=` a attaché « Budé » à une version
+  // dont l'auteur venait de dire qu'elle n'avait pas d'édition. Une source fausse portée
+  // par une citation est ce que tout l'appareil existe pour empêcher.
+
+  test("« --edition= » n'attache pas la seule édition de la base", () => {
+    const b = join(dossierTemporaire("ibid-cmd-vide-"), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un texte", "--langue", "fr").code, 0);
+    assert.equal(commande("noyau/modele/editions.ts", "--base", b, "--nommer", "Budé").code, 0);
+    const r = commande("noyau/modele/versionner.ts", "--base", b, "--trouve", "un texte",
+                       "--texte", "sa traduction", "--langue", "grc", "--edition=");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /la désignation est vide/);
+    // Et RIEN n'est entré : le refus ne laisse pas la moitié du geste.
+    assert.doesNotMatch(commande("noyau/modele/trouver.ts", "--base", b, "traduction").texte,
+                        /sa traduction/);
+  });
+
+  test("une collection vide est refusée, au lieu de prendre la seule qui existe", () => {
+    const b = join(dossierTemporaire("ibid-cmd-vide2-"), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "un texte", "--langue", "fr").code, 0);
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b,
+                          "--dans", "chapitre I", "--trouve", "un texte").code, 0);
+    // UNE ESPACE, ET NON LA CHAÎNE VIDE : le premier jet de cet essai passait
+    // `--collection=`, que la commande tient pour absente et qui n'atteint donc jamais la
+    // désignation — il passait sans le garde, pour la mauvaise raison. Une espace est
+    // une valeur, et c'est elle qui choisissait la seule collection de la base.
+    const r = commande("noyau/rendu/rendre.ts", "--base", b, "--brut", "--collection", " ");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /la désignation est vide/);
+    assert.doesNotMatch(r.texte, PILE);
   });
 });
 

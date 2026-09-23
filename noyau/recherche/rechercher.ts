@@ -295,7 +295,12 @@ const predicat: Predicat = {
     : {}),
 };
 if (predicat.adresse && !predicat.adresse.systeme) {
-  console.error("adresse incomplète : --systeme manque — stephanus, book-line, diels-kranz…");
+  // LE MÊME MOT QUE LES AUTRES PORTES, et sans nommer d'option : ce refus vivait ici en
+  // copie, avec la formule « --systeme manque » que la saisie et la coque ont quittée le
+  // 22 septembre — une option de ligne de commande dans un message que l'écran affiche
+  // aussi. La chose porte le même nom des deux côtés ; l'option, non.
+  console.error("adresse incomplète : un lieu du texte demande son système.\n" +
+                "  · le système manque — stephanus, book-line, diels-kranz…");
   fin(2);
 }
 

@@ -81,8 +81,29 @@ describe("un intervalle écrit dans une seule composante", () => {
     // cadrage par des zéros et se rangeait APRÈS 10, pendant que le libellé restait
     // juste. Un locus qui s'affiche bien et se range dernier est exactement le défaut
     // que la clé de tri existe pour rendre impossible.
+    // Le motif porte sur l'EFFET et non sur la tournure : c'est lui qui doit rester vrai
+    // si la phrase change.
     for (const ecrit of ["1-7", "1–7", "514 – 517", "12—15"])
-      assert.throws(() => cleDeTri([ecrit]), /une seule composante/, ecrit);
+      assert.throws(() => cleDeTri([ecrit]), /rangerait après tous les rangs/, ecrit);
+  });
+
+  test("et pas seulement quand les deux côtés sont des chiffres", () => {
+    // MESURÉ le 23 septembre : le contrôle ne voyait que « 1-7 », chiffres des deux
+    // côtés. « 514-a » — la façon dont on écrit Rép. 514a sans y penser — passait, et se
+    // rangeait sous la clé TEXTUELLE `514-a` là où un vrai rang donne `00000514.a`, donc
+    // après tous les rangs numériques. Le libellé, lui, restait juste : un locus qui
+    // s'affiche bien et se range dernier est exactement ce que la clé de tri existe pour
+    // rendre impossible. Et le README affirmait déjà que la commande le refusait.
+    for (const ecrit of ["514-a", "12-13a", "1–a", "3-bis"])
+      assert.throws(() => cleDeTri([ecrit]), /rangerait après tous les rangs/, ecrit);
+  });
+
+  test("le tiret reste permis dans une composante purement textuelle", () => {
+    // LA BORNE QUI COMPTE : « a-b » et « p-oxy » sont des cotes réelles, et un contrôle
+    // trop large fermerait la porte à qui n'a rien fait de mal. Ce qu'on refuse est la
+    // composante qui a l'AIR numérique — celle dont on attend l'ordre des nombres.
+    for (const ecrit of ["a-b", "p-oxy", "xii", "bis"])
+      assert.equal(cleDeTri([ecrit]), ecrit, ecrit);
   });
 
   test("ce qui n'est pas un intervalle passe toujours", () => {

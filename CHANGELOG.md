@@ -11,6 +11,15 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Un rang à tiret est refusé, et plus seulement « 1-7 ».** « 514-a » — la façon dont on
+écrit Rép. 514a sans y penser — entrait et se rangeait après tous les rangs numériques,
+10 compris, pendant que le libellé restait juste. Le README affirmait déjà que la commande
+le refusait. Le tiret reste permis dans une composante purement textuelle, `a-b`, `p-oxy`.
+
+**Et une désignation vide ne désigne plus rien.** `--edition=` attachait la seule édition
+de la base à une version dont on venait de dire qu'elle n'en avait pas ; une collection
+vide choisissait la seule qui existe.
+
 **Une collection se désigne pareil aux quatre portes.** `chercher --dans` ne prenait que
 le libellé, `reviser --creer --collection` que l'identifiant — et répondait « aucune
 collection chapitre I » à qui venait de la créer sous ce nom —, `rendre` et `passages` les

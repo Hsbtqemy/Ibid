@@ -116,7 +116,9 @@ L'écran demande maintenant les mêmes cinq champs.
 
 **Une adresse porte ses rangs séparément.** `--composantes "514 a"`, jamais `"514-a"` ; un
 intervalle se dit par `--jusqu-a`, jamais par un tiret dans une composante — la commande
-le refuse et dit pourquoi.
+le refuse et dit pourquoi. Le tiret reste permis dans une composante purement textuelle,
+`a-b` ou `p-oxy` : ce qui est refusé, c'est la composante qui a l'AIR numérique et se
+rangerait comme du texte.
 
 ## Corriger, classer, ranger, supprimer
 

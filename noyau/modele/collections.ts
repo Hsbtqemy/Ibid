@@ -67,6 +67,12 @@ export function parLibelle(db: DatabaseSync, label: string): Collection | null {
  *  se tromper de travail, c'est écrire dans le mauvais chapitre. */
 export function designerCollection(db: DatabaseSync, designation: string): Collection {
   const propre = designation.trim();
+  // UNE DÉSIGNATION VIDE NE DÉSIGNE RIEN. `includes("")` est vrai de tout libellé : une
+  // chaîne vide choisissait donc la seule collection de la base, ou refusait comme « ambiguë »
+  // s'il y en avait deux. Mesuré le 23 septembre — `--edition=` a attaché une édition à
+  // une version dont l'auteur venait de dire qu'elle n'en avait pas.
+  if (!propre) throw new Introuvable(
+    "aucune collection n'est désignée : la désignation est vide.");
   const exact = parLibelle(db, propre);
   if (exact) return exact;
   try { return collection(db, propre); } catch (e) { if (!(e instanceof Introuvable)) throw e; }

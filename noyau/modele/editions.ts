@@ -87,6 +87,13 @@ export function editionDeLibelle(db: DatabaseSync, libelle: string): Edition | n
  *  choisir une. Le libellé exact l'emporte sur le fragment : « Garnier » ne devient pas
  *  ambigu parce qu'une autre édition s'appelle « Garnier-Flammarion ». */
 export function designerEdition(db: DatabaseSync, fragment: string): Edition {
+  const propre = fragment.trim();
+  // UNE DÉSIGNATION VIDE NE DÉSIGNE RIEN. `includes("")` est vrai de tout libellé : une
+  // chaîne vide choisissait donc la seule édition de la base, ou refusait comme « ambiguë »
+  // s'il y en avait deux. Mesuré le 23 septembre — `--edition=` a attaché une édition à
+  // une version dont l'auteur venait de dire qu'elle n'en avait pas.
+  if (!propre) throw new Introuvable(
+    "aucune édition n'est désignée : la désignation est vide.");
   const exact = editionDeLibelle(db, fragment);
   if (exact) return exact;
   const cherche = fragment.toLocaleLowerCase();

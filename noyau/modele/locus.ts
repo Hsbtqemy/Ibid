@@ -59,6 +59,19 @@ const COMPOSANTE_TEXTE = /^[a-z0-9-]+$/;
  *  reconnaître donnerait « composante invalide » là où la manœuvre est nommable. */
 const INTERVALLE_ECRIT = /^\d+\s*[-\u2010-\u2015\u2212]\s*\d+$/;
 
+/** Une composante qui COMMENCE par des chiffres et porte un tiret.
+ *
+ *  `INTERVALLE_ECRIT` ne voyait que « 1-7 », chiffres des deux côtés. Mesuré le
+ *  23 septembre : « 514-a » passait, et se rangeait sous la clé textuelle `514-a` là où
+ *  un vrai rang donne `00000514.a` — donc après TOUS les rangs numériques, 10 compris.
+ *  C'est le même défaut, pris par l'autre bout, et le README affirmait déjà que la
+ *  commande le refusait.
+ *
+ *  Le tiret reste permis dans une composante purement textuelle — « a-b », « p-oxy » sont
+ *  des cotes réelles. Ce qu'on refuse est la composante qui a l'AIR numérique : celle
+ *  dont on attend l'ordre des nombres et qui prendrait celui des lettres. */
+const NUMERIQUE_A_TIRET = /^\d[\w]*\s*[-\u2010-\u2015\u2212]/;
+
 function encoderComposante(c: Composante): string {
   if (typeof c === "number") {
     if (!Number.isInteger(c) || c < 0 || c > MAX)
@@ -66,12 +79,13 @@ function encoderComposante(c: Composante): string {
     return String(c).padStart(LARGEUR, "0");
   }
   const s = c.trim().toLowerCase();
-  if (INTERVALLE_ECRIT.test(s))
+  if (INTERVALLE_ECRIT.test(s) || NUMERIQUE_A_TIRET.test(s))
     throw new RangeError(
-      `« ${c.trim()} » est un intervalle écrit dans une seule composante, et il se ` +
-      "rangerait après tous les rangs numériques.\n" +
+      `« ${c.trim()} » porte un tiret dans une composante qui commence par un chiffre, ` +
+      "et elle\nse rangerait après tous les rangs numériques — 10 compris — au lieu de " +
+      "se ranger\nà sa place. Le libellé, lui, resterait juste.\n" +
       "Un intervalle a deux bornes, jamais une composante : « I, 1–7 » se saisit comme " +
-      "le point 1 1 et la borne haute 1 7.");
+      "le point 1 1 et la borne haute 1 7. Une section se sépare : « 514 a ».");
   // Le point sépare, le terminateur ferme : laisser passer l'un ou l'autre décalerait
   // silencieusement l'ordre. Tout ce qui n'est pas chiffre, lettre ou trait d'union
   // est donc refusé plutôt qu'encodé approximativement.
