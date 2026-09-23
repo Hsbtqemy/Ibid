@@ -13,11 +13,12 @@
 // qu'on ne retrouve plus.
 
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
-  collections, contenu, citer as citerDans, creerCollection,
+  collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
+  collection as collectionDe,
 } from "../../noyau/modele/collections.ts";
 import {
   creer as creerConcept, affecter, retirer, conceptsDe,
@@ -29,13 +30,17 @@ import {
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, recu, ROLES, type Trouvee,
+  parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
+  type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
-import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
-import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
+import {
+  oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
+  citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
+} from "../../noyau/modele/oeuvres.ts";
+import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
 import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
@@ -143,6 +148,24 @@ function predicat(p: URLSearchParams): Predicat {
     collections: p.getAll("collection"),
     langues: p.getAll("langue"),
     editions: p.getAll("edition"),
+    oeuvres: p.getAll("oeuvre"),
+    auteurs: p.getAll("auteur"),
+    traducteurs: p.getAll("traducteur"),
+    aVerifier: p.get("a-verifier") === "1",
+    moteur: p.get("moteur") ?? undefined,
+    claim: p.get("claim") ?? undefined,
+    roles: p.getAll("role"),
+    autorites: p.getAll("autorite"),
+    // Les mêmes noms de champs qu'au formulaire de saisie, lus par la même fonction
+    // que la commande : « 514 a » veut dire la même chose partout.
+    ...(p.get("systeme")
+      ? { adresse: {
+          systeme: p.get("systeme")!,
+          ...(rangs(p.get("composantes") ?? undefined).length ? { debut: rangs(p.get("composantes")!) } : {}),
+          ...(rangs(p.get("jusqu-a") ?? undefined).length ? { fin: rangs(p.get("jusqu-a")!) } : {}),
+          ...(p.get("libelle") ? { libelle: p.get("libelle")! } : {}),
+        } }
+      : {}),
   };
 }
 
@@ -248,6 +271,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           trouvailles: reponse.trouvailles.map((t) => ({
             ...t,
             sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",
+            // Le texte de base, avec SON sens : une traduction française d'un psaume
+            // hébreu se lit de gauche à droite, et le psaume sous elle de droite à gauche.
+            base: t.base ? { ...t.base, sens: estDroiteAGauche(t.base.langue) ? "rtl" : "ltr" } : null,
             // Et de même pour le locator : « p. » devant n'importe quoi ferait sortir
             // une position EPUB en fausse page. C'est le noyau qui sait le dire.
             annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
@@ -269,6 +295,40 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       };
     }
 
+    // L'ŒUVRE ET L'AUTEUR, deux facettes et non une. Elles n'existaient pas : on
+    // entrait l'œuvre et son auteur ensemble, on les lisait ensemble dans l'index
+    // locorum, et on ne pouvait interroger ni l'un ni l'autre.
+    if (r.methode === "GET" && chemin === "/api/oeuvres") {
+      const comptes = citationsParOeuvre(db);
+      return {
+        statut: 200,
+        corps: toutesLesOeuvres(db, p.get("langue") || "fr").map((o) => ({
+          ...o, citations: comptes.get(o.id) ?? 0,
+        })),
+      };
+    }
+    if (r.methode === "GET" && chemin === "/api/auteurs") {
+      // Les personnes qui sont AUTEURS d'au moins une œuvre citée : un traducteur seul
+      // n'a rien à filtrer ici, et une facette qui ne rend rien est une facette qui ment.
+      const comptes = citationsParAuteur(db);
+      return {
+        statut: 200,
+        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
+          .filter((x) => comptes.has(x.id))
+          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+      };
+    }
+    if (r.methode === "GET" && chemin === "/api/traducteurs") {
+      // Les personnes qui ont FAIT une version : la même liste de personnes, un autre
+      // rôle, une autre question — et la version qui répond est la leur.
+      const comptes = citationsParTraducteur(db);
+      return {
+        statut: 200,
+        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
+          .filter((x) => comptes.has(x.id))
+          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+      };
+    }
     if (r.methode === "GET" && chemin === "/api/collections") {
       return {
         statut: 200,
@@ -400,12 +460,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
         // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
         roles: [...ROLES],
+        // Les autorités, pour l'écran de recherche qui lit aussi cette liste : « mes
+        // traductions personnelles » est un rôle ET une autorité.
+        autorites: [...AUTORITES],
       } };
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
       const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
+                                      "traducteur", "traducteur-tri",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -440,6 +504,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const pose = saisir(db, {
           ...(oeuvre ? { oeuvre } : {}),
           ...(champ("role") ? { role: champ("role") as Role } : {}),
+          // QUI A FAIT CETTE VERSION, comme aux deux commandes : le noyau refuse un
+          // original qui en nommerait un, et le refus arrive en phrase.
+          ...(champ("traducteur")?.trim()
+            ? { traducteur: champ("traducteur")!.trim(),
+                ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+            : {}),
           texte,
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
@@ -519,6 +589,47 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       }
     }
 
+    // ─── les usages d'une citation, et en retirer un ─────────────────────────
+    //
+    // L'écran savait RANGER une citation et ne savait pas montrer où elle l'était déjà,
+    // ni défaire un rangement : le geste `ranger --retirer` existait au terminal seul.
+    // Une citation citée depuis l'écran y était donc ineffaçable, et le refus de
+    // `supprimer` renvoyait vers une commande.
+
+    if (r.methode === "GET" && chemin === "/api/usages") {
+      const version = p.get("version") ?? "";
+      try {
+        const d = designer(db, { version });
+        return {
+          statut: 200,
+          corps: {
+            usages: usagesDe(db, d.passage).map((u) => ({
+              id: u.id, claim: u.claim, contexte: u.contexte,
+              collection: u.collection ? collectionDe(db, u.collection).label : null,
+            })),
+          },
+        };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/retirer") {
+      const dit = seulement(r.corps, ["usage", "ecrire"]);
+      const usage = typeof dit.usage === "string" ? dit.usage : "";
+      if (!usage) throw new Refus("il faut dire quel usage retirer");
+      try {
+        // ANNONCER D'ABORD, comme au terminal : sans `ecrire`, la route dit ce qui
+        // partirait et ne touche à rien. L'écran fait deux appels, et c'est voulu — le
+        // second est la confirmation, avec l'annonce sous les yeux.
+        return { statut: 200, corps: retirerUsage(db, usage, { ecrire: oui(dit, "ecrire") }) };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     if (r.methode === "POST" && chemin === "/api/classer") {
       const dit = seulement(r.corps, ["version", "tag", "tri", "retirer"]);
       const version = typeof dit.version === "string" ? dit.version : "";
@@ -548,7 +659,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "POST" && chemin === "/api/versionner") {
       const dit = seulement(r.corps,
-                            ["version", "texte", "langue", "role", "edition", "page"]);
+                            ["version", "texte", "langue", "role", "edition", "page",
+                             "traducteur", "traducteur-tri"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
       // Pas de contrôle de langue ICI : `versionner` le fait, et son message est le même
@@ -562,6 +674,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           ...(mot("role") ? { role: mot("role") as Role } : {}),
           ...(mot("edition") ? { edition: mot("edition") } : {}),
           ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
+          ...(mot("traducteur")?.trim()
+            ? { traducteur: mot("traducteur")!.trim(), traducteurTri: mot("traducteur-tri")?.trim() || null }
+            : {}),
           // Tirée de la version DÉSIGNÉE, comme au terminal : « la traduction de ce
           // texte-là », et non une supposition.
           derivedeDe: d.version,
@@ -666,7 +781,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const dit = seulement(r.corps,
         ["lecture", "texte", "langue", "edition", "tout", "role",
-         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", ...CHAMPS_ADRESSE]);
+         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+         ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
@@ -695,6 +811,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
             ...(champ("role") ? { role: champ("role") as Role } : {}),
+            ...(champ("traducteur")?.trim()
+              ? { traducteur: champ("traducteur")!.trim(),
+                  ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+              : {}),
             ...adresseDemandee(champ),
           }, oui(dit, "tout"), oeuvreDemandee);
         const ecrit = recu(db, pose);
@@ -719,6 +839,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // lus. Le reste remonte — une erreur inconnue déguisée en message d'utilisateur est
     // un défaut qu'on ne retrouve plus.
     if (e instanceof Refus || e instanceof RechercheVide || e instanceof TexteIndicible
+        || e instanceof AdresseIndicible || e instanceof RoleInconnue || e instanceof AutoriteInconnue
         || e instanceof ReglageIllisible)
       return { statut: 400, corps: { erreur: (e as Error).message } };
     throw e;

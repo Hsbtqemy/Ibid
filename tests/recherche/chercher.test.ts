@@ -5,7 +5,9 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
-import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
+import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
+import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
@@ -122,6 +124,170 @@ describe("chercher", () => {
     assert.equal(chercher(db, { concepts: [metaphore.id], langues: ["fr", "grc"] }).total, 3);
     // Et « strict » rend l'autre réponse : ce qui est affecté ici, pas plus bas.
     assert.equal(chercher(db, { concepts: [rhetorique.id], conceptsStricts: true }).total, 0);
+  });
+
+  test("l'œuvre et l'auteur sont deux axes du passage, et non un seul", (ctx) => {
+    // Ils étaient entrés ensemble et lus ensemble, et ni l'un ni l'autre ne se
+    // cherchait. Deux tables, deux questions : « mes citations de Platon » et « mes
+    // citations de la République » ne rendent pas la même liste.
+    const db = monter(ctx);
+    const republique = oeuvreDeTitre(db, "La République", "République, La");
+    const lois = oeuvreDeTitre(db, "Les Lois", "Lois, Les");
+    const platon = auteurDeNom(db, republique, "Platon");
+    auteurDeNom(db, lois, "Platon");
+    const iliade = oeuvreDeTitre(db, "Iliade");
+    const homere = auteurDeNom(db, iliade, "Homère");
+
+    const caverne = saisir(db, { texte: "Représente-toi", langue: "fr", oeuvre: republique });
+    saisir(db, { texte: "le législateur", langue: "fr", oeuvre: lois });
+    saisir(db, { texte: "Chante, déesse", langue: "fr", oeuvre: iliade });
+    const orphelin = saisir(db, { texte: "sans œuvre connue", langue: "fr" });
+    // La traduction de la caverne par Chambry : un TRADUCTEUR n'est pas un auteur, et
+    // chercher « Chambry » comme auteur ne doit rien rendre.
+    ajouterVersion(db, { passage: caverne.passage, texte: "Chambry le dit", langue: "fr",
+                         derivedeDe: caverne.version, traducteur: "Émile Chambry" });
+    const chambry = db.prepare("SELECT id FROM person WHERE name = 'Émile Chambry'").get()!.id as string;
+
+    assert.equal(chercher(db, { oeuvres: [republique] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [platon] }).total, 2, "les deux œuvres de Platon");
+    assert.equal(chercher(db, { auteurs: [homere] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [chambry] }).total, 0, "un traducteur n'est pas un auteur");
+    // Mais il a SON axe, de version : ce qui répond est sa traduction, pas le grec.
+    const trad = chercher(db, { traducteurs: [chambry] });
+    assert.equal(trad.total, 1);
+    assert.equal(trad.trouvailles[0]!.texte, "Chambry le dit");
+    // Et LES DEUX VERSIONS : le texte de base vient avec la traduction qui a répondu.
+    assert.deepEqual(trad.trouvailles[0]!.base,
+                     { version: caverne.version, texte: "Représente-toi", langue: "fr" });
+    // Quand la base répond elle-même, rien à ajouter.
+    assert.equal(chercher(db, { oeuvres: [republique] }).trouvailles[0]!.base, null);
+    assert.equal(chercher(db, { traducteurs: [platon] }).total, 0, "Platon n'a rien traduit");
+    // Et il se croise avec l'auteur : la traduction de Chambry, d'une œuvre de Platon.
+    assert.equal(chercher(db, { traducteurs: [chambry], auteurs: [platon] }).total, 1);
+    assert.equal(chercher(db, { traducteurs: [chambry], auteurs: [homere] }).total, 0);
+    // À l'intérieur d'un axe, OU ; entre les axes, ET — comme partout.
+    assert.equal(chercher(db, { auteurs: [platon, homere] }).total, 3);
+    assert.equal(chercher(db, { auteurs: [platon], oeuvres: [republique] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [platon], oeuvres: [iliade] }).total, 0);
+    assert.equal(chercher(db, { auteurs: [platon], texte: "législateur" }).total, 1);
+    // Et la citation sans œuvre ne répond à aucun des deux : elle n'est pas de Platon
+    // parce qu'on ne sait pas de qui elle est.
+    assert.ok(!chercher(db, { auteurs: [platon, homere] }).trouvailles
+      .some((t) => t.passage === orphelin.passage));
+    // Une œuvre qui n'existe pas ne rend rien, et la réponse dit ce qui manque.
+    const r = chercher(db, { oeuvres: ["PAS_UNE_OEUVRE"] });
+    assert.equal(r.total, 0);
+    assert.match(r.avertissement ?? "", /œuvre PAS_UNE_OEUVRE/);
+  });
+
+  test("« mes citations du livre VII, dans l'ordre » — l'adresse filtre ET ordonne", (ctx) => {
+    // La phrase de l'invariant 6, et elle n'avait aucune porte : la clé de tri existait,
+    // rien ne la comparait ni ne rangeait par elle.
+    const db = monter(ctx);
+    const pose = (texte: string, debut: Array<string | number>, fin?: Array<string | number>) =>
+      saisir(db, { texte, langue: "grc",
+                   adresse: { systeme: "stephanus", libelle: texte, debut, ...(fin ? { fin } : {}) } }).passage;
+    // Entrés dans le désordre, exprès : l'ordre de création n'est pas celui du texte.
+    const p517 = pose("Rép. 517a", [517, "a"]);
+    const p514 = pose("Rép. 514a", [514, "a"]);
+    const p10 = pose("Rép. 10a", [10, "a"]);
+    const p600 = pose("Rép. 600b", [600, "b"]);
+    // Un intervalle qui chevauche la borne demandée : il est du livre VII aussi.
+    const pLong = pose("Rép. 540–560", [540], [560]);
+    // Un AUTRE système sur le même livre ne répond pas : on a demandé Stephanus.
+    saisir(db, { texte: "ailleurs", langue: "grc",
+                 adresse: { systeme: "book-line", libelle: "VII, 514", debut: [7, 514] } });
+
+    // De 514 à 550 : 514a, 517a, et l'intervalle qui commence à 540 — dans l'ordre du texte.
+    const r = chercher(db, { adresse: { systeme: "stephanus", debut: [514], fin: [550] } });
+    assert.deepEqual(r.trouvailles.map((t) => t.passage), [p514, p517, pLong]);
+    assert.equal(r.total, 3);
+    // Un point, fermé sur ses subdivisions : « 514 » contient 514a.
+    assert.deepEqual(chercher(db, { adresse: { systeme: "stephanus", debut: [514] } })
+      .trouvailles.map((t) => t.passage), [p514]);
+    // Tout l'ouvrage, dans l'ordre du TEXTE : 10a avant 514a, et non l'ordre du dictionnaire.
+    const tout = chercher(db, { adresse: { systeme: "stephanus", debut: [0], fin: [999] } });
+    assert.deepEqual(tout.trouvailles.map((t) => t.passage), [p10, p514, p517, pLong, p600]);
+    // Combiné avec le texte, comme tout axe.
+    assert.equal(chercher(db, { adresse: { systeme: "stephanus", debut: [0], fin: [999] }, texte: "600" }).total, 1);
+
+    // Les refus sont nommés, avant la requête.
+    assert.throws(() => chercher(db, { adresse: { systeme: "bekker-inconnu", debut: [1] } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "stephanus" } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "stephanus", debut: ["514-517"] } }), AdresseIndicible);
+  });
+
+  test("« ce qu'il me reste à relire » et « ce que ce moteur a lu » sont deux questions", async (ctx) => {
+    const db = monter(ctx);
+    const { accepter } = await import("../../noyau/modele/ocr.ts");
+    const ocr = (texte: string, moteur = "tesseract") =>
+      saisir(db, { texte, langue: "grc", ocr: { moteur, versionMoteur: "5", langue: "grc" } });
+    const aRelire = ocr("νοεῖν");
+    const relue = ocr("εἶναι");
+    accepter(db, relue.version);
+    const autreMoteur = ocr("λόγος", "kraken");
+    saisir(db, { texte: "à la main", langue: "grc" });
+
+    assert.deepEqual(chercher(db, { aVerifier: true }).trouvailles.map((t) => t.passage).sort(),
+                     [aRelire.passage, autreMoteur.passage].sort(), "relue et manuelle ne sont plus à vérifier");
+    assert.deepEqual(chercher(db, { moteur: "tesseract" }).trouvailles.map((t) => t.passage).sort(),
+                     [aRelire.passage, relue.passage].sort(), "le moteur, relu ou non");
+    assert.equal(chercher(db, { moteur: "tesseract", aVerifier: true }).total, 1);
+    assert.equal(chercher(db, { moteur: "abbyy" }).total, 0);
+    assert.ok(chercher(db, { aVerifier: true }).trouvailles.every((t) => t.aVerifier),
+              "ce qu'on filtre est ce qu'on voit marqué");
+  });
+
+  test("le claim se cherche : la citation par ce qu'elle a servi à établir", (ctx) => {
+    const db = monter(ctx);
+    const chapitre = creerCollection(db, "chapitre II");
+    const mimesis = saisir(db, { texte: "les poètes mentent", langue: "fr" });
+    citer(db, { passage: mimesis.passage, collection: chapitre.id, claim: "la Mimèsis comme tromperie" });
+    const autre = saisir(db, { texte: "autre chose", langue: "fr" });
+    citer(db, { passage: autre.passage, collection: chapitre.id, claim: "la vérité du mythe" });
+    saisir(db, { texte: "sans usage", langue: "fr" });
+
+    // Casse indifférente ; la locution cherche la locution ; les accents tels quels.
+    assert.deepEqual(chercher(db, { claim: "mimèsis" }).trouvailles.map((t) => t.passage), [mimesis.passage]);
+    assert.equal(chercher(db, { claim: "comme tromperie" }).total, 1);
+    assert.equal(chercher(db, { claim: "mimesis" }).total, 0, "un claim n'a pas de clé de repli");
+    assert.equal(chercher(db, { claim: "la" }).total, 2);
+    // Et un joker de LIKE tapé dans le claim est un caractère, pas un joker.
+    assert.equal(chercher(db, { claim: "%" }).total, 0);
+    assert.equal(chercher(db, { claim: "mimèsis", collections: [chapitre.id], texte: "poètes" }).total, 1);
+  });
+
+  test("« mes traductions personnelles » : le rôle et l'autorité, sur le vocabulaire du schéma", async (ctx) => {
+    const db = monter(ctx);
+    const { RoleInconnue, AutoriteInconnue } = await import("../../noyau/modele/saisie.ts");
+    const grec = saisir(db, { texte: "τὸ γὰρ αὐτὸ νοεῖν", langue: "grc" });
+    ajouterVersion(db, { passage: grec.passage, texte: "ma traduction", langue: "fr", autorite: "own" });
+    ajouterVersion(db, { passage: grec.passage, texte: "celle de Beaufret", langue: "fr", autorite: "published" });
+    const perso = saisir(db, { texte: "un inédit à moi", langue: "fr", role: "translation", autorite: "own" });
+    saisir(db, { texte: "un original publié", langue: "la", autorite: "published" });
+
+    // Ce qui répond est LA version du rôle : la traduction, pas le grec.
+    const miennes = chercher(db, { roles: ["translation"], autorites: ["own"] });
+    assert.deepEqual(miennes.trouvailles.map((t) => [t.passage, t.texte]).sort(),
+                     [[grec.passage, "ma traduction"], [perso.passage, "un inédit à moi"]].sort());
+    assert.equal(chercher(db, { roles: ["translation"] }).total, 2);
+    assert.equal(chercher(db, { roles: ["translation"], autorites: ["published"] }).total, 1);
+    assert.equal(chercher(db, { roles: ["original"] }).total, 2);
+    assert.equal(chercher(db, { autorites: ["own", "published"] }).total, 3, "OU dans l'axe");
+    // Un mot inventé est REFUSÉ, nommément — pas une liste vide en silence.
+    assert.throws(() => chercher(db, { roles: ["traduction"] }), RoleInconnue);
+    assert.throws(() => chercher(db, { autorites: ["mine"] }), AutoriteInconnue);
+  });
+
+  test("une cote se cherche par son libellé, et refuse des rangs", (ctx) => {
+    const db = monter(ctx);
+    const p = saisir(db, { texte: "] ἀνδρὸς [", langue: "grc",
+                           adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234", debut: [] } }).passage;
+    assert.deepEqual(chercher(db, { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } })
+      .trouvailles.map((t) => t.passage), [p]);
+    assert.equal(chercher(db, { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 9" } }).total, 0);
+    assert.throws(() => chercher(db, { adresse: { systeme: "papyrus-inventory", debut: [1234] } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "papyrus-inventory" } }), AdresseIndicible);
   });
 
   test("l'édition est un axe de version, comme la langue", (ctx) => {

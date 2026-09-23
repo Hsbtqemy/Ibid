@@ -33,6 +33,7 @@ import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { LocatorEtiquete } from "./saisie.ts";
 import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { traducteurDeNom, traducteursDe } from "./oeuvres.ts";
 
 // Ré-exportés : le vocabulaire d'une version vit à la porte principale, mais il est
 // légitime de le demander à celle-ci.
@@ -59,6 +60,11 @@ export type Ajout = {
    *  l'exige par une clé composée, et on le dit ici plutôt que de laisser sortir une
    *  erreur de contrainte. */
   derivedeDe?: string | null;
+  /** Qui a fait cette version — traduit, translittéré, modernisé. Une personne à nous
+   *  (invariant 4), créée si elle manque ; `traducteurTri` est la forme sous laquelle on
+   *  la RANGE. */
+  traducteur?: string | null;
+  traducteurTri?: string | null;
 };
 
 /** Ajoute une version à un passage existant, et rend son identifiant.
@@ -127,6 +133,10 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
     // rien n'a été enregistré. C'est le défaut que TYP-1 poursuit.
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(id, plier(texte), REGLE_VERSION);
+    // DANS la transaction : une version refusée pour son traducteur — un original qui en
+    // nommerait un — ne doit pas rester en base sans lui.
+    if (a.traducteur?.trim())
+      traducteurDeNom(db, id, a.traducteur.trim(), a.traducteurTri?.trim() || undefined);
     transaction.valider();
   } catch (e) {
     transaction.annuler();
@@ -140,6 +150,8 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
 export function versionsDe(db: DatabaseSync, passage: string): Array<{
   id: string; role: string; langue: string; texte: string; base: boolean;
   tireeDe: string | null;
+  /** Qui l'a faite : traducteur, translittérateur, moderniseur. Vide pour un original. */
+  traducteurs: string[];
 }> {
   return (db.prepare(`SELECT id, role, language, text_raw, is_base, derived_from_id
                         FROM text_version WHERE passage_id = ?
@@ -149,6 +161,7 @@ export function versionsDe(db: DatabaseSync, passage: string): Array<{
       texte: String(l.text_raw), base: Number(l.is_base) === 1,
       tireeDe: l.derived_from_id === null || l.derived_from_id === undefined
         ? null : String(l.derived_from_id),
+      traducteurs: traducteursDe(db, String(l.id)),
     }));
 }
 
@@ -167,7 +180,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { OPTIONS_DE_LA_PORTE, drapeau } = await import("./entree.ts");
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "trouve", "version", "texte", "fichier",
                    "langue", "role", "page", "edition", "autorite", "sans-source",
-                   "help", "aide"];
+                   "traducteur", "traducteur-tri", "help", "aide"];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
     .filter((n) => !CONNUES.includes(n));
@@ -208,6 +221,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --edition LIBELLÉ    l'édition d'où elle vient — npm run editions les liste,\n" +
       "                       et en nomme une que Zotero ne connaît pas\n" +
       "  --autorite <published|own|unpublished_other>\n" +
+      "  --traducteur \"Nom\"   qui a fait cette version — traduit, translittéré,\n" +
+      "                       modernisé. Une personne à nous, créée au besoin\n" +
+      "  --traducteur-tri \"Bréan, Simon\"  la forme sous laquelle on le RANGE\n" +
       "  --base FICHIER       défaut : ibid.db");
     process.exit(2);
   }
@@ -250,6 +266,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       ...(edition ? { edition } : {}),
       ...(arg("page") ? { locator: arg("page"), typeLocator: "page" as const } : {}),
       ...(arg("autorite") ? { autorite: arg("autorite") as Ajout["autorite"] } : {}),
+      ...(arg("traducteur") ? { traducteur: arg("traducteur"), traducteurTri: arg("traducteur-tri") } : {}),
       // Tirée de la version DÉSIGNÉE : c'est ce que le geste dit, et non une supposition.
       derivedeDe: d!.version,
     });
@@ -266,7 +283,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   console.log("\nCe passage porte maintenant :");
   for (const v of versionsDe(db, d!.passage))
     console.log(`  ${v.base ? "★" : " "} ${v.langue.padEnd(4)} ${v.role.padEnd(15)} ` +
-                `${v.texte.slice(0, 44)}${v.texte.length > 44 ? "…" : ""}`);
+                `${v.texte.slice(0, 44)}${v.texte.length > 44 ? "…" : ""}` +
+                (v.traducteurs.length ? `  — trad. ${v.traducteurs.join(", ")}` : ""));
   console.log("\n★ la base — le texte par lequel le passage est entré. Changer de base est" +
               "\n  un autre geste, qui n'existe pas encore.");
   const avis = avisDeLangueNeuve(db, langue);

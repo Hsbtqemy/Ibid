@@ -18,6 +18,7 @@ import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { traducteurDeNom, traducteursDe } from "./oeuvres.ts";
 import { Refusable } from "../refus.ts";
 
 export type Adresse = {
@@ -53,6 +54,11 @@ export type Citation = {
    *  laisserait un texte de machine passant pour un texte d'humain — la seule chose que
    *  toute cette mécanique existe pour empêcher. Une transaction, donc un champ. */
   ocr?: Lecture;
+  /** Qui a fait cette version, quand ce n'est pas un original : une traduction saisie
+   *  seule — le cas courant — a une traductrice, et l'invariant 4 dit qu'elle est à
+   *  nous. Créée si elle manque ; `traducteurTri` est la forme sous laquelle on la RANGE. */
+  traducteur?: string;
+  traducteurTri?: string;
 };
 
 /** Ce qu'un moteur a rendu, tel qu'on le range à côté du texte. */
@@ -231,6 +237,11 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
         .run(version, c.ocr.moteur, c.ocr.versionMoteur, c.ocr.langue,
              c.ocr.confiance ?? null);
 
+    // DANS la transaction, et APRÈS la version : le rôle décide du mot, et un original
+    // qui nommerait un traducteur est refusé sans rien laisser derrière lui.
+    if (c.traducteur?.trim())
+      traducteurDeNom(db, version, c.traducteur.trim(), c.traducteurTri?.trim() || undefined);
+
     transaction.valider();
   } catch (e) {
     transaction.annuler();
@@ -268,6 +279,8 @@ export type Recu = {
   oeuvre: string | null;
   oeuvreTri: string | null;
   auteurs: string[];
+  /** Qui a fait CETTE version. Relu de la base : un traducteur refusé ne s'affiche pas. */
+  traducteurs: string[];
   source: string | null;
   page: string | null;
   adresse: string | null;
@@ -300,6 +313,7 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
         JOIN passage p ON p.work_id = wc.work_id
        WHERE p.id = ? AND wc.role = 'author' ORDER BY wc.rank`)
       .all(s.passage) as Array<{ nom: string }>).map((x) => String(x.nom)),
+    traducteurs: traducteursDe(db, s.version),
     source: l.source ?? null, page: l.page ?? null,
     adresse: l.adresse ?? null, systeme: l.systeme ?? null,
     debut: l.debut ?? null, fin: l.fin ?? null,
@@ -354,6 +368,10 @@ export type Trouvee = {
   aVerifier: boolean;
   /** Le moteur qui l'a lu, quand le texte vient d'une océrisation. */
   moteur: string | null;
+  /** Qui a fait cette version — traduit, translittéré, modernisé —, dans l'ordre. Il
+   *  voyage AVEC la citation, comme la marque « à vérifier », et pour la même raison :
+   *  une traduction se cite avec son traducteur partout où elle se cite. */
+  traducteurs: string[];
 };
 
 /** Les colonnes d'une citation prête à citer, écrites une seule fois.
@@ -391,7 +409,13 @@ const COLONNES = `
            -- chaque appel, et une jointure de plus serait une chose de plus à ne pas
            -- oublier au prochain appelant. Deux lectures par clé primaire ne coûtent rien.
            ${sqlAVerifier("v.id")} AS a_verifier,
-           ${sqlMoteur("v.id")} AS moteur`;
+           ${sqlMoteur("v.id")} AS moteur,
+           -- Les noms en une colonne, dans l'ordre des rangs : la sous-requête interne
+           -- ordonne, l'externe concatène. Un séparateur qu'aucun nom ne contient.
+           (SELECT group_concat(nom, char(31)) FROM (
+              SELECT pe.name AS nom FROM text_version_creator tc
+                JOIN person pe ON pe.id = tc.person_id
+               WHERE tc.version_id = v.id ORDER BY tc.rank)) AS traducteurs`;
 
 const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
@@ -408,6 +432,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   figee: l.figee === 1,
   aVerifier: l.a_verifier === 1,
   moteur: l.moteur as string | null,
+  traducteurs: l.traducteurs ? String(l.traducteurs).split("\u001f") : [],
 });
 
 /** Une citation par son identifiant, sans passer par l'index de repli.
@@ -481,7 +506,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     ...OPTIONS_DE_LA_PORTE, "bibliotheque", "source", "texte", "fichier", "langue",
     "page", "systeme", "composantes", "jusqu-a", "libelle", "oeuvre", "oeuvre-tri",
     "auteur", "auteur-tri", "sans-source", "edition", "role", "autorite",
-    "help", "aide",
+    "traducteur", "traducteur-tri", "help", "aide",
   ];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -543,6 +568,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                           sous L\n" +
       "  --auteur \"Platon\"        l'auteur de l'œuvre — demande --oeuvre\n" +
       "  --auteur-tri \"Bréan, Simon\"  la forme sous laquelle on le RANGE\n" +
+      "  --traducteur \"Nom\"      qui a fait cette version — demande --role translation,\n" +
+      "                           transliteration ou modernized : un original n'en a pas\n" +
+      "  --traducteur-tri \"…\"    la forme sous laquelle on le RANGE\n" +
       "  --base FICHIER           défaut : ibid.db\n\n" +
       "  La clé d'un item se lit dans Zotero, ou avec : npm run reconnaitre.\n\n" +
       "  Exemple, en une seule ligne :\n" +
@@ -686,6 +714,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // et une traduction saisie seule — le cas courant — devenait l'original du passage.
     ...(arg("role") ? { role: arg("role") as Citation["role"] } : {}),
     ...(arg("autorite") ? { autorite: arg("autorite") as Citation["autorite"] } : {}),
+    ...(arg("traducteur") ? { traducteur: arg("traducteur"), traducteurTri: arg("traducteur-tri") } : {}),
     // `|| undefined` et non `arg("page")` : une option vide rend la chaîne vide, qui
     // n'est pas `undefined`. La version partait alors avec un locator vide et un type
     // absent, et la base refusait la ligne sur un CHECK — une erreur SQL brute pour une
@@ -713,6 +742,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
           ? `   [rangée sous « ${ecrit.oeuvreTri} »]` : ""}`]
       : []),
     ...(ecrit.auteurs.length ? [`auteur   ${ecrit.auteurs.join(", ")}`] : []),
+    ...(ecrit.traducteurs.length ? [`trad.    ${ecrit.traducteurs.join(", ")}`] : []),
     ...(ecrit.source ? [`source   ${ecrit.source}`] : []),
     ...(ecrit.page ? [`page     ${ecrit.page}`] : []),
     ...(ecrit.adresse

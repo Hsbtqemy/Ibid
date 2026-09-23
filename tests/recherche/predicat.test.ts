@@ -20,6 +20,40 @@ describe("le prédicat de recherche", () => {
                      { concepts: ["A"], conceptsStricts: true });
   });
 
+  test("l'œuvre et l'auteur s'écrivent, se relisent, et comptent comme critères", () => {
+    const p = { auteurs: ["P2", "P1"], oeuvres: ["W1"], traducteurs: ["P3"] };
+    assert.deepEqual(lire(ecrire(p)), { auteurs: ["P1", "P2"], oeuvres: ["W1"], traducteurs: ["P3"] });
+    assert.equal(vide({ traducteurs: ["P3"] }), false);
+    assert.equal(vide({ auteurs: ["P1"] }), false);
+    assert.equal(vide({ oeuvres: [] }), true);
+  });
+
+  test("une adresse s'écrit et se relit, rangs et cote", () => {
+    const p = { adresse: { systeme: "stephanus", debut: [514, "a"], fin: [517, "a"] } };
+    assert.deepEqual(lire(ecrire(p)), p);
+    assert.deepEqual(lire(ecrire({ adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } })),
+                     { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } });
+    assert.equal(vide({ adresse: { systeme: "stephanus" } }), false);
+    assert.deepEqual(normaliser({ adresse: { systeme: "  ", debut: [1] } }), {});
+    assert.throws(() => lire(JSON.stringify({ adresse: { systeme: "stephanus", debut: [true] } })), TypeError);
+  });
+
+  test("la marque, le moteur et le claim s'écrivent, se relisent, et comptent", () => {
+    const p = { aVerifier: true, moteur: " tesseract ", claim: " la mimèsis " };
+    assert.deepEqual(lire(ecrire(p)), { aVerifier: true, moteur: "tesseract", claim: "la mimèsis" });
+    assert.deepEqual(normaliser({ aVerifier: false, moteur: "  ", claim: "" }), {});
+    assert.equal(vide({ aVerifier: true }), false);
+    assert.equal(vide({ claim: "x" }), false);
+    assert.throws(() => lire(JSON.stringify({ aVerifier: "oui" })), TypeError);
+  });
+
+  test("le rôle et l'autorité s'écrivent en listes, et comptent", () => {
+    assert.deepEqual(lire(ecrire({ roles: ["translation", "translation"], autorites: [" own "] })),
+                     { roles: ["translation"], autorites: ["own"] });
+    assert.equal(vide({ roles: ["original"] }), false);
+    assert.throws(() => lire(JSON.stringify({ roles: "translation" })), TypeError);
+  });
+
   test("un prédicat sans critère se reconnaît", () => {
     assert.equal(vide({}), true);
     assert.equal(vide({ texte: "  " }), true);

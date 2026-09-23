@@ -184,9 +184,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (b.retenues > 0) {
     console.error([
-      `${b.retenues} citation(s) sont employées dans un travail : rien n'a été retiré.`,
-      "Une citation qu'un usage emploie ne s'efface pas sous le travail qui l'emploie.",
-      "Retirer ces usages d'abord, puis relancer.",
+      `${b.retenues} citation(s) sont retenues : rien n'a été retiré.`,
+      "Une citation qu'un usage emploie ne s'efface pas sous le travail qui l'emploie,",
+      "et une version dont une autre dérive ne s'efface pas sous sa dérivée.",
+      "Les passer une à une par `npm run supprimer`, qui dit ce qui retient chacune.",
     ].join("\n"));
     db.close();
     process.exit(1);

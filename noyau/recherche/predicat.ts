@@ -34,6 +34,20 @@
 
 import { plier, plainteRequeteMuette } from "../typo/regles.ts";
 import { Refusable } from "../refus.ts";
+import type { Composante } from "../modele/locus.ts";
+
+/** Un lieu dans l'œuvre, comme critère : « le livre VII », « Rép. 514a–517a ».
+ *
+ *  Par les RANGS, dans le système nommé, avec la même écriture qu'à la saisie : `debut`
+ *  et `fin` sont des composantes, et la clé de tri se calcule à l'exécution — c'est elle
+ *  qui compare, jamais le libellé. Pour un système de forme opaque, une cote sans ordre
+ *  textuel, c'est le `libelle` qui compare, à l'identique. */
+export type AdresseCherchee = {
+  systeme: string;
+  debut?: readonly Composante[];
+  fin?: readonly Composante[];
+  libelle?: string;
+};
 
 export type Predicat = {
   /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
@@ -51,6 +65,39 @@ export type Predicat = {
   langues?: readonly string[];
   /** Identifiants d'éditions. */
   editions?: readonly string[];
+  /** Identifiants d'œuvres : les passages qui en sont des lieux. Un axe du PASSAGE,
+   *  comme les concepts — c'est l'œuvre qui a le passage, pas la version. */
+  oeuvres?: readonly string[];
+  /** Identifiants de personnes : les passages des œuvres dont elles sont AUTEURS. Un
+   *  traducteur n'est pas un auteur, et la question « mes citations de Platon » ne veut
+   *  pas des traductions de Chambry vers d'autres. */
+  auteurs?: readonly string[];
+  /** Identifiants de personnes : les VERSIONS qu'elles ont faites — traduites,
+   *  translittérées, modernisées. Un axe de version, comme la langue : « mes citations
+   *  dans la traduction de Chambry » désigne un texte, pas un lieu de l'œuvre. */
+  traducteurs?: readonly string[];
+  /** Un lieu dans l'œuvre. Un axe du PASSAGE, et le seul qui ORDONNE : avec lui, la
+   *  liste sort dans l'ordre du texte — c'est la phrase de l'invariant 6, « mes citations
+   *  du livre VII dans l'ordre », et elle n'avait aucune porte. */
+  adresse?: AdresseCherchee;
+  /** Ce qu'une machine a lu et que personne n'a relu. Un axe de version : la marque
+   *  pend de la version, et « ce qu'il me reste à relire » est une liste que rien ne
+   *  savait donner, alors que la marque se voit partout. */
+  aVerifier?: boolean;
+  /** Le moteur qui a océrisé — « tesseract » —, relu ou non : « ce qu'un moteur reconnu
+   *  fautif a lu » est la question qu'OCR-1 posait sans pouvoir y répondre. */
+  moteur?: string;
+  /** Cherché dans ce que les usages servent à établir : « il interroge sa base par les
+   *  idées », et le claim est l'idée en toutes lettres. Casse indifférente, accents tels
+   *  quels — un claim est du texte à nous, pas un texte de source, et il n'a pas de clé
+   *  de repli. */
+  claim?: string;
+  /** Ce que le texte EST — original, translation, transliteration, modernized — et par
+   *  qui il fait autorité — published, own, unpublished_other. Deux axes de version, sur
+   *  le vocabulaire fermé du schéma : « mes traductions personnelles » est `role:
+   *  translation` et `autorite: own`. Un mot inventé est refusé, nommément. */
+  roles?: readonly string[];
+  autorites?: readonly string[];
 };
 
 export class PredicatVide extends Refusable {}
@@ -83,7 +130,10 @@ export function cleDeTexte(texte: string): string {
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
 export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
-      && !p.langues?.length && !p.editions?.length;
+      && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
+      && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
+      && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim()
+      && !p.roles?.length && !p.autorites?.length;
 }
 
 /** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
@@ -109,6 +159,28 @@ export function normaliser(p: Predicat): Predicat {
   if (langues) n.langues = langues;
   const editions = liste(p.editions);
   if (editions) n.editions = editions;
+  const oeuvres = liste(p.oeuvres);
+  if (oeuvres) n.oeuvres = oeuvres;
+  const auteurs = liste(p.auteurs);
+  if (auteurs) n.auteurs = auteurs;
+  const traducteurs = liste(p.traducteurs);
+  if (traducteurs) n.traducteurs = traducteurs;
+  if (p.adresse?.systeme?.trim()) {
+    const a: AdresseCherchee = { systeme: p.adresse.systeme.trim() };
+    if (p.adresse.debut?.length) a.debut = [...p.adresse.debut];
+    if (p.adresse.fin?.length) a.fin = [...p.adresse.fin];
+    if (p.adresse.libelle?.trim()) a.libelle = p.adresse.libelle.trim();
+    n.adresse = a;
+  }
+  if (p.aVerifier) n.aVerifier = true;
+  const moteur = p.moteur?.trim();
+  if (moteur) n.moteur = moteur;
+  const claim = p.claim?.trim();
+  if (claim) n.claim = claim;
+  const roles = liste(p.roles);
+  if (roles) n.roles = roles;
+  const autorites = liste(p.autorites);
+  if (autorites) n.autorites = autorites;
   return n;
 }
 
@@ -133,6 +205,31 @@ export function lire(json: string): Predicat {
     throw new TypeError("texte : une chaîne");
   if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
     throw new TypeError("conceptsStricts : un booléen");
+  if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
+    throw new TypeError("aVerifier : un booléen");
+  for (const nom of ["moteur", "claim"] as const)
+    if (o[nom] !== undefined && typeof o[nom] !== "string") throw new TypeError(`${nom} : une chaîne`);
+  const composantes = (v: unknown, nom: string): Composante[] | undefined => {
+    if (v === undefined || v === null) return undefined;
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string" && typeof x !== "number"))
+      throw new TypeError(`${nom} : une liste de rangs, nombres ou lettres`);
+    return v as Composante[];
+  };
+  let adresse: AdresseCherchee | undefined;
+  if (o.adresse !== undefined && o.adresse !== null) {
+    if (typeof o.adresse !== "object" || Array.isArray(o.adresse))
+      throw new TypeError("adresse : un objet");
+    const a = o.adresse as Record<string, unknown>;
+    if (typeof a.systeme !== "string") throw new TypeError("adresse.systeme : une chaîne");
+    if (a.libelle !== undefined && typeof a.libelle !== "string")
+      throw new TypeError("adresse.libelle : une chaîne");
+    adresse = {
+      systeme: a.systeme,
+      debut: composantes(a.debut, "adresse.debut"),
+      fin: composantes(a.fin, "adresse.fin"),
+      libelle: a.libelle as string | undefined,
+    };
+  }
 
   return normaliser({
     texte: o.texte as string | undefined,
@@ -141,6 +238,15 @@ export function lire(json: string): Predicat {
     collections: chaines(o.collections, "collections"),
     langues: chaines(o.langues, "langues"),
     editions: chaines(o.editions, "editions"),
+    oeuvres: chaines(o.oeuvres, "oeuvres"),
+    auteurs: chaines(o.auteurs, "auteurs"),
+    traducteurs: chaines(o.traducteurs, "traducteurs"),
+    adresse,
+    aVerifier: o.aVerifier as boolean | undefined,
+    moteur: o.moteur as string | undefined,
+    claim: o.claim as string | undefined,
+    roles: chaines(o.roles, "roles"),
+    autorites: chaines(o.autorites, "autorites"),
   });
 }
 

@@ -5,9 +5,14 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — la passe adverse, qui a trouvé qu'un usage sans version nommée ne
-protégeait pas la citation qu'il emploie, commit `dd3640d`, 19 septembre. Les quatre axes
-existent, et deux commandes les exercent : `classer` et `ranger`.
+**Arrêté sur** — le rôle et l'autorité comme axes, commit `abfafcc`, 23 septembre : le crible de la recherche contre le schéma est vide. Avant lui, trois axes de plus, commits `f2511e9` et `f78d831`, même jour : l'adresse dans l'œuvre, qui filtre et ORDONNE — la phrase de l'invariant 6 avait enfin sa porte —, la marque « à vérifier » avec son moteur, et le claim. Avant eux, les deux versions quand une traduction répond, commit `aaa8e3e`, même jour. Avant lui, le traducteur comme axe de version, commit `423c7f0`, même jour : ce
+qui répond est sa traduction, pas le texte de base. Avant lui, l'œuvre et l'auteur devenus
+deux axes de recherche, commit `4651d34`, même jour : ils s'entraient et se lisaient
+ensemble, et ni l'un ni l'autre ne se cherchait. Avant eux, le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans
+qu'il existe, commit `c28080f`, 22 septembre. Avant lui : la passe adverse, qui a trouvé qu'un usage
+sans version nommée ne protégeait pas la citation qu'il emploie, commit `dd3640d`, 19
+septembre. Les quatre axes existent, et deux commandes les exercent : `classer` et
+`ranger`.
 
 ## Reste
 
@@ -27,6 +32,20 @@ existent, et deux commandes les exercent : `classer` et `ranger`.
 - [x] La même citation portée par deux collections y porte deux `claim` distincts
 - [x] Supprimer une collection ne supprime aucune citation
 - [x] Une citation sans aucun usage déclaré reste retrouvable
+- [x] Un usage se retire par un geste nommé, qui annonce ce qui part avec lui et laisse la citation entière
+
+### Ce que la question du 23 septembre a ajouté
+- [x] « Mes citations de Platon » et « mes citations de la République » sont deux questions, et chacune a son axe
+- [x] Un traducteur n'est pas un auteur : chercher par auteur ne rend jamais les traductions comme telles
+- [x] Une œuvre ou une personne disparue s'annonce avec les manquants d'une recherche, comme un tag
+- [x] Les deux facettes de l'écran comptent en citations, et le compte est celui qu'un clic rend
+- [x] Le traducteur comme axe à part, de VERSION : « dans la traduction de Chambry » rend les mots de Chambry, jamais le texte de base
+- [x] Une traduction qui répond vient avec le texte de base : la citation est le passage, et on lit les deux versions
+- [x] « Mes citations du livre VII, dans l'ordre » : l'adresse filtre par les mêmes rangs qu'à la saisie, et la liste sort dans l'ordre du texte — invariant 6
+- [x] Une cote se cherche par son libellé, à l'identique, et refuse des rangs ; les refus d'adresse sont nommés avant la requête
+- [x] « Ce qu'il me reste à relire » et « ce que ce moteur a lu » se demandent, par la même sous-requête que la marque affichée
+- [x] Le claim se cherche, casse indifférente et accents tels quels : la citation par ce qu'elle a servi à établir
+- [x] « Mes traductions personnelles » : le rôle et l'autorité sont deux axes, et un mot hors du vocabulaire du schéma est refusé nommément
 
 ### Ce que la passe adverse a ajouté
 - [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
@@ -44,6 +63,20 @@ existent, et deux commandes les exercent : `classer` et `ranger`.
 - [x] L'ordre alphabétique des concepts est celui de la langue, et non celui des octets
 
 ## Contexte
+
+### Le geste qui manquait, 22 septembre
+
+La vérification de ce qui pend d'une citation (voir MOD-1, même jour) a trouvé que deux
+refus du noyau — celui de `supprimer`, celui d'`oublier` — renvoyaient vers « retirer
+l'usage d'abord », et que rien ne le faisait. Supprimer une collection détache ses usages,
+exprès, parce qu'un claim est du travail qui survit au chapitre ; c'était la seule chose
+qui touchait un `passage_use`. Une citation citée une fois était donc ineffaçable.
+
+`retirerUsage` suit la forme de `supprimer` : annoncer, n'écrire que sur demande. Il n'a
+rien à refuser — un usage n'a pas de dépendant qu'on ne puisse perdre — mais il dit ce qui
+part : le claim, la carte de thème. Commit `c28080f`. Reste hors de ce chantier : l'écran ne
+liste pas les usages d'une citation et ne sait donc pas en retirer un, ce qui est à IHM-1.
+
 
 Quatre mécanismes distincts, parce qu'ils ne se comportent pas pareil : les collections
 sont des contenants de travail qui naissent et meurent ; le thésaurus est hiérarchique et

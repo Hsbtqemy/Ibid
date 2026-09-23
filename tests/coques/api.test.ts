@@ -57,6 +57,83 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     return { parent, enfant, chapitre, passages, versions };
   };
 
+  test("l'auteur et l'œuvre sont deux facettes, et leurs comptes sont ceux qu'un clic rend", async (ctx) => {
+    const db = neuve(ctx);
+    const { oeuvreDeTitre, auteurDeNom } = await import("../../noyau/modele/oeuvres.ts");
+    const { versionner } = await import("../../noyau/modele/versionner.ts");
+    const rep = oeuvreDeTitre(db, "La République", "République, La");
+    const lois = oeuvreDeTitre(db, "Les Lois", "Lois, Les");
+    const platon = auteurDeNom(db, rep, "Platon");
+    auteurDeNom(db, lois, "Platon");
+    const c = saisir(db, { texte: "la caverne", langue: "fr", oeuvre: rep });
+    saisir(db, { texte: "le législateur", langue: "fr", oeuvre: lois });
+    // Un traducteur est une personne, mais pas une facette d'auteur : il ne rendrait rien.
+    versionner(db, { passage: c.passage, texte: "the cave", langue: "en", traducteur: "Benjamin Jowett" });
+
+    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
+    assert.deepEqual(auteurs.map((a) => [a.nom, a.citations]), [["Platon", 2]]);
+    const oeuvres = (await traiter(db, q("/api/oeuvres"))).corps as Array<{ id: string; titre: string; citations: number }>;
+    // Dans l'ordre de la forme à trier : « Les Lois » sous L, « La République » sous R.
+    assert.deepEqual(oeuvres.map((o) => [o.titre, o.citations]), [["Les Lois", 1], ["La République", 1]]);
+
+    assert.equal(corps(await traiter(db, q("/api/chercher", `auteur=${platon}`))).total, 2);
+    assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}`))).total, 1);
+    assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}&auteur=${platon}`))).total, 1);
+
+    // Le traducteur a sa facette, et ce qu'un clic rend est SA version.
+    const traducteurs = (await traiter(db, q("/api/traducteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
+    assert.deepEqual(traducteurs.map((t) => [t.nom, t.citations]), [["Benjamin Jowett", 1]]);
+    const r = corps(await traiter(db, q("/api/chercher", `traducteur=${traducteurs[0]!.id}`)));
+    assert.equal(r.total, 1);
+    const t = (r.trouvailles as unknown as Array<{ texte: string; base: { texte: string; langue: string; sens: string } | null }>)[0]!;
+    assert.equal(t.texte, "the cave");
+    // Les deux versions, et le sens du texte de base vient du noyau comme l'autre.
+    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
+  });
+
+  test("un lieu dans l'œuvre se cherche par les mêmes champs qu'à la saisie, et la liste sort dans l'ordre du texte", async (ctx) => {
+    const db = neuve(ctx);
+    const b = saisir(db, { texte: "second", langue: "grc",
+                           adresse: { systeme: "stephanus", libelle: "Rép. 517a", debut: [517, "a"] } });
+    const a = saisir(db, { texte: "premier", langue: "grc",
+                           adresse: { systeme: "stephanus", libelle: "Rép. 514a", debut: [514, "a"] } });
+    const r = corps(await traiter(db, q("/api/chercher", "systeme=stephanus&composantes=514+a&jusqu-a=517+a")));
+    assert.equal(r.total, 2);
+    assert.deepEqual((r.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage),
+                     [a.passage, b.passage]);
+    // Un refus nommé du noyau devient une réponse, jamais une sortie du service.
+    const refus = await traiter(db, q("/api/chercher", "systeme=stephanus"));
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /demande ses rangs/);
+  });
+
+  test("« à vérifier » et le claim se demandent depuis l'écran", async (ctx) => {
+    const db = neuve(ctx);
+    const lue = saisir(db, { texte: "νοεῖν", langue: "grc",
+                             ocr: { moteur: "tesseract", versionMoteur: "5", langue: "grc" } });
+    const main = saisir(db, { texte: "à la main", langue: "fr" });
+    const col = creerCollection(db, "chapitre I");
+    citer(db, { passage: main.passage, collection: col.id, claim: "la vérité du mythe" });
+    const marquees = corps(await traiter(db, q("/api/chercher", "a-verifier=1")));
+    assert.deepEqual((marquees.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [lue.passage]);
+    const claim = corps(await traiter(db, q("/api/chercher", "claim=MYTHE")));
+    assert.deepEqual((claim.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [main.passage]);
+  });
+
+  test("le rôle et l'autorité se demandent depuis l'écran, et un mot inventé est une réponse", async (ctx) => {
+    const db = neuve(ctx);
+    saisir(db, { texte: "un original", langue: "grc" });
+    const mienne = saisir(db, { texte: "ma traduction", langue: "fr", role: "translation", autorite: "own" });
+    const r = corps(await traiter(db, q("/api/chercher", "role=translation&autorite=own")));
+    assert.deepEqual((r.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [mienne.passage]);
+    // Et la liste que l'écran propose est celle du noyau.
+    const s = corps(await traiter(db, q("/api/saisie")));
+    assert.deepEqual(s.autorites, ["published", "own", "unpublished_other"]);
+    const refus = await traiter(db, q("/api/chercher", "role=traduction"));
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /rôle inconnu : traduction/);
+  });
+
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {
     const db = neuve(ctx);
     const { parent, enfant } = meuble(db);
@@ -340,6 +417,23 @@ describe("saisir une citation depuis l'écran", () => {
     assert.equal(c.avisMuette, null);
     // Et la citation est VRAIMENT là : le reçu relit la base, il ne réécrit pas la demande.
     assert.equal(parVersionDeTest(db, String(c.version)), "μῆνιν ἄειδε θεά");
+  });
+
+  test("le traducteur entre par l'écran, et le reçu le relit", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await poste(db, {
+      texte: "car c'est le même, penser et être", langue: "fr", role: "translation",
+      traducteur: "Beaufret, Jean", "traducteur-tri": "Beaufret, Jean",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.deepEqual((r.corps as { traducteurs: string[] }).traducteurs, ["Beaufret, Jean"]);
+    // Un original qui nommerait un traducteur : le refus du noyau, en phrase, et rien
+    // d'écrit — ni passage, ni personne.
+    const refus = await poste(db, { texte: "un original", langue: "grc", traducteur: "X" });
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /un original n'a pas de traducteur/);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM person").get()!.n, 1);
   });
 
   const parVersionDeTest = (db: ReturnType<typeof ouvrir>, id: string) =>
@@ -744,6 +838,49 @@ describe("les trois gestes qui restaient au terminal", () => {
     // Le SENS D'ÉCRITURE vient du noyau, comme partout ailleurs dans cette couture : le
     // navigateur devinerait d'après les caractères.
     assert.deepEqual(portees.map((x) => x.sens), ["ltr", "ltr"]);
+  });
+
+  test("l'écran montre où une citation est citée, et sait retirer un usage en deux temps", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    assert.deepEqual(corps(await traiter(db, q("/api/usages", `version=${v.version}`))).usages, []);
+    const range = await appel(db, "/api/ranger", { version: v.version, collection: "chapitre II", claim: "un claim" });
+    assert.equal(range.statut, 200, JSON.stringify(range.corps));
+
+    const liste = corps(await traiter(db, q("/api/usages", `version=${v.version}`))).usages as
+      unknown as Array<Record<string, unknown>>;
+    assert.equal(liste.length, 1);
+    assert.equal(liste[0]!.collection, "chapitre II");
+    assert.equal(liste[0]!.claim, "un claim");
+    const usage = String(liste[0]!.id);
+
+    // Premier temps : l'annonce, et rien d'écrit.
+    const annonce = await appel(db, "/api/retirer", { usage });
+    assert.equal(annonce.statut, 200, JSON.stringify(annonce.corps));
+    assert.equal(corps(annonce).ecrit, false);
+    assert.equal(corps(annonce).claim, "un claim");
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_use").get()!.n, 1);
+    // Second temps : le retrait, et la citation reste.
+    const fait = await appel(db, "/api/retirer", { usage, ecrire: true });
+    assert.equal(corps(fait).ecrit, true);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage_use").get()!.n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+    // Un usage inconnu se dit en phrase, pas en 500.
+    const inconnu = await appel(db, "/api/retirer", { usage: "PAS_UN_USAGE", ecrire: true });
+    assert.equal(inconnu.statut, 400);
+    assert.match((inconnu.corps as { erreur: string }).erreur, /aucun usage PAS_UN_USAGE/);
+  });
+
+  test("une version ajoutée depuis l'écran nomme qui l'a faite", async (ctx) => {
+    const db = neuve(ctx);
+    const v = une(db);
+    const r = await appel(db, "/api/versionner", {
+      version: v.version, langue: "fr", texte: "Chante, déesse, la colère",
+      traducteur: "Bréan, Simon",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const portees = corps(r).versions as unknown as Array<Record<string, unknown>>;
+    assert.deepEqual(portees.map((x) => x.traducteurs), [[], ["Bréan, Simon"]]);
   });
 
   test("une forme à trier donnée s'applique, même sur une ligne déjà là", async (ctx) => {

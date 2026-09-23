@@ -72,7 +72,15 @@ npm run citer -- --sans-source --texte "Je descendis hier au Pirée" --role tran
 npm run citer -- --sans-source --systeme book-line --composantes "1 1" --jusqu-a "1 7" \
                  --libelle "Il. I, 1–7" --texte "…"
 npm run trouver -- "ἄειδε"
+npm run voir -- --trouve "ἄειδε"          # tout ce qui pend d'une citation, en un endroit
 npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
+npm run chercher -- --auteur "Platon"                # toutes ses œuvres
+npm run chercher -- --oeuvre "La République"         # cette œuvre seule
+npm run chercher -- --traducteur "Émile Chambry"     # ses traductions, dans ses mots
+npm run chercher -- --systeme stephanus --composantes "514" --jusqu-a "541"   # livre VII, dans l'ordre
+npm run chercher -- --a-verifier                     # ce qu'une machine a lu, à relire
+npm run chercher -- --claim "mimèsis"                # par ce qu'elle a servi à établir
+npm run chercher -- --role translation --autorite own   # mes traductions personnelles
 ```
 
 Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le
@@ -117,6 +125,9 @@ npm run corriger -- --trouve "un morceau du texte" --texte "le texte recoupé"
 npm run classer -- --tag "mimèsis" --trouve "…"        # poser un tag
 npm run classer -- --promouvoir "mimèsis" --sous "rhétorique"
 npm run ranger -- --dans "chapitre II" --trouve "…"    # un usage dans une collection
+npm run ranger -- --usages --trouve "…"                # où elle est déjà citée
+npm run ranger -- --retirer IDENTIFIANT --ecrire       # défaire un rangement
+npm run versionner -- --trouve "…" --langue fr --texte "…" --traducteur "Émile Chambry"
 npm run supprimer -- --trouve "…"                      # annonce
 npm run supprimer -- --trouve "…" --ecrire             # et fait
 ```

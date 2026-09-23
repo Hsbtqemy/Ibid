@@ -40,7 +40,8 @@
     "oceriser": "node --disable-warning=ExperimentalWarning noyau/modele/oceriser.ts",
     "relever": "node --disable-warning=ExperimentalWarning noyau/import/relever.ts",
     "relire": "node --disable-warning=ExperimentalWarning noyau/rendu/relire.ts",
-    "passages": "node --disable-warning=ExperimentalWarning noyau/rendu/passages-cites.ts"
+    "passages": "node --disable-warning=ExperimentalWarning noyau/rendu/passages-cites.ts",
+    "voir": "node --disable-warning=ExperimentalWarning noyau/modele/voir.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",

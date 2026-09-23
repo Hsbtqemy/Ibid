@@ -7,7 +7,7 @@ import { ulid } from "../../noyau/modele/id.ts";
 import { creer, affecter, passages } from "../../noyau/modele/concepts.ts";
 import {
   creerCollection, collections, collection, parLibelle, supprimerCollection,
-  citer, usage, usagesDe, contenu, passagesDe, versionsEnLangue,
+  citer, usage, usagesDe, contenu, passagesDe, versionsEnLangue, retirerUsage,
   Introuvable, DejaPris, HorsDuPassage,
 } from "../../noyau/modele/collections.ts";
 
@@ -190,6 +190,59 @@ describe("l'acte de citer", () => {
     // Ce sont les usages qui se comptent, pas les textes.
     assert.equal(contenu(db, chapitre.id).length, 2);
     assert.deepEqual(passagesDe(db, chapitre.id), [passage]);
+  });
+});
+
+describe("retirer un usage", () => {
+  test("il annonce ce qui part, puis emporte le claim et sa carte de thème, jamais la citation", async (ctx) => {
+    // Le geste vers lequel `supprimer` et `oublier` renvoyaient — « retirer l'usage
+    // d'abord » — sans qu'il existe : supprimer une collection DÉTACHE ses usages, et
+    // c'était la seule chose qui les touchait. Une citation citée une fois était donc
+    // ineffaçable.
+    const db = monter(ctx);
+    const { creerClaim, repondre } = await import("../../noyau/memo/cartes.ts");
+    const { BIEN } = await import("../../noyau/memo/fsrs.ts");
+    const { passage, version } = saisir(db, { texte: "une citation employée", langue: "fr" });
+    const col = creerCollection(db, "chapitre II");
+    const u = citer(db, { passage, collection: col.id, claim: "ce qu'elle établit", versions: [version] });
+    const quand = new Date("2026-09-22T09:00:00.000Z");
+    repondre(db, creerClaim(db, u.id, quand), BIEN, quand);
+
+    const annonce = retirerUsage(db, u.id);
+    assert.equal(annonce.claim, "ce qu'elle établit");
+    assert.equal(annonce.collection, "chapitre II");
+    assert.equal(annonce.versions, 1);
+    assert.equal(annonce.carte, true);
+    assert.equal(annonce.ecrit, false);
+    assert.equal(usage(db, u.id).id, u.id, "rien n'a été touché");
+
+    const fait = retirerUsage(db, u.id, { ecrire: true });
+    assert.equal(fait.ecrit, true);
+    assert.throws(() => usage(db, u.id), Introuvable);
+    for (const t of ["passage_use_version", "card_claim", "card"])
+      assert.equal(db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 0, t);
+    // Le journal de la carte survit, comme à la suppression d'une citation.
+    assert.equal(db.prepare("SELECT count(*) n FROM card_review").get()!.n, 1);
+    // Et la citation est entière, avec son passage : c'est l'acte qui part, pas le texte.
+    assert.equal(retrouver(db, "employée").length, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM passage").get()!.n, 1);
+    // Le travail aussi : on retire un usage d'un chapitre, pas le chapitre.
+    assert.equal(collection(db, col.id).label, "chapitre II");
+  });
+
+  test("une fois l'usage retiré, la citation qu'il protégeait se supprime", async (ctx) => {
+    const db = monter(ctx);
+    const { supprimer } = await import("../../noyau/modele/supprimer.ts");
+    const { passage, version } = saisir(db, { texte: "une citation employée", langue: "fr" });
+    const u = citer(db, { passage, claim: "un claim" });
+    assert.equal(supprimer(db, version, { ecrire: true }).usages, 1);
+    retirerUsage(db, u.id, { ecrire: true });
+    assert.equal(supprimer(db, version, { ecrire: true }).ecrit, true);
+  });
+
+  test("retirer ce qui n'existe pas se dit", (ctx) => {
+    const db = monter(ctx);
+    assert.throws(() => retirerUsage(db, "PAS_UN_USAGE", { ecrire: true }), Introuvable);
   });
 });
 

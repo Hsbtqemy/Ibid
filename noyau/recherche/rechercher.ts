@@ -5,11 +5,13 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs }
+import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs, rangs }
   from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
-import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
+import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
+import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
+import { chercher, RechercheVide, AdresseIndicible, type Reponse } from "./chercher.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 import {
@@ -32,7 +34,8 @@ const tous = (n: string) => valeurs(args, n);
  *  le plus ici : la liste reste plausible. */
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
-  "base", "texte",
+  "base", "texte", "oeuvre", "auteur", "traducteur",
+  "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim", "role", "autorite",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -40,7 +43,7 @@ const AVEC_VALEUR = new Set([
 // « rien » était alors indiscernable de « votre citation n'y est pas ». C'est l'invariant 7
 // pris à revers — la liste est intègre, mais d'une question qu'on n'a pas posée. Et le
 // commentaire d'`AVEC_VALEUR` juste au-dessus décrit la moitié du problème depuis le début.
-refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "malgre-la-synchro"],
+refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "a-verifier", "malgre-la-synchro"],
   "sa valeur serait devenue un mot de la requête, et « rien » aurait voulu dire\n" +
   "« rien pour une question que vous n'avez pas posée ».");
 
@@ -58,6 +61,10 @@ function positionnels(): string[] {
 if (drapeau(args, "help") || args.length === 0) {
   console.error(
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
+    "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
+    "                 [--systeme ID --composantes \"7\" [--jusqu-a \"7 541\"]]\n" +
+    "                 [--a-verifier] [--moteur NOM] [--claim \"mots\"]\n" +
+    "                 [--role translation] [--autorite own]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -67,6 +74,24 @@ if (drapeau(args, "help") || args.length === 0) {
     "  --strict                sans l'héritage : ce qui est affecté à ce nœud\n" +
     "  --dans LIBELLÉ          une collection ; répétable\n" +
     "  --langue ÉTIQUETTE      fr, grc, hbo… ; répétable, comparée sur sa base\n" +
+    "  --oeuvre TITRE          les citations de cette œuvre ; répétable\n" +
+    "  --auteur NOM            celles des œuvres de cet auteur ; répétable. L'auteur,\n" +
+    "                          pas le traducteur — npm run oeuvres les liste\n" +
+    "  --traducteur NOM        les versions qu'il a faites ; répétable. Ce qui sort est\n" +
+    "                          SA traduction, pas le texte de base du passage\n" +
+    "  --systeme ID            un lieu dans l'œuvre, avec --composantes \"514 a\" et\n" +
+    "                          --jusqu-a \"517 a\" — les mêmes rangs qu'à la saisie. La\n" +
+    "                          liste sort alors DANS L'ORDRE DU TEXTE. Une cote (papyrus)\n" +
+    "                          se cherche par --libelle, à l'identique\n" +
+    "  --a-verifier            ce qu'une machine a lu et que personne n'a relu\n" +
+    "  --moteur NOM            ce que ce moteur a lu, relu ou non — tesseract, …\n" +
+    "  --claim \"mots\"          dans ce que les usages servent à établir ; casse\n" +
+    "                          indifférente, accents tels quels\n" +
+    "  --role MOT              original, translation, transliteration, modernized ;\n" +
+    "                          répétable. Ce qui sort est LA version de ce rôle\n" +
+    "  --autorite MOT          published, own, unpublished_other ; répétable.\n" +
+    "                          « Mes traductions personnelles » : --role translation\n" +
+    "                          --autorite own\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -98,12 +123,18 @@ const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : 
 
 /** Un libellé tapé à la main devient un identifiant, ou la commande s'arrête. Deviner
  *  ferait chercher autre chose que ce qui a été demandé, et sans le dire. */
-const idsDe = (libelles: string[], quoi: "tag" | "collection") => {
+const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "auteur" | "traducteur") => {
   const ids: string[] = [];
   for (const l of libelles) {
-    const trouve = quoi === "tag" ? tagParLibelle(db, l) : collectionParLibelle(db, l);
+    const trouve = quoi === "tag" ? tagParLibelle(db, l)
+      : quoi === "collection" ? collectionParLibelle(db, l)
+      : quoi === "oeuvre" ? oeuvreDeLibelle(db, l)
+      : personneDeLibelle(db, l);
     if (!trouve) {
-      console.error(quoi === "tag" ? `Aucun tag « ${l} ».` : `Aucune collection « ${l} ».`);
+      console.error({ tag: `Aucun tag « ${l} ».`, collection: `Aucune collection « ${l} ».`,
+                      oeuvre: `Aucune œuvre « ${l} ». Les lister : npm run oeuvres`,
+                      auteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres`,
+                      traducteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres` }[quoi]);
       fin(1);
     }
     ids.push(trouve!.id);
@@ -138,6 +169,10 @@ function afficher(r: Reponse, quoi: string, depuis: number) {
       t.aVerifier ? "à vérifier" : null,
     ].filter(Boolean);
     console.log(`  — ${marges.join(" · ")}`);
+    // Les deux versions : ce qui a répondu est une traduction, et la citation est le
+    // passage. Le texte de base vient dessous, avec sa langue, pour qu'on lise les mots
+    // de Chambry ET le grec qu'ils traduisent.
+    if (t.base) console.log(`  = ${court(t.base.texte)}  [${t.base.langue}]`);
   }
 
   // Le compte porte sur les CITATIONS, et il est exact même quand la page ne l'est pas.
@@ -153,6 +188,16 @@ const libelle = (p: Predicat, texte?: string) => [
   texte ? `« ${texte} »` : null,
   tous("tag").length ? `tag ${tous("tag").join(" ou ")}` : null,
   tous("dans").length ? `collection ${tous("dans").join(" ou ")}` : null,
+  tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
+  tous("auteur").length ? `auteur ${tous("auteur").join(" ou ")}` : null,
+  tous("traducteur").length ? `traduction de ${tous("traducteur").join(" ou ")}` : null,
+  p.adresse ? `en ${p.adresse.systeme} ${p.adresse.libelle ?? (p.adresse.debut ?? []).join(" ")}` +
+              `${p.adresse.fin ? `–${p.adresse.fin.join(" ")}` : ""}` : null,
+  p.aVerifier ? "à vérifier" : null,
+  p.moteur ? `lu par ${p.moteur}` : null,
+  p.claim ? `claim « ${p.claim} »` : null,
+  p.roles?.length ? `rôle ${p.roles.join(" ou ")}` : null,
+  p.autorites?.length ? `autorité ${p.autorites.join(" ou ")}` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -168,6 +213,15 @@ if (drapeau(args, "recherches")) {
       p.texte ? `« ${p.texte} »` : null,
       p.concepts?.length ? `${p.concepts.length} tag(s)${p.conceptsStricts ? ", sans l'héritage" : ""}` : null,
       p.collections?.length ? `${p.collections.length} collection(s)` : null,
+      p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
+      p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
+      p.traducteurs?.length ? `${p.traducteurs.length} traducteur(s)` : null,
+      p.adresse ? `en ${p.adresse.systeme}` : null,
+      p.aVerifier ? "à vérifier" : null,
+      p.moteur ? `lu par ${p.moteur}` : null,
+      p.claim ? `claim « ${p.claim} »` : null,
+      p.roles?.length ? p.roles.join(", ") : null,
+      p.autorites?.length ? p.autorites.join(", ") : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -216,17 +270,41 @@ const predicat: Predicat = {
   conceptsStricts: drapeau(args, "strict"),
   collections: idsDe(tous("dans"), "collection"),
   langues: tous("langue"),
+  oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
+  auteurs: idsDe(tous("auteur"), "auteur"),
+  traducteurs: idsDe(tous("traducteur"), "traducteur"),
+  ...(drapeau(args, "a-verifier") ? { aVerifier: true } : {}),
+  ...(arg("moteur") ? { moteur: arg("moteur") } : {}),
+  ...(arg("claim") ? { claim: arg("claim") } : {}),
+  roles: tous("role"),
+  autorites: tous("autorite"),
+  // Les mêmes mots qu'à la saisie — `rangs` lit « 514 a » comme `citer` —, et pas
+  // `--page`, qui est ici la taille de la page de résultats.
+  ...(arg("systeme") || rangs(arg("composantes")).length || rangs(arg("jusqu-a")).length || arg("libelle")
+    ? { adresse: {
+        systeme: arg("systeme") ?? "",
+        ...(rangs(arg("composantes")).length ? { debut: rangs(arg("composantes")) } : {}),
+        ...(rangs(arg("jusqu-a")).length ? { fin: rangs(arg("jusqu-a")) } : {}),
+        ...(arg("libelle") ? { libelle: arg("libelle") } : {}),
+      } }
+    : {}),
 };
+if (predicat.adresse && !predicat.adresse.systeme) {
+  console.error("adresse incomplète : --systeme manque — stephanus, book-line, diels-kranz…");
+  fin(2);
+}
 
 const depuis = borne("depuis", 0);
 let reponse: Reponse;
 try {
   reponse = chercher(db, predicat, { page: borne("page", 20), depuis });
 } catch (e) {
-  if (e instanceof TexteIndicible) { console.error(e.message); fin(2); }
+  if (e instanceof TexteIndicible || e instanceof AdresseIndicible
+      || e instanceof RoleInconnue || e instanceof AutoriteInconnue) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
-  console.error("un --tag, une --dans ou une --langue.");
+  console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur, un --traducteur,");
+  console.error("une adresse, --a-verifier, un --moteur, un --claim, un --role ou une --autorite.");
   fin(2);
 }
 

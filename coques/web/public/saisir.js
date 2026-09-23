@@ -114,6 +114,10 @@ $("saisie").addEventListener("submit", async (e) => {
     "oeuvre-tri": $("oeuvre-tri").value,
     auteur: $("auteur").value,
     "auteur-tri": $("auteur-tri").value,
+    // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
+    // le dit : un original avec un traducteur revient en refus, pas en 500.
+    traducteur: $("traducteur").value,
+    "traducteur-tri": $("traducteur-tri").value,
   };
   // Le bouton se ferme le temps de l'appel. Deux clics pressés écrivent DEUX citations,
   // identiques et indiscernables, et rien ne le dit : c'est le doublon silencieux, la

@@ -10,12 +10,24 @@
 // Ce qui part avec la citation, et pourquoi :
 //   · sa clé de repli et ce que Zotero disait de son annotation — ce sont des dépendants
 //     purs, ils n'ont aucun sens sans elle ;
+//   · ses cartes de révision, et ce qu'un moteur avait lu si elle est océrisée. Ce sont
+//     des dépendants purs aussi, mais ils sont arrivés APRÈS cette commande — MEM-1 et
+//     OCR-1 les ont fait pendre de la version par cascade, et l'annonce les taisait.
+//     Une carte qui disparaît sans être nommée est exactement ce que le mot « annoncer »
+//     promettait d'empêcher. Le journal des révisions, lui, reste : c'est une suite
+//     d'apprentissage, pas un dépendant ;
 //   · son passage et les adresses de ce passage, MAIS seulement s'il devient vide. Un
 //     passage qui porte encore une traduction reste : le passage est un lieu dans
-//     l'œuvre, pas la propriété d'une version.
+//     l'œuvre, pas la propriété d'une version. Avec le passage partent ses tags — ils
+//     qualifient ce que le passage dit, et il n'y a plus rien qui le dise.
 //
 // Ce qui ne part jamais : l'édition et l'œuvre. Elles viennent de Zotero, elles sont
 // partagées, et l'invariant 4 dit que nous n'en sommes pas propriétaires.
+//
+// Ce qui BLOQUE, en plus d'un usage : une version qui dérive de celle-ci. On translittère
+// LE GREC ; la translittération seule ne translittère plus rien, et le schéma le refuse
+// déjà — par une clé différée, donc par « FOREIGN KEY constraint failed » à la validation,
+// après que l'annonce a dit que tout partait. Le refus se dit ici, avant, et en français.
 
 import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -37,6 +49,17 @@ export type Consequence = {
   /** Ce qui bloque : des usages citent cette version — nommément, ou en retombant sur
    *  le texte de base du passage, ce qui est la forme ordinaire d'un usage. */
   usages: number;
+  /** Ce qui bloque aussi : des versions dérivent de celle-ci — une translittération, une
+   *  orthographe modernisée — et n'auraient plus de source. */
+  derivees: number;
+  /** Les cartes de révision qui partiraient : celles posées sur cette version, et les
+   *  confrontations qui la nomment. Leur journal de réponses, lui, reste. */
+  cartes: number;
+  /** Ce qu'un moteur avait lu, si la citation est océrisée : la lecture part avec
+   *  elle, et la marque « à vérifier » avec la lecture. */
+  lecture: boolean;
+  /** Les tags que le passage perdrait en partant. Zéro tant que le passage reste. */
+  concepts: number;
   /** La clé de l'annotation Zotero d'où elle vient, s'il y en a une. */
   origine: string | null;
   /** Le passage garde des versions mais perd son texte de base. */
@@ -86,7 +109,16 @@ export function supprimer(
   const usages = citantes + retombantes;
   const usagesDuPassage = un(db, "SELECT count(*) AS n FROM passage_use WHERE passage_id = ?", passage);
 
+  const derivees = un(db, "SELECT count(*) AS n FROM text_version WHERE derived_from_id = ?", version);
+
   const videLePassage = restantes === 0 && usagesDuPassage === 0;
+  // Trois tables, une par mode d'ancrage, et aucune carte ne peut figurer dans deux : la
+  // somme est un compte de cartes. La carte de thème pend de l'usage, et un usage bloque.
+  const cartes =
+    un(db, "SELECT count(*) AS n FROM card_cloze WHERE version_id = ?", version) +
+    un(db, "SELECT count(*) AS n FROM card_source WHERE version_id = ?", version) +
+    un(db, "SELECT count(*) AS n FROM card_confrontation WHERE version_a_id = ? OR version_b_id = ?",
+       version, version);
   const c: Consequence = {
     version,
     texte: String(l.text_raw),
@@ -95,19 +127,24 @@ export function supprimer(
     passage: videLePassage,
     loci: videLePassage ? un(db, "SELECT count(*) AS n FROM locus WHERE passage_id = ?", passage) : 0,
     usages,
+    derivees,
+    cartes,
+    lecture: un(db, "SELECT count(*) AS n FROM ocr_reading WHERE version_id = ?", version) > 0,
+    concepts: videLePassage ? un(db, "SELECT count(*) AS n FROM passage_concept WHERE passage_id = ?", passage) : 0,
     origine: l.origin === "zotero_annotation" && l.origin_key ? String(l.origin_key) : null,
     sansBase: restantes > 0 && l.is_base === 1,
     ecarte: false,
     ecrit: false,
   };
 
-  if (!options.ecrire || usages > 0) return c;
+  if (!options.ecrire || usages > 0 || derivees > 0) return c;
 
   const transaction = commencer(db);
   try {
-    // La clé de repli et la ligne d'annotation partent d'elles-mêmes : elles pendent de
-    // la version en CASCADE. Les effacer à la main ici ferait croire que le schéma ne
-    // s'en charge pas.
+    // La clé de repli, la ligne d'annotation, la lecture du moteur et les cartes partent
+    // d'elles-mêmes : elles pendent de la version en CASCADE, et la carte suit sa liaison
+    // par déclencheur. Les effacer à la main ici ferait croire que le schéma ne s'en
+    // charge pas.
     db.prepare("DELETE FROM text_version WHERE id = ?").run(version);
     if (videLePassage) db.prepare("DELETE FROM passage WHERE id = ?").run(passage);
     // DANS la transaction, et dans l'opération plutôt que dans la commande.
@@ -155,7 +192,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Supprime une citation. Sans --ecrire, rien n'est touché : la commande dit ce\n" +
       "  qui disparaîtrait avec elle.\n\n" +
       "  Elle refuse si un usage cite cette version : une citation employée dans un\n" +
-      "  travail ne s'efface pas sous le travail qui l'emploie.\n\n" +
+      "  travail ne s'efface pas sous le travail qui l'emploie. Elle refuse aussi si une\n" +
+      "  autre version en dérive : une translittération seule ne translittère plus rien.\n\n" +
       "  Une citation venue de Zotero est en outre ÉCARTÉE : sans ça l'import suivant\n" +
       "  la recrée, et la décision est défaite en silence. L'annotation reste entière\n" +
       "  dans Zotero — c'est notre lecture d'elle qui change.\n\n" +
@@ -225,6 +263,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // l'édition et l'œuvre » quand il n'y en a pas, c'est décrire une autre suppression
   // que celle qu'on va faire.
   const adresses = c.loci === 1 ? "son adresse" : `ses ${c.loci} adresses`;
+  const tags = c.concepts === 1 ? "son tag" : `ses ${c.concepts} tags`;
   console.log([
     `${c.texte.slice(0, 200)}${c.texte.length > 200 ? "…" : ""}`,
     `  — ${c.source ?? "source non identifiée"}${c.locator ? ` · ${c.locator}` : ""}`,
@@ -232,7 +271,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "Partiraient avec elle :",
     "  sa clé de repli",
     ...(c.origine ? [`  ce que Zotero disait de l'annotation ${c.origine}`] : []),
-    ...(c.passage ? [`  son passage${c.loci ? `, et ${adresses}` : ""} — elle en était la seule version`] : []),
+    ...(c.lecture ? ["  ce que le moteur avait lu, et la marque « à vérifier » avec"] : []),
+    ...(c.cartes ? [`  ${c.cartes === 1 ? "sa carte de révision" : `ses ${c.cartes} cartes de révision`}` +
+                    " — leur journal de réponses reste"] : []),
+    ...(c.passage ? [`  son passage${c.loci ? `, et ${adresses}` : ""}` +
+                     `${c.concepts ? `, et ${tags}` : ""} — elle en était la seule version`] : []),
     ...(c.sansBase ? ["  son passage garderait ses autres versions, mais plus de texte de base"] : []),
     ...(c.source ? ["Reste : l'édition, qui vient de Zotero et ne nous appartient pas."] : []),
   ].join("\n"));
@@ -243,7 +286,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       `${c.usages} usage(s) citent cette version, nommément ou par le texte de base :`,
       "rien n'a été supprimé.",
       "Une citation employée dans un travail ne s'efface pas sous le travail qui",
-      "l'emploie. Retirer l'usage d'abord.",
+      "l'emploie. Retirer l'usage d'abord :",
+      `    npm run ranger -- --usages --version ${c.version}`,
+      "    npm run ranger -- --retirer IDENTIFIANT --ecrire",
+    ].join("\n"));
+    db.close();
+    process.exit(1);
+  }
+  if (c.derivees > 0) {
+    console.error([
+      "",
+      `${c.derivees} version(s) dérivent de celle-ci — translittération, orthographe`,
+      "modernisée — et n'auraient plus de source : rien n'a été supprimé.",
+      "Supprimer les dérivées d'abord.",
     ].join("\n"));
     db.close();
     process.exit(1);

@@ -124,6 +124,77 @@ describe("supprimer une citation", () => {
     assert.equal(supprimer(db, version, { ecrire: true }).ecrit, false);
   });
 
+  test("elle annonce aussi ce que les chantiers suivants ont fait pendre d'elle", async (ctx) => {
+    // MEM-1, OCR-1 et MOD-2 ont chacun fait pendre quelque chose d'une citation par
+    // cascade, et l'annonce n'en disait rien : trois cartes, une lecture de moteur et
+    // un tag partaient sans être nommés. « Effacer ne doit jamais être le moyen de
+    // découvrir ce qu'on perdait » ne tenait plus que pour le schéma d'origine.
+    const db = monter(ctx);
+    const { creerCloze, creerSource, creerConfrontation } = await import("../../noyau/memo/cartes.ts");
+    const { creer, affecter } = await import("../../noyau/modele/concepts.ts");
+    const { passage, version } = saisir(db, {
+      texte: "τὸ γὰρ αὐτὸ νοεῖν ἐστίν τε καὶ εἶναι", langue: "grc",
+      ocr: { moteur: "tesseract", versionMoteur: "5.3.4", langue: "grc", confiance: 0.7 },
+    });
+    const autre = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin)
+                VALUES (?,?,'translation','fr',?,'own','manual')`)
+      .run(autre, passage, "car c'est le même, penser et être");
+    const quand = new Date("2026-09-22T09:00:00.000Z");
+    creerCloze(db, version, [{ debut: 0, fin: 2 }], quand);
+    creerSource(db, version, "quote_to_source", quand);
+    creerConfrontation(db, version, autre, quand);
+    // Une carte sur l'AUTRE version : elle ne part pas, et ne se compte pas.
+    creerSource(db, autre, "source_to_quote", quand);
+    affecter(db, passage, creer(db, "mimèsis").id);
+
+    const c = supprimer(db, version);
+    assert.equal(c.cartes, 3, "les deux cartes posées sur elle, et la confrontation qui la nomme");
+    assert.equal(c.lecture, true);
+    assert.equal(c.passage, false, "la traduction garde le passage");
+    assert.equal(c.concepts, 0, "le passage reste, donc ses tags aussi");
+    assert.equal(c.ecrit, false);
+
+    // Retirer la traduction — et sa carte — puis compter de nouveau : le passage part
+    // cette fois, et le tag avec lui.
+    assert.equal(supprimer(db, autre, { ecrire: true }).cartes, 2,
+      "sa carte, et la confrontation qui la nommait");
+    const seule = supprimer(db, version);
+    assert.equal(seule.passage, true);
+    assert.equal(seule.cartes, 2);
+    assert.equal(seule.concepts, 1);
+
+    supprimer(db, version, { ecrire: true });
+    for (const t of ["card", "card_cloze", "card_source", "card_confrontation", "ocr_reading",
+                     "passage_concept"])
+      assert.equal(db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 0, t);
+    // Le tag lui-même reste : c'est l'affectation qui pendait du passage, pas le concept.
+    assert.equal(db.prepare("SELECT count(*) n FROM concept").get()!.n, 1);
+  });
+
+  test("une version dont une autre dérive ne s'efface pas, et le refus se lit", (ctx) => {
+    // Le schéma le refusait déjà, par une clé différée : la suppression sortait en
+    // « FOREIGN KEY constraint failed » à la validation, après une annonce qui disait
+    // que tout partait. Le refus est maintenant compté, avant, comme celui d'un usage.
+    const db = monter(ctx);
+    const { passage, version } = saisir(db, { texte: "λόγος", langue: "grc" });
+    const translitteration = ulid();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority,
+                  origin, derived_from_id)
+                VALUES (?,?,'transliteration','grc-Latn','logos','own','manual',?)`)
+      .run(translitteration, passage, version);
+
+    const c = supprimer(db, version, { ecrire: true });
+    assert.equal(c.derivees, 1);
+    assert.equal(c.ecrit, false, "rien n'a été écrit, et rien n'a été jeté");
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 2);
+
+    // La dérivée, elle, part sans question ; sa source la suit alors sans obstacle.
+    assert.equal(supprimer(db, translitteration, { ecrire: true }).ecrit, true);
+    assert.equal(supprimer(db, version, { ecrire: true }).ecrit, true);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+  });
+
   test("une citation qui n'existe pas se dit", (ctx) => {
     const db = monter(ctx);
     assert.throws(() => supprimer(db, "PAS_UN_IDENTIFIANT"), Introuvable);

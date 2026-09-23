@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes,
   libelleSansSource,
-  lignesDuRecu, phraseDeLaTrouvabilite } from "../../coques/web/public/vue.js";
+  lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
+} from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
 const reponse = (total: number, combien: number, tronquee: boolean) => ({
@@ -143,6 +144,22 @@ describe("le reçu d'une saisie", () => {
     assert.equal(dit(nu).adresse, "aucune");
     // Et pas de clé de tri inventée pour une adresse qui n'existe pas.
     assert.equal("clé de tri" in dit(nu), false);
+  });
+
+  test("le retrait d'un usage se dit avant d'être fait, puis une fois fait", () => {
+    const r = { usage: "U", claim: "un claim", collection: "chapitre II", versions: 1, carte: true, ecrit: false };
+    assert.equal(phraseDuRetrait(r),
+      "Partiraient avec l'usage : ce qu'il établissait — « un claim », sa carte de thème (son journal de réponses reste). La citation resterait entière.");
+    assert.equal(phraseDuRetrait({ ...r, carte: false, claim: null, ecrit: true }),
+      "Retiré : aucun claim. La citation reste entière.");
+    assert.equal(ligneDUsage({ collection: null, claim: null, contexte: null }), "[détaché] — sans claim");
+    assert.equal(ligneDUsage({ collection: "chapitre II", claim: "x", contexte: "§ 3" }), "[chapitre II] x  (§ 3)");
+  });
+
+  test("le traducteur s'affiche quand la version en a un, et jamais sinon", () => {
+    assert.equal("trad." in dit(recu), false);
+    const traduite = { ...recu, traducteurs: ["Bréan, Simon"] };
+    assert.equal(dit(traduite)["trad."], "Bréan, Simon");
   });
 
   test("la source et la page ne s'affichent que quand il y en a une", () => {

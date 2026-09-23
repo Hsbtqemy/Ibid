@@ -316,6 +316,203 @@ describe("le chemin heureux des commandes qui écrivent", () => {
                         /recoupée par la commande/);
   });
 
+  test("ranger --retirer : le geste vers lequel supprimer renvoie existe, et annonce avant d'écrire", () => {
+    const b = join(dossierTemporaire("ibid-cmd-retirer-"), "t.db");
+    const ecrit = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "une citation employée dans un travail", "--langue", "fr");
+    assert.equal(ecrit.code, 0, ecrit.texte);
+    const version = /version\s+(\S+)/.exec(ecrit.texte)?.[1]!;
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b, "--dans", "chapitre II",
+                          "--version", version, "--claim", "ce qu'elle établit").code, 0);
+
+    // Le refus de `supprimer` nomme le geste, et ce geste marche.
+    const refus = commande("noyau/modele/supprimer.ts", "--base", b, "--version", version, "--ecrire");
+    assert.equal(refus.code, 1, refus.texte);
+    assert.match(refus.texte, /ranger -- --retirer/);
+
+    const liste = commande("noyau/modele/collections.ts", "--base", b, "--usages", "--version", version);
+    assert.equal(liste.code, 0, liste.texte);
+    const usage = /^\s+(\S{26})\s+\[chapitre II\]/m.exec(liste.texte)?.[1];
+    assert.ok(usage, `la liste porte l'identifiant à viser :\n${liste.texte}`);
+
+    const annonce = commande("noyau/modele/collections.ts", "--base", b, "--retirer", usage!);
+    assert.equal(annonce.code, 0, annonce.texte);
+    assert.match(annonce.texte, /Partiraient avec l'usage/);
+    assert.match(annonce.texte, /ce qu'elle établit/);
+    assert.match(annonce.texte, /Rien n'a été retiré/);
+    assert.match(commande("noyau/modele/collections.ts", "--base", b, "--contenu", "chapitre II").texte,
+                 /1 usage\(s\)/);
+
+    const retire = commande("noyau/modele/collections.ts", "--base", b, "--retirer", usage!, "--ecrire");
+    assert.equal(retire.code, 0, retire.texte);
+    assert.match(retire.texte, /Retiré\./);
+    assert.match(commande("noyau/modele/collections.ts", "--base", b, "--contenu", "chapitre II").texte,
+                 /0 usage\(s\)/);
+    // Et la citation, libérée, se supprime.
+    assert.equal(commande("noyau/modele/supprimer.ts", "--base", b, "--version", version, "--ecrire").code, 0);
+
+    // Un identifiant inconnu se dit, sans pile, et nomme la liste où le trouver.
+    const inconnu = commande("noyau/modele/collections.ts", "--base", b, "--retirer", "PAS_UN_USAGE");
+    assert.equal(inconnu.code, 1);
+    assert.match(inconnu.texte, /aucun usage PAS_UN_USAGE/);
+    assert.match(inconnu.texte, /ranger --usages/);
+    assert.doesNotMatch(inconnu.texte, PILE);
+  });
+
+  test("la traductrice entre par les deux portes, et sort avec la citation", () => {
+    const b = join(dossierTemporaire("ibid-cmd-trad-"), "t.db");
+    const grec = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "τὸ γὰρ αὐτὸ νοεῖν ἐστίν τε καὶ εἶναι", "--langue", "grc");
+    assert.equal(grec.code, 0, grec.texte);
+    const version = /version\s+(\S+)/.exec(grec.texte)?.[1]!;
+
+    // Par `versionner` : la traduction du grec, avec qui l'a faite.
+    const trad = commande("noyau/modele/versionner.ts", "--base", b, "--version", version,
+                          "--langue", "fr", "--texte", "car c'est le même, penser et être",
+                          "--traducteur", "Beaufret, Jean");
+    assert.equal(trad.code, 0, trad.texte);
+    assert.match(trad.texte, /trad\. Beaufret, Jean/);
+
+    // Par `citer` : une traduction saisie seule, le cas courant.
+    const seule = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "une traduction entrée seule", "--langue", "fr",
+                           "--role", "translation", "--traducteur", "Bréan, Simon",
+                           "--traducteur-tri", "Bréan, Simon");
+    assert.equal(seule.code, 0, seule.texte);
+    assert.match(seule.texte, /^trad\.\s+Bréan, Simon$/m);
+
+    // Et elle sort avec la citation, partout où la source s'affiche.
+    commande("noyau/modele/indexer.ts", "--base", b);
+    const lu = commande("noyau/modele/trouver.ts", "--base", b, "entrée seule");
+    assert.match(lu.texte, /trad\. Bréan, Simon/);
+
+    // Un original qui nommerait un traducteur est refusé, nommément, sans pile.
+    const refus = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                           "--texte", "un original", "--langue", "grc", "--traducteur", "X");
+    assert.notEqual(refus.code, 0);
+    assert.match(refus.texte, /un original n'a pas de traducteur/);
+    assert.doesNotMatch(refus.texte, PILE);
+  });
+
+  test("chercher par auteur et par œuvre, séparément, sur le jeu d'essai", () => {
+    // Platon a une œuvre au jeu d'essai, Homère une autre : deux questions, deux listes.
+    const platon = commande("noyau/recherche/rechercher.ts", "--base", base, "--auteur", "Platon");
+    assert.equal(platon.code, 0, platon.texte);
+    assert.match(platon.texte, /Μετὰ ταῦτα δή/);
+    assert.match(platon.texte, /1 citation\(s\) pour auteur Platon/);
+    const homere = commande("noyau/recherche/rechercher.ts", "--base", base, "--auteur", "Homère");
+    assert.match(homere.texte, /Μῆνιν ἄειδε/);
+    assert.doesNotMatch(homere.texte, /Μετὰ ταῦτα δή/);
+    const rep = commande("noyau/recherche/rechercher.ts", "--base", base, "--oeuvre", "La République");
+    assert.match(rep.texte, /1 citation\(s\) pour œuvre La République/);
+    // Les deux ensemble se croisent, et une œuvre inconnue se dit avec la manœuvre.
+    const croise = commande("noyau/recherche/rechercher.ts", "--base", base,
+                            "--auteur", "Homère", "--oeuvre", "La République");
+    assert.match(croise.texte, /Rien pour/);
+    // Le traducteur rend SA version : les mots de Chambry, pas le grec de la base.
+    const chambry = commande("noyau/recherche/rechercher.ts", "--base", base, "--traducteur", "Émile Chambry");
+    assert.equal(chambry.code, 0, chambry.texte);
+    assert.match(chambry.texte, /Représente-toi maintenant/);
+    // Et le grec vient DESSOUS, marqué comme texte de base : les deux versions.
+    assert.match(chambry.texte, /^  = Μετὰ ταῦτα δή.*\[grc\]$/m);
+    assert.match(chambry.texte, /1 citation\(s\) pour traduction de Émile Chambry/);
+    const inconnue = commande("noyau/recherche/rechercher.ts", "--base", base, "--oeuvre", "Le Banquet");
+    assert.notEqual(inconnue.code, 0);
+    assert.match(inconnue.texte, /Aucune œuvre « Le Banquet ».*npm run oeuvres/);
+  });
+
+  test("chercher par lieu dans l'œuvre : l'invariant 6 a sa porte", () => {
+    const rep = commande("noyau/recherche/rechercher.ts", "--base", base,
+                         "--systeme", "stephanus", "--composantes", "500", "--jusqu-a", "520");
+    assert.equal(rep.code, 0, rep.texte);
+    assert.match(rep.texte, /Μετὰ ταῦτα δή/);
+    assert.match(rep.texte, /1 citation\(s\) pour en stephanus 500–520/);
+    // Hors de l'intervalle : rien, et non tout.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", base,
+                          "--systeme", "stephanus", "--composantes", "600").texte, /Rien pour/);
+    // Une cote, par son libellé.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", base,
+                          "--systeme", "papyrus-inventory", "--libelle", "P.Oxy. 1234").texte, /ἀνδρὸς/);
+    // Les refus se lisent : rangs sans système, intervalle en une composante, système inconnu.
+    for (const [args, motif] of [
+      [["--composantes", "514 a"], /--systeme manque/],
+      [["--systeme", "stephanus", "--composantes", "514-517"], /intervalle écrit dans une seule composante/],
+      [["--systeme", "bekker-x", "--composantes", "1"], /système de référence inconnu/],
+    ] as const) {
+      const r = commande("noyau/recherche/rechercher.ts", "--base", base, ...args);
+      assert.notEqual(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+      assert.doesNotMatch(r.texte, PILE);
+    }
+  });
+
+  test("chercher --a-verifier, --moteur et --claim, sur une base qui les distingue", () => {
+    const b = join(dossierTemporaire("ibid-cmd-axes-"), "t.db");
+    const grec = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "τὸ γὰρ αὐτὸ νοεῖν", "--langue", "grc");
+    assert.equal(grec.code, 0, grec.texte);
+    const version = /version\s+(\S+)/.exec(grec.texte)?.[1]!;
+    // La marque « à vérifier » ne se pose que par l'océrisation, hors de portée d'une
+    // commande : on la pose ici comme une fixture le fait, pour éprouver l'axe.
+    const db = ouvrir(b);
+    db.prepare("INSERT INTO ocr_reading (version_id, engine, engine_version, language) VALUES (?,?,?,?)")
+      .run(version, "tesseract", "5", "grc");
+    db.close();
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b, "--dans", "chapitre II",
+                          "--version", version, "--claim", "l'identité du penser et de l'être").code, 0);
+    commande("noyau/modele/indexer.ts", "--base", b);
+
+    for (const [args, motif] of [
+      [["--a-verifier"], /1 citation\(s\) pour à vérifier/],
+      [["--moteur", "tesseract"], /1 citation\(s\) pour lu par tesseract/],
+      [["--moteur", "abbyy"], /Rien pour lu par abbyy/],
+      [["--claim", "Penser"], /1 citation\(s\) pour claim « Penser »/],
+      [["--claim", "penser", "--a-verifier", "--moteur", "tesseract"], /1 citation\(s\)/],
+    ] as const) {
+      const r = commande("noyau/recherche/rechercher.ts", "--base", b, ...args);
+      assert.equal(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+    }
+    // Et la marque est sur la ligne du résultat, comme partout où le texte s'affiche.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", b, "--a-verifier").texte, /· à vérifier/);
+  });
+
+  test("chercher --role et --autorite : mes traductions personnelles, sur le jeu d'essai", () => {
+    // Héraclite y a une traduction personnelle, et elle seule est `own`.
+    const miennes = commande("noyau/recherche/rechercher.ts", "--base", base,
+                             "--role", "translation", "--autorite", "own");
+    assert.equal(miennes.code, 0, miennes.texte);
+    assert.match(miennes.texte, /À ceux qui descendent/);
+    assert.match(miennes.texte, /1 citation\(s\) pour rôle translation, autorité own/);
+    // Ce qui sort est la version du rôle, et le grec vient dessous comme texte de base.
+    assert.match(miennes.texte, /^  = ποταμοῖσι.*\[grc\]$/m);
+    const faux = commande("noyau/recherche/rechercher.ts", "--base", base, "--role", "traduction");
+    assert.notEqual(faux.code, 0);
+    assert.match(faux.texte, /rôle inconnu : traduction/);
+    assert.match(faux.texte, /original, translation, transliteration, modernized/);
+    assert.doesNotMatch(faux.texte, PILE);
+  });
+
+  test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
+    const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /trad\. Émile Chambry/, "le jeu d'essai nomme ses traducteurs");
+    assert.match(r.texte, /^rôle\s+translation/m);
+    assert.match(r.texte, /^œuvre\s+La République — Platon/m);
+    assert.match(r.texte, /^adresses\s+.*stephanus.*★/m);
+    assert.match(r.texte, /^versions\s+3 sur ce passage/m);
+    assert.match(r.texte, /Benjamin Jowett/);
+    assert.match(r.texte, /^usages\s+aucun/m);
+    assert.match(r.texte, /^cartes\s+aucune/m);
+    // Et rien n'est écrit : c'est une lecture.
+    const encore = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
+    assert.equal(encore.texte, r.texte);
+    // Une désignation ambiguë se refuse comme partout, et sans pile.
+    const flou = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "grc");
+    assert.notEqual(flou.code, 0);
+    assert.doesNotMatch(flou.texte, PILE);
+  });
+
   test("une adresse à moitié donnée arrête la commande au lieu d'être avalée", () => {
     // Le défaut tel qu'il était : `--composantes "514 a" --libelle "Rép. 514a"` sans
     // `--systeme` rendait « adresse aucune » et sortait sur zéro. La citation entrait
