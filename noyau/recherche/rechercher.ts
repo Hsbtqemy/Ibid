@@ -34,7 +34,7 @@ const tous = (n: string) => valeurs(args, n);
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
   "base", "texte", "oeuvre", "auteur", "traducteur",
-  "systeme", "composantes", "jusqu-a", "libelle",
+  "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -42,7 +42,7 @@ const AVEC_VALEUR = new Set([
 // « rien » était alors indiscernable de « votre citation n'y est pas ». C'est l'invariant 7
 // pris à revers — la liste est intègre, mais d'une question qu'on n'a pas posée. Et le
 // commentaire d'`AVEC_VALEUR` juste au-dessus décrit la moitié du problème depuis le début.
-refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "malgre-la-synchro"],
+refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "a-verifier", "malgre-la-synchro"],
   "sa valeur serait devenue un mot de la requête, et « rien » aurait voulu dire\n" +
   "« rien pour une question que vous n'avez pas posée ».");
 
@@ -62,6 +62,7 @@ if (drapeau(args, "help") || args.length === 0) {
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
     "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
     "                 [--systeme ID --composantes \"7\" [--jusqu-a \"7 541\"]]\n" +
+    "                 [--a-verifier] [--moteur NOM] [--claim \"mots\"]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -80,6 +81,10 @@ if (drapeau(args, "help") || args.length === 0) {
     "                          --jusqu-a \"517 a\" — les mêmes rangs qu'à la saisie. La\n" +
     "                          liste sort alors DANS L'ORDRE DU TEXTE. Une cote (papyrus)\n" +
     "                          se cherche par --libelle, à l'identique\n" +
+    "  --a-verifier            ce qu'une machine a lu et que personne n'a relu\n" +
+    "  --moteur NOM            ce que ce moteur a lu, relu ou non — tesseract, …\n" +
+    "  --claim \"mots\"          dans ce que les usages servent à établir ; casse\n" +
+    "                          indifférente, accents tels quels\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -181,6 +186,9 @@ const libelle = (p: Predicat, texte?: string) => [
   tous("traducteur").length ? `traduction de ${tous("traducteur").join(" ou ")}` : null,
   p.adresse ? `en ${p.adresse.systeme} ${p.adresse.libelle ?? (p.adresse.debut ?? []).join(" ")}` +
               `${p.adresse.fin ? `–${p.adresse.fin.join(" ")}` : ""}` : null,
+  p.aVerifier ? "à vérifier" : null,
+  p.moteur ? `lu par ${p.moteur}` : null,
+  p.claim ? `claim « ${p.claim} »` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -200,6 +208,9 @@ if (drapeau(args, "recherches")) {
       p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
       p.traducteurs?.length ? `${p.traducteurs.length} traducteur(s)` : null,
       p.adresse ? `en ${p.adresse.systeme}` : null,
+      p.aVerifier ? "à vérifier" : null,
+      p.moteur ? `lu par ${p.moteur}` : null,
+      p.claim ? `claim « ${p.claim} »` : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -251,6 +262,9 @@ const predicat: Predicat = {
   oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
   auteurs: idsDe(tous("auteur"), "auteur"),
   traducteurs: idsDe(tous("traducteur"), "traducteur"),
+  ...(drapeau(args, "a-verifier") ? { aVerifier: true } : {}),
+  ...(arg("moteur") ? { moteur: arg("moteur") } : {}),
+  ...(arg("claim") ? { claim: arg("claim") } : {}),
   // Les mêmes mots qu'à la saisie — `rangs` lit « 514 a » comme `citer` —, et pas
   // `--page`, qui est ici la taille de la page de résultats.
   ...(arg("systeme") || rangs(arg("composantes")).length || rangs(arg("jusqu-a")).length || arg("libelle")
@@ -275,7 +289,8 @@ try {
   if (e instanceof TexteIndicible || e instanceof AdresseIndicible) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
-  console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur ou un --traducteur.");
+  console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur, un --traducteur,");
+  console.error("une adresse, --a-verifier, un --moteur ou un --claim.");
   fin(2);
 }
 

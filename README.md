@@ -77,6 +77,9 @@ npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
 npm run chercher -- --auteur "Platon"                # toutes ses œuvres
 npm run chercher -- --oeuvre "La République"         # cette œuvre seule
 npm run chercher -- --traducteur "Émile Chambry"     # ses traductions, dans ses mots
+npm run chercher -- --systeme stephanus --composantes "514" --jusqu-a "541"   # livre VII, dans l'ordre
+npm run chercher -- --a-verifier                     # ce qu'une machine a lu, à relire
+npm run chercher -- --claim "mimèsis"                # par ce qu'elle a servi à établir
 ```
 
 Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le

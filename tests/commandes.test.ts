@@ -446,6 +446,37 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     }
   });
 
+  test("chercher --a-verifier, --moteur et --claim, sur une base qui les distingue", () => {
+    const b = join(dossierTemporaire("ibid-cmd-axes-"), "t.db");
+    const grec = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "τὸ γὰρ αὐτὸ νοεῖν", "--langue", "grc");
+    assert.equal(grec.code, 0, grec.texte);
+    const version = /version\s+(\S+)/.exec(grec.texte)?.[1]!;
+    // La marque « à vérifier » ne se pose que par l'océrisation, hors de portée d'une
+    // commande : on la pose ici comme une fixture le fait, pour éprouver l'axe.
+    const db = ouvrir(b);
+    db.prepare("INSERT INTO ocr_reading (version_id, engine, engine_version, language) VALUES (?,?,?,?)")
+      .run(version, "tesseract", "5", "grc");
+    db.close();
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b, "--dans", "chapitre II",
+                          "--version", version, "--claim", "l'identité du penser et de l'être").code, 0);
+    commande("noyau/modele/indexer.ts", "--base", b);
+
+    for (const [args, motif] of [
+      [["--a-verifier"], /1 citation\(s\) pour à vérifier/],
+      [["--moteur", "tesseract"], /1 citation\(s\) pour lu par tesseract/],
+      [["--moteur", "abbyy"], /Rien pour lu par abbyy/],
+      [["--claim", "Penser"], /1 citation\(s\) pour claim « Penser »/],
+      [["--claim", "penser", "--a-verifier", "--moteur", "tesseract"], /1 citation\(s\)/],
+    ] as const) {
+      const r = commande("noyau/recherche/rechercher.ts", "--base", b, ...args);
+      assert.equal(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+    }
+    // Et la marque est sur la ligne du résultat, comme partout où le texte s'affiche.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", b, "--a-verifier").texte, /· à vérifier/);
+  });
+
   test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
     const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
     assert.equal(r.code, 0, r.texte);

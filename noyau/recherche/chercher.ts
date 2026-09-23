@@ -190,6 +190,16 @@ function clause(db: DatabaseSync, p: Predicat):
     valeurs.push(...p.editions);
   }
 
+  // LA MARQUE « À VÉRIFIER » et LE MOTEUR : deux axes de version. La marque se voyait
+  // partout, comme OCR-1 le promet, et rien ne la listait — `restantAVerifier` existait
+  // dans le noyau, aucune commande ne l'appelait. La même sous-requête que l'affichage,
+  // pour que ce qu'on filtre soit exactement ce qu'on voit marqué.
+  if (p.aVerifier) ou.push(`${sqlAVerifier("v.id")} = 1`);
+  if (p.moteur?.trim()) {
+    ou.push("v.id IN (SELECT version_id FROM ocr_reading WHERE engine = ?)");
+    valeurs.push(p.moteur.trim());
+  }
+
   if (p.traducteurs?.length) {
     // Un axe de VERSION, et c'est ce qui fait que la version qui répond est la
     // traduction elle-même, pas le texte de base du passage : « dans la traduction de
@@ -221,6 +231,16 @@ function clause(db: DatabaseSync, p: Predicat):
     ou.push(`v.passage_id IN (SELECT passage_id FROM passage_use
                                WHERE collection_id IN (${p.collections.map(() => "?").join(", ")}))`);
     valeurs.push(...p.collections);
+  }
+
+  if (p.claim?.trim()) {
+    // Dans les mots du CLAIM, tous travaux confondus : ce que la citation a servi à
+    // établir, quelque part. Casse indifférente ; les accents tels quels, parce qu'un
+    // claim n'a pas de clé de repli — c'est du texte à nous, et il se cherche comme on
+    // l'a écrit. Une locution cherche la locution.
+    ou.push(`v.passage_id IN (SELECT passage_id FROM passage_use
+                               WHERE lower(claim) LIKE '%' || lower(?) || '%' ESCAPE '\\')`);
+    valeurs.push(p.claim.trim().replace(/[\\%_]/g, "\\$&"));
   }
 
   // L'ŒUVRE ET L'AUTEUR, deux axes et non un : ils étaient entrés ensemble, à la saisie,

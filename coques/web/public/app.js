@@ -89,6 +89,9 @@ function critères() {
     composantes: $("composantes").value,
     "jusqu-a": $("jusqu-a").value,
     libelle: $("libelle").value,
+    claim: $("claim").value,
+    // « 1 » et non `true` : les critères partent dans l'URL, où un booléen n'existe pas.
+    "a-verifier": $("a-verifier").checked ? "1" : "",
   };
 }
 

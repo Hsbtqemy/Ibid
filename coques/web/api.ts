@@ -150,6 +150,9 @@ function predicat(p: URLSearchParams): Predicat {
     oeuvres: p.getAll("oeuvre"),
     auteurs: p.getAll("auteur"),
     traducteurs: p.getAll("traducteur"),
+    aVerifier: p.get("a-verifier") === "1",
+    moteur: p.get("moteur") ?? undefined,
+    claim: p.get("claim") ?? undefined,
     // Les mêmes noms de champs qu'au formulaire de saisie, lus par la même fonction
     // que la commande : « 514 a » veut dire la même chose partout.
     ...(p.get("systeme")

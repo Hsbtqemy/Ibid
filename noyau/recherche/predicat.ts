@@ -80,6 +80,18 @@ export type Predicat = {
    *  liste sort dans l'ordre du texte — c'est la phrase de l'invariant 6, « mes citations
    *  du livre VII dans l'ordre », et elle n'avait aucune porte. */
   adresse?: AdresseCherchee;
+  /** Ce qu'une machine a lu et que personne n'a relu. Un axe de version : la marque
+   *  pend de la version, et « ce qu'il me reste à relire » est une liste que rien ne
+   *  savait donner, alors que la marque se voit partout. */
+  aVerifier?: boolean;
+  /** Le moteur qui a océrisé — « tesseract » —, relu ou non : « ce qu'un moteur reconnu
+   *  fautif a lu » est la question qu'OCR-1 posait sans pouvoir y répondre. */
+  moteur?: string;
+  /** Cherché dans ce que les usages servent à établir : « il interroge sa base par les
+   *  idées », et le claim est l'idée en toutes lettres. Casse indifférente, accents tels
+   *  quels — un claim est du texte à nous, pas un texte de source, et il n'a pas de clé
+   *  de repli. */
+  claim?: string;
 };
 
 export class PredicatVide extends Refusable {}
@@ -113,7 +125,8 @@ export function cleDeTexte(texte: string): string {
 export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
-      && !p.traducteurs?.length && !p.adresse?.systeme?.trim();
+      && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
+      && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim();
 }
 
 /** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
@@ -152,6 +165,11 @@ export function normaliser(p: Predicat): Predicat {
     if (p.adresse.libelle?.trim()) a.libelle = p.adresse.libelle.trim();
     n.adresse = a;
   }
+  if (p.aVerifier) n.aVerifier = true;
+  const moteur = p.moteur?.trim();
+  if (moteur) n.moteur = moteur;
+  const claim = p.claim?.trim();
+  if (claim) n.claim = claim;
   return n;
 }
 
@@ -176,6 +194,10 @@ export function lire(json: string): Predicat {
     throw new TypeError("texte : une chaîne");
   if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
     throw new TypeError("conceptsStricts : un booléen");
+  if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
+    throw new TypeError("aVerifier : un booléen");
+  for (const nom of ["moteur", "claim"] as const)
+    if (o[nom] !== undefined && typeof o[nom] !== "string") throw new TypeError(`${nom} : une chaîne`);
   const composantes = (v: unknown, nom: string): Composante[] | undefined => {
     if (v === undefined || v === null) return undefined;
     if (!Array.isArray(v) || v.some((x) => typeof x !== "string" && typeof x !== "number"))
@@ -209,6 +231,9 @@ export function lire(json: string): Predicat {
     auteurs: chaines(o.auteurs, "auteurs"),
     traducteurs: chaines(o.traducteurs, "traducteurs"),
     adresse,
+    aVerifier: o.aVerifier as boolean | undefined,
+    moteur: o.moteur as string | undefined,
+    claim: o.claim as string | undefined,
   });
 }
 

@@ -217,6 +217,46 @@ describe("chercher", () => {
     assert.throws(() => chercher(db, { adresse: { systeme: "stephanus", debut: ["514-517"] } }), AdresseIndicible);
   });
 
+  test("« ce qu'il me reste à relire » et « ce que ce moteur a lu » sont deux questions", async (ctx) => {
+    const db = monter(ctx);
+    const { accepter } = await import("../../noyau/modele/ocr.ts");
+    const ocr = (texte: string, moteur = "tesseract") =>
+      saisir(db, { texte, langue: "grc", ocr: { moteur, versionMoteur: "5", langue: "grc" } });
+    const aRelire = ocr("νοεῖν");
+    const relue = ocr("εἶναι");
+    accepter(db, relue.version);
+    const autreMoteur = ocr("λόγος", "kraken");
+    saisir(db, { texte: "à la main", langue: "grc" });
+
+    assert.deepEqual(chercher(db, { aVerifier: true }).trouvailles.map((t) => t.passage).sort(),
+                     [aRelire.passage, autreMoteur.passage].sort(), "relue et manuelle ne sont plus à vérifier");
+    assert.deepEqual(chercher(db, { moteur: "tesseract" }).trouvailles.map((t) => t.passage).sort(),
+                     [aRelire.passage, relue.passage].sort(), "le moteur, relu ou non");
+    assert.equal(chercher(db, { moteur: "tesseract", aVerifier: true }).total, 1);
+    assert.equal(chercher(db, { moteur: "abbyy" }).total, 0);
+    assert.ok(chercher(db, { aVerifier: true }).trouvailles.every((t) => t.aVerifier),
+              "ce qu'on filtre est ce qu'on voit marqué");
+  });
+
+  test("le claim se cherche : la citation par ce qu'elle a servi à établir", (ctx) => {
+    const db = monter(ctx);
+    const chapitre = creerCollection(db, "chapitre II");
+    const mimesis = saisir(db, { texte: "les poètes mentent", langue: "fr" });
+    citer(db, { passage: mimesis.passage, collection: chapitre.id, claim: "la Mimèsis comme tromperie" });
+    const autre = saisir(db, { texte: "autre chose", langue: "fr" });
+    citer(db, { passage: autre.passage, collection: chapitre.id, claim: "la vérité du mythe" });
+    saisir(db, { texte: "sans usage", langue: "fr" });
+
+    // Casse indifférente ; la locution cherche la locution ; les accents tels quels.
+    assert.deepEqual(chercher(db, { claim: "mimèsis" }).trouvailles.map((t) => t.passage), [mimesis.passage]);
+    assert.equal(chercher(db, { claim: "comme tromperie" }).total, 1);
+    assert.equal(chercher(db, { claim: "mimesis" }).total, 0, "un claim n'a pas de clé de repli");
+    assert.equal(chercher(db, { claim: "la" }).total, 2);
+    // Et un joker de LIKE tapé dans le claim est un caractère, pas un joker.
+    assert.equal(chercher(db, { claim: "%" }).total, 0);
+    assert.equal(chercher(db, { claim: "mimèsis", collections: [chapitre.id], texte: "poètes" }).total, 1);
+  });
+
   test("une cote se cherche par son libellé, et refuse des rangs", (ctx) => {
     const db = monter(ctx);
     const p = saisir(db, { texte: "] ἀνδρὸς [", langue: "grc",

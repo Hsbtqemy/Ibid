@@ -38,6 +38,15 @@ describe("le prédicat de recherche", () => {
     assert.throws(() => lire(JSON.stringify({ adresse: { systeme: "stephanus", debut: [true] } })), TypeError);
   });
 
+  test("la marque, le moteur et le claim s'écrivent, se relisent, et comptent", () => {
+    const p = { aVerifier: true, moteur: " tesseract ", claim: " la mimèsis " };
+    assert.deepEqual(lire(ecrire(p)), { aVerifier: true, moteur: "tesseract", claim: "la mimèsis" });
+    assert.deepEqual(normaliser({ aVerifier: false, moteur: "  ", claim: "" }), {});
+    assert.equal(vide({ aVerifier: true }), false);
+    assert.equal(vide({ claim: "x" }), false);
+    assert.throws(() => lire(JSON.stringify({ aVerifier: "oui" })), TypeError);
+  });
+
   test("un prédicat sans critère se reconnaît", () => {
     assert.equal(vide({}), true);
     assert.equal(vide({ texte: "  " }), true);

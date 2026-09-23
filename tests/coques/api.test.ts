@@ -107,6 +107,19 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.match((refus.corps as { erreur: string }).erreur, /demande ses rangs/);
   });
 
+  test("« à vérifier » et le claim se demandent depuis l'écran", async (ctx) => {
+    const db = neuve(ctx);
+    const lue = saisir(db, { texte: "νοεῖν", langue: "grc",
+                             ocr: { moteur: "tesseract", versionMoteur: "5", langue: "grc" } });
+    const main = saisir(db, { texte: "à la main", langue: "fr" });
+    const col = creerCollection(db, "chapitre I");
+    citer(db, { passage: main.passage, collection: col.id, claim: "la vérité du mythe" });
+    const marquees = corps(await traiter(db, q("/api/chercher", "a-verifier=1")));
+    assert.deepEqual((marquees.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [lue.passage]);
+    const claim = corps(await traiter(db, q("/api/chercher", "claim=MYTHE")));
+    assert.deepEqual((claim.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage), [main.passage]);
+  });
+
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {
     const db = neuve(ctx);
     const { parent, enfant } = meuble(db);
