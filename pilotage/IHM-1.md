@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le refus fait type, commit `b53bfb2`, 22 septembre : une langue mal
+**Arrêté sur** — l'écran piloté dans un navigateur pour la première fois, commit
+`ec85102`, 22 septembre : les champs ajoutés la veille n'avaient jamais été exécutés, et
+un refus partagé avec le terminal nommait une option de ligne de commande à qui regarde un
+formulaire. Avant lui, le refus fait type, commit `b53bfb2`, 22 septembre : une langue mal
 écrite depuis l'écran faisait SORTIR le service au lieu de répondre, parce que chaque
 route énumérait les erreurs qu'elle sait rendre lisibles. Avant lui, la liste des sources
 dédoublée et sa phrase fausse, commit `7e4c2a5`,
@@ -61,6 +64,11 @@ depuis l'écran — qui attend IMP-1.
 - [x] Un saut de ligne de `text_raw` s'affiche : les quatre écrans le portent, REN-1 ayant tranché
 
 ### Ce que la passe du 22 septembre a ajouté
+- [x] Les cinq champs ajoutés aux deux écrans répondent pour de bon, dans un navigateur
+- [x] Ce que le formulaire promet de garder, il le garde ; ce qu'il promet d'effacer, il
+      l'efface ; et un refus n'efface rien
+- [x] Un refus lu à l'écran ne nomme pas une option de ligne de commande — sauf une ligne
+      `npm run`, qui est un vrai remède
 - [x] Un refus du noyau devient une réponse, jamais une sortie du service — par le TYPE
       et non par une liste que chaque route recopie
 - [x] Les quatre routes qui écrivent sont passées avec douze corps fautifs, une à une
@@ -615,3 +623,33 @@ celle du noyau. Et un essai trop large a été resserré plutôt que gardé : il
 toute option dans un message, ce qui condamnait « npm run editions -- --nommer », qui est
 le seul remède tant que l'écran ne sait pas nommer une édition. Il n'interdit plus qu'un
 message qui S'OUVRE sur une option.
+
+
+## L'écran piloté pour de bon, le 22 septembre
+
+Les cinq champs ajoutés la veille aux deux écrans n'avaient **jamais été exécutés**. Aucun
+des 980 essais ne charge une page : une faute d'identifiant, un nom de champ envoyé de
+travers, un menu qu'on garnit d'une liste vide seraient tous restés invisibles. La coque a
+donc été lancée sur une vraie base et pilotée dans un navigateur.
+
+**Le câblage tient**, et il fallait le savoir plutôt que l'espérer : les cinq champs
+répondent, les rôles viennent du noyau, l'enregistrement passe, et le reçu montre le rôle,
+l'œuvre avec sa forme à trier, et l'auteur. Ce que le formulaire promet de garder d'une
+citation à l'autre — la source, la langue, l'œuvre, l'auteur — il le garde ; ce qu'il
+promet d'effacer, il l'efface ; et un refus n'efface rien, ce qui est la bonne réponse et
+n'était écrit nulle part.
+
+**Un défaut, et d'une espèce qui ne se voit pas autrement.** L'alerte d'une adresse
+incomplète disait « --systeme manque » à quelqu'un qui regarde un formulaire dont le champ
+s'appelle « système ». Le message est PARTAGÉ par les deux portes : écrit pour le terminal,
+il est lu à l'écran tel quel. C'est exactement le défaut corrigé le matin même pour
+« --langue manque », et il en restait un — celui-là au milieu d'une phrase, là où l'essai
+ne regardait que le début.
+
+**Ce que ça dit de l'arbitrage laissé ouvert.** « Adopter un navigateur pour éprouver un
+écran » attendait un argument ; le voici. Trois choses ne se voyaient pas sans : qu'un
+champ ajouté existe et soit lu, que le formulaire tienne ses promesses d'effacement, et
+qu'un message écrit pour le terminal soit lisible à l'écran. Le prix reste le même — une
+dépendance de développement et un navigateur dans l'intégration continue —, et la décision
+reste à prendre. Le pilotage de ce jour a été fait HORS du dépôt, dans un dossier
+temporaire, précisément pour ne pas trancher en passant.
