@@ -5,7 +5,7 @@ statut: livré
 
 # MOD-2 — les quatre axes de classement
 
-**Arrêté sur** — le traducteur comme axe de version, commit `423c7f0`, 23 septembre : ce
+**Arrêté sur** — les deux versions quand une traduction répond, commit `aaa8e3e`, 23 septembre. Avant lui, le traducteur comme axe de version, commit `423c7f0`, même jour : ce
 qui répond est sa traduction, pas le texte de base. Avant lui, l'œuvre et l'auteur devenus
 deux axes de recherche, commit `4651d34`, même jour : ils s'entraient et se lisaient
 ensemble, et ni l'un ni l'autre ne se cherchait. Avant eux, le retrait d'un usage, geste vers lequel `supprimer` renvoyait sans
@@ -40,6 +40,7 @@ septembre. Les quatre axes existent, et deux commandes les exercent : `classer` 
 - [x] Une œuvre ou une personne disparue s'annonce avec les manquants d'une recherche, comme un tag
 - [x] Les deux facettes de l'écran comptent en citations, et le compte est celui qu'un clic rend
 - [x] Le traducteur comme axe à part, de VERSION : « dans la traduction de Chambry » rend les mots de Chambry, jamais le texte de base
+- [x] Une traduction qui répond vient avec le texte de base : la citation est le passage, et on lit les deux versions
 
 ### Ce que la passe adverse a ajouté
 - [x] Un usage qui ne nomme aucune version protège tout de même la citation qu'il emploie
