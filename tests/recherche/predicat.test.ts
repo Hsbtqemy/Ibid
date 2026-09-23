@@ -28,6 +28,16 @@ describe("le prédicat de recherche", () => {
     assert.equal(vide({ oeuvres: [] }), true);
   });
 
+  test("une adresse s'écrit et se relit, rangs et cote", () => {
+    const p = { adresse: { systeme: "stephanus", debut: [514, "a"], fin: [517, "a"] } };
+    assert.deepEqual(lire(ecrire(p)), p);
+    assert.deepEqual(lire(ecrire({ adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } })),
+                     { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } });
+    assert.equal(vide({ adresse: { systeme: "stephanus" } }), false);
+    assert.deepEqual(normaliser({ adresse: { systeme: "  ", debut: [1] } }), {});
+    assert.throws(() => lire(JSON.stringify({ adresse: { systeme: "stephanus", debut: [true] } })), TypeError);
+  });
+
   test("un prédicat sans critère se reconnaît", () => {
     assert.equal(vide({}), true);
     assert.equal(vide({ texte: "  " }), true);

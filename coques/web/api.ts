@@ -13,7 +13,7 @@
 // qu'on ne retrouve plus.
 
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
@@ -39,7 +39,7 @@ import {
   oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
   citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
-import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
+import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
 import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
@@ -150,6 +150,16 @@ function predicat(p: URLSearchParams): Predicat {
     oeuvres: p.getAll("oeuvre"),
     auteurs: p.getAll("auteur"),
     traducteurs: p.getAll("traducteur"),
+    // Les mêmes noms de champs qu'au formulaire de saisie, lus par la même fonction
+    // que la commande : « 514 a » veut dire la même chose partout.
+    ...(p.get("systeme")
+      ? { adresse: {
+          systeme: p.get("systeme")!,
+          ...(rangs(p.get("composantes") ?? undefined).length ? { debut: rangs(p.get("composantes")!) } : {}),
+          ...(rangs(p.get("jusqu-a") ?? undefined).length ? { fin: rangs(p.get("jusqu-a")!) } : {}),
+          ...(p.get("libelle") ? { libelle: p.get("libelle")! } : {}),
+        } }
+      : {}),
   };
 }
 
@@ -820,7 +830,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // lus. Le reste remonte — une erreur inconnue déguisée en message d'utilisateur est
     // un défaut qu'on ne retrouve plus.
     if (e instanceof Refus || e instanceof RechercheVide || e instanceof TexteIndicible
-        || e instanceof ReglageIllisible)
+        || e instanceof AdresseIndicible || e instanceof ReglageIllisible)
       return { statut: 400, corps: { erreur: (e as Error).message } };
     throw e;
   }

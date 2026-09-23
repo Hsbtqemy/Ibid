@@ -7,7 +7,7 @@ import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
-import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
@@ -178,6 +178,54 @@ describe("chercher", () => {
     const r = chercher(db, { oeuvres: ["PAS_UNE_OEUVRE"] });
     assert.equal(r.total, 0);
     assert.match(r.avertissement ?? "", /œuvre PAS_UNE_OEUVRE/);
+  });
+
+  test("« mes citations du livre VII, dans l'ordre » — l'adresse filtre ET ordonne", (ctx) => {
+    // La phrase de l'invariant 6, et elle n'avait aucune porte : la clé de tri existait,
+    // rien ne la comparait ni ne rangeait par elle.
+    const db = monter(ctx);
+    const pose = (texte: string, debut: Array<string | number>, fin?: Array<string | number>) =>
+      saisir(db, { texte, langue: "grc",
+                   adresse: { systeme: "stephanus", libelle: texte, debut, ...(fin ? { fin } : {}) } }).passage;
+    // Entrés dans le désordre, exprès : l'ordre de création n'est pas celui du texte.
+    const p517 = pose("Rép. 517a", [517, "a"]);
+    const p514 = pose("Rép. 514a", [514, "a"]);
+    const p10 = pose("Rép. 10a", [10, "a"]);
+    const p600 = pose("Rép. 600b", [600, "b"]);
+    // Un intervalle qui chevauche la borne demandée : il est du livre VII aussi.
+    const pLong = pose("Rép. 540–560", [540], [560]);
+    // Un AUTRE système sur le même livre ne répond pas : on a demandé Stephanus.
+    saisir(db, { texte: "ailleurs", langue: "grc",
+                 adresse: { systeme: "book-line", libelle: "VII, 514", debut: [7, 514] } });
+
+    // De 514 à 550 : 514a, 517a, et l'intervalle qui commence à 540 — dans l'ordre du texte.
+    const r = chercher(db, { adresse: { systeme: "stephanus", debut: [514], fin: [550] } });
+    assert.deepEqual(r.trouvailles.map((t) => t.passage), [p514, p517, pLong]);
+    assert.equal(r.total, 3);
+    // Un point, fermé sur ses subdivisions : « 514 » contient 514a.
+    assert.deepEqual(chercher(db, { adresse: { systeme: "stephanus", debut: [514] } })
+      .trouvailles.map((t) => t.passage), [p514]);
+    // Tout l'ouvrage, dans l'ordre du TEXTE : 10a avant 514a, et non l'ordre du dictionnaire.
+    const tout = chercher(db, { adresse: { systeme: "stephanus", debut: [0], fin: [999] } });
+    assert.deepEqual(tout.trouvailles.map((t) => t.passage), [p10, p514, p517, pLong, p600]);
+    // Combiné avec le texte, comme tout axe.
+    assert.equal(chercher(db, { adresse: { systeme: "stephanus", debut: [0], fin: [999] }, texte: "600" }).total, 1);
+
+    // Les refus sont nommés, avant la requête.
+    assert.throws(() => chercher(db, { adresse: { systeme: "bekker-inconnu", debut: [1] } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "stephanus" } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "stephanus", debut: ["514-517"] } }), AdresseIndicible);
+  });
+
+  test("une cote se cherche par son libellé, et refuse des rangs", (ctx) => {
+    const db = monter(ctx);
+    const p = saisir(db, { texte: "] ἀνδρὸς [", langue: "grc",
+                           adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234", debut: [] } }).passage;
+    assert.deepEqual(chercher(db, { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 1234" } })
+      .trouvailles.map((t) => t.passage), [p]);
+    assert.equal(chercher(db, { adresse: { systeme: "papyrus-inventory", libelle: "P.Oxy. 9" } }).total, 0);
+    assert.throws(() => chercher(db, { adresse: { systeme: "papyrus-inventory", debut: [1234] } }), AdresseIndicible);
+    assert.throws(() => chercher(db, { adresse: { systeme: "papyrus-inventory" } }), AdresseIndicible);
   });
 
   test("l'édition est un axe de version, comme la langue", (ctx) => {

@@ -421,6 +421,31 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.match(inconnue.texte, /Aucune œuvre « Le Banquet ».*npm run oeuvres/);
   });
 
+  test("chercher par lieu dans l'œuvre : l'invariant 6 a sa porte", () => {
+    const rep = commande("noyau/recherche/rechercher.ts", "--base", base,
+                         "--systeme", "stephanus", "--composantes", "500", "--jusqu-a", "520");
+    assert.equal(rep.code, 0, rep.texte);
+    assert.match(rep.texte, /Μετὰ ταῦτα δή/);
+    assert.match(rep.texte, /1 citation\(s\) pour en stephanus 500–520/);
+    // Hors de l'intervalle : rien, et non tout.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", base,
+                          "--systeme", "stephanus", "--composantes", "600").texte, /Rien pour/);
+    // Une cote, par son libellé.
+    assert.match(commande("noyau/recherche/rechercher.ts", "--base", base,
+                          "--systeme", "papyrus-inventory", "--libelle", "P.Oxy. 1234").texte, /ἀνδρὸς/);
+    // Les refus se lisent : rangs sans système, intervalle en une composante, système inconnu.
+    for (const [args, motif] of [
+      [["--composantes", "514 a"], /--systeme manque/],
+      [["--systeme", "stephanus", "--composantes", "514-517"], /intervalle écrit dans une seule composante/],
+      [["--systeme", "bekker-x", "--composantes", "1"], /système de référence inconnu/],
+    ] as const) {
+      const r = commande("noyau/recherche/rechercher.ts", "--base", base, ...args);
+      assert.notEqual(r.code, 0, r.texte);
+      assert.match(r.texte, motif);
+      assert.doesNotMatch(r.texte, PILE);
+    }
+  });
+
   test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
     const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
     assert.equal(r.code, 0, r.texte);

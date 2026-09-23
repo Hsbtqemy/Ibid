@@ -5,12 +5,12 @@
 // trois cents : c'est l'affichage qui ment, pas la requête.
 
 import { migrer } from "../modele/migrer.ts";
-import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs }
+import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs, rangs }
   from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
 import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
-import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible, type Reponse } from "./chercher.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 import {
@@ -34,6 +34,7 @@ const tous = (n: string) => valeurs(args, n);
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
   "base", "texte", "oeuvre", "auteur", "traducteur",
+  "systeme", "composantes", "jusqu-a", "libelle",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -60,6 +61,7 @@ if (drapeau(args, "help") || args.length === 0) {
   console.error(
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
     "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
+    "                 [--systeme ID --composantes \"7\" [--jusqu-a \"7 541\"]]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -74,6 +76,10 @@ if (drapeau(args, "help") || args.length === 0) {
     "                          pas le traducteur — npm run oeuvres les liste\n" +
     "  --traducteur NOM        les versions qu'il a faites ; répétable. Ce qui sort est\n" +
     "                          SA traduction, pas le texte de base du passage\n" +
+    "  --systeme ID            un lieu dans l'œuvre, avec --composantes \"514 a\" et\n" +
+    "                          --jusqu-a \"517 a\" — les mêmes rangs qu'à la saisie. La\n" +
+    "                          liste sort alors DANS L'ORDRE DU TEXTE. Une cote (papyrus)\n" +
+    "                          se cherche par --libelle, à l'identique\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -173,6 +179,8 @@ const libelle = (p: Predicat, texte?: string) => [
   tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
   tous("auteur").length ? `auteur ${tous("auteur").join(" ou ")}` : null,
   tous("traducteur").length ? `traduction de ${tous("traducteur").join(" ou ")}` : null,
+  p.adresse ? `en ${p.adresse.systeme} ${p.adresse.libelle ?? (p.adresse.debut ?? []).join(" ")}` +
+              `${p.adresse.fin ? `–${p.adresse.fin.join(" ")}` : ""}` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -191,6 +199,7 @@ if (drapeau(args, "recherches")) {
       p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
       p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
       p.traducteurs?.length ? `${p.traducteurs.length} traducteur(s)` : null,
+      p.adresse ? `en ${p.adresse.systeme}` : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -242,14 +251,28 @@ const predicat: Predicat = {
   oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
   auteurs: idsDe(tous("auteur"), "auteur"),
   traducteurs: idsDe(tous("traducteur"), "traducteur"),
+  // Les mêmes mots qu'à la saisie — `rangs` lit « 514 a » comme `citer` —, et pas
+  // `--page`, qui est ici la taille de la page de résultats.
+  ...(arg("systeme") || rangs(arg("composantes")).length || rangs(arg("jusqu-a")).length || arg("libelle")
+    ? { adresse: {
+        systeme: arg("systeme") ?? "",
+        ...(rangs(arg("composantes")).length ? { debut: rangs(arg("composantes")) } : {}),
+        ...(rangs(arg("jusqu-a")).length ? { fin: rangs(arg("jusqu-a")) } : {}),
+        ...(arg("libelle") ? { libelle: arg("libelle") } : {}),
+      } }
+    : {}),
 };
+if (predicat.adresse && !predicat.adresse.systeme) {
+  console.error("adresse incomplète : --systeme manque — stephanus, book-line, diels-kranz…");
+  fin(2);
+}
 
 const depuis = borne("depuis", 0);
 let reponse: Reponse;
 try {
   reponse = chercher(db, predicat, { page: borne("page", 20), depuis });
 } catch (e) {
-  if (e instanceof TexteIndicible) { console.error(e.message); fin(2); }
+  if (e instanceof TexteIndicible || e instanceof AdresseIndicible) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
   console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur ou un --traducteur.");

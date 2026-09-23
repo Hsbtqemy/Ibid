@@ -24,10 +24,10 @@ const dire = (id, texte) => {
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
 async function poserLesFacettes() {
-  const [etat, concepts, cols, styles, oeuvres, auteurs, traducteurs] = await Promise.all([
+  const [etat, concepts, cols, styles, oeuvres, auteurs, traducteurs, saisie] = await Promise.all([
     appeler("/api/etat"), appeler("/api/concepts"), appeler("/api/collections"),
     appeler("/api/styles"), appeler("/api/oeuvres"), appeler("/api/auteurs"),
-    appeler("/api/traducteurs"),
+    appeler("/api/traducteurs"), appeler("/api/saisie"),
   ]);
 
   $("etat").textContent = phraseDeLEtat(etat);
@@ -48,6 +48,9 @@ async function poserLesFacettes() {
   // Un traducteur est un axe de VERSION : ce qui répond est sa traduction, pas le texte
   // de base — la liste montre alors les mots de Chambry, et c'est ce qu'on a demandé.
   for (const t of traducteurs) $("traducteurs").append(new Option(`${t.nom} (${t.citations})`, t.id));
+  // Les systèmes de référence sont ceux que la base connaît, comme au formulaire de
+  // saisie : la liste EST le refus, en positif.
+  for (const s of saisie.systemes) $("systeme").append(new Option(s.libelle, s.id));
 
   for (const p of etat.profils) $("profils").append(new Option(p, p));
   $("profils").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
@@ -80,6 +83,12 @@ function critères() {
     oeuvre: $("oeuvres").value,
     traducteur: $("traducteurs").value,
     langue: $("langues").value,
+    // Un lieu dans l'œuvre, par les mêmes champs qu'à la saisie : avec lui, la liste
+    // sort dans l'ordre du texte, et c'est le noyau qui la range.
+    systeme: $("systeme").value,
+    composantes: $("composantes").value,
+    "jusqu-a": $("jusqu-a").value,
+    libelle: $("libelle").value,
   };
 }
 

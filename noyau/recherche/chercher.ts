@@ -42,7 +42,12 @@ import { descendants } from "../modele/concepts.ts";
 import { avertirIndex } from "../modele/indexer.ts";
 import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
+import { encoderIntervalle } from "../modele/locus.ts";
 import { Refusable } from "../refus.ts";
+
+/** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
+ *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
+export class AdresseIndicible extends Refusable {}
 
 export type Trouvaille = {
   passage: string;
@@ -83,6 +88,41 @@ export type Reponse = {
 
 export class RechercheVide extends Refusable {}
 
+/** Ce que l'axe d'adresse compare, une fois le système lu. Les bornes sont des clés de
+ *  tri — les mêmes que la base range —, ou un libellé pour une cote. */
+function adresseComparable(db: DatabaseSync, a: NonNullable<Predicat["adresse"]>):
+  { systeme: string; sort_start: string; sort_end: string } | { systeme: string; libelle: string } {
+  const s = db.prepare("SELECT form FROM locus_system WHERE id = ?").get(a.systeme) as
+    { form?: string } | undefined;
+  if (!s?.form)
+    throw new AdresseIndicible(
+      `système de référence inconnu : ${a.systeme}\n` +
+      "Ceux que la base connaît : " +
+      (db.prepare("SELECT id FROM locus_system ORDER BY id").all() as Array<{ id: string }>)
+        .map((x) => x.id).join(", "));
+  if (s.form === "opaque") {
+    if (a.debut?.length)
+      throw new AdresseIndicible(
+        `« ${a.systeme} » est une cote, pas un lieu du texte : elle ne prend pas de rangs.\n` +
+        "La chercher par son libellé, à l'identique.");
+    if (!a.libelle?.trim())
+      throw new AdresseIndicible(`« ${a.systeme} » est une cote : donner son libellé.`);
+    return { systeme: a.systeme, libelle: a.libelle.trim() };
+  }
+  if (!a.debut?.length)
+    throw new AdresseIndicible(
+      `« ${a.systeme} » est un lieu du texte : il demande ses rangs — « 514 a », « 7 »…`);
+  try {
+    // La MÊME clé qu'à la saisie, par la même fonction : la base compare ce qu'elle range.
+    // La borne haute porte son terminateur, donc « livre VII » couvre VII, 514a et tout ce
+    // qui s'y subdivise ; sans borne haute, c'est le point, fermé sur ses subdivisions.
+    return { systeme: a.systeme, ...encoderIntervalle(a.debut, a.fin ?? a.debut) };
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    throw new AdresseIndicible(e.message);
+  }
+}
+
 /** Les identifiants qu'un prédicat référence et que la base ne connaît plus.
  *
  *  Une recherche traverse le temps, et ce qu'elle désigne peut disparaître : un tag
@@ -103,6 +143,8 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
     return ids.filter((i) => !connus.has(i));
   };
   return [
+    ...(p.adresse?.systeme && !db.prepare("SELECT 1 FROM locus_system WHERE id = ?").get(p.adresse.systeme)
+      ? [`système ${p.adresse.systeme}`] : []),
     ...absents(p.concepts, "concept").map((i) => `concept ${i}`),
     ...absents(p.collections, "collection").map((i) => `collection ${i}`),
     ...absents(p.editions, "edition").map((i) => `édition ${i}`),
@@ -115,9 +157,11 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
 /** La clause commune aux deux requêtes — le compte et la page —, pour qu'elles ne
  *  puissent pas diverger. Deux clauses écrites deux fois donneraient un jour un total
  *  qui ne correspond plus aux lignes. */
-function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[]; fold: boolean } {
+function clause(db: DatabaseSync, p: Predicat):
+  { sql: string; valeurs: unknown[]; fold: boolean; ordre: { sql: string; valeurs: unknown[] } | null } {
   const ou: string[] = [];
   const valeurs: unknown[] = [];
+  let ordre: { sql: string; valeurs: unknown[] } | null = null;
   // `cleDeTexte` refuse un texte qui se replie sur rien plutôt que de le laisser
   // s'évaporer : sans lui, le critère disparaissait et les autres axes rendaient une
   // liste plus longue que demandée.
@@ -136,7 +180,7 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
     // Comparée sur sa base : `fr` rend aussi `fr-CA`. Un filtre qui exigerait
     // l'étiquette entière laisserait dehors la moitié d'une base réelle.
     const bases = [...new Set(p.langues.map(base).filter(Boolean))];
-    if (!bases.length) return { sql: "0", valeurs: [], fold };
+    if (!bases.length) return { sql: "0", valeurs: [], fold, ordre };
     ou.push(`(${bases.map(() => "lower(v.language) = ? OR lower(v.language) LIKE ? || '-%'").join(" OR ")})`);
     for (const b of bases) valeurs.push(b, b);
   }
@@ -167,7 +211,7 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
     const ids = p.conceptsStricts
       ? [...p.concepts]
       : [...new Set(p.concepts.flatMap((c) => descendants(db, c)))];
-    if (!ids.length) return { sql: "0", valeurs: [], fold };
+    if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
     ou.push(`v.passage_id IN (SELECT passage_id FROM passage_concept
                                WHERE concept_id IN (${ids.map(() => "?").join(", ")}))`);
     valeurs.push(...ids);
@@ -199,7 +243,30 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
     valeurs.push(...p.auteurs);
   }
 
-  return { sql: ou.join("\n       AND "), valeurs, fold };
+  if (p.adresse?.systeme?.trim()) {
+    // « MES CITATIONS DU LIVRE VII, DANS L'ORDRE » — la phrase de l'invariant 6, et
+    // elle n'avait aucune porte : la clé de tri existait, rien ne la comparait ni ne
+    // rangeait par elle. Une citation répond si son adresse dans ce système CHEVAUCHE
+    // l'intervalle demandé : celle qui va de VII, 514 à VIII, 2 est du livre VII aussi.
+    const a = adresseComparable(db, p.adresse);
+    if ("libelle" in a) {
+      ou.push(`v.passage_id IN (SELECT passage_id FROM locus
+                                 WHERE system_id = ? AND label = ?)`);
+      valeurs.push(a.systeme, a.libelle);
+    } else {
+      ou.push(`v.passage_id IN (SELECT passage_id FROM locus
+                                 WHERE system_id = ? AND sort_start <= ? AND sort_end >= ?)`);
+      valeurs.push(a.systeme, a.sort_end, a.sort_start);
+    }
+    // Et l'ORDRE DU TEXTE, par la clé de tri du locus dans ce système : c'est le seul
+    // axe qui ordonne, parce que c'est le seul dont l'ordre veut dire quelque chose.
+    ordre = {
+      sql: "(SELECT sort_start FROM locus WHERE passage_id = v.passage_id AND system_id = ?)",
+      valeurs: [a.systeme],
+    };
+  }
+
+  return { sql: ou.join("\n       AND "), valeurs, fold, ordre };
 }
 
 const DE = (fold: boolean) =>
@@ -213,7 +280,7 @@ export function chercher(
   // n'est pas une recherche, et la refuser vaut mieux que de sortir dix mille lignes.
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
-  const { sql, valeurs, fold } = clause(db, p);
+  const { sql, valeurs, fold, ordre } = clause(db, p);
   // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
   // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
   // message de moteur de base de données.
@@ -228,10 +295,13 @@ export function chercher(
 
   // Les passages d'abord, la page ensuite : borner sur les VERSIONS donnerait des pages
   // de tailles variables, un passage bilingue mangeant deux places.
+  // Dans l'ordre du texte quand une adresse est demandée, sinon dans celui des
+  // identifiants — stable d'un appel à l'autre, ce que la pagination exige.
   const passages = db.prepare(
-    `SELECT DISTINCT v.passage_id AS p ${DE(fold)} WHERE ${sql}
-      ORDER BY v.passage_id LIMIT ? OFFSET ?`)
-    .all(...valeurs as never[], taille, depuis)
+    `SELECT DISTINCT v.passage_id AS p${ordre ? `, ${ordre.sql} AS o` : ""} ${DE(fold)} WHERE ${sql}
+      ORDER BY ${ordre ? "o, " : ""}v.passage_id LIMIT ? OFFSET ?`)
+    // Le paramètre de l'ordre vit dans le SELECT, donc il précède ceux du WHERE.
+    .all(...(ordre?.valeurs ?? []) as never[], ...valeurs as never[], taille, depuis)
     .map((l) => String((l as { p: unknown }).p));
 
   // Pour chaque passage, LA version qui a répondu. Le texte de base d'abord : c'est

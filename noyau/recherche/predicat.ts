@@ -34,6 +34,20 @@
 
 import { plier, plainteRequeteMuette } from "../typo/regles.ts";
 import { Refusable } from "../refus.ts";
+import type { Composante } from "../modele/locus.ts";
+
+/** Un lieu dans l'œuvre, comme critère : « le livre VII », « Rép. 514a–517a ».
+ *
+ *  Par les RANGS, dans le système nommé, avec la même écriture qu'à la saisie : `debut`
+ *  et `fin` sont des composantes, et la clé de tri se calcule à l'exécution — c'est elle
+ *  qui compare, jamais le libellé. Pour un système de forme opaque, une cote sans ordre
+ *  textuel, c'est le `libelle` qui compare, à l'identique. */
+export type AdresseCherchee = {
+  systeme: string;
+  debut?: readonly Composante[];
+  fin?: readonly Composante[];
+  libelle?: string;
+};
 
 export type Predicat = {
   /** Cherché dans la clé de repli : sans accents, sans casse, césures recollées. Une
@@ -62,6 +76,10 @@ export type Predicat = {
    *  translittérées, modernisées. Un axe de version, comme la langue : « mes citations
    *  dans la traduction de Chambry » désigne un texte, pas un lieu de l'œuvre. */
   traducteurs?: readonly string[];
+  /** Un lieu dans l'œuvre. Un axe du PASSAGE, et le seul qui ORDONNE : avec lui, la
+   *  liste sort dans l'ordre du texte — c'est la phrase de l'invariant 6, « mes citations
+   *  du livre VII dans l'ordre », et elle n'avait aucune porte. */
+  adresse?: AdresseCherchee;
 };
 
 export class PredicatVide extends Refusable {}
@@ -95,7 +113,7 @@ export function cleDeTexte(texte: string): string {
 export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
-      && !p.traducteurs?.length;
+      && !p.traducteurs?.length && !p.adresse?.systeme?.trim();
 }
 
 /** Ce qu'on enregistre et ce qu'on relit : la forme canonique, débarrassée de ce qui ne
@@ -127,6 +145,13 @@ export function normaliser(p: Predicat): Predicat {
   if (auteurs) n.auteurs = auteurs;
   const traducteurs = liste(p.traducteurs);
   if (traducteurs) n.traducteurs = traducteurs;
+  if (p.adresse?.systeme?.trim()) {
+    const a: AdresseCherchee = { systeme: p.adresse.systeme.trim() };
+    if (p.adresse.debut?.length) a.debut = [...p.adresse.debut];
+    if (p.adresse.fin?.length) a.fin = [...p.adresse.fin];
+    if (p.adresse.libelle?.trim()) a.libelle = p.adresse.libelle.trim();
+    n.adresse = a;
+  }
   return n;
 }
 
@@ -151,6 +176,27 @@ export function lire(json: string): Predicat {
     throw new TypeError("texte : une chaîne");
   if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
     throw new TypeError("conceptsStricts : un booléen");
+  const composantes = (v: unknown, nom: string): Composante[] | undefined => {
+    if (v === undefined || v === null) return undefined;
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string" && typeof x !== "number"))
+      throw new TypeError(`${nom} : une liste de rangs, nombres ou lettres`);
+    return v as Composante[];
+  };
+  let adresse: AdresseCherchee | undefined;
+  if (o.adresse !== undefined && o.adresse !== null) {
+    if (typeof o.adresse !== "object" || Array.isArray(o.adresse))
+      throw new TypeError("adresse : un objet");
+    const a = o.adresse as Record<string, unknown>;
+    if (typeof a.systeme !== "string") throw new TypeError("adresse.systeme : une chaîne");
+    if (a.libelle !== undefined && typeof a.libelle !== "string")
+      throw new TypeError("adresse.libelle : une chaîne");
+    adresse = {
+      systeme: a.systeme,
+      debut: composantes(a.debut, "adresse.debut"),
+      fin: composantes(a.fin, "adresse.fin"),
+      libelle: a.libelle as string | undefined,
+    };
+  }
 
   return normaliser({
     texte: o.texte as string | undefined,
@@ -162,6 +208,7 @@ export function lire(json: string): Predicat {
     oeuvres: chaines(o.oeuvres, "oeuvres"),
     auteurs: chaines(o.auteurs, "auteurs"),
     traducteurs: chaines(o.traducteurs, "traducteurs"),
+    adresse,
   });
 }
 

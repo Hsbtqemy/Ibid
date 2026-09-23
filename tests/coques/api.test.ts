@@ -91,6 +91,22 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
   });
 
+  test("un lieu dans l'œuvre se cherche par les mêmes champs qu'à la saisie, et la liste sort dans l'ordre du texte", async (ctx) => {
+    const db = neuve(ctx);
+    const b = saisir(db, { texte: "second", langue: "grc",
+                           adresse: { systeme: "stephanus", libelle: "Rép. 517a", debut: [517, "a"] } });
+    const a = saisir(db, { texte: "premier", langue: "grc",
+                           adresse: { systeme: "stephanus", libelle: "Rép. 514a", debut: [514, "a"] } });
+    const r = corps(await traiter(db, q("/api/chercher", "systeme=stephanus&composantes=514+a&jusqu-a=517+a")));
+    assert.equal(r.total, 2);
+    assert.deepEqual((r.trouvailles as unknown as Array<{ passage: string }>).map((t) => t.passage),
+                     [a.passage, b.passage]);
+    // Un refus nommé du noyau devient une réponse, jamais une sortie du service.
+    const refus = await traiter(db, q("/api/chercher", "systeme=stephanus"));
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /demande ses rangs/);
+  });
+
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {
     const db = neuve(ctx);
     const { parent, enfant } = meuble(db);
