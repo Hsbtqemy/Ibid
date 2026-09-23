@@ -121,14 +121,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (alerte) console.error(`${alerte}\n`);
   let trouvees;
   if (travail) {
-    const { collection, parLibelle, Introuvable } = await import("../modele/collections.ts");
+    const { designerCollection, Introuvable } = await import("../modele/collections.ts");
     let quelle;
     try {
-      // Par libellé d'abord : c'est ce qu'un utilisateur a sous la main.
-      quelle = parLibelle(db, travail) ?? collection(db, travail);
+      // La MÊME désignation que les trois autres portes : libellé, identifiant ou
+      // fragment. L'idiome qui vivait ici était recopié à l'identique dans
+      // `passages-cites`, et ni `chercher` ni `reviser` ne l'avaient.
+      quelle = designerCollection(db, travail);
     } catch (e) {
       if (!(e instanceof Introuvable)) throw e;
-      console.error(`Aucune collection « ${travail} ».\nLes lister : npm run ranger -- --liste`);
+      console.error((e as Error).message);
       db.close();
       process.exit(1);
     }

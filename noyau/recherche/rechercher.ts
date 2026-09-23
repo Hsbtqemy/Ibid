@@ -8,7 +8,7 @@ import { migrer } from "../modele/migrer.ts";
 import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs, rangs }
   from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
-import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
+import { designerCollection } from "../modele/collections.ts";
 import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
 import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
 import { chercher, RechercheVide, AdresseIndicible, type Reponse } from "./chercher.ts";
@@ -126,8 +126,13 @@ const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : 
 const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "auteur" | "traducteur") => {
   const ids: string[] = [];
   for (const l of libelles) {
+    // La collection se DÉSIGNE — libellé, identifiant ou fragment —, comme aux trois
+    // autres portes. Les autres axes restent au libellé exact : les rapprocher est un
+    // geste à part, noté plutôt que fait en passant.
     const trouve = quoi === "tag" ? tagParLibelle(db, l)
-      : quoi === "collection" ? collectionParLibelle(db, l)
+      : quoi === "collection" ? (() => {
+          try { return designerCollection(db, l); } catch { return null; }
+        })()
       : quoi === "oeuvre" ? oeuvreDeLibelle(db, l)
       : personneDeLibelle(db, l);
     if (!trouve) {

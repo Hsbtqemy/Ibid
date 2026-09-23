@@ -54,6 +54,35 @@ export function parLibelle(db: DatabaseSync, label: string): Collection | null {
   return l?.id ? collection(db, String(l.id)) : null;
 }
 
+/** La collection que cette désignation vise, sans ambiguïté.
+ *
+ *  QUATRE PORTES, TROIS COMPORTEMENTS, mesurés le 23 septembre : `chercher --dans` ne
+ *  prenait que le libellé, `reviser --creer --collection` que l'identifiant — un ULID,
+ *  qu'on ne tape pas —, `rendre` et `passages` les deux, par un idiome recopié à
+ *  l'identique dans les deux fichiers. Aucune ne prenait un fragment.
+ *
+ *  Le libellé EXACT l'emporte sur le fragment, comme pour les éditions : une collection
+ *  nommée « chapitre » ne devient pas indésignable parce qu'il existe un « chapitre II ».
+ *  Et un fragment qui en désigne deux REFUSE en les nommant, plutôt que d'en choisir une —
+ *  se tromper de travail, c'est écrire dans le mauvais chapitre. */
+export function designerCollection(db: DatabaseSync, designation: string): Collection {
+  const propre = designation.trim();
+  const exact = parLibelle(db, propre);
+  if (exact) return exact;
+  try { return collection(db, propre); } catch (e) { if (!(e instanceof Introuvable)) throw e; }
+  const cherche = propre.toLocaleLowerCase();
+  const vues = collections(db).filter((c) => c.label.toLocaleLowerCase().includes(cherche));
+  if (vues.length === 1) return vues[0]!;
+  if (!vues.length) throw new Introuvable(
+    `aucune collection ne répond à « ${propre} ».\n` +
+    "  Les lister : npm run ranger -- --liste\n" +
+    '  En créer une : npm run ranger -- --dans "chapitre II" --trouve "…"');
+  throw new Introuvable(
+    `« ${propre} » désigne ${vues.length} collections :\n` +
+    vues.map((c) => `  ${c.label}`).join("\n") +
+    "\nEn donner le libellé entier.");
+}
+
 /** Crée une collection, ou rend celle qui porte déjà ce libellé. */
 export function creerCollection(
   db: DatabaseSync, label: string, o: { note?: string; sortLabel?: string } = {},

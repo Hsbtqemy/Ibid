@@ -248,8 +248,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
       const col = arg("collection");
       if (!col)
-        plaindre(`${LIBELLE[creer]} se pose par lot sur une collection : --collection ID`);
-      const lot = parLot(db, creer, col!, { ecrire: drapeau(args, "ecrire"), maintenant });
+        plaindre(`${LIBELLE[creer]} se pose par lot sur une collection : ` +
+                 "--collection LIBELLÉ|ID");
+      // PAR LIBELLÉ AUTANT QUE PAR IDENTIFIANT. Cette porte n'acceptait que l'identifiant
+      // — un ULID, qu'on ne tape pas — là où `ranger` et `rendre` prennent le nom du
+      // chapitre qu'on écrit. C'était la seule des quatre dans ce cas.
+      const { designerCollection, Introuvable } = await import("../modele/collections.ts");
+      let quelle;
+      try { quelle = designerCollection(db, col!); }
+      catch (e) {
+        if (!(e instanceof Introuvable)) throw e;
+        plaindre((e as Error).message);
+      }
+      const lot = parLot(db, creer, quelle!.id, { ecrire: drapeau(args, "ecrire"), maintenant });
       dire([
         `${LIBELLE[creer]} — ${lot.aPoser.length} carte(s) ${lot.ecrit ? "posée(s)" : "à poser"}.`,
         ...(lot.deja ? [`  ${lot.deja} en avaient déjà une`] : []),

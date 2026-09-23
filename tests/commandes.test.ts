@@ -1089,7 +1089,7 @@ describe("le document d'un travail", () => {
     const r = commande("noyau/rendu/rendre.ts", "--base", travail,
                        "--collection", "chapitre XVIII");
     assert.notEqual(r.code, 0);
-    assert.match(r.texte, /Aucune collection/);
+    assert.match(r.texte, /aucune collection ne répond à/i);
     assert.match(r.texte, /ranger -- --liste/);
     assert.doesNotMatch(r.texte, PILE);
   });
@@ -1221,10 +1221,13 @@ describe("réviser refuse lisiblement ce qu'on tape de travers", () => {
   test("une collection inconnue se dit, et ne jette pas sa pile", () => {
     // `collections.ts` a SA propre classe `Introuvable`, homonyme et distincte de celle
     // de `cartes.ts` : la liste des erreurs dicibles n'en connaissait qu'une des deux.
+    // Le message vient désormais de la désignation partagée par les quatre portes, et
+    // dit AUSSI comment lister — ce que celui-ci ne faisait pas.
     const r = commande("noyau/memo/reviser.ts", "--base", carte.chemin,
                        "--creer", "quote_to_source", "--collection", "PASNEXISTEPAS");
     assert.notEqual(r.code, 0);
-    assert.match(r.texte, /aucune collection PASNEXISTEPAS/);
+    assert.match(r.texte, /aucune collection ne répond à « PASNEXISTEPAS »/);
+    assert.match(r.texte, /ranger -- --liste/);
     assert.doesNotMatch(r.texte, PILE);
   });
 
@@ -1839,6 +1842,76 @@ describe("ce qu'une citation dit d'elle-même à la saisie", () => {
     assert.equal(r.code, 0, r.texte);
     assert.match(r.texte, /œuvre\s+La République\s+\[rangée sous « République, La »\]/);
     assert.match(r.texte, /^auteur\s+Platon$/m);
+  });
+});
+
+describe("une collection se désigne pareil aux quatre portes", () => {
+  // MESURÉ le 23 septembre, en refaisant le parcours entier d'un utilisateur : quatre
+  // portes prennent une collection, et elles se comportaient de trois façons.
+  // `chercher --dans` ne prenait que le libellé ; `reviser --creer --collection` que
+  // l'identifiant — un ULID, qu'on ne tape pas — et répondait « aucune collection
+  // chapitre I » à qui venait de la créer sous ce nom ; `rendre` et `passages` les deux,
+  // par un idiome recopié à l'identique dans les deux fichiers. Aucune ne prenait un
+  // fragment.
+
+  const monter = (nom: string) => {
+    const b = join(dossierTemporaire(nom), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "Chante, déesse", "--langue", "fr").code, 0);
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b,
+                          "--dans", "chapitre I", "--trouve", "Chante").code, 0);
+    return b;
+  };
+
+  test("les quatre prennent le libellé, l'identifiant et un fragment", () => {
+    const b = monter("ibid-cmd-col-");
+    const id = commande("noyau/modele/collections.ts", "--base", b, "--liste").texte
+      .match(/[0-9A-HJKMNP-TV-Z]{26}/)?.[0]
+      ?? (() => {
+        // La liste montre le libellé, pas l'identifiant : on le prend par `voir`.
+        const v = commande("noyau/rendu/passages-cites.ts", "--base", b,
+                           "--collection", "chapitre I", "--json").texte;
+        return JSON.parse(v).collection as string;
+      })();
+
+    for (const [fichier, avant, apres] of [
+      ["noyau/recherche/rechercher.ts", ["--dans"], []],
+      ["noyau/rendu/rendre.ts", ["--brut", "--collection"], []],
+      ["noyau/rendu/passages-cites.ts", ["--collection"], []],
+      ["noyau/memo/reviser.ts", ["--creer", "quote_to_source", "--collection"], []],
+    ] as const)
+      for (const designation of ["chapitre I", id, "chapitre"]) {
+        const r = commande(fichier, "--base", b, ...avant, designation, ...apres);
+        assert.doesNotMatch(r.texte, /aucune collection|se pose par lot/i,
+                            `${fichier} refuse « ${designation} »`);
+      }
+  });
+
+  test("un fragment qui en désigne deux refuse, en les nommant", () => {
+    // Se tromper de travail, c'est écrire dans le mauvais chapitre : la porte nomme les
+    // candidates plutôt que d'en choisir une.
+    const b = monter("ibid-cmd-col2-");
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b,
+                          "--dans", "chapitre II", "--trouve", "Chante").code, 0);
+    const r = commande("noyau/rendu/rendre.ts", "--base", b, "--brut",
+                       "--collection", "chapitre");
+    assert.notEqual(r.code, 0, r.texte);
+    assert.match(r.texte, /chapitre I/);
+    assert.match(r.texte, /chapitre II/);
+    assert.doesNotMatch(r.texte, PILE);
+  });
+
+  test("le libellé EXACT l'emporte sur le fragment", () => {
+    // Sans cette priorité, une collection dont le nom est le préfixe d'une autre devient
+    // indésignable : « chapitre » serait ambigu pour la collection qui s'appelle
+    // exactement « chapitre ».
+    const b = monter("ibid-cmd-col3-");
+    assert.equal(commande("noyau/modele/collections.ts", "--base", b,
+                          "--dans", "chapitre", "--trouve", "Chante").code, 0);
+    const r = commande("noyau/rendu/passages-cites.ts", "--base", b,
+                       "--collection", "chapitre");
+    assert.equal(r.code, 0, r.texte);
+    assert.doesNotMatch(r.texte, /désigne 2/);
   });
 });
 

@@ -132,6 +132,11 @@ npm run supprimer -- --trouve "…"                      # annonce
 npm run supprimer -- --trouve "…" --ecrire             # et fait
 ```
 
+**Une collection se désigne pareil partout** — `chercher --dans`, `rendre --collection`,
+`passages --collection`, `reviser --creer --collection` — par son libellé, son identifiant,
+ou un fragment qui n'en désigne qu'une ; sinon la commande refuse en nommant les
+candidates. Se tromper de travail, c'est écrire dans le mauvais chapitre.
+
 Les commandes qui détruisent annoncent d'abord et n'agissent qu'avec `--ecrire`. Celles
 qui ne touchent qu'à des données dérivées — `indexer` — agissent tout de suite.
 

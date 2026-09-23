@@ -391,17 +391,15 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   let trouvee: { id: string; label: string } | null = null;
   if (demandee) {
-    const { collection, parLibelle, Introuvable } = await import("../modele/collections.ts");
+    const { designerCollection, Introuvable } = await import("../modele/collections.ts");
     try {
-      // Par libellé d'abord : c'est ce qu'un utilisateur a sous la main. L'identifiant
-      // reste accepté, pour qu'un script n'ait pas à passer par le nom.
-      trouvee = parLibelle(db, demandee) ?? collection(db, demandee);
+      trouvee = designerCollection(db, demandee);
     } catch (e) {
       if (!(e instanceof Introuvable)) throw e;
       // Et NON « cette collection ne cite aucun passage » : une liste vide donnée pour
       // entière est ce que l'invariant 7 interdit. Une collection supprimée n'a pas un
       // index vide, elle n'a pas d'index.
-      console.error(`Aucune collection « ${demandee} ».\nLes lister : npm run ranger -- --liste`);
+      console.error((e as Error).message);
       db.close();
       process.exit(1);
     }

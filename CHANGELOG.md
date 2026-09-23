@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une collection se désigne pareil aux quatre portes.** `chercher --dans` ne prenait que
+le libellé, `reviser --creer --collection` que l'identifiant — et répondait « aucune
+collection chapitre I » à qui venait de la créer sous ce nom —, `rendre` et `passages` les
+deux, par un idiome recopié dans les deux fichiers. Les quatre prennent désormais le
+libellé, l'identifiant ou un fragment, et refusent en nommant les candidates quand le
+fragment en désigne deux.
+
 **La porte d'océrisation demande ce que les deux autres demandent.** Elle prenait
 l'édition par son identifiant — un ULID, qu'on ne tape pas, en salle de lecture moins
 qu'ailleurs — et ne demandait ni l'œuvre, ni son auteur, ni le rôle. C'est pourtant celle
