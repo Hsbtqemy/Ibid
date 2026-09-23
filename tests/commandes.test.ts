@@ -394,6 +394,26 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.doesNotMatch(refus.texte, PILE);
   });
 
+  test("chercher par auteur et par œuvre, séparément, sur le jeu d'essai", () => {
+    // Platon a une œuvre au jeu d'essai, Homère une autre : deux questions, deux listes.
+    const platon = commande("noyau/recherche/rechercher.ts", "--base", base, "--auteur", "Platon");
+    assert.equal(platon.code, 0, platon.texte);
+    assert.match(platon.texte, /Μετὰ ταῦτα δή/);
+    assert.match(platon.texte, /1 citation\(s\) pour auteur Platon/);
+    const homere = commande("noyau/recherche/rechercher.ts", "--base", base, "--auteur", "Homère");
+    assert.match(homere.texte, /Μῆνιν ἄειδε/);
+    assert.doesNotMatch(homere.texte, /Μετὰ ταῦτα δή/);
+    const rep = commande("noyau/recherche/rechercher.ts", "--base", base, "--oeuvre", "La République");
+    assert.match(rep.texte, /1 citation\(s\) pour œuvre La République/);
+    // Les deux ensemble se croisent, et une œuvre inconnue se dit avec la manœuvre.
+    const croise = commande("noyau/recherche/rechercher.ts", "--base", base,
+                            "--auteur", "Homère", "--oeuvre", "La République");
+    assert.match(croise.texte, /Rien pour/);
+    const inconnue = commande("noyau/recherche/rechercher.ts", "--base", base, "--oeuvre", "Le Banquet");
+    assert.notEqual(inconnue.code, 0);
+    assert.match(inconnue.texte, /Aucune œuvre « Le Banquet ».*npm run oeuvres/);
+  });
+
   test("voir : tout ce qui pend d'une citation, sans avoir à menacer de la supprimer", () => {
     const r = commande("noyau/modele/voir.ts", "--base", base, "--trouve", "Représente");
     assert.equal(r.code, 0, r.texte);

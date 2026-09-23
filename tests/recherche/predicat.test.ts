@@ -20,6 +20,13 @@ describe("le prédicat de recherche", () => {
                      { concepts: ["A"], conceptsStricts: true });
   });
 
+  test("l'œuvre et l'auteur s'écrivent, se relisent, et comptent comme critères", () => {
+    const p = { auteurs: ["P2", "P1"], oeuvres: ["W1"] };
+    assert.deepEqual(lire(ecrire(p)), { auteurs: ["P1", "P2"], oeuvres: ["W1"] });
+    assert.equal(vide({ auteurs: ["P1"] }), false);
+    assert.equal(vide({ oeuvres: [] }), true);
+  });
+
   test("un prédicat sans critère se reconnaît", () => {
     assert.equal(vide({}), true);
     assert.equal(vide({ texte: "  " }), true);

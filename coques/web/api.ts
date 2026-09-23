@@ -35,7 +35,10 @@ import {
 import { editions } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
-import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
+import {
+  oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
+  citationsParOeuvre, citationsParAuteur,
+} from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE }
   from "../../noyau/modele/entree.ts";
 import {
@@ -144,6 +147,8 @@ function predicat(p: URLSearchParams): Predicat {
     collections: p.getAll("collection"),
     langues: p.getAll("langue"),
     editions: p.getAll("edition"),
+    oeuvres: p.getAll("oeuvre"),
+    auteurs: p.getAll("auteur"),
   };
 }
 
@@ -270,6 +275,29 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       };
     }
 
+    // L'ŒUVRE ET L'AUTEUR, deux facettes et non une. Elles n'existaient pas : on
+    // entrait l'œuvre et son auteur ensemble, on les lisait ensemble dans l'index
+    // locorum, et on ne pouvait interroger ni l'un ni l'autre.
+    if (r.methode === "GET" && chemin === "/api/oeuvres") {
+      const comptes = citationsParOeuvre(db);
+      return {
+        statut: 200,
+        corps: toutesLesOeuvres(db, p.get("langue") || "fr").map((o) => ({
+          ...o, citations: comptes.get(o.id) ?? 0,
+        })),
+      };
+    }
+    if (r.methode === "GET" && chemin === "/api/auteurs") {
+      // Les personnes qui sont AUTEURS d'au moins une œuvre citée : un traducteur seul
+      // n'a rien à filtrer ici, et une facette qui ne rend rien est une facette qui ment.
+      const comptes = citationsParAuteur(db);
+      return {
+        statut: 200,
+        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
+          .filter((x) => comptes.has(x.id))
+          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+      };
+    }
     if (r.methode === "GET" && chemin === "/api/collections") {
       return {
         statut: 200,

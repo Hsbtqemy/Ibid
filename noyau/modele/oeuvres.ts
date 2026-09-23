@@ -154,6 +154,25 @@ export function personnes(db: DatabaseSync, langue = "fr"): Personne[] {
   })), langue, (p) => p.tri);
 }
 
+/** Combien de citations — de PASSAGES — chaque œuvre a, par identifiant. Le compte
+ *  qu'une facette annonce doit être celui qu'un clic dessus rend : c'est la même
+ *  unité que la recherche, le passage, jamais la version. */
+export function citationsParOeuvre(db: DatabaseSync): Map<string, number> {
+  return new Map((db.prepare(
+    "SELECT work_id AS id, count(*) AS n FROM passage WHERE work_id IS NOT NULL GROUP BY work_id")
+    .all() as Array<{ id: string; n: number }>).map((l) => [String(l.id), Number(l.n)]));
+}
+
+/** Combien de citations chaque personne a en tant qu'AUTEUR, par identifiant. Un
+ *  passage d'une œuvre à deux auteurs compte pour chacun. */
+export function citationsParAuteur(db: DatabaseSync): Map<string, number> {
+  return new Map((db.prepare(`
+    SELECT wc.person_id AS id, count(DISTINCT p.id) AS n
+      FROM work_creator wc JOIN passage p ON p.work_id = wc.work_id
+     WHERE wc.role = 'author' GROUP BY wc.person_id`)
+    .all() as Array<{ id: string; n: number }>).map((l) => [String(l.id), Number(l.n)]));
+}
+
 export function oeuvreDeLibelle(db: DatabaseSync, titre: string): Oeuvre | null {
   return oeuvres(db).find((o) => o.titre === titre || o.id === titre) ?? null;
 }

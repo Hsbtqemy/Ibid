@@ -5,6 +5,8 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import { ulid } from "../../noyau/modele/id.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
+import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
+import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
 import { chercher, RechercheVide } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
@@ -122,6 +124,47 @@ describe("chercher", () => {
     assert.equal(chercher(db, { concepts: [metaphore.id], langues: ["fr", "grc"] }).total, 3);
     // Et « strict » rend l'autre réponse : ce qui est affecté ici, pas plus bas.
     assert.equal(chercher(db, { concepts: [rhetorique.id], conceptsStricts: true }).total, 0);
+  });
+
+  test("l'œuvre et l'auteur sont deux axes du passage, et non un seul", (ctx) => {
+    // Ils étaient entrés ensemble et lus ensemble, et ni l'un ni l'autre ne se
+    // cherchait. Deux tables, deux questions : « mes citations de Platon » et « mes
+    // citations de la République » ne rendent pas la même liste.
+    const db = monter(ctx);
+    const republique = oeuvreDeTitre(db, "La République", "République, La");
+    const lois = oeuvreDeTitre(db, "Les Lois", "Lois, Les");
+    const platon = auteurDeNom(db, republique, "Platon");
+    auteurDeNom(db, lois, "Platon");
+    const iliade = oeuvreDeTitre(db, "Iliade");
+    const homere = auteurDeNom(db, iliade, "Homère");
+
+    const caverne = saisir(db, { texte: "Représente-toi", langue: "fr", oeuvre: republique });
+    saisir(db, { texte: "le législateur", langue: "fr", oeuvre: lois });
+    saisir(db, { texte: "Chante, déesse", langue: "fr", oeuvre: iliade });
+    const orphelin = saisir(db, { texte: "sans œuvre connue", langue: "fr" });
+    // La traduction de la caverne par Chambry : un TRADUCTEUR n'est pas un auteur, et
+    // chercher « Chambry » comme auteur ne doit rien rendre.
+    ajouterVersion(db, { passage: caverne.passage, texte: "Chambry le dit", langue: "fr",
+                         derivedeDe: caverne.version, traducteur: "Émile Chambry" });
+    const chambry = db.prepare("SELECT id FROM person WHERE name = 'Émile Chambry'").get()!.id as string;
+
+    assert.equal(chercher(db, { oeuvres: [republique] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [platon] }).total, 2, "les deux œuvres de Platon");
+    assert.equal(chercher(db, { auteurs: [homere] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [chambry] }).total, 0, "un traducteur n'est pas un auteur");
+    // À l'intérieur d'un axe, OU ; entre les axes, ET — comme partout.
+    assert.equal(chercher(db, { auteurs: [platon, homere] }).total, 3);
+    assert.equal(chercher(db, { auteurs: [platon], oeuvres: [republique] }).total, 1);
+    assert.equal(chercher(db, { auteurs: [platon], oeuvres: [iliade] }).total, 0);
+    assert.equal(chercher(db, { auteurs: [platon], texte: "législateur" }).total, 1);
+    // Et la citation sans œuvre ne répond à aucun des deux : elle n'est pas de Platon
+    // parce qu'on ne sait pas de qui elle est.
+    assert.ok(!chercher(db, { auteurs: [platon, homere] }).trouvailles
+      .some((t) => t.passage === orphelin.passage));
+    // Une œuvre qui n'existe pas ne rend rien, et la réponse dit ce qui manque.
+    const r = chercher(db, { oeuvres: ["PAS_UNE_OEUVRE"] });
+    assert.equal(r.total, 0);
+    assert.match(r.avertissement ?? "", /œuvre PAS_UNE_OEUVRE/);
   });
 
   test("l'édition est un axe de version, comme la langue", (ctx) => {

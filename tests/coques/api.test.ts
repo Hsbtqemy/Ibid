@@ -57,6 +57,30 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     return { parent, enfant, chapitre, passages, versions };
   };
 
+  test("l'auteur et l'œuvre sont deux facettes, et leurs comptes sont ceux qu'un clic rend", async (ctx) => {
+    const db = neuve(ctx);
+    const { oeuvreDeTitre, auteurDeNom } = await import("../../noyau/modele/oeuvres.ts");
+    const { versionner } = await import("../../noyau/modele/versionner.ts");
+    const rep = oeuvreDeTitre(db, "La République", "République, La");
+    const lois = oeuvreDeTitre(db, "Les Lois", "Lois, Les");
+    const platon = auteurDeNom(db, rep, "Platon");
+    auteurDeNom(db, lois, "Platon");
+    const c = saisir(db, { texte: "la caverne", langue: "fr", oeuvre: rep });
+    saisir(db, { texte: "le législateur", langue: "fr", oeuvre: lois });
+    // Un traducteur est une personne, mais pas une facette d'auteur : il ne rendrait rien.
+    versionner(db, { passage: c.passage, texte: "the cave", langue: "en", traducteur: "Benjamin Jowett" });
+
+    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
+    assert.deepEqual(auteurs.map((a) => [a.nom, a.citations]), [["Platon", 2]]);
+    const oeuvres = (await traiter(db, q("/api/oeuvres"))).corps as Array<{ id: string; titre: string; citations: number }>;
+    // Dans l'ordre de la forme à trier : « Les Lois » sous L, « La République » sous R.
+    assert.deepEqual(oeuvres.map((o) => [o.titre, o.citations]), [["Les Lois", 1], ["La République", 1]]);
+
+    assert.equal(corps(await traiter(db, q("/api/chercher", `auteur=${platon}`))).total, 2);
+    assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}`))).total, 1);
+    assert.equal(corps(await traiter(db, q("/api/chercher", `oeuvre=${rep}&auteur=${platon}`))).total, 1);
+  });
+
   test("le compte annoncé par une facette est celui qu'un clic dessus rend", async (ctx) => {
     const db = neuve(ctx);
     const { parent, enfant } = meuble(db);

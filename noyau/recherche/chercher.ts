@@ -100,6 +100,8 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
     ...absents(p.concepts, "concept").map((i) => `concept ${i}`),
     ...absents(p.collections, "collection").map((i) => `collection ${i}`),
     ...absents(p.editions, "edition").map((i) => `édition ${i}`),
+    ...absents(p.oeuvres, "work").map((i) => `œuvre ${i}`),
+    ...absents(p.auteurs, "person").map((i) => `auteur ${i}`),
   ];
 }
 
@@ -158,6 +160,26 @@ function clause(db: DatabaseSync, p: Predicat): { sql: string; valeurs: unknown[
     ou.push(`v.passage_id IN (SELECT passage_id FROM passage_use
                                WHERE collection_id IN (${p.collections.map(() => "?").join(", ")}))`);
     valeurs.push(...p.collections);
+  }
+
+  // L'ŒUVRE ET L'AUTEUR, deux axes et non un : ils étaient entrés ensemble, à la saisie,
+  // et se lisaient ensemble, dans l'index locorum, mais ce sont deux tables, et « mes
+  // citations de Platon » n'est pas « mes citations de la République ». Ni l'un ni
+  // l'autre ne se cherchait jusqu'au 23 septembre.
+  if (p.oeuvres?.length) {
+    ou.push(`v.passage_id IN (SELECT id FROM passage
+                               WHERE work_id IN (${p.oeuvres.map(() => "?").join(", ")}))`);
+    valeurs.push(...p.oeuvres);
+  }
+
+  if (p.auteurs?.length) {
+    // Par l'œuvre, et pour le rôle d'AUTEUR seulement : un éditeur scientifique n'est pas
+    // l'auteur du texte cité, et le traducteur pend de la version, pas de l'œuvre.
+    ou.push(`v.passage_id IN (SELECT p.id FROM passage p
+                                JOIN work_creator wc ON wc.work_id = p.work_id
+                               WHERE wc.role = 'author'
+                                 AND wc.person_id IN (${p.auteurs.map(() => "?").join(", ")}))`);
+    valeurs.push(...p.auteurs);
   }
 
   return { sql: ou.join("\n       AND "), valeurs, fold };

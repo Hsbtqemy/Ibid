@@ -24,9 +24,9 @@ const dire = (id, texte) => {
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
 async function poserLesFacettes() {
-  const [etat, concepts, cols, styles] = await Promise.all([
+  const [etat, concepts, cols, styles, oeuvres, auteurs] = await Promise.all([
     appeler("/api/etat"), appeler("/api/concepts"), appeler("/api/collections"),
-    appeler("/api/styles"),
+    appeler("/api/styles"), appeler("/api/oeuvres"), appeler("/api/auteurs"),
   ]);
 
   $("etat").textContent = phraseDeLEtat(etat);
@@ -40,6 +40,10 @@ async function poserLesFacettes() {
     $("tags").append(o);
   }
   for (const c of cols) $("collections").append(new Option(`${c.label} (${c.usages})`, c.id));
+  // Deux listes, pas une : « Platon » et « La République » ne sont pas la même question.
+  // Les comptes sont ceux qu'un clic rend, en citations — la même unité que la liste.
+  for (const a of auteurs) $("auteurs").append(new Option(`${a.nom} (${a.citations})`, a.id));
+  for (const o of oeuvres) $("oeuvres").append(new Option(`${o.titre} (${o.citations})`, o.id));
 
   for (const p of etat.profils) $("profils").append(new Option(p, p));
   $("profils").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
@@ -68,6 +72,8 @@ function critères() {
     texte: $("mots").value,
     tag: $("tags").value,
     collection: $("collections").value,
+    auteur: $("auteurs").value,
+    oeuvre: $("oeuvres").value,
     langue: $("langues").value,
   };
 }

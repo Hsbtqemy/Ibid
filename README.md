@@ -74,6 +74,8 @@ npm run citer -- --sans-source --systeme book-line --composantes "1 1" --jusqu-a
 npm run trouver -- "ἄειδε"
 npm run voir -- --trouve "ἄειδε"          # tout ce qui pend d'une citation, en un endroit
 npm run chercher -- --texte "mimèsis" --tag ID --collection ID --langue grc
+npm run chercher -- --auteur "Platon"                # toutes ses œuvres
+npm run chercher -- --oeuvre "La République"         # cette œuvre seule
 ```
 
 Le texte peut venir de `--texte`, de `--fichier chemin`, ou de l'entrée standard — le

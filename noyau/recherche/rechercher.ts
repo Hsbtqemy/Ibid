@@ -9,6 +9,7 @@ import { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, valeurs }
   from "../modele/entree.ts";
 import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { parLibelle as collectionParLibelle } from "../modele/collections.ts";
+import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
 import { chercher, RechercheVide, type Reponse } from "./chercher.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
@@ -32,7 +33,7 @@ const tous = (n: string) => valeurs(args, n);
  *  le plus ici : la liste reste plausible. */
 const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
-  "base", "texte",
+  "base", "texte", "oeuvre", "auteur",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -58,6 +59,7 @@ function positionnels(): string[] {
 if (drapeau(args, "help") || args.length === 0) {
   console.error(
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
+    "                 [--oeuvre TITRE] [--auteur NOM]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
@@ -67,6 +69,9 @@ if (drapeau(args, "help") || args.length === 0) {
     "  --strict                sans l'héritage : ce qui est affecté à ce nœud\n" +
     "  --dans LIBELLÉ          une collection ; répétable\n" +
     "  --langue ÉTIQUETTE      fr, grc, hbo… ; répétable, comparée sur sa base\n" +
+    "  --oeuvre TITRE          les citations de cette œuvre ; répétable\n" +
+    "  --auteur NOM            celles des œuvres de cet auteur ; répétable. L'auteur,\n" +
+    "                          pas le traducteur — npm run oeuvres les liste\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
     "  --depuis N              la suite\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
@@ -98,12 +103,17 @@ const court = (t: string, n = 110) => `${t.slice(0, n)}${t.length > n ? "…" : 
 
 /** Un libellé tapé à la main devient un identifiant, ou la commande s'arrête. Deviner
  *  ferait chercher autre chose que ce qui a été demandé, et sans le dire. */
-const idsDe = (libelles: string[], quoi: "tag" | "collection") => {
+const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "auteur") => {
   const ids: string[] = [];
   for (const l of libelles) {
-    const trouve = quoi === "tag" ? tagParLibelle(db, l) : collectionParLibelle(db, l);
+    const trouve = quoi === "tag" ? tagParLibelle(db, l)
+      : quoi === "collection" ? collectionParLibelle(db, l)
+      : quoi === "oeuvre" ? oeuvreDeLibelle(db, l)
+      : personneDeLibelle(db, l);
     if (!trouve) {
-      console.error(quoi === "tag" ? `Aucun tag « ${l} ».` : `Aucune collection « ${l} ».`);
+      console.error({ tag: `Aucun tag « ${l} ».`, collection: `Aucune collection « ${l} ».`,
+                      oeuvre: `Aucune œuvre « ${l} ». Les lister : npm run oeuvres`,
+                      auteur: `Aucune personne « ${l} ». Les lister : npm run oeuvres` }[quoi]);
       fin(1);
     }
     ids.push(trouve!.id);
@@ -153,6 +163,8 @@ const libelle = (p: Predicat, texte?: string) => [
   texte ? `« ${texte} »` : null,
   tous("tag").length ? `tag ${tous("tag").join(" ou ")}` : null,
   tous("dans").length ? `collection ${tous("dans").join(" ou ")}` : null,
+  tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
+  tous("auteur").length ? `auteur ${tous("auteur").join(" ou ")}` : null,
   p.langues?.length ? `en ${p.langues.join(" ou ")}` : null,
 ].filter(Boolean).join(", ") || "cette recherche";
 
@@ -168,6 +180,8 @@ if (drapeau(args, "recherches")) {
       p.texte ? `« ${p.texte} »` : null,
       p.concepts?.length ? `${p.concepts.length} tag(s)${p.conceptsStricts ? ", sans l'héritage" : ""}` : null,
       p.collections?.length ? `${p.collections.length} collection(s)` : null,
+      p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
+      p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
       p.langues?.length ? p.langues.join(", ") : null,
     ].filter(Boolean).join(" · ")}`);
   }
@@ -216,6 +230,8 @@ const predicat: Predicat = {
   conceptsStricts: drapeau(args, "strict"),
   collections: idsDe(tous("dans"), "collection"),
   langues: tous("langue"),
+  oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
+  auteurs: idsDe(tous("auteur"), "auteur"),
 };
 
 const depuis = borne("depuis", 0);
@@ -226,7 +242,7 @@ try {
   if (e instanceof TexteIndicible) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
-  console.error("un --tag, une --dans ou une --langue.");
+  console.error("un --tag, une --dans, une --langue, une --oeuvre ou un --auteur.");
   fin(2);
 }
 
