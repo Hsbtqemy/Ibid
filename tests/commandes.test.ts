@@ -322,8 +322,8 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     // sans clé de tri — invariant 6 perdu —, et rien ne le disait.
     const b = join(dossierTemporaire("ibid-cmd3-"), "t.db");
     for (const [moitie, motif] of [
-      [["--composantes", "514 a", "--libelle", "Rép. 514a"], /--systeme manque/],
-      [["--systeme", "stephanus"], /--composantes manque/],
+      [["--composantes", "514 a", "--libelle", "Rép. 514a"], /le système manque/],
+      [["--systeme", "stephanus"], /les rangs manquent/],
       [["--jusqu-a", "1 7"], /adresse incomplète/],
     ] as const) {
       const r = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",

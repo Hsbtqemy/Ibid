@@ -352,8 +352,8 @@ describe("saisir une citation depuis l'écran", () => {
     // et on oublie le système. La citation entrait alors sans adresse et sans clé de
     // tri — invariant 6 perdu, et rien ne le disait.
     for (const [champs, motif] of [
-      [{ texte: "x", composantes: "514 a" }, /--systeme manque/],
-      [{ texte: "x", systeme: "stephanus" }, /--composantes manque/],
+      [{ texte: "x", composantes: "514 a" }, /le système manque/],
+      [{ texte: "x", systeme: "stephanus" }, /les rangs manquent/],
       [{ texte: "x", libelle: "Rép. 514a" }, /adresse incomplète/],
       [{ texte: "x", "jusqu-a": "1 7" }, /adresse incomplète/],
     ] as const) {
@@ -830,6 +830,10 @@ describe("un refus du noyau devient une réponse, jamais une sortie du service",
       ["/api/citer", { texte: "un texte", langue: "fr", edition: "01PASUNEEDITION" },
        /aucune édition/],
       ["/api/citer", { texte: "   ", langue: "fr" }, /sans texte/],
+      ["/api/citer", { texte: "x", langue: "fr", composantes: "514 a" },
+       /le système manque/],
+      ["/api/citer", { texte: "x", langue: "fr", systeme: "stephanus" },
+       /les rangs manquent/],
       // Celles-ci SORTAIENT du service : la route ne connaissait pas les deux refus
       // ajoutés le jour même à sa voisine.
       ["/api/versionner", { version: s.version, texte: "x", langue: "Grec ancien" },
@@ -852,12 +856,17 @@ describe("un refus du noyau devient une réponse, jamais une sortie du service",
       assert.equal(r.statut, 400, `${chemin} ${JSON.stringify(corps)} → ${r.statut}`);
       const erreur = (r.corps as { erreur?: string }).erreur ?? "";
       assert.match(erreur, motif, chemin);
-      // Et le message ne COMMENCE pas par une option de ligne de commande. Celui de
-      // `/api/versionner` disait « --langue manque » à qui est devant un navigateur et
-      // n'a pas de ligne de commande sous les yeux. Nommer une commande DANS le texte
-      // reste juste — « npm run editions » est le seul remède quand l'écran ne sait pas
-      // encore nommer une édition —, mais ouvrir dessus, non.
-      assert.doesNotMatch(erreur, /^--[a-z]/, `${chemin} ouvre sur une option`);
+      // AUCUNE OPTION DE LIGNE DE COMMANDE, où qu'elle soit dans le message. La version
+      // d'avant n'interdisait qu'un message qui COMMENÇAIT par une option — et le refus
+      // d'une adresse incomplète disait « --systeme manque » au milieu d'une phrase, à
+      // qui regarde un formulaire dont le champ s'appelle « système ». Vu en pilotant
+      // l'écran dans un navigateur, ce qu'aucun essai ne faisait.
+      //
+      // La seule exception est la ligne `npm run …`, qui est un vrai remède : tant que
+      // l'écran ne sait pas nommer une édition, c'est la seule chose à faire.
+      const sansRemede = erreur.replace(/npm run [^\n]*/g, "");
+      assert.doesNotMatch(sansRemede, /(^|\s)--[a-z]/,
+                          `${chemin} nomme une option de ligne de commande`);
     }
   });
 });

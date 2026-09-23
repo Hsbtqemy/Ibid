@@ -522,12 +522,17 @@ export function adresseDemandee(arg: (n: string) => string | undefined): {
   const entame = [systeme, debut.length, fin.length, libelle].filter(Boolean).length;
   if (entame && !(systeme && (debut.length || libelle)))
     throw new AdresseIncomplete(
+      // CE MESSAGE EST LU DES DEUX CÔTÉS, et il nommait des options de ligne de commande
+      // — « --systeme manque » — à qui regarde un formulaire où le champ s'appelle
+      // « système ». Vu en pilotant l'écran dans un navigateur, le 22 septembre. Il nomme
+      // désormais la CHOSE, qui porte le même nom à l'écran et au terminal, et l'écart
+      // entre les deux portes disparaît avec.
       "adresse incomplète : une adresse demande un système ET de quoi l'écrire.\n" +
-      (systeme ? "" : "  · --systeme manque — stephanus, book-line, diels-kranz…\n") +
+      (systeme ? "" : "  · le système manque — stephanus, book-line, diels-kranz…\n") +
       (debut.length || libelle
         ? ""
-        : '  · --composantes manque — les rangs dans l\'ordre, « 514 a » —, ou\n' +
-          '    --libelle, si le système est une cote sans ordre textuel\n') +
+        : "  · les rangs manquent — dans l'ordre, « 514 a » —, ou le libellé, si le\n" +
+          "    système est une cote sans ordre textuel\n") +
       "Sans cela, la citation entrerait sans adresse et sans clé de tri, et rien ne " +
       "le dirait.");
   return {
