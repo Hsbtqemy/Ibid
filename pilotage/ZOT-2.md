@@ -69,8 +69,10 @@ ne prouvait rien : un essai les sépare.
 d'avant la migration 021, pas encore relue — n'autorise pas à en supposer une. Dans ces cas,
 le lien de sélection, qui ne promet que ce qu'il fait.
 
-**Ce qui reste.** Le lien n'a été vérifié que contre la forme du protocole, telle que
-Zotero 7 la documente : il faut l'avoir vu ouvrir un vrai PDF. Et `library` vaut pour la
+**Ce qui reste.** Le lien n'a été vérifié que contre la forme qu'on lui suppose : la
+passe adverse a retiré du code l'affirmation que `page` compte depuis un, faute d'avoir pu
+lire Zotero, et des gabarits répandus lui passent le libellé (`27c5c5a`). Il faut l'avoir
+vu ouvrir un vrai PDF, de préférence un livre à liminaires, où les deux divergent. Et `library` vaut pour la
 bibliothèque personnelle seulement — un groupe demande `groups/<id>`, et la base ne garde
 pas encore le type de bibliothèque, ce que REN-1 note de son côté.
 

@@ -281,6 +281,13 @@ chacune apprise d'une épreuve :
 L'essai de compilation se saute là où LuaLaTeX manque, en le disant — y compris dans
 l'intégration continue, qui ne l'installe pas.
 
+**La passe adverse du même jour** a trouvé ce que la compilation ne pouvait pas voir :
+une écriture de droite à gauche hors de la liste de babel — un yiddish, un mot hébreu dans
+une phrase française — sortait lettres à l'envers, et le fichier compilait quand même.
+Le bidi s'allume désormais sur le texte, pas sur l'étiquette, commit `038ab78`. La leçon
+est celle du collage dans Word : pour la direction d'écriture, compiler ne prouve rien, il
+faut regarder la page.
+
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
 « http :// » et « 14:30 » devenait « 14 :30 » : la règle censée embellir abîmait toute
