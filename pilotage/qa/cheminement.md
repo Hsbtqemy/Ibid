@@ -25,6 +25,9 @@ vraie — a été trouvé en tapant les commandes pour de bon.
 **Ce qu'elle ne couvre pas** : l'import depuis une liseuse (IMP-1 n'est pas écrit), la
 fusion de passages (MOD-3 est différé), et tout ce qui demande un second utilisateur.
 
+Le trajet attendu, commande après commande, est écrit dans `docs/2026-10-16-parcours.md` :
+c'est le guide de cette passe.
+
 Avant de commencer : `npm run sauvegarder -- --vers avant-qa.json`. Une passe qui écrit
 dans la base doit pouvoir se rejouer.
 
