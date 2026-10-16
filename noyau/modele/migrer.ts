@@ -11,6 +11,13 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commencer } from "./transaction.ts";
 import { Refusable } from "../refus.ts";
+// STATIQUE, et c'est la correction. `entree.ts` importe ce module ; l'importer ici par un
+// `await import` de haut niveau faisait attendre ce module sur un module qui l'attendait,
+// et Node sortait en code 13 sur « unsettled top-level await », sans créer la base ni rien
+// dire d'autre. `npm run migrer` — la première commande du README — ne faisait donc plus
+// rien depuis le 19 septembre. Un cycle statique est sans danger tant que ni l'un ni
+// l'autre ne se sert de l'autre au chargement : ici, seulement dans des fonctions.
+import { baseDemandee } from "./entree.ts";
 
 const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
@@ -100,7 +107,6 @@ export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigration
 // Tout dans le noyau s'exerce en ligne de commande, y compris ceci.
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const { baseDemandee } = await import("./entree.ts");
   const chemin = baseDemandee(args.find((a) => !a.startsWith("--")));
   const db = ouvrir(chemin);
   if (args.includes("--etat")) {

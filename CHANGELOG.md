@@ -11,6 +11,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**`npm run migrer` crée de nouveau la base.** Depuis le 19 septembre, la première commande
+du README sortait sans rien faire ni rien dire d'utile : deux modules s'attendaient l'un
+l'autre au chargement. Les autres commandes n'étaient pas touchées — elles migrent
+d'elles-mêmes —, ce qui explique que personne ne l'ait vu.
+
 **Un document LaTeX, qui compile.** `npm run rendre -- MOTS --latex citations.tex` écrit
 le même document que `--docx` : les citations, leurs notes de bas de page, l'appel avant
 la ponctuation quand le profil le veut, la bibliographie et l'index des passages cités,
