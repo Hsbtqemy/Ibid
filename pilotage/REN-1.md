@@ -5,15 +5,17 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — le saut de ligne, tranché et rendu, commit `97f553e`, 20 septembre : une
+**Arrêté sur** — l'export LaTeX, commit `9216d1d`, 16 octobre : le même document que le
+docx, compilé pour de bon sous LuaLaTeX, grec et hébreu compris. Avant lui, le saut de
+ligne, tranché et rendu, commit `97f553e`, 20 septembre : une
 citation en vers reste en vers, dans le presse-papier comme dans le docx. Avant lui, un
 caractère de contrôle qui rendait l'export docx illisible, commit `95f05e3`. Avant lui, la validation d'un profil, qui refusait les valeurs
 fausses et acceptait les noms faux, commit `6a545a2`. Avant elle, l'export docx, qui pouvait
 écraser une base et remplaçait le document précédent avant d'avoir produit le nouveau,
 commit `b1ab8f0`. Avant lui : le
 montage d'une citation sorti de la ligne de commande pour qu'une coque puisse l'appeler, et
-le collage dans Word vérifié sur une machine réelle, appel de note compris. Restent LaTeX,
-qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
+le collage dans Word vérifié sur une machine réelle, appel de note compris. Reste le collage
+dans LibreOffice.
 
 ## Reste
 
@@ -51,7 +53,7 @@ qui attend quelqu'un pour le compiler, et le collage dans LibreOffice.
 - [x] Un collage dans Word conserve les italiques et les insécables
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
-- [ ] Un export LaTeX produit un fichier qui compile sans intervention
+- [x] Un export LaTeX produit un fichier qui compile sans intervention
 - [x] Une citation en vers collée dans Word garde ses vers
 - [x] Le texte d'une citation passe par UN seul échappement, celui que le docx exige
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
@@ -257,6 +259,27 @@ demande précisément.
 19 septembre 2026 — donc personne ici ne peut vérifier qu'un fichier produit compile, ce
 qui est précisément ce que la case demande. L'écrire sans pouvoir l'éprouver reviendrait à
 cocher une case sur une promesse. La question se rouvrira le jour où quelqu'un compilera.
+
+**Rouverte et close le 16 octobre 2026, sur la raison même qui la tenait ouverte.** Elle
+attendait quelqu'un pour compiler ; un LuaLaTeX s'est installé dans l'environnement de
+travail, et la case s'éprouve désormais par une vraie compilation, deux passes, et non
+par la forme du fichier. L'auteur a demandé ce chantier avant la passe. Trois décisions,
+chacune apprise d'une épreuve :
+
+- **LuaLaTeX, et les langues par `\babelprovide`.** L'option `french` du paquet demande un
+  fichier que l'installation n'avait pas, et la première compilation a échoué là-dessus.
+  La description `.ini` vient avec babel. Une langue que babel ne connaît pas se compose
+  dans celle du document : une liste fermée, parce qu'une langue inconnue de babel fait
+  échouer la compilation.
+- **Seul le texte cité change de langue.** La première épreuve mettait la référence d'une
+  citation hébraïque à gauche de la ligne, et les guillemets français dans le passage en
+  hébreu. Ni l'un ni l'autre n'appartient à la citation.
+- **Pas de champ, pas d'isolants.** La note est le texte que le style a produit — ce
+  qu'elle était dans le docx avant les champs. Les isolants servent un collage ; ici, babel
+  dit le sens d'écriture.
+
+L'essai de compilation se saute là où LuaLaTeX manque, en le disant — y compris dans
+l'intégration continue, qui ne l'installe pas.
 
 **La garde est plus importante que la règle.** On ne pose une espace que si le signe est
 suivi d'un blanc, d'une fermeture ou de la fin. Sans elle, « http://exemple.org » devenait
