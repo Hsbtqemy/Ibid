@@ -61,6 +61,16 @@ describe("le document LaTeX", () => {
     assert.doesNotMatch(t, /bidi=basic/, "aucune écriture de droite à gauche, aucun bidi");
   });
 
+  test("une écriture de droite à gauche allume le bidi, même sous une étiquette inconnue", () => {
+    // Sans lui, LuaTeX compose l'hébreu dans l'ordre de saisie — à l'envers, sans erreur.
+    // Vu à l'œil sur un yiddish, que la liste de babel ne connaît pas, et sur un mot hébreu
+    // dans une phrase française.
+    assert.match(latex([{ html: GUILLEMETS("אַ ייִדיש ליד"), langue: "yi" }]), /\[bidi=basic\]/);
+    assert.match(latex([{ html: "Il écrit שָׁלוֹם ici.", langue: "fr" }]), /\[bidi=basic\]/);
+    assert.match(latex([{ html: "x", langue: "fr", note: "cf. שָׁלוֹם", placement: "note" }]),
+      /\[bidi=basic\]/);
+  });
+
   test("un bloc est une citation détachée, sans guillemets à retirer", () => {
     const t = latex([{ html: "un long passage", langue: "fr", retrait: true }]);
     assert.match(t, /\\begin\{quote\}\nun long passage\n\\end\{quote\}/);

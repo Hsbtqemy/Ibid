@@ -81,6 +81,10 @@ const BABEL: Record<string, string> = {
 const babelDe = (langue: string): string | null =>
   BABEL[langue.toLowerCase().split("-")[0]!] ?? null;
 
+/** Les blocs Unicode des écritures de droite à gauche : hébreu, arabe, syriaque, thâna,
+ *  n'ko, samaritain, mandéen, et les formes de présentation hébraïques et arabes. */
+const DROITE_A_GAUCHE_ECRITE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
+
 /** Le contenu d'un paragraphe, dans sa langue quand babel la connaît. */
 function dansSaLangue(contenu: string, langue: string, principale: string): string {
   const nom = babelDe(langue);
@@ -170,7 +174,14 @@ export function latex(paragraphes: readonly Paragraphe[], principale = "french")
     if (nom) langues.add(nom);
   }
   const autres = [...langues].filter((l) => l !== principale).sort();
-  const rtl = paragraphes.some((p) => estDroiteAGauche(p.langue) && babelDe(p.langue));
+  // Le bidi s'allume sur ce que le texte CONTIENT, et pas seulement sur l'étiquette
+  // qu'on lui a donnée. La passe adverse l'a montré à l'œil : un yiddish — que la liste de
+  // babel ne connaît pas — et un mot hébreu dans une phrase française sortaient lettres à
+  // l'envers, sans erreur ni avertissement. Avec `bidi=basic`, LuaTeX applique l'algorithme
+  // bidirectionnel d'Unicode à toute écriture de droite à gauche, déclarée ou non.
+  const rtl = paragraphes.some((p) =>
+    estDroiteAGauche(p.langue) || DROITE_A_GAUCHE_ECRITE.test(p.html) ||
+    DROITE_A_GAUCHE_ECRITE.test(p.note ?? ""));
   const corps = paragraphes.map((p) => paragraphe(p, principale))
     // Un paragraphe vide est le séparateur que la bibliographie laisse derrière les
     // citations : TeX l'écrit comme un blanc vertical.
