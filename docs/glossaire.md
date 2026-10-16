@@ -55,6 +55,43 @@ de collation — vit ailleurs et se recalcule.
 
 ---
 
+## Les mots du travail
+
+Ceux-là ne sont pas dans le schéma sous ce nom, ou pas seulement : ce sont les mots des
+commandes, des écrans et des fiches. Ils désignent ce qu'on FAIT des citations plutôt que
+ce qu'elles sont.
+
+**collection** — un contenant de travail : un chapitre, un article, un cours. Elle naît
+avec le travail et meurt avec lui. Une collection ne contient pas des citations mais des
+**usages** — c'est tout l'objet : la même citation, portée par deux collections, y établit
+deux choses différentes. Supprimer une collection ne supprime aucune citation ; ses usages
+deviennent orphelins, pas anéantis. `ranger --dans` en crée une au besoin.
+
+**usage** — le mot français de `passage_use` : l'acte de citer un passage dans une
+collection, avec le `claim` qu'il y sert à établir et, s'il y a lieu, son contexte. C'est
+ce qu'on range, ce qu'on retire (`ranger --retirer`), et ce qui fait qu'un même passage
+cité trois fois dans un chapitre porte trois renvois de page dans son index. On a gardé le mot
+courant à l'écran et dans les commandes, parce que « passage_use » ne se dit pas.
+
+**palier** — un niveau de regroupement de l'index des passages cités : l'auteur, l'œuvre,
+le thème, ou un étage du thésaurus. Les paliers s'empilent dans l'ordre qu'on choisit
+(`rendre --index --niveaux auteur,oeuvre`), et le même corpus donne deux livres selon
+l'ordre — l'index classique, ou l'index des motifs. Un palier vide se dit, « (sans
+auteur) », et se range en dernier.
+
+**feuillet** — la dernière ligne d'une entrée d'index, celle qui porte les pages. C'est
+**toujours le passage**, nommé par son locus — jamais un palier. Un index dont la feuille
+serait « mythe de la caverne » ne dirait plus OÙ, et dire où est la seule chose qu'un
+index locorum doit faire. Les paliers groupent ; le feuillet situe.
+
+**index locorum**, ou **index des passages cités** — l'annexe qui liste les lieux du
+texte cités dans un document, dans l'ordre du TEXTE et avec les pages du document où ils
+le sont. L'ordre vient de nous, par les clés de tri (invariant 6) ; les pages viennent du
+traitement de texte, qui seul les connaît. C'est l'appareil que Zotero ne peut pas
+produire : il ne connaît que des ouvrages, pas des lieux dans l'œuvre.
+
+---
+
 ## Deux faux amis
 
 **« citation » / `citation`.** En anglais, *quotation* est le texte cité et *citation*
