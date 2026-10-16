@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Un document LaTeX, qui compile.** `npm run rendre -- MOTS --latex citations.tex` écrit
+le même document que `--docx` : les citations, leurs notes de bas de page, l'appel avant
+la ponctuation quand le profil le veut, la bibliographie et l'index des passages cités,
+dont les pages se calculent à la compilation. Il se compile avec LuaLaTeX, deux passes s'il
+porte un index. Le grec et l'hébreu passent ; une citation hébraïque garde ses guillemets
+français du bon côté, parce que seul le texte cité change de langue.
+
 **Une citation tirée d'un PDF rouvre le PDF à sa page.** Le lien de retour à la source
 sélectionnait l'annotation dans la liste de Zotero, et il restait à ouvrir le fichier et à
 chercher la page. `npm run voir` donne désormais un lien `zotero://open-pdf/…` qui ouvre le

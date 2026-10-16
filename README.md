@@ -192,8 +192,14 @@ pour un même livre. Les rapprocher est une fusion, et la fusion n'est pas écri
 npm run styles -- --liste                       # les styles installés dans Zotero
 npm run rendre -- "mimèsis" --style "chicago-note-bibliography"
 npm run rendre -- "mimèsis" --docx citations.docx
+npm run rendre -- "mimèsis" --latex citations.tex   # puis : lualatex citations.tex
 npm run rendre -- "mimèsis" --profil francais-insecables
 ```
+
+Le fichier LaTeX dit les mêmes paragraphes que le docx — bloc, note, appel avant la
+ponctuation, index des passages cités — et se compile avec **LuaLaTeX**, deux fois s'il
+porte un index. La note y est le texte que le style a produit : LaTeX n'a pas de champ
+Zotero à garder à côté.
 
 Un profil règle ce qui s'applique **au rendu** : espaces avant les signes doubles et pour
 quelles langues, seuil de bloc, isolants bidi, place de l'appel de note. Jamais au texte —
@@ -399,7 +405,7 @@ noyau/      le noyau portable, sans dépendance d'interface
   typo/       normalisation et collation
   zotero/     client, import, cache
   recherche/  prédicats, recherches sauvegardées
-  rendu/      profils, CSL, docx
+  rendu/      profils, CSL, docx, LaTeX
 coques/web/ l'écran, servi sur la boucle locale
 tests/
 docs/       notes de conception
