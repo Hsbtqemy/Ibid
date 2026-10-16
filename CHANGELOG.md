@@ -29,7 +29,7 @@ chercher la page. `npm run voir` donne désormais un lien `zotero://open-pdf/…
 lecteur sur la bonne page et y désigne le surlignage. La page ouverte est celle du FICHIER,
 et non le libellé qu'on cite : dans un livre à liminaires, la page « 3 » est souvent la
 onzième. Un EPUB, qui n'a pas de pages, garde le lien de sélection. Les citations déjà
-importées gagnent le lien au prochain `npm run importer`, sans autre geste.
+importées gagnent le lien à la prochaine réimportation, `npm run importer -- --ecrire`.
 
 **Un rang à tiret est refusé, et plus seulement « 1-7 ».** « 514-a » — la façon dont on
 écrit Rép. 514a sans y penser — entrait et se rangeait après tous les rangs numériques,
