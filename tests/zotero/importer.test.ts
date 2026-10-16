@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { ClientZotero } from "../../noyau/zotero/client.ts";
-import { importer, lienZotero, langueDe, autresBibliotheques } from "../../noyau/zotero/importer.ts";
+import { importer, lienZotero, lienSource, langueDe, autresBibliotheques } from "../../noyau/zotero/importer.ts";
+import { voir } from "../../noyau/modele/voir.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
@@ -157,6 +158,67 @@ describe("importer des annotations", () => {
 
   test("le retour à la source se dérive de la clé, sans rien stocker", () => {
     assert.equal(lienZotero("A1"), "zotero://select/library/items/A1");
+  });
+
+  test("une citation tirée d'un PDF rouvre le PDF à sa page, et y désigne l'annotation", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    const l = db.prepare(`SELECT v.id, za.piece, za.piece_format FROM zotero_annotation za
+                            JOIN text_version v ON v.id = za.version_id
+                           WHERE v.origin_key = 'A1'`).get()!;
+    assert.equal(l.piece, "PDF");
+    assert.equal(l.piece_format, "application/pdf");
+    // pageIndex 272, compté depuis zéro : la page 273 du lecteur — et c'est aussi son
+    // libellé ici, ce qui ne prouve rien ; l'essai suivant les sépare.
+    assert.equal(voir(db, String(l.id)).origine.annotation?.lien,
+      "zotero://open-pdf/library/items/PDF?page=273&annotation=A1");
+  });
+
+  test("la page ouverte est celle du lecteur, pas le libellé qu'on cite", () => {
+    // Un livre à liminaires : la page imprimée « 3 » est la onzième du fichier.
+    assert.equal(lienSource("A9", { cle: "PDF", format: "application/pdf" }, '{"pageIndex":10}'),
+      "zotero://open-pdf/library/items/PDF?page=11&annotation=A9");
+  });
+
+  test("sans page sûre, le lien ne promet pas de page", () => {
+    const pdf = { cle: "PDF", format: "application/pdf" };
+    // Une position sans pageIndex, ou illisible : l'annotation seule mène Zotero au passage.
+    assert.equal(lienSource("A2", pdf, null), "zotero://open-pdf/library/items/PDF?annotation=A2");
+    assert.equal(lienSource("A2", pdf, "{pas du json"), "zotero://open-pdf/library/items/PDF?annotation=A2");
+    assert.equal(lienSource("A2", pdf, '{"pageIndex":-1}'), "zotero://open-pdf/library/items/PDF?annotation=A2");
+    // Un EPUB n'a pas de page, et un format inconnu n'autorise pas à en promettre une :
+    // le lien de sélection, qui ne promet que ce qu'il fait.
+    assert.equal(lienSource("E1", { cle: "EPUB", format: "application/epub+zip" }, '{"pageIndex":3}'),
+      lienZotero("E1"));
+    assert.equal(lienSource("E1", { cle: "X", format: null }, '{"pageIndex":3}'), lienZotero("E1"));
+    assert.equal(lienSource("E1", null, '{"pageIndex":3}'), lienZotero("E1"));
+  });
+
+  test("une lecture qui ne revoit pas la pièce n'efface pas son format", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    await importer(db, client, "1", { ecrire: true });
+    // Ce que voit une lecture --rapide : l'annotation a changé, sa pièce non.
+    const seule = BIBLIOTHEQUE.filter((i) => i.key === "A1");
+    const { client: rapide } = await monterSur(ctx, seule);
+    await importer(db, rapide, "1", { ecrire: true });
+    const l = db.prepare(`SELECT za.piece, za.piece_format FROM zotero_annotation za
+                            JOIN text_version v ON v.id = za.version_id
+                           WHERE v.origin_key = 'A1'`).get()!;
+    assert.equal(l.piece, "PDF");
+    assert.equal(l.piece_format, "application/pdf");
+  });
+
+  test("deux annotations sur le même paragraphe donnent deux passages, sans fusion", async (ctx) => {
+    const meme = { itemType: "annotation", parentItem: "PDF", annotationType: "highlight",
+                   annotationText: "ἀπείκασον τοιούτῳ πάθει", annotationPageLabel: "514",
+                   annotationPosition: '{"pageIndex":513}' };
+    const { db, client } = await monterSur(ctx, [
+      ...BIBLIOTHEQUE.slice(0, 2), item({ key: "B1", ...meme }), item({ key: "B2", ...meme }),
+    ]);
+    await importer(db, client, "1", { ecrire: true });
+    const passages = db.prepare(`SELECT DISTINCT passage_id FROM text_version
+                                  WHERE origin_key IN ('B1','B2')`).all();
+    assert.equal(passages.length, 2);
   });
 
   test("aucune écriture n'est faite vers Zotero", async (ctx) => {

@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Une citation tirée d'un PDF rouvre le PDF à sa page.** Le lien de retour à la source
+sélectionnait l'annotation dans la liste de Zotero, et il restait à ouvrir le fichier et à
+chercher la page. `npm run voir` donne désormais un lien `zotero://open-pdf/…` qui ouvre le
+lecteur sur la bonne page et y désigne le surlignage. La page ouverte est celle du FICHIER,
+et non le libellé qu'on cite : dans un livre à liminaires, la page « 3 » est souvent la
+onzième. Un EPUB, qui n'a pas de pages, garde le lien de sélection. Les citations déjà
+importées gagnent le lien au prochain `npm run importer`, sans autre geste.
+
 **Un rang à tiret est refusé, et plus seulement « 1-7 ».** « 514-a » — la façon dont on
 écrit Rép. 514a sans y penser — entrait et se rangeait après tous les rangs numériques,
 10 compris, pendant que le libellé restait juste. Le README affirmait déjà que la commande
