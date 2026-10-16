@@ -45,6 +45,7 @@ dans la base doit pouvoir se rejouer.
 - [ ] `npm run styles -- --liste` trouve les styles installés dans Zotero
 - [ ] L'écran « citer » propose ces styles, et en choisir un change la référence affichée
 - [ ] Fermer Zotero entièrement ne change rien à l'écran : les sources restent affichées
+- [ ] Le lien `source` que donne `npm run voir` pour une citation tirée d'un PDF ouvre ce PDF dans Zotero, à la page du surlignage
 
 ### Saisir
 

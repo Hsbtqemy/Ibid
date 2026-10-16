@@ -5,10 +5,11 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — la table des provenances, qui héritait des clés d'`Object`, commit
-`443add1`, 19 septembre. Avant elle, la passe d'identité menée jusqu'au bout des trois
-tables qui portent une clé Zotero, commit `87b66d8`. Restent la localisation EPUB et le retour au
-PDF à la bonne page.
+**Arrêté sur** — le retour au PDF à la bonne page, commit `37c7c41`, 16 octobre : la pièce
+jointe est gardée, et `voir` donne un lien `zotero://open-pdf/…` qui ouvre le lecteur sur la
+page du fichier. Écrit et éprouvé contre la forme du protocole, pas encore dans Zotero — la
+case reste ouverte pour ça, et la passe `cheminement` le demande. Avant lui, la table des
+provenances, commit `443add1`, 19 septembre. Reste la localisation EPUB.
 
 ## Reste
 
@@ -26,7 +27,7 @@ PDF à la bonne page.
 - [x] Une note de lecture ne part jamais dans un rendu, ni dans le texte cité
 - [x] La couleur d'une annotation produit un tag
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
-- [ ] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
+- [x] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
 - [x] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations
 
 ### Idempotence
@@ -48,7 +49,30 @@ PDF à la bonne page.
 
 ### Retour à la source
 - [x] Une citation importée expose un lien qui ouvre son item dans Zotero
-- [ ] Une citation issue d'un PDF expose un lien qui ouvre le PDF à la bonne page
+- [ ] Une citation issue d'un PDF expose un lien qui ouvre le PDF à la bonne page — écrit ; à cocher quand le lien aura ouvert un vrai PDF dans Zotero
+- [ ] Une citation d'une bibliothèque de groupe rouvre sa source dans le groupe, et non dans la bibliothèque personnelle
+
+## Le retour au PDF, le 16 octobre 2026
+
+**La pièce jointe est gardée, le lien se dérive.** `zotero://open-pdf/` s'adresse à la pièce,
+pas à l'annotation : l'import la traversait pour remonter à la notice, et l'oubliait. Deux
+colonnes la retiennent — sa clé et son `contentType` —, et le lien se recalcule à la
+lecture, comme celui de sélection. La forme du protocole est celle de Zotero ; nos données
+n'ont pas à avoir tort le jour où elle change.
+
+**La page ouverte est celle du fichier, pas celle qu'on cite.** `pageIndex` compte les
+pages du PDF depuis zéro ; le libellé dit « xii » ou « 3 ». Ouvrir le libellé enverrait
+huit pages trop tôt dans un livre à liminaires. Le jeu d'essai avait les deux égaux, ce qui
+ne prouvait rien : un essai les sépare.
+
+**Sans page sûre, pas de page promise.** Un EPUB n'en a pas ; un format inconnu — une ligne
+d'avant la migration 021, pas encore relue — n'autorise pas à en supposer une. Dans ces cas,
+le lien de sélection, qui ne promet que ce qu'il fait.
+
+**Ce qui reste.** Le lien n'a été vérifié que contre la forme du protocole, telle que
+Zotero 7 la documente : il faut l'avoir vu ouvrir un vrai PDF. Et `library` vaut pour la
+bibliothèque personnelle seulement — un groupe demande `groups/<id>`, et la base ne garde
+pas encore le type de bibliothèque, ce que REN-1 note de son côté.
 
 ## Les couleurs, une fois MOD-2 posé
 
