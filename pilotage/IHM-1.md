@@ -5,7 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran piloté dans un navigateur pour la première fois, commit
+**Arrêté sur** — la page « importer », commit `710d972`, 13 décembre : un
+`My Clippings.txt` ou une base Kobo se choisit à l'écran, la couture annonce ce qui
+entrerait, et « Faire entrer » écrit. Le même fichier repart au second appel ; le service
+ne garde rien entre les deux. Conduite dans un vrai navigateur : annonce, écriture,
+reprise sans doublon, refus d'une base tronquée. Avant elle, l'écran piloté dans un navigateur pour la première fois, commit
 `ec85102`, 23 septembre : les champs ajoutés la veille n'avaient jamais été exécutés, et
 un refus partagé avec le terminal nommait une option de ligne de commande à qui regarde un
 formulaire. En parallèle, et fusionné depuis une autre session : les usages sous la
@@ -106,7 +110,8 @@ depuis l'écran — qui attend IMP-1.
 - [x] La page reste sous les yeux pendant qu'on coupe, et le service n'en garde rien
 - [x] La provenance d'une océrisation vient de la lecture gardée, jamais de ce que l'écran raconte
 - [x] Ajouter une version — traduction, translittération — à un passage déjà saisi
-- [ ] Importer un EPUB, un PDF, un surlignage de liseuse depuis l'écran — décidé, et à écrire quand IMP-1 existera
+- [x] Recueillir les surlignages d'une liseuse depuis l'écran : annoncer, puis faire entrer — l'appareil se lit au fichier
+- [ ] Importer un EPUB, un PDF depuis l'écran — aucun import de ces formats n'existe encore dans le noyau
 - [x] Ranger une citation dans une collection, et la classer, depuis l'écran
 - [x] Voir sous une citation où elle est déjà citée, et retirer un usage : l'annonce d'abord, l'écriture au second clic
 - [x] Le traducteur entre par les deux formulaires et par le geste d'ajout de version, et le reçu le relit
