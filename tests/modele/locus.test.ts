@@ -57,6 +57,13 @@ describe("clés de tri du locus", () => {
 
   test("un intervalle à l'envers est refusé là où on peut encore nommer la borne fautive", () => {
     assert.throws(() => encoderIntervalle([1, 7], [1, 1]), /à l'envers/);
+    // La passe du cheminement demande que le refus montre la bonne écriture, dans les
+    // mots de la saisie et non dans ceux des clés de tri.
+    assert.throws(
+      () => encoderIntervalle([541], [514, "a"]),
+      (e: Error) => e.message.includes("« 541 » vient après « 514 a »") &&
+        e.message.includes("de « 514 a » à « 541 »") && !e.message.includes("00000"),
+    );
   });
 
   test("ce qui casserait l'ordre en silence est refusé à l'encodage", () => {
