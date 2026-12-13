@@ -5,7 +5,9 @@ statut: interrompu
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — le recueil ouvert depuis l'écran, commit `710d972`, 13 décembre : le
+**Arrêté sur** — une citation recueillie puis supprimée ici ne revient plus, commit
+`35788e4`, 13 décembre : la suppression l'écarte sous son appareil, et le recueil suivant
+la compte au lieu de la recréer. Avant lui, le recueil ouvert depuis l'écran, commit `710d972`, 13 décembre : le
 geste vit dans `noyau/import/recueil.ts`, que la commande et la couture appellent toutes
 deux. Les relevés sur fichiers réels restent à faire. Avant lui, l'import écrit AVANT les relevés, à la demande de l'auteur, commit
 `2e27a89`, 13 décembre : `npm run recueillir` fait entrer un `My Clippings.txt` ou une base
@@ -70,7 +72,7 @@ Avant lui, le cadrage du 19 septembre.
 - [x] Un ouvrage déjà connu de Zotero est signalé comme tel, et le rapprochement reste un geste
 
 ### Ce que l'écriture du 13 décembre a laissé ouvert
-- [ ] Une citation recueillie puis supprimée ici revient au recueil suivant — l'écart de ZOT-2 (`zotero_annotation_ecartee`) n'a pas d'équivalent ici
+- [x] Une citation recueillie puis supprimée ici revient au recueil suivant — `reader_highlight_ecarte`, le pendant de `zotero_annotation_ecartee`, sous (appareil, clé)
 - [ ] Une note Kindle sans surlignage pour la porter n'est gardée nulle part
 - [x] Le recueil s'ouvre depuis l'écran — page « importer », le même geste que la commande, porté par `recueil.ts`
 - [ ] Les mots de sorte et de position, éprouvés sur un fichier réel dans la langue de l'appareil de l'auteur
