@@ -12,7 +12,7 @@
 // qu'on annote, pas ce qu'on possède.
 
 import type { DatabaseSync } from "node:sqlite";
-import type { ClientZotero } from "./client.ts";
+import type { LecteurZotero } from "./lecteur.ts";
 import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
@@ -84,7 +84,7 @@ function rappelIntegral(connu: Etat | null): string {
 /** Lit la bibliothèque et rend ce qu'on y trouverait, sans rien écrire par défaut :
  *  un import doit pouvoir annoncer sa répartition avant d'agir. */
 export async function importer(
-  db: DatabaseSync, client: ClientZotero, bibliotheque: string,
+  db: DatabaseSync, client: LecteurZotero, bibliotheque: string,
   options: { ecrire?: boolean; rapide?: boolean } = {},
 ): Promise<Rapport> {
   const ecrire = options.ecrire ?? false;
