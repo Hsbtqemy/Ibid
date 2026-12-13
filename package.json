@@ -40,6 +40,7 @@
     "reviser": "node --disable-warning=ExperimentalWarning noyau/memo/reviser.ts",
     "oceriser": "node --disable-warning=ExperimentalWarning noyau/modele/oceriser.ts",
     "relever": "node --disable-warning=ExperimentalWarning noyau/import/relever.ts",
+    "recueillir": "node --disable-warning=ExperimentalWarning noyau/import/recueillir.ts",
     "relire": "node --disable-warning=ExperimentalWarning noyau/rendu/relire.ts",
     "passages": "node --disable-warning=ExperimentalWarning noyau/rendu/passages-cites.ts",
     "voir": "node --disable-warning=ExperimentalWarning noyau/modele/voir.ts"
