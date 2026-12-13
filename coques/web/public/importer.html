@@ -23,14 +23,19 @@
     « documents/My Clippings.txt ». Sur un Kobo : « .kobo/KoboReader.sqlite » à la racine
     du volume — un dossier caché, qu'il faut demander à voir. Éjecter la liseuse
     proprement avant de prendre le fichier.</p>
+  <p class="discret">Depuis l'appli Kindle : ouvrir le livre, puis le carnet de notes, et
+    « Exporter le carnet » — l'appli l'envoie par courriel. Le fichier HTML (ou CSV) reçu se
+    choisit ici, un livre à la fois. Depuis Apple Books : rien à choisir, ibid lit les
+    surlignages sur ce Mac.</p>
   <div class="facettes">
-    <label>fichier <input type="file" id="fichier" accept=".txt,.sqlite,text/plain"></label>
+    <label>fichier <input type="file" id="fichier" accept=".txt,.sqlite,.html,.htm,.csv,text/plain,text/html,text/csv"></label>
     <label>langue <input id="langue" size="6" placeholder="und" list="langues-connues"></label>
     <datalist id="langues-connues">
       <option value="fr"><option value="en"><option value="de"><option value="la"><option value="grc"><option value="it"><option value="es">
     </datalist>
-    <label>appareil <input id="nom" size="12" placeholder="kindle ou kobo"></label>
+    <label>appareil <input id="nom" size="12" placeholder="kindle, kobo…"></label>
     <button id="voir">Voir ce qui entrerait</button>
+    <button type="button" id="apple-books">Lire Apple Books sur ce Mac</button>
   </div>
   <p class="discret">« appareil » distingue deux liseuses du même genre : le même surlignage
     recueilli sous deux noms donne deux citations. Un fichier se reprend autant de fois

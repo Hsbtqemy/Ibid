@@ -23,7 +23,7 @@ import { commencer } from "../modele/transaction.ts";
 import { editionDeLibelle, nommerEdition } from "../modele/editions.ts";
 import { plainteDeLangue } from "../typo/langue.ts";
 
-export type Appareil = "kindle" | "kobo";
+export type Appareil = "kindle" | "kobo" | "apple_books";
 
 /** Un surlignage, tel que la lecture d'un fichier le rend — quel que soit l'appareil. */
 export type Surlignage = {

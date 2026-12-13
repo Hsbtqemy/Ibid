@@ -8,8 +8,9 @@
 // ferait et n'écrit rien. Le fichier lu n'est jamais modifié — un `My Clippings.txt` est
 // lu en octets, une base Kobo est COPIÉE avant d'être ouverte.
 
-import { lireClippings, lireKoboDuDisque, recueillir, type Lecture } from "./recueil.ts";
+import { lireClippings, lireKoboDuDisque, lireCarnet, lireAppleBooks, recueillir, type Lecture } from "./recueil.ts";
 import { BaseKoboIllisible, SchemaKoboInattendu } from "./kobo.ts";
+import { AppleBooksIntrouvable, SchemaAppleBooksInattendu } from "./apple-books.ts";
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { readFileSync } = await import("node:fs");
@@ -18,15 +19,25 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } =
     await import("../modele/entree.ts");
   const args = process.argv.slice(2);
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "clippings", "kobo", "appareil", "langue", "ecrire"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "clippings", "kobo", "carnet", "apple-books", "appareil", "langue", "ecrire"],
     "le recueil aurait porté sur un autre fichier, ou n'aurait rien écrit.");
   const arg = lecteur(args);
-  const clippings = arg("clippings"), kobo = arg("kobo");
+  const clippings = arg("clippings"), kobo = arg("kobo"), carnet = arg("carnet");
+  // `--apple-books` seul lit le Mac où tourne la commande ; suivi d'un dossier, il lit
+  // le dossier `Documents` d'Apple Books qu'on lui nomme — une copie, une sauvegarde.
+  const iAB = args.indexOf("--apple-books");
+  const apresAB = iAB >= 0 ? args[iAB + 1] : undefined;
+  const colleAB = args.find((a) => a.startsWith("--apple-books="))?.slice("--apple-books=".length);
+  const appleBooks = colleAB !== undefined ? colleAB
+    : iAB < 0 ? null : apresAB && !apresAB.startsWith("--") ? apresAB : "";
+  const sources = [clippings, kobo, carnet, appleBooks].filter((x) => x !== undefined && x !== null).length;
 
-  if ((!clippings === !kobo) || drapeau(args, "help")) {
+  if (sources !== 1 || drapeau(args, "help")) {
     console.error(
       "usage : recueillir --clippings \"My Clippings.txt\" [--appareil NOM] [--langue fr] [--ecrire]\n" +
-      "        recueillir --kobo KoboReader.sqlite     [--appareil NOM] [--langue fr] [--ecrire]\n\n" +
+      "        recueillir --kobo KoboReader.sqlite     [--appareil NOM] [--langue fr] [--ecrire]\n" +
+      "        recueillir --carnet carnet.html         [--appareil NOM] [--langue fr] [--ecrire]\n" +
+      "        recueillir --apple-books [DOSSIER]      [--appareil NOM] [--langue fr] [--ecrire]\n\n" +
       "  Fait entrer les surlignages d'une liseuse comme des citations. Sans --ecrire,\n" +
       "  rien n'est enregistré : la commande annonce ce qu'elle ferait.\n\n" +
       "  Le fichier n'est jamais modifié. La base Kobo est copiée avant d'être lue :\n" +
@@ -39,7 +50,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Un fichier se recueille autant de fois qu'on veut : rien n'est doublé, rien\n" +
       "  n'est retiré, et une citation corrigée ici depuis reste telle qu'on l'a corrigée.\n" +
       "  Sur un Kindle : « documents/My Clippings.txt ». Sur un Kobo :\n" +
-      "  « .kobo/KoboReader.sqlite » à la racine du volume — un dossier caché.");
+      "  « .kobo/KoboReader.sqlite » à la racine du volume — un dossier caché.\n\n" +
+      "  --carnet    le carnet de notes exporté par l'APPLI Kindle (HTML, ou CSV), un livre\n" +
+      "              par fichier. Il entre sous l'appareil « kindle », comme le\n" +
+      "              My Clippings.txt : un surlignage déjà recueilli n'est pas doublé.\n" +
+      "  --apple-books  les surlignages d'Apple Books sur CE Mac. Avec un DOSSIER, celui\n" +
+      "              qui contient AEAnnotation/ et BKLibrary/. Les bases sont copiées\n" +
+      "              avant d'être lues ; Apple Books peut rester ouvert.");
     process.exit(2);
   }
 
@@ -52,11 +69,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const avant: string[] = [];
   const apres: string[] = [];
 
-  if (clippings) {
+  if (clippings || carnet) {
+    const f = (clippings ?? carnet)!;
     let octets: Buffer;
-    try { octets = readFileSync(clippings); }
-    catch (e) { console.error(`${clippings} ne se lit pas.\n(${(e as Error).message})`); process.exit(1); }
-    lu = lireClippings(octets);
+    try { octets = readFileSync(f); }
+    catch (e) { console.error(`${f} ne se lit pas.\n(${(e as Error).message})`); process.exit(1); }
+    lu = clippings ? lireClippings(octets) : lireCarnet(octets);
+  } else if (appleBooks !== null) {
+    try { lu = await lireAppleBooks(appleBooks || undefined); }
+    catch (e) {
+      if (!(e instanceof AppleBooksIntrouvable) && !(e instanceof SchemaAppleBooksInattendu)) throw e;
+      console.error((e as Error).message);
+      process.exit(1);
+    }
   } else {
     try { lu = await lireKoboDuDisque(kobo!); }
     catch (e) {
@@ -66,7 +91,30 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
 
-  if (lu.appareil === "kindle") {
+  if (lu.format === "carnet") {
+    avant.push(`${carnet} — carnet de l'appli Kindle (${lu.forme}), ${lu.entrees} entrée(s), lu en ${lu.encodage}`);
+    apres.push(
+      `  signets            ${lu.signets}   — pas des citations`,
+      `  notes sans surlignage ${lu.notesSansSurlignage}` +
+        (lu.notesSansSurlignage ? "   — gardées nulle part : une note n'est pas un texte cité" : ""),
+      `  non reconnues      ${lu.nonReconnues.length}`);
+    if (lu.nonReconnues.length) {
+      apres.push("", "Entrées non reconnues — ni devinées, ni importées. Leur forme, pour l'ajouter :");
+      for (const n of lu.nonReconnues.slice(0, 5)) apres.push(`  n° ${n.rang}  ${n.pourquoi} :  ${n.meta}`);
+      if (lu.nonReconnues.length > 5) apres.push(`  … et ${lu.nonReconnues.length - 5} autre(s).`);
+    }
+  } else if (lu.format === "apple_books") {
+    avant.push(`Apple Books — ${lu.lignes} annotation(s) dans la base, lue sur une copie`);
+    apres.push(
+      `  sans texte         ${lu.sansTexte}   — signets`,
+      `  supprimées         ${lu.supprimees}   — qu'Apple Books garde marquées`);
+    if (!lu.bibliotheque)
+      apres.push("", "La bibliothèque d'Apple Books n'a pas été lue : les ouvrages sont nommés par leur identifiant.");
+    else if (lu.livresInconnus)
+      apres.push("", `${lu.livresInconnus} livre(s) absent(s) de la bibliothèque : nommés par leur identifiant.`);
+    if (lu.absentes.length)
+      apres.push("", `Colonnes absentes de cette version d'Apple Books, donc non gardées : ${lu.absentes.join(", ")}`);
+  } else if (lu.format === "clippings") {
     avant.push(`${clippings} — ${lu.entrees} entrée(s), lu en ${lu.encodage}`);
     apres.push(
       `  signets            ${lu.signets}   — pas des citations`,

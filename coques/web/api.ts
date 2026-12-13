@@ -45,7 +45,7 @@ import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
 import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
-import { lireDesOctets, recueillir } from "../../noyau/import/recueil.ts";
+import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
 import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
@@ -80,7 +80,11 @@ export type Reponse = { statut: number; corps: unknown };
  *
  *  Un paramètre et non un module d'état : la couture reste une fonction de ses entrées,
  *  et les essais peuvent lui donner un exécutant de leur fabrication. */
-export type Contexte = { executant?: Executant | null; attente?: Attente };
+export type Contexte = {
+  executant?: Executant | null; attente?: Attente;
+  /** Le dossier `Documents` d'Apple Books. Absent : celui du Mac où tourne le service. */
+  appleBooks?: string;
+};
 
 
 /** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
@@ -845,7 +849,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // par celle de SQLite, un Kindle ne donne que du texte.
 
     if (r.methode === "POST" && chemin === "/api/recueillir") {
-      const lus = ["nom", "langue", "ecrire"];
+      const lus = ["nom", "langue", "ecrire", "source"];
       const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
       if (hors.length)
         throw new Refus(`champ inconnu : ${hors.join(", ")}\n` +
@@ -853,11 +857,19 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       const ecrire = p.get("ecrire");
       if (ecrire !== null && ecrire !== "oui")
         throw new Refus(`« ecrire » se dit « oui » ou ne se dit pas, et vaut « ${ecrire} ».`);
+      // Apple Books n'a pas de fichier à envoyer : ses bases sont dans le conteneur de
+      // l'appli, sur le Mac où tourne CE service, et un navigateur ne sait pas les choisir
+      // dans un dossier caché de la bibliothèque. Le service les lit lui-même — copiées.
+      const source = p.get("source");
+      if (source !== null && source !== "apple-books")
+        throw new Refus(`« source » se dit « apple-books » ou ne se dit pas, et vaut « ${source} ».`);
       const octets = r.corps;
-      if (!(octets instanceof Uint8Array) || octets.length === 0)
+      if (source === null && (!(octets instanceof Uint8Array) || octets.length === 0))
         throw new Refus("aucun fichier reçu : le corps de la requête est vide.");
       try {
-        const lu = await lireDesOctets(octets);
+        const lu: Lecture = source === "apple-books"
+          ? await lireAppleBooks(ctx.appleBooks)
+          : await lireDesOctets(octets as Uint8Array);
         const fait = recueillir(db, lu, {
           ...(p.get("nom")?.trim() ? { nom: p.get("nom")!.trim() } : {}),
           ...(p.get("langue") !== null ? { langue: p.get("langue")! } : {}),

@@ -407,6 +407,26 @@ Kindle ne dit ni la langue ni l'identité d'un surlignage : `--langue` donne la 
 l'emplacement et du texte. Un surlignage étendu depuis la dernière lecture remplace
 l'ancien dans le fichier ; s'il était déjà en base, l'ancien est signalé, jamais retiré.
 
+```
+npm run recueillir -- --carnet "Notebook - La République.html" --langue fr
+npm run recueillir -- --apple-books --ecrire
+```
+
+**L'appli Kindle** (téléphone, tablette, ordinateur) n'écrit pas de `My Clippings.txt`. Dans
+le livre, ouvrir le carnet de notes et « Exporter le carnet » : l'appli l'envoie par
+courriel, en HTML (parfois un CSV à côté). `--carnet` lit l'un ou l'autre, un livre par
+fichier, et le range sous l'appareil `kindle` : un surlignage déjà recueilli depuis la
+liseuse est reconnu au lieu d'être doublé, quand les deux écrivent l'ouvrage de la même
+façon. Amazon peut tronquer le carnet d'un livre, selon la limite fixée par l'éditeur.
+
+**Apple Books** n'exporte rien. Sur un Mac, `--apple-books` lit ses deux bases dans
+`~/Library/Containers/com.apple.iBooksX/Data/Documents/` — copiées avant d'être ouvertes,
+Apple Books peut rester ouvert. L'identité est l'UUID de chaque annotation ; une
+annotation supprimée dans Apple Books est comptée, jamais recueillie. macOS peut demander
+d'autoriser le Terminal à lire les données des autres applis. Les surlignages faits sur
+iPhone n'arrivent sur le Mac que si Books est synchronisé par iCloud. À l'écran, c'est le
+bouton « Lire Apple Books sur ce Mac » : rien à choisir.
+
 **Écrit avant d'avoir vu un vrai fichier.** La forme reconnue est la forme publique du
 format, en sept langues. Ce qui ne se reconnaît pas est compté et montré, jamais deviné :
 le relevé d'un vrai fichier dira ce qu'il faut ajouter.
