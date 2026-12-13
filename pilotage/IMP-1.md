@@ -5,7 +5,11 @@ statut: interrompu
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — une citation recueillie puis supprimée ici ne revient plus, commit
+**Arrêté sur** — l'appli Kindle et Apple Books, commit `aa4eb7d`, 13 décembre :
+`recueillir --carnet` lit le carnet exporté par l'appli Kindle (HTML ou CSV) et le range
+sous `kindle`, avec l'identité de la liseuse ; `recueillir --apple-books` lit les deux
+bases d'Apple Books sur le Mac, copiées, l'UUID pour identité. Écrits sans fichier réel,
+comme le reste. Avant lui, une citation recueillie puis supprimée ici ne revient plus, commit
 `35788e4`, 13 décembre : la suppression l'écarte sous son appareil, et le recueil suivant
 la compte au lieu de la recréer. Avant lui, le recueil ouvert depuis l'écran, commit `710d972`, 13 décembre : le
 geste vit dans `noyau/import/recueil.ts`, que la commande et la couture appellent toutes
@@ -76,6 +80,18 @@ Avant lui, le cadrage du 19 septembre.
 - [ ] Une note Kindle sans surlignage pour la porter n'est gardée nulle part
 - [x] Le recueil s'ouvre depuis l'écran — page « importer », le même geste que la commande, porté par `recueil.ts`
 - [ ] Les mots de sorte et de position, éprouvés sur un fichier réel dans la langue de l'appareil de l'auteur
+
+### L'appli Kindle et Apple Books
+- [x] Le carnet exporté par l'appli Kindle entre, en HTML comme en CSV, sous l'appareil `kindle`
+- [x] Un surlignage du carnet déjà recueilli depuis la liseuse n'est pas doublé — même ouvrage, même début, même texte
+- [x] Apple Books se lit sur le Mac sans qu'une écriture parte vers ses bases, et l'UUID sert d'identité
+- [x] Une annotation supprimée dans Apple Books est comptée, jamais recueillie
+- [ ] Un vrai carnet HTML de l'appli, dans la langue de l'auteur : les classes, la tournure de l'en-tête
+- [ ] Le CSV de l'appli existe-t-il encore, et sous quelle forme exacte d'en-tête
+- [ ] Le titre du carnet et celui du `My Clippings.txt` s'écrivent-ils pareil — sinon, pas de reconnaissance entre les deux
+- [ ] Une vraie base Apple Books : les noms de colonnes, `ZANNOTATIONDELETED`, les signets sans texte
+- [ ] macOS laisse-t-il lire le conteneur d'Apple Books sans « Accès complet au disque »
+- [ ] Le CFI d'Apple Books, utilisable par le retour au texte
 
 ### Ce que l'import n'a pas le droit de faire
 - [x] Aucun fichier source n'est modifié, jamais
