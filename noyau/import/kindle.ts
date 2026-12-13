@@ -132,7 +132,7 @@ export function position(meta: string): Position | null {
   return p;
 }
 
-const sorteDe = (meta: string): Sorte | null => {
+export const sorteDe = (meta: string): Sorte | null => {
   const premier = new Set(mots(meta.split("|")[0] ?? ""));
   for (const [sorte, liste] of SORTES) if (liste.some((m) => premier.has(m))) return sorte;
   return null;

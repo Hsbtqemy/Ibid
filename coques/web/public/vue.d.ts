@@ -97,10 +97,16 @@ export type Recueil = {
     connusDeZotero: Array<{ ouvrage: string; notice: string }>; ecrit: boolean;
   };
   lecture:
-    | { appareil: "kindle"; entrees: number; encodage: string; signets: number; limites: string[];
+    | { appareil: "kindle"; format: "carnet"; forme: "html" | "csv"; entrees: number; encodage: string;
+        signets: number; notesSansSurlignage: number;
+        nonReconnues: Array<{ rang: number; meta: string; pourquoi: string }>; ouvrages: string[];
+        remplaces: number }
+    | { appareil: "apple_books"; format: "apple_books"; lignes: number; sansTexte: number; supprimees: number;
+        absentes: string[]; bibliotheque: boolean; livresInconnus: number; remplaces: number }
+    | { appareil: "kindle"; format?: "clippings"; entrees: number; encodage: string; signets: number; limites: string[];
         remplaces: number; notesSansSurlignage: number;
         nonReconnues: Array<{ rang: number; meta: string; pourquoi: string }>; malformees: number }
-    | { appareil: "kobo"; lignes: number; sansTexte: number; caches: number; absentes: string[];
+    | { appareil: "kobo"; format?: "kobo"; lignes: number; sansTexte: number; caches: number; absentes: string[];
         remplaces: number };
 };
 

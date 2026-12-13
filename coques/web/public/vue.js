@@ -230,15 +230,33 @@ export function lignesDuRecueil(r) {
     ...(rap.ecartes ? [`${rap.ecartes} supprimée(s) ici, qui ne reviennent pas`] : []),
   ].join(", ");
   const lignes = [
-    ["lu", lu.appareil === "kindle"
-      ? `Kindle — ${lu.entrees} entrée(s), lu en ${lu.encodage}`
-      : `Kobo — ${lu.lignes} signet(s) dans la base`],
+    ["lu", lu.format === "carnet"
+      ? `carnet de l'appli Kindle (${lu.forme}) — ${lu.entrees} entrée(s)`
+      : lu.format === "apple_books"
+        ? `Apple Books — ${lu.lignes} annotation(s) dans la base de ce Mac`
+        : lu.appareil === "kindle"
+          ? `Kindle — ${lu.entrees} entrée(s), lu en ${lu.encodage}`
+          : `Kobo — ${lu.lignes} signet(s) dans la base`],
     ["surlignages", `${rap.surlignages} (${detail})`],
     ...(rap.notes ? [["notes", `${rap.notes} — gardée(s) à côté de la citation, jamais dans le texte`]] : []),
     ["ouvrages", `${rap.ouvrages.total}` +
       (rap.ouvrages.nouveaux.length ? ` (${rap.ouvrages.nouveaux.length} nouvelle(s) source(s), nommée(s) par leur titre)` : "")],
   ];
-  if (lu.appareil === "kindle") {
+  if (lu.format === "carnet") {
+    if (lu.signets) lignes.push(["signets", `${lu.signets} — pas des citations`]);
+    if (lu.notesSansSurlignage)
+      lignes.push(["notes seules", `${lu.notesSansSurlignage} — sans surlignage, donc gardée(s) nulle part`]);
+    if (lu.nonReconnues.length)
+      lignes.push(["non reconnues", `${lu.nonReconnues.length} — ni devinées, ni importées`]);
+  } else if (lu.format === "apple_books") {
+    if (lu.sansTexte) lignes.push(["sans texte", `${lu.sansTexte} — signets`]);
+    if (lu.supprimees) lignes.push(["supprimées", `${lu.supprimees} — qu'Apple Books garde marquées`]);
+    if (!lu.bibliotheque)
+      lignes.push(["ouvrages", "bibliothèque d'Apple Books illisible : nommés par leur identifiant"]);
+    else if (lu.livresInconnus)
+      lignes.push(["livres inconnus", `${lu.livresInconnus} — absents de la bibliothèque, nommés par leur identifiant`]);
+    if (lu.absentes.length) lignes.push(["non gardé", `colonnes absentes de cette version d'Apple Books : ${lu.absentes.join(", ")}`]);
+  } else if (lu.appareil === "kindle") {
     if (lu.signets) lignes.push(["signets", `${lu.signets} — pas des citations`]);
     if (lu.limites.length)
       lignes.push(["limite de l'éditeur", `Kindle a refusé d'extraire dans : ${lu.limites.slice(0, 3).join(" · ")}`]);
@@ -263,6 +281,11 @@ export function avisDuRecueil(r) {
   const avis = [];
   if (!r.rapport.surlignages)
     avis.push("Ce fichier ne contient aucun surlignage reconnu : rien n'entrerait.");
+  if (r.lecture.format === "carnet" && r.rapport.surlignages)
+    avis.push("Le carnet de l'appli entre sous l'appareil « kindle », comme le My Clippings.txt : " +
+              "un surlignage déjà recueilli depuis la liseuse est reconnu quand les deux l'écrivent " +
+              "de la même façon. Amazon peut tronquer le carnet d'un livre (limite de l'éditeur) " +
+              "sans le dire.");
   if (r.langue === "und" && r.rapport.surlignages)
     avis.push("La langue n'est pas dite : le fichier ne la donne pas. Les citations entreront " +
               "en « und », non déterminée, et se corrigeront ensuite une à une.");

@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Les surlignages de l'appli Kindle et d'Apple Books.** `npm run recueillir -- --carnet`
+lit le carnet de notes que l'appli Kindle exporte par courriel (HTML ou CSV), et le range
+avec ceux de la liseuse Kindle, sans doublon quand les deux disent la même chose.
+`npm run recueillir -- --apple-books` lit les surlignages d'Apple Books sur le Mac, sans
+rien y écrire. Les deux existent aussi à l'écran, page « importer ». Mêmes garanties que
+pour Kindle et Kobo : annonce d'abord, rien de doublé, une citation supprimée ici ne
+revient pas. Écrits sans fichier réel : à éprouver sur ceux de l'auteur.
+
 **Un greffon Zotero.** `npm run greffon` assemble un `.xpi` pour Zotero 8 et suivants. Il
 fait entrer les annotations de la bibliothèque dans Ibid depuis le menu Outils — annonce
 d'abord, écriture ensuite —, et montre sous chaque document les citations qu'Ibid en
