@@ -102,7 +102,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     `  surlignages        ${r.surlignages}` +
       `   (${r.nouveaux} nouveau(x), ${r.inchanges} déjà là, ${r.majes} à jour` +
-      (r.preserves ? `, ${r.preserves} corrigé(s) ici, laissé(s) tel(s)` : "") + ")",
+      (r.preserves ? `, ${r.preserves} corrigé(s) ici, laissé(s) tel(s)` : "") +
+      (r.ecartes ? `, ${r.ecartes} supprimé(s) ici, écarté(s)` : "") + ")",
     `  dont notés         ${r.notes}   — la note du lecteur est gardée à côté, jamais dans le texte`,
     ...apres,
     "",

@@ -227,6 +227,7 @@ export function lignesDuRecueil(r) {
     ...(rap.inchanges ? [`${rap.inchanges} déjà là`] : []),
     ...(rap.majes ? [`${rap.majes} ${ecrit ? "mise(s) à jour" : "à mettre à jour"}`] : []),
     ...(rap.preserves ? [`${rap.preserves} corrigée(s) ici depuis, laissée(s) telle(s)`] : []),
+    ...(rap.ecartes ? [`${rap.ecartes} supprimée(s) ici, qui ne reviennent pas`] : []),
   ].join(", ");
   const lignes = [
     ["lu", lu.appareil === "kindle"

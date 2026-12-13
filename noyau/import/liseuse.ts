@@ -45,6 +45,8 @@ export type RapportLiseuse = {
   majes: number;
   /** Corrigés ici depuis le dernier import : le texte local est gardé. */
   preserves: number;
+  /** Supprimés ici depuis : écartés, ils ne reviennent pas. */
+  ecartes: number;
   notes: number;
   ouvrages: { total: number; nouveaux: string[] };
   /** Les ouvrages dont le titre ressemble à une notice venue de Zotero. Signalés, jamais
@@ -65,7 +67,7 @@ export function ecrireSurlignages(
   o: { ecrire: boolean; langueParDefaut: string },
 ): RapportLiseuse {
   const r: RapportLiseuse = {
-    surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, notes: 0,
+    surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
     ouvrages: { total: 0, nouveaux: [] }, connusDeZotero: [], ecrit: o.ecrire,
   };
 
@@ -77,7 +79,8 @@ export function ecrireSurlignages(
     "SELECT label FROM edition WHERE zotero_item_key IS NOT NULL").all()
     .map((l) => String((l as { label: unknown }).label));
 
-  const ouvrages = [...new Set(liste.map((s) => s.ouvrage))];
+  const ecartes = surlignagesEcartes(db, laPortee);
+  const ouvrages = [...new Set(liste.filter((s) => !ecartes.has(s.cle)).map((s) => s.ouvrage))];
   r.ouvrages.total = ouvrages.length;
   for (const ouv of ouvrages) {
     if (!editionDeLibelle(db, ouv)) r.ouvrages.nouveaux.push(ouv);
@@ -92,6 +95,9 @@ export function ecrireSurlignages(
   try {
     const editions = new Map<string, string>();
     for (const s of liste) {
+      // Supprimé ici exprès : on ne le recrée pas. Compté, pour que l'annonce dise
+      // pourquoi le fichier porte plus de surlignages que la base n'en reçoit.
+      if (ecartes.has(s.cle)) { r.ecartes++; continue; }
       if (s.note) r.notes++;
       const vue = existante.get(laPortee, s.cle) as { id?: string; local?: string; base?: string | null } | undefined;
       let issue: "nouveau" | "inchange" | "maj" | "preserve";
@@ -156,4 +162,45 @@ export function dejaEnBase(db: DatabaseSync, laPortee: string, cles: readonly st
   const q = db.prepare(
     "SELECT 1 FROM text_version WHERE origin = 'file_import' AND origin_scope = ? AND origin_key = ?");
   return cles.filter((c) => q.get(laPortee, c)).length;
+}
+
+// ─── le registre des surlignages écartés ─────────────────────────────────────
+
+export type SurlignageEcarte = {
+  origin_scope: string; origin_key: string; ouvrage: string | null; extrait: string | null;
+  raison: string | null; ecarte_at: string;
+};
+
+/** Idempotent, comme pour Zotero : écarter deux fois garde la première raison. */
+export function ecarterSurlignage(
+  db: DatabaseSync, laPortee: string, cle: string,
+  o: { ouvrage?: string | null; texte?: string | null; raison?: string | null } = {},
+): void {
+  const extrait = o.texte ? (o.texte.length > 80 ? `${o.texte.slice(0, 80)}…` : o.texte) : null;
+  db.prepare(`INSERT INTO reader_highlight_ecarte (origin_scope, origin_key, ouvrage, extrait, raison)
+              VALUES (?, ?, ?, ?, ?) ON CONFLICT (origin_scope, origin_key) DO NOTHING`)
+    .run(laPortee, cle, o.ouvrage ?? null, extrait, o.raison ?? null);
+}
+
+export function surlignagesEcartes(db: DatabaseSync, laPortee: string): Set<string> {
+  return new Set(db.prepare("SELECT origin_key FROM reader_highlight_ecarte WHERE origin_scope = ?")
+    .all(laPortee).map((l) => String((l as { origin_key: unknown }).origin_key)));
+}
+
+/** Par la CLÉ, tous appareils confondus — comme `reprendre` pour Zotero : on désigne ce
+ *  qu'on a sous les yeux dans la liste. */
+export function reprendreSurlignage(db: DatabaseSync, cle: string): boolean {
+  return Number(db.prepare("DELETE FROM reader_highlight_ecarte WHERE origin_key = ?").run(cle).changes) > 0;
+}
+
+export function listerSurlignagesEcartes(db: DatabaseSync): SurlignageEcarte[] {
+  return db.prepare(`SELECT origin_scope, origin_key, ouvrage, extrait, raison, ecarte_at
+                       FROM reader_highlight_ecarte ORDER BY ecarte_at`).all()
+    .map((l) => {
+      const r = l as Record<string, unknown>;
+      const ou = (k: string) => (r[k] === null ? null : String(r[k]));
+      return { origin_scope: String(r.origin_scope), origin_key: String(r.origin_key),
+               ouvrage: ou("ouvrage"), extrait: ou("extrait"), raison: ou("raison"),
+               ecarte_at: String(r.ecarte_at) };
+    });
 }

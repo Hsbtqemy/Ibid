@@ -32,6 +32,7 @@
 import { plainteRequeteMuette } from "../typo/regles.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { ecarter } from "../zotero/ecarter.ts";
+import { ecarterSurlignage } from "../import/liseuse.ts";
 import { commencer } from "./transaction.ts";
 import { Refusable } from "../refus.ts";
 
@@ -62,6 +63,8 @@ export type Consequence = {
   concepts: number;
   /** La clé de l'annotation Zotero d'où elle vient, s'il y en a une. */
   origine: string | null;
+  /** Le surlignage de liseuse d'où elle vient : l'appareil (la portée) et la clé. */
+  liseuse: { portee: string; cle: string; note: boolean } | null;
   /** Le passage garde des versions mais perd son texte de base. */
   sansBase: boolean;
   /** L'annotation d'origine a été écartée, donc l'import ne la ramènera pas. */
@@ -79,9 +82,10 @@ export function supprimer(
   const l = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw, v.locator, v.is_base, v.origin, v.origin_key,
            v.origin_scope,
-           e.label AS source
+           e.label AS source, rh.ouvrage AS rh_ouvrage, rh.note AS rh_note
       FROM text_version v
  LEFT JOIN edition e ON e.id = v.edition_id
+ LEFT JOIN reader_highlight rh ON rh.version_id = v.id
      WHERE v.id = ?`).get(version) as Record<string, unknown> | undefined;
   if (!l) throw new Introuvable(`aucune citation ne porte l'identifiant ${version}`);
 
@@ -132,6 +136,12 @@ export function supprimer(
     lecture: un(db, "SELECT count(*) AS n FROM ocr_reading WHERE version_id = ?", version) > 0,
     concepts: videLePassage ? un(db, "SELECT count(*) AS n FROM passage_concept WHERE passage_id = ?", passage) : 0,
     origine: l.origin === "zotero_annotation" && l.origin_key ? String(l.origin_key) : null,
+    // Toute version recueillie d'une liseuse porte `file_import` ET une ligne de
+    // `reader_highlight` : la seconde condition écarte les autres imports de fichier
+    // qui viendraient un jour sous la même origine.
+    liseuse: l.origin === "file_import" && l.origin_key && l.rh_ouvrage !== null && l.rh_ouvrage !== undefined
+      ? { portee: String(l.origin_scope ?? ""), cle: String(l.origin_key), note: !!l.rh_note }
+      : null,
     sansBase: restantes > 0 && l.is_base === 1,
     ecarte: false,
     ecrit: false,
@@ -159,6 +169,13 @@ export function supprimer(
       ecarter(db, String(l.origin_scope ?? ""), c.origine, options.raison);
       c.ecarte = true;
     }
+    // Même raison pour une liseuse : le fichier de l'appareil porte toujours ce
+    // surlignage, et le recueil suivant le recréerait.
+    if (c.liseuse) {
+      ecarterSurlignage(db, c.liseuse.portee, c.liseuse.cle,
+        { ouvrage: String(l.rh_ouvrage), texte: c.texte, raison: options.raison ?? null });
+      c.ecarte = true;
+    }
     transaction.valider();
   } catch (e) {
     transaction.annuler();
@@ -173,6 +190,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { migrer } = await import("./migrer.ts");
   const { retrouver } = await import("./saisie.ts");
   const { reprendre, listerEcartees } = await import("../zotero/ecarter.ts");
+  const { reprendreSurlignage, listerSurlignagesEcartes } = await import("../import/liseuse.ts");
 
   const args = process.argv.slice(2);
   const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("./entree.ts");
@@ -194,10 +212,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Elle refuse si un usage cite cette version : une citation employée dans un\n" +
       "  travail ne s'efface pas sous le travail qui l'emploie. Elle refuse aussi si une\n" +
       "  autre version en dérive : une translittération seule ne translittère plus rien.\n\n" +
-      "  Une citation venue de Zotero est en outre ÉCARTÉE : sans ça l'import suivant\n" +
-      "  la recrée, et la décision est défaite en silence. L'annotation reste entière\n" +
-      "  dans Zotero — c'est notre lecture d'elle qui change.\n\n" +
-      "  --ecartees              liste les annotations écartées et pourquoi\n" +
+      "  Une citation venue de Zotero ou d'une liseuse est en outre ÉCARTÉE : sans ça\n" +
+      "  l'import suivant la recrée, et la décision est défaite en silence. L'annotation\n" +
+      "  reste entière dans Zotero, le surlignage sur l'appareil — c'est notre lecture\n" +
+      "  d'eux qui change.\n\n" +
+      "  --ecartees              liste les annotations et surlignages écartés, et pourquoi\n" +
       "  --reprendre CLE         les remet dans le champ de l'import\n" +
       "  --raison \"...\"          le motif gardé au registre\n" +
       "  --base FICHIER          défaut : ibid.db");
@@ -209,16 +228,28 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (lister) {
     const e = listerEcartees(db);
-    if (!e.length) console.log("Aucune annotation écartée.");
-    else {
+    const s = listerSurlignagesEcartes(db);
+    if (!e.length && !s.length) console.log("Aucune annotation ni aucun surlignage écarté.");
+    if (e.length) {
+      console.log("Annotations Zotero écartées :");
       for (const x of e) console.log(`  ${x.origin_key}  ${x.ecartee_at.slice(0, 10)}  ${x.raison ?? "—"}`);
-      console.log(`\n${e.length} écartée(s). Les reprendre : --reprendre CLE`);
     }
+    if (s.length) {
+      console.log(`${e.length ? "\n" : ""}Surlignages de liseuse écartés :`);
+      for (const x of s)
+        console.log(`  ${x.origin_key}  ${x.ecarte_at.slice(0, 10)}  ${x.origin_scope}  ${x.raison ?? "—"}\n` +
+                    `      ${x.ouvrage ?? "?"} — « ${x.extrait ?? ""} »`);
+    }
+    if (e.length + s.length) console.log(`\n${e.length + s.length} écarté(s). Les reprendre : --reprendre CLE`);
     db.close();
   } else if (repris) {
-    console.log(reprendre(db, repris)
-      ? `${repris} reprise : le prochain import la relira.`
-      : `${repris} n'était pas écartée — rien à reprendre.`);
+    // La clé dit d'elle-même d'où elle vient : une clé Zotero a huit caractères, une
+    // clé de liseuse est une empreinte ou un identifiant Kobo. On essaie les deux
+    // registres plutôt que de le faire deviner.
+    const z = reprendre(db, repris), l = reprendreSurlignage(db, repris);
+    console.log(z || l
+      ? `${repris} repris : le prochain ${z ? "import" : "recueil"} le relira.`
+      : `${repris} n'était pas écarté — rien à reprendre.`);
     db.close();
   } else {
   let cible = version;
@@ -271,6 +302,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "Partiraient avec elle :",
     "  sa clé de repli",
     ...(c.origine ? [`  ce que Zotero disait de l'annotation ${c.origine}`] : []),
+    ...(c.liseuse ? [`  ce que la liseuse disait du surlignage${c.liseuse.note ? ", note du lecteur comprise" : ""}`] : []),
     ...(c.lecture ? ["  ce que le moteur avait lu, et la marque « à vérifier » avec"] : []),
     ...(c.cartes ? [`  ${c.cartes === 1 ? "sa carte de révision" : `ses ${c.cartes} cartes de révision`}` +
                     " — leur journal de réponses reste"] : []),
@@ -307,6 +339,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (!ecrire) {
     console.log("\nRien n'a été supprimé. Relancer avec --ecrire.");
     db.close();
+  } else if (c.ecarte && c.liseuse) {
+    console.log("\nSupprimée. Le surlignage est écarté : le recueil suivant ne le ramènera pas.");
+    console.log(`Le reprendre un jour : npm run supprimer -- --reprendre ${c.liseuse.cle}`);
   } else if (c.ecarte) {
     console.log(`\nSupprimée. L'annotation ${c.origine} est écartée : l'import ne la ramènera pas.`);
     console.log(`La reprendre un jour : npm run supprimer -- --reprendre ${c.origine}`);
