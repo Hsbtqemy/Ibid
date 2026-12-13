@@ -45,6 +45,7 @@ import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
 import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
+import { lireDesOctets, recueillir } from "../../noyau/import/recueil.ts";
 import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
@@ -830,6 +831,45 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       } catch (e) {
         if (estUnRefus(e))
           throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // ─── recueillir une liseuse depuis l'écran ───────────────────────────────
+    //
+    // Le geste de la commande, en deux appels et sans rien retenir entre eux : le
+    // premier annonce, le second écrit — et c'est le même fichier qui est renvoyé, pas un
+    // jeton. Un fichier de liseuse se relit en une fraction de seconde, et le garder
+    // côté service ferait vivre une copie des surlignages de quelqu'un plus longtemps
+    // que le geste. L'appareil se lit à la signature du fichier : une base Kobo commence
+    // par celle de SQLite, un Kindle ne donne que du texte.
+
+    if (r.methode === "POST" && chemin === "/api/recueillir") {
+      const lus = ["nom", "langue", "ecrire"];
+      const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
+      if (hors.length)
+        throw new Refus(`champ inconnu : ${hors.join(", ")}\n` +
+                        `Ceux que cette demande lit : ${lus.join(", ")}`);
+      const ecrire = p.get("ecrire");
+      if (ecrire !== null && ecrire !== "oui")
+        throw new Refus(`« ecrire » se dit « oui » ou ne se dit pas, et vaut « ${ecrire} ».`);
+      const octets = r.corps;
+      if (!(octets instanceof Uint8Array) || octets.length === 0)
+        throw new Refus("aucun fichier reçu : le corps de la requête est vide.");
+      try {
+        const lu = await lireDesOctets(octets);
+        const fait = recueillir(db, lu, {
+          ...(p.get("nom")?.trim() ? { nom: p.get("nom")!.trim() } : {}),
+          ...(p.get("langue") !== null ? { langue: p.get("langue")! } : {}),
+          ecrire: ecrire === "oui",
+        });
+        // Les surlignages eux-mêmes ne repartent pas : l'écran n'en a pas besoin pour
+        // décider, et un fichier de plusieurs milliers d'entrées ferait une réponse du
+        // poids du fichier.
+        const { surlignages: _s, remplaces, ...lecture } = lu;
+        return { statut: 200, corps: { ...fait, lecture: { ...lecture, remplaces: remplaces.length } } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }

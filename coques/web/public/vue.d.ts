@@ -84,3 +84,24 @@ export function ligneDUsage(u: { collection: string | null; claim: string | null
 
 /** Le choix « aucune source » en tête d'une liste, et ce qu'il dit quand elle est vide. */
 export function libelleSansSource(combien: number): string;
+
+export type Recueil = {
+  portee: string;
+  langue: string;
+  anciens: number;
+  parOuvrage: Array<{ ouvrage: string; surlignages: number }>;
+  rapport: {
+    surlignages: number; nouveaux: number; inchanges: number; majes: number; preserves: number;
+    notes: number; ouvrages: { total: number; nouveaux: string[] };
+    connusDeZotero: Array<{ ouvrage: string; notice: string }>; ecrit: boolean;
+  };
+  lecture:
+    | { appareil: "kindle"; entrees: number; encodage: string; signets: number; limites: string[];
+        remplaces: number; notesSansSurlignage: number;
+        nonReconnues: Array<{ rang: number; meta: string; pourquoi: string }>; malformees: number }
+    | { appareil: "kobo"; lignes: number; sansTexte: number; caches: number; absentes: string[];
+        remplaces: number };
+};
+
+export function lignesDuRecueil(r: Recueil): Array<[string, string]>;
+export function avisDuRecueil(r: Recueil): string[];

@@ -8,9 +8,8 @@
 // ferait et n'écrit rien. Le fichier lu n'est jamais modifié — un `My Clippings.txt` est
 // lu en octets, une base Kobo est COPIÉE avant d'être ouverte.
 
-import { lireKindle } from "./kindle.ts";
-import { ouvrirCopieKobo, lireSurlignagesKobo, BaseKoboIllisible, SchemaKoboInattendu } from "./kobo.ts";
-import { ecrireSurlignages, dejaEnBase, portee, type Surlignage, type Appareil } from "./liseuse.ts";
+import { lireClippings, lireKoboDuDisque, recueillir, type Lecture } from "./recueil.ts";
+import { BaseKoboIllisible, SchemaKoboInattendu } from "./kobo.ts";
 
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const { readFileSync } = await import("node:fs");
@@ -47,50 +46,42 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const langue = arg("langue") ?? "und";
   const plainte = plainteDeLangue(langue);
   if (plainte) { console.error(plainte); process.exit(2); }
-  const appareil: Appareil = clippings ? "kindle" : "kobo";
-  const laPortee = portee(appareil, arg("appareil") ?? appareil);
   const ecrire = drapeau(args, "ecrire");
 
-  let surlignages: Surlignage[] = [];
+  let lu: Lecture;
   const avant: string[] = [];
   const apres: string[] = [];
-  let remplaces: string[] = [];
 
   if (clippings) {
     let octets: Buffer;
     try { octets = readFileSync(clippings); }
     catch (e) { console.error(`${clippings} ne se lit pas.\n(${(e as Error).message})`); process.exit(1); }
-    const k = lireKindle(octets);
-    surlignages = k.surlignages.map((s) => ({
-      cle: s.cle, ouvrage: s.ouvrage, texte: s.texte, note: s.note, langue: null,
-      page: s.page, emplacement: s.emplacement, position: null, ajouteLe: s.ajouteLe,
-    }));
-    remplaces = k.remplaces.map((r) => r.cle);
-    avant.push(`${clippings} — ${k.entrees} entrée(s), lu en ${k.encodage}`);
-    apres.push(
-      `  signets            ${k.signets}   — pas des citations`,
-      `  limite de l'éditeur ${k.limites.length}` +
-        (k.limites.length ? `   — Kindle a refusé d'extraire ; dans : ${[...new Set(k.limites.map((l) => l.ouvrage))].slice(0, 3).join(" · ")}` : ""),
-      `  remplacés          ${k.remplaces.length}   — l'ancienne forme d'un surlignage étendu depuis`,
-      `  notes sans surlignage ${k.notesSansSurlignage.length}` +
-        (k.notesSansSurlignage.length ? "   — gardées nulle part : une note n'est pas un texte cité" : ""),
-      `  non reconnues      ${k.nonReconnues.length}` + (k.malformees ? `   (${k.malformees} malformée(s))` : ""));
-    if (k.nonReconnues.length) {
-      apres.push("", "Entrées non reconnues — ni devinées, ni importées. Leur forme, pour l'ajouter :");
-      for (const n of k.nonReconnues.slice(0, 5)) apres.push(`  n° ${n.rang}  ${n.pourquoi} :  ${n.meta}`);
-      if (k.nonReconnues.length > 5) apres.push(`  … et ${k.nonReconnues.length - 5} autre(s).`);
-    }
+    lu = lireClippings(octets);
   } else {
-    let lu;
-    try {
-      const { db: kdb, fermer } = await ouvrirCopieKobo(kobo!);
-      try { lu = lireSurlignagesKobo(kdb); } finally { fermer(); }
-    } catch (e) {
+    try { lu = await lireKoboDuDisque(kobo!); }
+    catch (e) {
       if (!(e instanceof BaseKoboIllisible) && !(e instanceof SchemaKoboInattendu)) throw e;
       console.error((e as Error).message);
       process.exit(1);
     }
-    surlignages = lu.surlignages;
+  }
+
+  if (lu.appareil === "kindle") {
+    avant.push(`${clippings} — ${lu.entrees} entrée(s), lu en ${lu.encodage}`);
+    apres.push(
+      `  signets            ${lu.signets}   — pas des citations`,
+      `  limite de l'éditeur ${lu.limites.length}` +
+        (lu.limites.length ? `   — Kindle a refusé d'extraire ; dans : ${lu.limites.slice(0, 3).join(" · ")}` : ""),
+      `  remplacés          ${lu.remplaces.length}   — l'ancienne forme d'un surlignage étendu depuis`,
+      `  notes sans surlignage ${lu.notesSansSurlignage}` +
+        (lu.notesSansSurlignage ? "   — gardées nulle part : une note n'est pas un texte cité" : ""),
+      `  non reconnues      ${lu.nonReconnues.length}` + (lu.malformees ? `   (${lu.malformees} malformée(s))` : ""));
+    if (lu.nonReconnues.length) {
+      apres.push("", "Entrées non reconnues — ni devinées, ni importées. Leur forme, pour l'ajouter :");
+      for (const n of lu.nonReconnues.slice(0, 5)) apres.push(`  n° ${n.rang}  ${n.pourquoi} :  ${n.meta}`);
+      if (lu.nonReconnues.length > 5) apres.push(`  … et ${lu.nonReconnues.length - 5} autre(s).`);
+    }
+  } else {
     avant.push(`${kobo} — ${lu.lignes} signet(s) dans la base, lue sur une copie`);
     apres.push(
       `  sans texte         ${lu.sansTexte}   — marque-pages`,
@@ -101,8 +92,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const db = baseOuSortirNommee(arg("base"));
   migrer(db);
-  const r = ecrireSurlignages(db, appareil, laPortee, surlignages, { ecrire, langueParDefaut: langue });
-  const anciens = dejaEnBase(db, laPortee, remplaces);
+  const { portee: laPortee, rapport: r, anciens } =
+    recueillir(db, lu, { nom: arg("appareil") ?? lu.appareil, langue, ecrire });
   db.close();
 
   console.log([

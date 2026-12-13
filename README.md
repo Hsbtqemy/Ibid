@@ -372,7 +372,9 @@ npm run recueillir -- --kobo KoboReader.sqlite --ecrire
 ```
 
 Fait entrer les surlignages comme des citations, et **annonce d'abord** : sans `--ecrire`,
-rien n'est enregistré. Le fichier n'est jamais modifié, et la base Kobo est copiée avant
+rien n'est enregistré. Le même geste existe à l'écran, page « importer » de `npm run coque` :
+on choisit le fichier, on voit ce qui entrerait, on confirme — l'appareil se reconnaît au
+fichier. Le fichier n'est jamais modifié, et la base Kobo est copiée avant
 d'être lue. Une réimportation ne double rien et ne retire rien ; une citation corrigée ici
 depuis reste telle qu'on l'a corrigée. La note du lecteur est gardée à côté de la citation,
 jamais dans son texte. Chaque ouvrage devient une édition, nommée par son titre.

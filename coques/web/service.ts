@@ -103,7 +103,12 @@ const IMAGE_MAX = 25 * 1024 * 1024;
 /** Les chemins dont le corps est des OCTETS et non du JSON. Par le CHEMIN et non par
  *  l'en-tête `Content-Type` : un en-tête se choisit par l'appelant, et ce qui décide de
  *  la façon dont on lit un corps ne doit pas se décider dehors. */
-const EN_OCTETS = new Set(["/api/ocr/lire"]);
+/** Le plafond d'un FICHIER DE LISEUSE. Un « My Clippings.txt » fait quelques
+ *  mégaoctets après des années ; une base Kobo en fait plusieurs dizaines, parce qu'elle
+ *  tient tout le catalogue de l'appareil et pas seulement les surlignages. Deux cents
+ *  mégaoctets laissent passer les deux, et gardent une borne. */
+const LISEUSE_MAX = 200 * 1024 * 1024;
+const EN_OCTETS = new Map([["/api/ocr/lire", IMAGE_MAX], ["/api/recueillir", LISEUSE_MAX]]);
 
 export class CorpsTropGros extends Error {}
 
@@ -269,8 +274,8 @@ export async function demarrer(
     if (url.pathname.startsWith("/api/")) {
       let corpsRecu: unknown;
       if (req.method === "POST") {
-        const brut = EN_OCTETS.has(url.pathname);
-        try { corpsRecu = await lireLeCorps(req, brut ? IMAGE_MAX : CORPS_MAX, brut); }
+        const brut = EN_OCTETS.get(url.pathname);
+        try { corpsRecu = await lireLeCorps(req, brut ?? CORPS_MAX, brut !== undefined); }
         catch (e) { return refuser(res, 413, (e as Error).message); }
       }
       try {
