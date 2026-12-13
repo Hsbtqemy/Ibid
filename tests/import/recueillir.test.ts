@@ -19,6 +19,10 @@ import { lireKindle, position, cleKindle } from "../../noyau/import/kindle.ts";
 import { ouvrirCopieKobo, lireSurlignagesKobo, SchemaKoboInattendu } from "../../noyau/import/kobo.ts";
 import { ecrireSurlignages, dejaEnBase, portee, type Surlignage } from "../../noyau/import/liseuse.ts";
 import { chercher } from "../../noyau/recherche/chercher.ts";
+import { traiter } from "../../coques/web/api.ts";
+import { appareilDuFichier } from "../../noyau/import/recueil.ts";
+import { lignesDuRecueil, avisDuRecueil, type Recueil } from "../../coques/web/public/vue.js";
+import { tmpdir } from "node:os";
 
 const BOITE = dossierTemporaire("ibid-recueil-");
 const S = "=".repeat(10);
@@ -281,5 +285,78 @@ describe("la commande", () => {
     assert.match(cmd("--ecrire", "--langue", "grc"), /1 nouveau/);
     assert.match(cmd("--ecrire"), /0 nouveau\(x\), 1 déjà là/);
     assert.deepEqual(readFileSync(fichier), avant);
+  });
+});
+
+describe("l'écran : le même recueil, sans la ligne de commande", () => {
+  const poster = (db: ReturnType<typeof ouvrir>, octets: Uint8Array | undefined, params = "") =>
+    traiter(db, { methode: "POST", chemin: "/api/recueillir", parametres: new URLSearchParams(params),
+                  ...(octets ? { corps: octets } : {}) });
+  const kindle = () => new Uint8Array(Buffer.from(
+    entree(LIVRE, FR("4102-4104"), PASSAGE) +
+    entree(LIVRE, "- Votre note sur la page 273 | emplacement 4104 | Ajouté le mardi 3 mars 2026 14:23:00", "ma note")));
+  const compte = (db: ReturnType<typeof ouvrir>) =>
+    Number((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n);
+
+  test("annoncer n'écrit rien ; écrire écrit ; réécrire ne double rien", async (ctx) => {
+    const db = monter(ctx);
+    const vu = await poster(db, kindle(), "langue=fr");
+    assert.equal(vu.statut, 200, JSON.stringify(vu.corps));
+    const r = vu.corps as Recueil;
+    assert.equal(r.lecture.appareil, "kindle");
+    assert.equal(r.rapport.nouveaux, 1);
+    assert.equal(r.rapport.ecrit, false);
+    assert.equal(compte(db), 0);
+    // Les surlignages eux-mêmes ne repartent pas vers l'écran.
+    assert.ok(!("surlignages" in (r.lecture as object)));
+    assert.deepEqual(r.parOuvrage, [{ ouvrage: LIVRE, surlignages: 1 }]);
+
+    const fait = await poster(db, kindle(), "langue=fr&ecrire=oui");
+    assert.equal((fait.corps as Recueil).rapport.ecrit, true);
+    assert.equal(compte(db), 1);
+    const encore = (await poster(db, kindle(), "langue=fr&ecrire=oui")).corps as Recueil;
+    assert.equal(encore.rapport.inchanges, 1);
+    assert.equal(compte(db), 1);
+  });
+
+  test("le compte rendu ne nomme aucune option de ligne de commande", async (ctx) => {
+    const db = monter(ctx);
+    const r = (await poster(db, kindle())).corps as Recueil;
+    const tout = [...lignesDuRecueil(r).flat(), ...avisDuRecueil(r)].join("\n");
+    assert.doesNotMatch(tout, /--/);
+    assert.match(tout, /und — non déterminée/);
+    assert.ok(avisDuRecueil(r).some((a) => /langue n'est pas dite/.test(a)));
+  });
+
+  test("une base Kobo se reconnaît à sa signature, et sa copie ne survit pas à l'appel", async (ctx) => {
+    const db = monter(ctx);
+    const octets = new Uint8Array(readFileSync(await baseKobo("ecran")));
+    assert.equal(appareilDuFichier(octets), "kobo");
+    assert.equal(appareilDuFichier(kindle()), "kindle");
+    const copies = () => readdirSync(tmpdir()).filter((f) => f.startsWith("ibid-kobo-")).length;
+    const avant = copies();
+    const r = await poster(db, octets, "ecrire=oui&nom=liseuse%20du%20bureau");
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const c = r.corps as Recueil;
+    assert.equal(c.lecture.appareil, "kobo");
+    assert.equal(c.portee, "kobo:liseuse du bureau");
+    assert.equal(c.rapport.nouveaux, 2);
+    assert.equal(copies(), avant, "aucune copie temporaire ne reste");
+  });
+
+  test("ce que la route refuse, elle le dit — et n'écrit rien", async (ctx) => {
+    const db = monter(ctx);
+    const refus = async (octets: Uint8Array | undefined, params: string, motif: RegExp) => {
+      const r = await poster(db, octets, params);
+      assert.equal(r.statut, 400, `${params} : ${JSON.stringify(r.corps)}`);
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    };
+    await refus(undefined, "", /aucun fichier reçu/);
+    await refus(kindle(), "ecrire=true", /« ecrire » se dit « oui »/);
+    await refus(kindle(), "base=/tmp/x.db", /champ inconnu : base/);
+    await refus(kindle(), "langue=fr_FR&ecrire=oui", /./);
+    await refus(new Uint8Array(readFileSync(await baseKobo("ecran-sans-texte", { sansText: true }))),
+                "ecrire=oui", /Bookmark/);
+    assert.equal(compte(db), 0);
   });
 });

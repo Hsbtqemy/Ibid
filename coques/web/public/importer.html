@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ibid — importer</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+
+<header>
+  <h1>ibid</h1>
+  <nav><a href="/">citer</a> · <a href="/saisir.html">saisir</a> · <a href="/oceriser.html">océriser</a> ·
+       <strong>importer</strong> · <a href="/reviser.html">réviser</a></nav>
+  <p id="etat" class="discret">…</p>
+</header>
+
+<p class="alerte" id="alerte" hidden></p>
+
+<form id="choix">
+  <p class="discret">Les surlignages d'une liseuse entrent comme des citations. Sur un Kindle :
+    « documents/My Clippings.txt ». Sur un Kobo : « .kobo/KoboReader.sqlite » à la racine
+    du volume — un dossier caché, qu'il faut demander à voir. Éjecter la liseuse
+    proprement avant de prendre le fichier.</p>
+  <div class="facettes">
+    <label>fichier <input type="file" id="fichier" accept=".txt,.sqlite,text/plain"></label>
+    <label>langue <input id="langue" size="6" placeholder="und" list="langues-connues"></label>
+    <datalist id="langues-connues">
+      <option value="fr"><option value="en"><option value="de"><option value="la"><option value="grc"><option value="it"><option value="es">
+    </datalist>
+    <label>appareil <input id="nom" size="12" placeholder="kindle ou kobo"></label>
+    <button id="voir">Voir ce qui entrerait</button>
+  </div>
+  <p class="discret">« appareil » distingue deux liseuses du même genre : le même surlignage
+    recueilli sous deux noms donne deux citations. Un fichier se reprend autant de fois
+    qu'on veut — rien n'est doublé, rien n'est retiré, et une citation corrigée ici reste
+    telle qu'on l'a corrigée.</p>
+</form>
+
+<section id="annonce" hidden>
+  <p class="compte" id="titre"></p>
+  <dl id="lignes"></dl>
+  <div id="avis"></div>
+  <details id="details">
+    <summary>par ouvrage</summary>
+    <ol id="ouvrages"></ol>
+  </details>
+  <p><button id="ecrire">Faire entrer</button></p>
+</section>
+
+<script type="module" src="/importer.js"></script>
+</body>
+</html>
