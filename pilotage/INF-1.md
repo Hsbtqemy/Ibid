@@ -5,7 +5,9 @@ statut: interrompu
 
 # INF-1 — l'outillage du dépôt
 
-**Arrêté sur** — les options inconnues refusées par les vingt-cinq commandes, commit
+**Arrêté sur** — la restauration dans une base neuve, commit `5fd9944`, 13 décembre :
+l'avis « la vôtre est ailleurs » ne s'imprime plus au moment où la base va recevoir une
+sauvegarde. Avant, les options inconnues refusées par les vingt-cinq commandes, commit
 `f07c7bc`, 22 septembre : une option mal tapée n'entre plus dans la requête, un drapeau ne
 prend pas de valeur, et le locator se donne nu. Avant, le lecteur d'options unique, commit
 `b97a25b`, 22 septembre : vingt-deux
@@ -63,6 +65,8 @@ renommage du dépôt sur GitHub.
 - [x] Un drapeau ne prend pas de valeur : `--ecrire=oui` n'était vu par personne
 - [x] Les options lues indirectement — l'adresse, le texte — sont nommées une fois, à côté
       des fonctions qui les lisent ; la couture lit la même liste
+- [x] Restaurer dans une base neuve ne la fait pas passer pour une base égarée, et une
+      restauration ratée ne laisse pas de base vide derrière elle
 
 ### Le nom du projet
 - [x] Le paquet, la base par défaut, le jeton de la coque et l'écran portent le nom d'aujourd'hui

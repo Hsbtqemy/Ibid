@@ -117,6 +117,12 @@ export class MigrationsManquantes extends Refusable {}
  *  lieu — et le résoudre à la sauvette sous couvert de restauration détruirait du
  *  travail en silence. Restaurer, c'est retrouver un état, pas en mélanger deux. */
 export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, number> {
+  // Un JSON qui ne dit pas son format n'est pas une sauvegarde d'un autre âge : ce n'est
+  // pas une sauvegarde d'Ibid du tout. « Format undefined » le disait mal.
+  if (s.format === undefined || s.format === null)
+    throw new FormatInconnu(
+      "ce fichier n'est pas une sauvegarde d'Ibid : il ne dit pas son format.\n" +
+      "Une sauvegarde se fait avec :  npm run sauvegarder -- --vers FICHIER.json");
   if (s.format !== FORMAT)
     throw new FormatInconnu(
       `sauvegarde au format ${s.format}, cet outil lit le format ${FORMAT}`);
@@ -245,7 +251,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       `— cette base est dans un dossier synchronisé par ${service}.\n` +
       "  La sauvegarde, elle, se lit sans risque : c'est la sortie. Mais la base ne\n" +
       "  devrait pas rester là — voir le refus des autres commandes.\n");
-  const db = baseOuSortir(base, { malgreLaSynchro: true });
+  const { existsSync, rmSync } = await import("node:fs");
+  const creee = base !== ":memory:" && !existsSync(base);
+  const db = baseOuSortir(base, { malgreLaSynchro: true, pourRestaurer: !vers });
   migrer(db);
 
   if (vers) try {
@@ -276,6 +284,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       console.error((e as Error).message);
     else throw e;
     db.close();
+    // Une base créée pour CETTE restauration et restée vide ne sert à rien, et elle
+    // ferait croire au prochain essai qu'il y a déjà une base à cet endroit.
+    if (creee) for (const s of ["", "-wal", "-shm"]) rmSync(base + s, { force: true });
     process.exit(1);
   }
   db.close();
