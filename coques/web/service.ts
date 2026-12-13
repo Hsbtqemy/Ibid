@@ -234,8 +234,22 @@ export async function demarrer(
     // jamais regardé. Un 403 sur une page dont tout était en ordre. Troisième fois que
     // cette distinction mord dans ce dépôt.
     const donne = String(req.headers["ibid-jeton"] || parAdresse || cookie(req, ecoute) || "");
-    if (!memeJeton(donne, jeton))
-      return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
+    if (!memeJeton(donne, jeton)) {
+      const message = "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée";
+      // Un navigateur qui demande une PAGE reçoit une page : un objet JSON brut dans un
+      // onglet se lit comme une panne, pas comme un refus. L'API, elle, garde son JSON.
+      if (!url.pathname.startsWith("/api/") && /text\/html/.test(req.headers.accept ?? "")) {
+        res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Ibid — accès refusé</title>" +
+          "<body style=\"font-family:sans-serif;max-width:36em;margin:4em auto;line-height:1.5\">" +
+          "<h1>Cette adresse n'ouvre pas Ibid</h1>" +
+          "<p>Il lui manque le jeton de la session, ou il n'est plus le bon : le service a pu être relancé.</p>" +
+          "<p>Rouvrir l'adresse complète que <code>npm run coque</code> a imprimée dans le terminal — " +
+          "celle qui se termine par <code>?jeton=…</code>.</p></body></html>");
+        return;
+      }
+      return refuser(res, 403, message);
+    }
 
     // Posé dès que l'adresse l'a porté : la page qui suit ira chercher sa feuille de
     // style et ses modules toute seule, sans rien pouvoir y ajouter.
