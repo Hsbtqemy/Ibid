@@ -92,6 +92,7 @@ export type Recueil = {
   parOuvrage: Array<{ ouvrage: string; surlignages: number }>;
   rapport: {
     surlignages: number; nouveaux: number; inchanges: number; majes: number; preserves: number;
+    ecartes?: number;
     notes: number; ouvrages: { total: number; nouveaux: string[] };
     connusDeZotero: Array<{ ouvrage: string; notice: string }>; ecrit: boolean;
   };

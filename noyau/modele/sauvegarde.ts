@@ -73,6 +73,9 @@ export const TABLES = [
   // Ce qu'une liseuse a dit d'un surlignage et qui n'est pas du texte cité : la note du
   // lecteur, surtout, qui ne se retrouve nulle part ailleurs.
   "reader_highlight",
+  // Ce qu'on a supprimé exprès : sans ce registre, la restauration ramènerait au recueil
+  // suivant tout ce qu'on avait retiré.
+  "reader_highlight_ecarte",
   "saved_search",
 ] as const;
 

@@ -17,7 +17,10 @@ import { dossierTemporaire } from "../temporaire.ts";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { lireKindle, position, cleKindle } from "../../noyau/import/kindle.ts";
 import { ouvrirCopieKobo, lireSurlignagesKobo, SchemaKoboInattendu } from "../../noyau/import/kobo.ts";
-import { ecrireSurlignages, dejaEnBase, portee, type Surlignage } from "../../noyau/import/liseuse.ts";
+import {
+  ecrireSurlignages, dejaEnBase, portee, reprendreSurlignage, listerSurlignagesEcartes, type Surlignage,
+} from "../../noyau/import/liseuse.ts";
+import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { chercher } from "../../noyau/recherche/chercher.ts";
 import { traiter } from "../../coques/web/api.ts";
 import { appareilDuFichier } from "../../noyau/import/recueil.ts";
@@ -176,6 +179,53 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
     ecrireSurlignages(db, "kindle", P, versSurlignages(lireKindle(entree(LIVRE, FR("1-2"), "autre chose"))),
                       { ecrire: true, langueParDefaut: "fr" });
     assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n), 3);
+  });
+
+  test("une citation supprimée ici ne revient pas au recueil suivant, et se reprend", (ctx) => {
+    const db = monter(ctx);
+    const liste = versSurlignages(lireKindle(fichier));
+    ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
+    const v = db.prepare("SELECT id FROM text_version WHERE text_raw = ?").get(PASSAGE) as { id: string };
+    const annonce = supprimer(db, v.id);
+    assert.ok(annonce.liseuse, "l'annonce sait que la citation vient d'une liseuse");
+    assert.equal(annonce.liseuse!.note, true, "et qu'une note du lecteur part avec");
+    const c = supprimer(db, v.id, { ecrire: true, raison: "doublon" });
+    assert.equal(c.ecarte, true);
+    assert.equal(c.origine, null, "ce n'est pas une annotation Zotero");
+
+    const r = ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
+    assert.equal(r.ecartes, 1);
+    assert.equal(r.nouveaux, 0);
+    assert.equal(r.notes, 0, "la note d'un surlignage écarté n'est pas comptée comme gardée");
+    assert.equal(chercher(db, { texte: "eclairee par l'education" }).total, 0);
+
+    const [e] = listerSurlignagesEcartes(db);
+    assert.equal(e!.origin_scope, P);
+    assert.equal(e!.ouvrage, LIVRE);
+    assert.equal(e!.raison, "doublon");
+    assert.match(e!.extrait!, /^Représente-toi/);
+
+    // Sous un AUTRE appareil, la décision ne vaut pas : la clé n'est unique que sous sa portée.
+    const ailleurs = ecrireSurlignages(db, "kindle", portee("kindle", "Oasis"), liste,
+                                       { ecrire: false, langueParDefaut: "fr" });
+    assert.equal(ailleurs.ecartes, 0);
+
+    assert.equal(reprendreSurlignage(db, e!.origin_key), true);
+    assert.equal(reprendreSurlignage(db, e!.origin_key), false, "reprendre deux fois ne fait rien");
+    const repris = ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
+    assert.equal(repris.nouveaux, 1);
+    assert.equal(chercher(db, { texte: "eclairee par l'education" }).total, 1);
+  });
+
+  test("une citation saisie à la main n'écarte rien en partant", (ctx) => {
+    const db = monter(ctx);
+    db.prepare("INSERT INTO passage (id) VALUES ('P1')").run();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority, origin, is_base)
+                VALUES ('V1','P1','original','fr','texte saisi','own','manual',1)`).run();
+    const c = supprimer(db, "V1", { ecrire: true });
+    assert.equal(c.liseuse, null);
+    assert.equal(c.ecarte, false);
+    assert.equal(listerSurlignagesEcartes(db).length, 0);
   });
 
   test("le même fichier sous deux appareils donne deux citations, et non une écrasée", (ctx) => {
