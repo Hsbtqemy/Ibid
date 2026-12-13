@@ -43,7 +43,7 @@ const AVEC_VALEUR = new Set([
 // « rien » était alors indiscernable de « votre citation n'y est pas ». C'est l'invariant 7
 // pris à revers — la liste est intègre, mais d'une question qu'on n'a pas posée. Et le
 // commentaire d'`AVEC_VALEUR` juste au-dessus décrit la moitié du problème depuis le début.
-refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "a-verifier", "malgre-la-synchro"],
+refuserLesInconnues(args, [...AVEC_VALEUR, "recherches", "strict", "a-verifier", "accents", "malgre-la-synchro"],
   "sa valeur serait devenue un mot de la requête, et « rien » aurait voulu dire\n" +
   "« rien pour une question que vous n'avez pas posée ».");
 
@@ -68,8 +68,10 @@ if (drapeau(args, "help") || args.length === 0) {
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
     "  Le texte se cherche sans accents ni casse, et une expression entière cherche\n" +
-    "  la locution exacte. L'unité de résultat est la CITATION, jamais la version :\n" +
+    "  la locution exacte. --accents garde les accents et les esprits. L'unité de résultat est la CITATION, jamais la version :\n" +
     "  un passage qui existe en grec et en traduction ne sort pas deux fois.\n\n" +
+    "  --accents               le texte cherché garde ses accents et ses esprits :\n" +
+    "                          ἤ ne rend plus ἥ. La casse reste indifférente\n" +
     "  --tag LIBELLÉ           répétable ; l'héritage du thésaurus est compris\n" +
     "  --strict                sans l'héritage : ce qui est affecté à ce nœud\n" +
     "  --dans LIBELLÉ          une collection ; répétable\n" +
@@ -190,7 +192,7 @@ function afficher(r: Reponse, quoi: string, depuis: number) {
 }
 
 const libelle = (p: Predicat, texte?: string) => [
-  texte ? `« ${texte} »` : null,
+  texte ? `« ${texte} »${p.accentsExacts ? ", accents exacts" : ""}` : null,
   tous("tag").length ? `tag ${tous("tag").join(" ou ")}` : null,
   tous("dans").length ? `collection ${tous("dans").join(" ou ")}` : null,
   tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
@@ -215,7 +217,7 @@ if (drapeau(args, "recherches")) {
     const p = r.predicat;
     console.log(`  ${r.label}${r.note ? `  — ${r.note}` : ""}`);
     console.log(`      ${[
-      p.texte ? `« ${p.texte} »` : null,
+      p.texte ? `« ${p.texte} »${p.accentsExacts ? ", accents exacts" : ""}` : null,
       p.concepts?.length ? `${p.concepts.length} tag(s)${p.conceptsStricts ? ", sans l'héritage" : ""}` : null,
       p.collections?.length ? `${p.collections.length} collection(s)` : null,
       p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
@@ -269,8 +271,16 @@ if (libres.length > 1) {
 }
 const texte = libres[0] ?? arg("texte");
 
+if (drapeau(args, "accents") && !texte?.trim()) {
+  // Sans texte, l'option ne qualifierait rien, et la recherche rendrait le reste des
+  // critères comme si on n'avait rien demandé de plus. Le dire plutôt que de l'ignorer.
+  console.error("--accents qualifie un texte cherché, et il n'y en a pas.");
+  fin(2);
+}
+
 const predicat: Predicat = {
   texte,
+  ...(drapeau(args, "accents") ? { accentsExacts: true } : {}),
   concepts: idsDe(tous("tag"), "tag"),
   conceptsStricts: drapeau(args, "strict"),
   collections: idsDe(tous("dans"), "collection"),

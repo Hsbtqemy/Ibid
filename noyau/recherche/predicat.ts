@@ -54,6 +54,10 @@ export type Predicat = {
    *  locution se cherche telle quelle — c'est la recherche d'expression exacte, et elle
    *  ne coûte rien de plus que le mot seul. */
   texte?: string;
+  /** Le texte cherché garde ses accents et ses esprits : ἤ ne rend plus ἥ. Il ne
+   *  qualifie que `texte`, et n'existe pas sans lui. Le reste de la règle s'applique —
+   *  casse, césures, ponctuation —, et seul le repli des marques est suspendu. */
+  accentsExacts?: boolean;
   /** Identifiants de concepts. L'héritage est le défaut : demander « rhétorique » rend
    *  ce qui porte « métaphore ». C'est ce qu'on veut en cherchant, et l'autre réponse
    *  s'obtient par `conceptsStricts`. */
@@ -146,6 +150,9 @@ export function normaliser(p: Predicat): Predicat {
   const n: Predicat = {};
   const texte = p.texte?.trim();
   if (texte) n.texte = texte;
+  // Sans texte, l'option ne qualifie rien : la garder ferait deux écritures d'un même
+  // prédicat — le cas de `conceptsStricts`, juste en dessous.
+  if (texte && p.accentsExacts) n.accentsExacts = true;
   const concepts = liste(p.concepts);
   if (concepts) {
     n.concepts = concepts;
@@ -203,6 +210,8 @@ export function lire(json: string): Predicat {
   };
   if (o.texte !== undefined && typeof o.texte !== "string")
     throw new TypeError("texte : une chaîne");
+  if (o.accentsExacts !== undefined && typeof o.accentsExacts !== "boolean")
+    throw new TypeError("accentsExacts : un booléen");
   if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
     throw new TypeError("conceptsStricts : un booléen");
   if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
@@ -233,6 +242,7 @@ export function lire(json: string): Predicat {
 
   return normaliser({
     texte: o.texte as string | undefined,
+    accentsExacts: o.accentsExacts as boolean | undefined,
     concepts: chaines(o.concepts, "concepts"),
     conceptsStricts: o.conceptsStricts as boolean | undefined,
     collections: chaines(o.collections, "collections"),

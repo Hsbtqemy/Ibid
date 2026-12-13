@@ -143,6 +143,7 @@ async function styleXml(nom: string | null, dossier: string | null): Promise<str
 function predicat(p: URLSearchParams): Predicat {
   return {
     texte: p.get("texte") ?? undefined,
+    accentsExacts: p.get("accents") === "1",
     concepts: p.getAll("tag"),
     conceptsStricts: p.get("strict") === "1",
     collections: p.getAll("collection"),

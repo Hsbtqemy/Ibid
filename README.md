@@ -415,3 +415,14 @@ pilotage/   les chantiers et leur état
 **Rien dans `noyau/` n'importe quoi que ce soit de `coques/`, et tout dans `noyau/`
 s'exerce en ligne de commande.** Ce n'est pas une élégance : c'est ce qui a permis
 d'éprouver le modèle entier avant qu'aucun écran n'existe.
+
+## Licence
+
+Ibid est distribué sous la **GNU Affero General Public License, version 3 ou toute
+version ultérieure** (`AGPL-3.0-or-later`) — le texte est dans `LICENSE`. C'est la
+licence de Zotero. Qui reprend ce code, y compris pour le servir en ligne, doit en
+publier les modifications.
+
+Les composants tiers gardent leur propre licence, et `TIERS.md` dit ce qu'elle exige :
+`citeproc-js` sous CPAL-1.0, les localisations CSL sous CC-BY-SA 3.0, l'ordonnanceur
+FSRS d'après `py-fsrs`, sous MIT.
