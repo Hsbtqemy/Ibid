@@ -192,4 +192,31 @@ describe("le fichier, c'est-à-dire la seule partie qui peut détruire quelque c
       assert.deepEqual(rendue.prepare(`SELECT * FROM ${t}`).all(),
                        db.prepare(`SELECT * FROM ${t}`).all(), t);
   });
+
+  test("restaurer dans une base neuve ne la fait pas passer pour une base égarée", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const { existsSync, writeFileSync } = await import("node:fs");
+    const d = dossier();
+    const source = baseDEssai(join(d, "source.db"));
+    migrer(source); charger(source); source.close();
+    const cmd = (...a: string[]) => spawnSync(process.execPath,
+      ["--disable-warning=ExperimentalWarning", "noyau/modele/sauvegarde.ts", ...a], { encoding: "utf8" });
+    const json = join(d, "s.json");
+    assert.equal(cmd("--base", join(d, "source.db"), "--vers", json).status, 0);
+
+    const r = cmd("--base", join(d, "neuve.db"), "--depuis", json);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /créée pour recevoir la sauvegarde/);
+    assert.doesNotMatch(r.stderr, /la vôtre est ailleurs/);
+
+    // Un fichier qui n'est pas une sauvegarde : le refus le dit, et la base créée pour
+    // l'occasion ne reste pas derrière.
+    const faux = join(d, "faux.json");
+    writeFileSync(faux, JSON.stringify({ x: 1 }));
+    const f = cmd("--base", join(d, "jamais.db"), "--depuis", faux);
+    assert.equal(f.status, 1);
+    assert.match(f.stderr, /n'est pas une sauvegarde d'Ibid/);
+    assert.equal(existsSync(join(d, "jamais.db")), false);
+  });
 });
+

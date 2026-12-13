@@ -367,7 +367,7 @@ export const OPTIONS_DE_LA_PORTE = ["base", MOT_DE_PASSAGE.replace(/^--/, "")] a
 
 export function baseOuSortir(
   chemin: string,
-  o: { malgreLaSynchro?: boolean } = {},
+  o: { malgreLaSynchro?: boolean; pourRestaurer?: boolean } = {},
 ): DatabaseSync {
   const service = o.malgreLaSynchro || process.argv.includes(MOT_DE_PASSAGE)
     ? null : serviceDeSynchro(chemin);
@@ -398,7 +398,12 @@ export function baseOuSortir(
     console.error((e as Error).message);
     process.exit(1);
   }
-  if (neuve) {
+  // Une restauration VEUT une base neuve : c'est même la seule qu'elle accepte. Lui dire
+  // « si vous attendiez des citations, la vôtre est ailleurs » au moment où elle va en
+  // recevoir décrivait le contraire de ce qui se passait.
+  if (neuve && o.pourRestaurer)
+    console.error(`— ${chemin} n'existait pas : elle est créée pour recevoir la sauvegarde.`);
+  else if (neuve) {
     const ancien = join(dirname(resolve(chemin)), ANCIEN_DEFAUT);
     console.error(
       `— ${chemin} n'existait pas : une base VIDE vient d'être créée.\n` +
