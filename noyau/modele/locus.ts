@@ -113,8 +113,15 @@ export function encoderIntervalle(
   const sort_end = cleDeTri(fin) + TERMINATEUR;
   // La base tient déjà la règle par un CHECK ; la refuser ici donne l'erreur à
   // l'endroit où on peut encore dire laquelle des deux bornes est en cause.
-  if (sort_end < sort_start)
-    throw new RangeError(`intervalle à l'envers : ${sort_start} > ${sort_end}`);
+  // Le message parle la langue de la saisie, pas celle des clés : « 00000541 > 00000514~ »
+  // ne dit rien à qui vient de taper 541 et 514. Et il ne nomme aucune option, parce que
+  // l'écran l'affiche aussi.
+  if (sort_end < sort_start) {
+    const lire = (c: readonly Composante[]) => `« ${c.join(" ")} »`;
+    throw new RangeError(
+      `intervalle à l'envers : ${lire(debut)} vient après ${lire(fin)}.\n` +
+      `La borne basse s'écrit d'abord : de ${lire(fin)} à ${lire(debut)}.`);
+  }
   return { sort_start, sort_end };
 }
 
