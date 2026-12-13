@@ -125,10 +125,13 @@ réputation.
 | `typescript` | 5.9.3 | Apache-2.0 | Le contrôle de types. Rien n'est compilé : Node retire les annotations lui-même. |
 | `@types/node` | 22.20.4 | MIT | Les types de la bibliothèque standard, sans lesquels le contrôle ne dit rien. |
 | `pilote` | 0.1.0 | MIT | Le journal de bord. Dépendance `git+`, hors registre — c'est l'outil de l'auteur. |
+| `esbuild` | 0.28.2 | MIT | Assemble le greffon Zotero en un seul fichier (`npm run greffon`). Ajouté le 13 décembre 2026. |
 
-**Aucun des trois n'entre dans ce que le produit livre.** TypeScript ne produit pas de
+**Aucun des quatre n'entre dans ce que le produit livre.** TypeScript ne produit pas de
 sortie — `noEmit` —, les types disparaissent au chargement, et `pilote` ne lit que
-`pilotage/`. Une version publiée d'ibid ne contient donc rien d'eux, et leurs
+`pilotage/`. esbuild, lui, PRODUIT le greffon, mais rien de son code n'y voyage : il
+assemble le nôtre, et n'ajoute qu'une dizaine de lignes d'aiguillage entre nos modules,
+qui ne portent aucune notice de droits. Une version publiée d'ibid ne contient donc rien d'eux, et leurs
 licences n'imposent rien à ses utilisateurs.
 
 C'est le seul motif pour lequel elles sont notées ici sans y être discutées comme celle de

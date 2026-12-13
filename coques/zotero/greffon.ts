@@ -1,0 +1,373 @@
+// IHM-2 — le greffon Zotero.
+//
+// La seconde coque d'Ibid, et la première qui vit dans le logiciel d'un autre. Elle ne
+// fait que trois choses dans cette première tranche : ouvrir la base, y faire entrer les
+// annotations de la bibliothèque, et montrer sous chaque document ce qu'Ibid en tient.
+// Tout ce qui se décide se décide dans le noyau, qui est chargé tel quel.
+//
+// Ce module est le point d'entrée du paquet. `bootstrap.js` le charge dans sa portée, et
+// appelle les quatre fonctions du cycle de vie de Zotero : `demarrer`, `fenetre`,
+// `quitterFenetre`, `arreter`. Rien ne s'exécute au chargement — Zotero peut charger le
+// greffon avant d'avoir fini de démarrer.
+
+import type { DatabaseSync } from "node:sqlite";
+import { habiller, type ConnexionMoz } from "./base.ts";
+import { LecteurInterne, compteZotero, type ZoteroLu, type ItemZotero } from "./lecteur-interne.ts";
+import { resumer } from "./resume.ts";
+import { migrer, type Migration } from "../../noyau/modele/migrer.ts";
+import { importer, autresBibliotheques } from "../../noyau/zotero/importer.ts";
+import { citationsDeLaNotice, type CitationDeNotice } from "../../noyau/zotero/notice.ts";
+
+// Posées par la construction du paquet : les migrations voyagent DANS le greffon, il n'y
+// a pas de dossier à lire à côté.
+declare const IBID_MIGRATIONS: Migration[];
+
+// ─── ce que Zotero fournit, et dont on se sert ───────────────────────────────
+
+type ItemAffiche = ItemZotero & {
+  isRegularItem(): boolean;
+  isAttachment(): boolean;
+  isAnnotation(): boolean;
+  isNote(): boolean;
+  parentItem?: ItemAffiche | false | null;
+};
+
+/** Ce qu'on touche du DOM. Le contrôle de types du dépôt n'a pas la bibliothèque DOM —
+ *  le noyau n'en a pas l'usage —, et cinq membres ne la justifient pas. */
+export type Noeud = {
+  ownerDocument: { createElementNS(ns: string, nom: string): Noeud };
+  textContent: string | null;
+  className: string;
+  setAttribute(nom: string, valeur: string): void;
+  append(...enfants: Noeud[]): void;
+  replaceChildren(...enfants: Noeud[]): void;
+};
+
+type Fenetre = {
+  document: { querySelector(s: string): { remove(): void } | null };
+  MozXULElement?: { insertFTLIfNeeded(f: string): void };
+};
+
+declare const Zotero: ZoteroLu & {
+  DataDirectory: { dir: string };
+  File: { pathToFile(chemin: string): unknown };
+  Prefs: { get(cle: string, global?: boolean): unknown };
+  getMainWindow(): Fenetre | null;
+  debug(m: string): void;
+  logError(e: unknown): void;
+  ItemPaneManager: {
+    registerSection(s: Record<string, unknown>): string | false;
+    unregisterSection(id: string): void;
+  };
+  MenuManager?: {
+    registerMenu(m: Record<string, unknown>): string | false;
+    unregisterMenu(id: string): void;
+  };
+};
+declare const Services: {
+  storage: { openDatabase(fichier: unknown): ConnexionMoz };
+  prompt: {
+    alert(f: unknown, titre: string, texte: string): void;
+    confirmEx(f: unknown, titre: string, texte: string, drapeaux: number,
+              b0: string | null, b1: string | null, b2: string | null,
+              case_: string | null, etat: object): number;
+    BUTTON_POS_0: number; BUTTON_POS_1: number; BUTTON_TITLE_IS_STRING: number;
+    BUTTON_POS_1_DEFAULT: number;
+  };
+  appinfo: { processID: number };
+};
+declare const IOUtils: {
+  exists(chemin: string): Promise<boolean>;
+  readUTF8(chemin: string): Promise<string>;
+  writeUTF8(chemin: string, texte: string, options?: { mode?: string }): Promise<number>;
+  remove(chemin: string, options?: { ignoreAbsent?: boolean }): Promise<void>;
+};
+declare const PathUtils: { join(...morceaux: string[]): string };
+
+const HTML = "http://www.w3.org/1999/xhtml";
+const PREF_BASE = "extensions.ibid.base";
+
+// ─── l'état du greffon ───────────────────────────────────────────────────────
+
+type Contexte = { id: string; version: string; rootURI: string };
+let ctx: Contexte | null = null;
+let section: string | false = false;
+let menu: string | false = false;
+let db: DatabaseSync | null = null;
+let verrou: string | null = null;
+let ouverture: Promise<DatabaseSync> | null = null;
+
+/** Un refus qui se dit à l'utilisateur tel quel, sans trace d'exception. */
+export class Refus extends Error {}
+
+/** Le chemin de la base : celui que la préférence nomme, ou `ibid.db` dans le dossier de
+ *  données de Zotero. Ce dossier-là est celui que l'utilisateur sauvegarde déjà avec sa
+ *  bibliothèque, et c'est le seul qu'on soit sûr de pouvoir écrire. */
+export function cheminDeLaBase(): string {
+  const p = Zotero.Prefs.get(PREF_BASE, true);
+  return typeof p === "string" && p.trim() ? p.trim() : PathUtils.join(Zotero.DataDirectory.dir, "ibid.db");
+}
+
+/** Le verrou de la coque web, que le greffon respecte et qu'il pose à son tour.
+ *
+ *  Un seul écrivain de longue durée par base : la règle d'IHM-1 vaut pour cette coque
+ *  comme pour l'écran. Le format est le même — `{ pid, port, depuis }` —, avec un port
+ *  nul pour dire « pas de service : c'est Zotero ». L'écran, s'il est lancé ensuite sur
+ *  la même base, refuse donc en nommant Zotero.
+ *
+ *  Ce que le greffon NE sait pas faire : dire si le processus qui tient un verrou existe
+ *  encore. Zotero n'expose rien pour ça. Un verrou trouvé en place est donc respecté et
+ *  nommé, avec le fichier à effacer s'il est périmé. */
+async function prendreLeVerrou(base: string): Promise<string> {
+  const fichier = `${base}.verrou`;
+  const contenu = JSON.stringify(
+    { pid: Services.appinfo.processID, port: 0, depuis: new Date().toISOString() }, null, 1);
+  try {
+    // `create` échoue si le fichier existe : c'est l'opération atomique qui fait le
+    // verrou, comme `wx` dans la coque web.
+    await IOUtils.writeUTF8(fichier, contenu, { mode: "create" });
+    return fichier;
+  } catch {
+    let qui = "";
+    try {
+      const o = JSON.parse(await IOUtils.readUTF8(fichier)) as { pid?: number; port?: number };
+      if (o.pid === Services.appinfo.processID) {
+        // Le nôtre — un greffon désactivé puis réactivé dans la même session.
+        await IOUtils.writeUTF8(fichier, contenu);
+        return fichier;
+      }
+      qui = o.port ? ` (l'écran d'Ibid, processus ${o.pid}, sur http://127.0.0.1:${o.port})`
+                   : ` (processus ${o.pid})`;
+    } catch { /* illisible : on le dit sans le nommer */ }
+    throw new Refus(
+      `La base d'Ibid est déjà ouverte ailleurs${qui}.\n\n` +
+      "Un seul programme écrit dans une base à la fois. Fermer l'autre, puis réessayer.\n" +
+      `Si rien d'autre ne l'a ouverte, le verrou est périmé et s'efface :\n${fichier}`);
+  }
+}
+
+/** Le hasard des identifiants.
+ *
+ *  Le noyau tire ses identifiants avec `crypto.getRandomValues`, que Node et les
+ *  navigateurs ont partout. La portée d'un greffon n'est ni l'un ni l'autre, et rien ne
+ *  promet qu'elle l'ait : on le prend alors à la fenêtre de Zotero, qui l'a toujours.
+ *  Appelé avant toute écriture, c'est-à-dire quand une fenêtre existe. */
+function assurerLeHasard(): void {
+  const g = globalThis as { crypto?: { getRandomValues?: unknown } };
+  if (typeof g.crypto?.getRandomValues === "function") return;
+  const f = Zotero.getMainWindow() as { crypto?: { getRandomValues?: unknown } } | null;
+  if (!f?.crypto) throw new Error("ibid : aucune source de hasard dans cette portée ni dans la fenêtre");
+  g.crypto = f.crypto;
+}
+
+/** La base, ouverte et à jour. Ouverte une fois, gardée jusqu'à l'arrêt du greffon. */
+export function base(): Promise<DatabaseSync> {
+  if (db) return Promise.resolve(db);
+  assurerLeHasard();
+  ouverture ??= (async () => {
+    const chemin = cheminDeLaBase();
+    const pris = await prendreLeVerrou(chemin);
+    try {
+      const d = habiller(Services.storage.openDatabase(Zotero.File.pathToFile(chemin)));
+      // Les deux réglages d'`ouvrir` dans le noyau, et pour les mêmes raisons.
+      d.exec("PRAGMA foreign_keys = ON");
+      d.exec("PRAGMA busy_timeout = 5000");
+      migrer(d, IBID_MIGRATIONS);
+      db = d;
+      verrou = pris;
+      return d;
+    } catch (e) {
+      await IOUtils.remove(pris, { ignoreAbsent: true });
+      throw e;
+    }
+  })();
+  // Un échec ne doit pas rester en mémoire : réessayer après avoir fermé l'écran doit
+  // marcher sans redémarrer Zotero.
+  ouverture.catch(() => { ouverture = null; });
+  return ouverture;
+}
+
+/** La base si son fichier existe déjà, `null` sinon. Regarder un document ne doit pas
+ *  créer de base : c'est le recueil qui la fait naître, quand on l'a demandé. */
+async function baseSiElleExiste(): Promise<DatabaseSync | null> {
+  if (db) return db;
+  if (!(await IOUtils.exists(cheminDeLaBase()))) return null;
+  return base();
+}
+
+// ─── recueillir ──────────────────────────────────────────────────────────────
+
+/** Le recueil, en deux temps comme toujours : annoncer, puis écrire si on le confirme.
+ *
+ *  `confirmer` reçoit l'annonce et rend la décision ; `dire` reçoit le compte rendu. Ils
+ *  sont passés plutôt que pris à Zotero pour que l'essai puisse jouer les deux réponses. */
+export async function recueillir(
+  confirmer: (annonce: string) => boolean | Promise<boolean>,
+  dire: (texte: string) => void,
+): Promise<void> {
+  const compte = compteZotero(Zotero);
+  if (!compte)
+    throw new Refus(
+      "Ce Zotero n'est relié à aucun compte zotero.org.\n\n" +
+      "Ibid range les citations sous le numéro de compte, pour qu'une même bibliothèque " +
+      "porte le même nom ici et dans les commandes d'Ibid. Se connecter dans " +
+      "Paramètres → Synchronisation, puis réessayer.");
+  const d = await base();
+  const lecteur = new LecteurInterne(Zotero, compte);
+  const anciennes = autresBibliotheques(d, compte);
+  const annonce = await importer(d, lecteur, compte, { ecrire: false });
+  if (!annonce.citations.total && !annonce.disparues.length && !annonce.revenues.length) {
+    dire(resumer(annonce, anciennes).replace(/\n\nRien n'a encore été écrit\.$/, "") +
+      "\n\nRien à faire entrer.");
+    return;
+  }
+  if (!(await confirmer(resumer(annonce, anciennes)))) return;
+  dire(resumer(await importer(d, lecteur, compte, { ecrire: true }), anciennes));
+}
+
+async function recueillirDepuis(fenetre: unknown): Promise<void> {
+  const p = Services.prompt;
+  try {
+    await recueillir(
+      (annonce) => p.confirmEx(fenetre, "Ibid", annonce,
+        p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING,
+        "Faire entrer", "Annuler", null, null, {}) === 0,
+      (texte) => p.alert(fenetre, "Ibid", texte));
+  } catch (e) {
+    if (!(e instanceof Refus)) Zotero.logError(e);
+    p.alert(fenetre, "Ibid", e instanceof Refus ? e.message
+      : `Le recueil a échoué : ${(e as Error).message}\n\nLe détail est dans Aide → Journal de débogage.`);
+  }
+}
+
+// ─── la section du panneau ───────────────────────────────────────────────────
+
+/** La notice dont un item relève. Une pièce jointe ou une annotation remontent à leur
+ *  document : c'est lui qui porte l'édition, et c'est lui qu'on regarde. */
+function noticeDe(item: ItemAffiche): ItemAffiche | null {
+  let haut = item;
+  // Deux sauts au plus — annotation, pièce jointe, notice —, et une borne pour qu'une
+  // filiation bouclée, qui ne devrait pas exister, ne fige pas le panneau.
+  for (let n = 0; haut.parentItem && n < 4; n++) haut = haut.parentItem;
+  return haut.isRegularItem() ? haut : null;
+}
+
+export function dessiner(corps: Noeud, citations: CitationDeNotice[] | null): void {
+  const doc = corps.ownerDocument;
+  corps.replaceChildren();
+  const el = (nom: string, texte?: string, classe?: string) => {
+    const e = doc.createElementNS(HTML, nom);
+    if (texte !== undefined) e.textContent = texte;
+    if (classe) e.className = classe;
+    return e;
+  };
+  if (!citations?.length) {
+    corps.append(el("p", citations
+      ? "Ibid ne tient aucune citation de ce document."
+      : "Pas encore de base Ibid.", "ibid-vide"));
+    corps.append(el("p", "Outils → Recueillir mes annotations dans Ibid.", "ibid-vide"));
+    return;
+  }
+  const liste = el("ol", undefined, "ibid-citations");
+  for (const c of citations) {
+    const li = el("li");
+    const texte = el("blockquote", c.texte);
+    // La langue et le sens viennent de la version : de l'hébreu se lit de droite à
+    // gauche, et le grec veut sa fonte. `auto` laisse le navigateur décider du sens
+    // sur le premier caractère fort, ce qui vaut pour une citation mêlée.
+    texte.setAttribute("lang", c.langue);
+    texte.setAttribute("dir", "auto");
+    li.append(texte);
+    const bas = [c.page ? `p. ${c.page}` : "", c.corrigee ? "corrigée dans Ibid" : ""]
+      .filter(Boolean).join(" · ");
+    if (bas) li.append(el("div", bas, "ibid-lieu"));
+    if (c.commentaire) li.append(el("div", c.commentaire, "ibid-note"));
+    liste.append(li);
+  }
+  corps.append(liste);
+}
+
+function enregistrerSection(c: Contexte): void {
+  section = Zotero.ItemPaneManager.registerSection({
+    paneID: "ibid-citations",
+    pluginID: c.id,
+    header: { l10nID: "ibid-section-entete", icon: `${c.rootURI}icone.svg` },
+    sidenav: { l10nID: "ibid-section-nav", icon: `${c.rootURI}icone.svg` },
+    onItemChange: ({ item, setEnabled }: { item: ItemAffiche; setEnabled(b: boolean): void }) => {
+      setEnabled(!!item && !item.isNote() && noticeDe(item) !== null);
+    },
+    onRender: () => {},
+    onAsyncRender: async ({ body, item, setSectionSummary }: {
+      body: Noeud; item: ItemAffiche; setSectionSummary(s: string): void;
+    }) => {
+      const notice = noticeDe(item);
+      const compte = compteZotero(Zotero);
+      try {
+        const d = await baseSiElleExiste();
+        const cs = d && notice && compte ? citationsDeLaNotice(d, compte, notice.key) : d ? [] : null;
+        dessiner(body, cs);
+        setSectionSummary(cs?.length ? String(cs.length) : "");
+      } catch (e) {
+        body.replaceChildren();
+        const p = body.ownerDocument.createElementNS(HTML, "p");
+        p.textContent = e instanceof Refus ? e.message : `Ibid : ${(e as Error).message}`;
+        body.append(p);
+      }
+    },
+  });
+}
+
+function enregistrerMenu(c: Contexte): void {
+  if (!Zotero.MenuManager) {
+    Zotero.debug("Ibid : pas de MenuManager — Zotero 8 ou suivant est requis pour le menu");
+    return;
+  }
+  menu = Zotero.MenuManager.registerMenu({
+    menuID: "ibid-recueillir",
+    pluginID: c.id,
+    target: "main/menubar/tools",
+    menus: [{
+      menuType: "menuitem",
+      l10nID: "ibid-menu-recueillir",
+      // `documentGlobal` depuis Zotero 11, `ownerGlobal` avant : la fenêtre d'où vient
+      // le geste, pour que la boîte de dialogue s'ouvre devant elle et pas devant une
+      // autre quand plusieurs fenêtres sont ouvertes.
+      onCommand: (ev: { target?: { documentGlobal?: unknown; ownerGlobal?: unknown } }) =>
+        void recueillirDepuis(ev?.target?.documentGlobal ?? ev?.target?.ownerGlobal ??
+                              Zotero.getMainWindow()),
+    }],
+  });
+}
+
+// ─── cycle de vie ────────────────────────────────────────────────────────────
+
+export function demarrer(c: Contexte): void {
+  ctx = c;
+  enregistrerSection(c);
+  enregistrerMenu(c);
+}
+
+export function fenetre(f: Fenetre): void {
+  f.MozXULElement?.insertFTLIfNeeded("ibid.ftl");
+}
+
+export function quitterFenetre(f: Fenetre): void {
+  f.document.querySelector('[href="ibid.ftl"]')?.remove();
+}
+
+export async function arreter(): Promise<void> {
+  if (section) Zotero.ItemPaneManager.unregisterSection(section);
+  if (menu) Zotero.MenuManager?.unregisterMenu(menu);
+  section = menu = false;
+  db?.close();
+  db = null;
+  ouverture = null;
+  if (verrou) await IOUtils.remove(verrou, { ignoreAbsent: true });
+  verrou = null;
+  ctx = null;
+}
+
+/** Pour l'essai : ce que le greffon tient en ce moment. */
+export function etat() {
+  return { demarre: ctx !== null, section, menu, ouverte: db !== null, verrou };
+}

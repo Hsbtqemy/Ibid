@@ -8,3 +8,6 @@ node_modules/
 # Le verrou de la coque. `*.db` ne l'attrape pas — il s'appelle `ibid.db.verrou` —, et
 # une coque tuée net en laisse un dans le dossier d'où on l'a lancée.
 *.db.verrou
+
+# Le greffon assemblé : `npm run greffon` le refait.
+construit/

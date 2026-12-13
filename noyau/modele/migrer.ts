@@ -19,7 +19,11 @@ import { Refusable } from "../refus.ts";
 // l'autre ne se sert de l'autre au chargement : ici, seulement dans des fonctions.
 import { baseDemandee } from "./entree.ts";
 
-const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
+// Calculé à l'appel et non au chargement. Au chargement, `import.meta.url` désigne le
+// fichier sur le disque — et dans le greffon Zotero il n'y a pas de disque : les
+// migrations y voyagent dans le paquet, et ce module y est chargé sans `node:url`. Une
+// constante de haut niveau aurait fait tomber le greffon avant sa première ligne.
+const dossierParDefaut = () => join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
 // Une migration déjà jouée n'est PAS rejouée : corriger son fichier ne corrige donc
 // aucune base existante. C'est sans conséquence tant qu'aucune base n'existe — d'où
@@ -27,7 +31,7 @@ const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 // utilisateur. À partir de là, une correction est une migration de plus.
 export type Migration = { id: string; sql: string };
 
-export function lireMigrations(dossier: string = DOSSIER): Migration[] {
+export function lireMigrations(dossier: string = dossierParDefaut()): Migration[] {
   return readdirSync(dossier)
     .filter((f) => f.endsWith(".sql"))
     .sort() // les noms sont numérotés : l'ordre lexicographique est l'ordre d'application

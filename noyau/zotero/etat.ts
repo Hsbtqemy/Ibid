@@ -22,7 +22,11 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-export type Source = "local" | "web";
+/** `interne` : lue dans le processus même de Zotero, par le greffon. Ni l'API locale ni
+ *  l'API web — son compteur n'a de rapport avec aucun des deux, et il ne se repasse à
+ *  personne : le greffon relit toujours tout. Il est noté pour dater la lecture, et
+ *  dans sa propre partition pour qu'aucune lecture incrémentale ne le prenne jamais. */
+export type Source = "local" | "web" | "interne";
 export type Etat = { version: number; le: string; integralLe: string | null };
 
 export function etat(db: DatabaseSync, bibliotheque: string, source: Source): Etat | null {

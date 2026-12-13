@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**Un greffon Zotero.** `npm run greffon` assemble un `.xpi` pour Zotero 8 et suivants. Il
+fait entrer les annotations de la bibliothèque dans Ibid depuis le menu Outils — annonce
+d'abord, écriture ensuite —, et montre sous chaque document les citations qu'Ibid en
+tient. Il lit Zotero de l'intérieur : ni l'API locale à activer, ni clé à créer. Une base
+déjà remplie par `npm run importer` se partage avec lui sans doublon, sous le même numéro
+de bibliothèque. Il n'a pas encore tourné dans un vrai Zotero : la passe
+`pilotage/qa/greffon.md` est écrite pour ça.
+
 **`npm run migrer` crée de nouveau la base.** Depuis le 19 septembre, la première commande
 du README sortait sans rien faire ni rien dire d'utile : deux modules s'attendaient l'un
 l'autre au chargement. Les autres commandes n'étaient pas touchées — elles migrent

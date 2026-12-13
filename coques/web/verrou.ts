@@ -108,8 +108,14 @@ export function verrouiller(base: string, port: number): () => void {
       const occupant = lire(fichier);
       if (occupant && tenu(occupant))
         throw new DejaOuverte(
-          `Cette base est déjà ouverte par le processus ${occupant.pid}, ` +
-          `sur http://127.0.0.1:${occupant.port}.\n` +
+          // Un port nul est la marque du greffon Zotero (IHM-2) : il tient la base sans
+          // servir aucune page, et « sur http://127.0.0.1:0 » enverrait chercher un
+          // écran qui n'existe pas.
+          (occupant.port
+            ? `Cette base est déjà ouverte par le processus ${occupant.pid}, ` +
+              `sur http://127.0.0.1:${occupant.port}.\n`
+            : `Cette base est déjà ouverte par Zotero, avec le greffon Ibid ` +
+              `(processus ${occupant.pid}).\n`) +
           "Un seul service écrit dans une base à la fois : c'est ce qui fait tenir les\n" +
           "garanties du noyau, que le fichier ne porte pas tout seul.\n" +
           // Sans ce chemin, un refus qu'on juge injustifié n'a aucune issue : personne ne

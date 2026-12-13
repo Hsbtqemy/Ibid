@@ -43,10 +43,12 @@
     "recueillir": "node --disable-warning=ExperimentalWarning noyau/import/recueillir.ts",
     "relire": "node --disable-warning=ExperimentalWarning noyau/rendu/relire.ts",
     "passages": "node --disable-warning=ExperimentalWarning noyau/rendu/passages-cites.ts",
-    "voir": "node --disable-warning=ExperimentalWarning noyau/modele/voir.ts"
+    "voir": "node --disable-warning=ExperimentalWarning noyau/modele/voir.ts",
+    "greffon": "node --disable-warning=ExperimentalWarning coques/zotero/construire.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
+    "esbuild": "^0.28.2",
     "pilote": "git+https://github.com/Hsbtqemy/pilote.git",
     "typescript": "^5.9.3"
   },

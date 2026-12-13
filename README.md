@@ -348,6 +348,29 @@ fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
 commande est le noyau, et le noyau est l'écrivain ; deux écritures qui se croisent
 s'attendent.
 
+## Le greffon Zotero
+
+```
+npm run greffon
+```
+
+Assemble `construit/ibid-<version>.xpi`, à installer dans Zotero 8 ou suivant : Outils →
+Greffons → roue dentée → Installer depuis un fichier. Le greffon embarque le noyau tel
+quel ; rien ne demande Node chez qui l'installe.
+
+Il ajoute deux choses à Zotero. **Outils → Recueillir mes annotations dans Ibid** lit la
+bibliothèque de l'intérieur — sans l'API locale, sans clé —, annonce ce qui entrerait, et
+écrit si on confirme. Une réimportation ne double rien, et un document mis à la corbeille
+garde ses citations. **Une section « Ibid »** dans le panneau d'un document liste, dans
+l'ordre du livre, les citations qu'Ibid en tient.
+
+La base est `ibid.db` dans le dossier de données de Zotero, ou celle que nomme la
+préférence `extensions.ibid.base`. Les commandes s'en servent avec `--base`. Le greffon
+pose le même verrou que l'écran : l'un des deux à la fois sur une même base.
+
+Zotero doit être relié à un compte zotero.org : la bibliothèque porte dans Ibid le numéro
+de ce compte, le même que `npm run importer -- --bibliotheque` emploie.
+
 ## Les surlignages d'une liseuse
 
 ```
