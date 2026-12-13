@@ -239,3 +239,18 @@ describe("les caractères sans largeur", () => {
     assert.ok(REGLE_VERSION >= 5);
   });
 });
+
+describe("la règle, accents gardés", async () => {
+  const { plierAccents } = await import("../../noyau/typo/regles.ts");
+  test("elle ne suspend QUE les marques : le reste de la règle s'applique", () => {
+    assert.equal(plierAccents("Ὅς"), plierAccents("ὅς"));
+    assert.equal(plierAccents("ὅς".normalize("NFD")), plierAccents("ὅς"), "composition indifférente");
+    assert.notEqual(plierAccents("ἤ"), plierAccents("ἥ"));
+    assert.equal(plierAccents("λόγος"), "λόγοσ", "le sigma final se replie toujours");
+    assert.equal(plierAccents("posi-\ntif, dit-il"), "positif ditil");
+    assert.equal(plierAccents("ex\u200Bemple"), "exemple");
+  });
+  test("une marque gardée est une forme recomposée, comparable à ce qu'on tape", () => {
+    assert.equal(plierAccents("é".normalize("NFD")), "é");
+  });
+});
