@@ -1,0 +1,22 @@
+-- ZOT-2 — la pièce jointe d'où vient une annotation, et ce qu'elle est.
+--
+-- Le retour à la source s'arrêtait à l'item : `zotero://select/…` met l'annotation en
+-- surbrillance dans la liste, et c'est à l'utilisateur de rouvrir le PDF et d'y chercher la
+-- page. Zotero sait faire mieux — `zotero://open-pdf/…` ouvre le lecteur sur une page et y
+-- désigne l'annotation —, mais ce lien-là s'adresse à la PIÈCE JOINTE, pas à l'annotation.
+-- Et la pièce n'était gardée nulle part : l'import la traversait pour remonter à la notice,
+-- puis l'oubliait.
+--
+-- Deux colonnes, et non un lien tout fait. Le lien se DÉRIVE, comme celui d'avant : la forme
+-- du protocole est celle de Zotero, et elle peut changer sans que nos données aient tort.
+--
+--   · `piece` est la clé de la pièce jointe, telle que l'annotation la nomme dans
+--     `parentItem`. Elle est toujours connue, même d'une lecture `--rapide` qui ne revoit
+--     pas la pièce.
+--   · `piece_format` est son `contentType` — `application/pdf`, `application/epub+zip`,
+--     `text/html`. C'est lui qui dit si une PAGE a un sens : un EPUB n'en a pas, et un lien
+--     qui promettrait la page 273 d'un EPUB mentirait.
+--
+-- NULL pour les lignes d'avant : un import les complète au passage, sans geste.
+ALTER TABLE zotero_annotation ADD COLUMN piece TEXT;
+ALTER TABLE zotero_annotation ADD COLUMN piece_format TEXT;

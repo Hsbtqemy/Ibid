@@ -5,7 +5,10 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — l'édition en texte libre tranchée et bâtie, commits `85c2688` et
+**Arrêté sur** — le parcours écrit et le glossaire complété, commit `71216c0`, 16 octobre :
+un passage suivi de la base vide au document compilé, chaque commande lancée avant d'être
+écrite — ce qui a montré `migrer` cassé depuis le 19 septembre (`d30524f`). Avant lui,
+l'édition en texte libre tranchée et bâtie, commits `85c2688` et
 `24447d8`, 21 septembre : l'arbitrage se répondait seul, et la vraie question était la
 frontière de l'invariant 4 — à qui appartient le libellé d'une édition. Avant lui, la
 passe adverse sur le garde-fou, commit `ba15b6b`, 21 septembre : le
@@ -40,8 +43,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [ ] Trancher ce qu'un index locorum devient quand la même collection sert deux documents
 
 ### Ce qui doit exister comme document, et n'existe pas
-- [ ] Un parcours écrit de bout en bout, de la source au texte cité — INF-1 le porte en case, sans document
-- [ ] Le glossaire couvre les mots du domaine et ignore « collection », « usage », « palier », « feuillet »
+- [x] Un parcours écrit de bout en bout, de la source au texte cité — `docs/2026-10-16-parcours.md`
+- [x] Le glossaire couvre les mots du domaine et ignore « collection », « usage », « palier », « feuillet »
 - [ ] Une note de conception sur l'index locorum : l'appareil que Zotero ne peut pas produire n'est expliqué que dans une fiche
 
 ### Ce qui doit être éprouvé sur du réel avant de parler de conception finie

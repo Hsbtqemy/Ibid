@@ -11,6 +11,26 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+**`npm run migrer` crée de nouveau la base.** Depuis le 19 septembre, la première commande
+du README sortait sans rien faire ni rien dire d'utile : deux modules s'attendaient l'un
+l'autre au chargement. Les autres commandes n'étaient pas touchées — elles migrent
+d'elles-mêmes —, ce qui explique que personne ne l'ait vu.
+
+**Un document LaTeX, qui compile.** `npm run rendre -- MOTS --latex citations.tex` écrit
+le même document que `--docx` : les citations, leurs notes de bas de page, l'appel avant
+la ponctuation quand le profil le veut, la bibliographie et l'index des passages cités,
+dont les pages se calculent à la compilation. Il se compile avec LuaLaTeX, deux passes s'il
+porte un index. Le grec et l'hébreu passent ; une citation hébraïque garde ses guillemets
+français du bon côté, parce que seul le texte cité change de langue.
+
+**Une citation tirée d'un PDF rouvre le PDF à sa page.** Le lien de retour à la source
+sélectionnait l'annotation dans la liste de Zotero, et il restait à ouvrir le fichier et à
+chercher la page. `npm run voir` donne désormais un lien `zotero://open-pdf/…` qui ouvre le
+lecteur sur la bonne page et y désigne le surlignage. La page ouverte est celle du FICHIER,
+et non le libellé qu'on cite : dans un livre à liminaires, la page « 3 » est souvent la
+onzième. Un EPUB, qui n'a pas de pages, garde le lien de sélection. Les citations déjà
+importées gagnent le lien à la prochaine réimportation, `npm run importer -- --ecrire`.
+
 **Un rang à tiret est refusé, et plus seulement « 1-7 ».** « 514-a » — la façon dont on
 écrit Rép. 514a sans y penser — entrait et se rangeait après tous les rangs numériques,
 10 compris, pendant que le libellé restait juste. Le README affirmait déjà que la commande

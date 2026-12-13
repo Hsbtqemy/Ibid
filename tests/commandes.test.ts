@@ -286,6 +286,19 @@ describe("créer une base ne se fait jamais en silence", () => {
 });
 
 describe("le chemin heureux des commandes qui écrivent", () => {
+  test("« migrer » crée la base qu'on lui nomme, et le dit", () => {
+    // La première commande du README. Un `await import` de haut niveau la faisait attendre
+    // sur un module qui l'attendait : code 13, aucune base, et « unsettled top-level
+    // await » pour seule explication — depuis le 19 septembre, sans qu'aucun essai le voie,
+    // parce que toutes les autres commandes migrent d'elles-mêmes.
+    const b = join(dossierTemporaire("ibid-migrer-"), "neuve.db");
+    const r = commande("noyau/modele/migrer.ts", b);
+    assert.equal(r.code, 0, r.texte);
+    assert.ok(existsSync(b), "la base existe");
+    assert.match(r.texte, /appliquées : 001-initial/);
+    assert.match(commande("noyau/modele/migrer.ts", b).texte, /à jour, rien à faire/);
+  });
+
   test("saisir, retrouver, corriger, supprimer — de bout en bout", () => {
     const b = join(dossierTemporaire("ibid-cmd2-"), "t.db");
     const ecrit = commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
