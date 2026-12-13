@@ -21,7 +21,8 @@ n'accomplit pas ce qu'il promet à son second public.
 **Nous retenons CPAL-1.0**, l'alternative que la licence offre. C'est du copyleft *par
 fichier*, sur le modèle de la MPL : l'obligation porte sur les fichiers de `citeproc`
 eux-mêmes — les modifier oblige à publier la modification — et non sur le code qui s'en
-sert. Le code de ce dépôt reste donc sous sa propre licence.
+sert. Le code de ce dépôt reste donc sous sa propre licence, l'AGPL-3.0-or-later
+(voir `LICENSE`).
 
 **Ce que ça nous impose, concrètement :**
 
