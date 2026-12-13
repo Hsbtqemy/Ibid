@@ -28,7 +28,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [x] Ce qu'est la v1 : ce qui existe, plus la passe de QA jouée, plus la licence — voir le contexte
 - [x] Le mobile n'est pas dans la v1, et reste au cahier des charges
 - [x] Une base par machine en v1 ; un protocole de synchronisation est une question d'échelle, à rediscuter
-- [ ] Trancher la licence du dépôt — la question ouverte est le modèle payant, et elle a une réponse précise dans le contexte
+- [x] Trancher la licence du dépôt — AGPL-3.0-or-later, tranché le 13 décembre : celle
+      de Zotero ; aucune dépendance ne s'y opposait, `TIERS.md` le dit, commit `0ca84e7`
 - [x] La v1 refuse une base dans un dossier synchronisé, et dit les deux issues
 - [x] La reconnaissance se dit heuristique, et un mot permet de passer outre
 - [x] L'issue de secours s'ouvre D'ICI : la sauvegarde se lit depuis un dossier synchronisé
