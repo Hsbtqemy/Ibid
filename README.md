@@ -363,9 +363,28 @@ s'ouvre en lecture seule.
 **Aucun texte surligné n'en sort** : des comptes, des longueurs et des formes. Le relevé
 d'une liseuse est le relevé d'une lecture.
 
-L'import lui-même n'est pas écrit : ce relevé est ce qui doit le précéder, sur de vrais
-fichiers. Sur un Kobo branché, la base est dans `.kobo/KoboReader.sqlite` à la racine du
-volume — un dossier caché. Sur un Kindle, `documents/My Clippings.txt`.
+Sur un Kobo branché, la base est dans `.kobo/KoboReader.sqlite` à la racine du volume — un
+dossier caché. Sur un Kindle, `documents/My Clippings.txt`.
+
+```
+npm run recueillir -- --clippings "My Clippings.txt" --langue fr
+npm run recueillir -- --kobo KoboReader.sqlite --ecrire
+```
+
+Fait entrer les surlignages comme des citations, et **annonce d'abord** : sans `--ecrire`,
+rien n'est enregistré. Le fichier n'est jamais modifié, et la base Kobo est copiée avant
+d'être lue. Une réimportation ne double rien et ne retire rien ; une citation corrigée ici
+depuis reste telle qu'on l'a corrigée. La note du lecteur est gardée à côté de la citation,
+jamais dans son texte. Chaque ouvrage devient une édition, nommée par son titre.
+
+Kindle ne dit ni la langue ni l'identité d'un surlignage : `--langue` donne la première
+(sinon `und`, non déterminée), et l'identité est fabriquée à partir de l'ouvrage, de
+l'emplacement et du texte. Un surlignage étendu depuis la dernière lecture remplace
+l'ancien dans le fichier ; s'il était déjà en base, l'ancien est signalé, jamais retiré.
+
+**Écrit avant d'avoir vu un vrai fichier.** La forme reconnue est la forme publique du
+format, en sept langues. Ce qui ne se reconnaît pas est compté et montré, jamais deviné :
+le relevé d'un vrai fichier dira ce qu'il faut ajouter.
 
 ## Quand quelque chose cloche
 

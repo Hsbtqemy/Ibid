@@ -70,6 +70,9 @@ export const TABLES = [
   "zotero_annotation",
   "zotero_annotation_ecartee",
   "zotero_couleur",
+  // Ce qu'une liseuse a dit d'un surlignage et qui n'est pas du texte cité : la note du
+  // lecteur, surtout, qui ne se retrouve nulle part ailleurs.
+  "reader_highlight",
   "saved_search",
 ] as const;
 
