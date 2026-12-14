@@ -39,6 +39,9 @@ export const TABLES = [
   "zotero_item_cache",
   "edition",
   "passage",
+  // Les dossiers avant leurs appartenances, et après les passages qu'elles visent.
+  "folder",
+  "folder_passage",
   "concept",
   "passage_concept",
   "locus",
@@ -92,11 +95,35 @@ export type Sauvegarde = {
   tables: Record<string, Array<Record<string, unknown>>>;
 };
 
+/** Les tables qui pendent d'ELLES-MÊMES, et l'ordre qui met chaque parent avant ses
+ *  enfants.
+ *
+ *  `SELECT *` rend les lignes dans l'ordre d'insertion, et c'était suffisant tant qu'un
+ *  parent naissait toujours avant ses enfants. Un dossier qu'on DÉPLACE sous un dossier
+ *  créé après lui casse cette hypothèse : la sauvegarde sortait l'enfant d'abord, et la
+ *  restauration échouait sur sa clé étrangère — c'est-à-dire le jour où l'on en a
+ *  besoin. Le thésaurus avait le même trou, par `promouvoir` sous un nœud plus jeune. */
+const PARENTS_D_ABORD: Partial<Record<(typeof TABLES)[number], string>> = {
+  folder: "folder",
+  concept: "concept",
+};
+
+function lignesDe(db: DatabaseSync, t: (typeof TABLES)[number]): Array<Record<string, unknown>> {
+  const auto = PARENTS_D_ABORD[t];
+  if (!auto) return db.prepare(`SELECT * FROM ${t}`).all() as Array<Record<string, unknown>>;
+  return db.prepare(`
+    WITH RECURSIVE etage(id, profondeur) AS (
+      SELECT id, 0 FROM ${auto} WHERE parent_id IS NULL
+      UNION ALL
+      SELECT x.id, e.profondeur + 1 FROM ${auto} x JOIN etage e ON x.parent_id = e.id
+    )
+    SELECT t.* FROM ${auto} t JOIN etage e ON e.id = t.id ORDER BY e.profondeur, t.rowid`)
+    .all() as Array<Record<string, unknown>>;
+}
+
 export function sauvegarder(db: DatabaseSync): Sauvegarde {
   const tables: Record<string, Array<Record<string, unknown>>> = {};
-  for (const t of TABLES) {
-    tables[t] = db.prepare(`SELECT * FROM ${t}`).all() as Array<Record<string, unknown>>;
-  }
+  for (const t of TABLES) tables[t] = lignesDe(db, t);
   return {
     format: FORMAT,
     faite_le: new Date().toISOString(),

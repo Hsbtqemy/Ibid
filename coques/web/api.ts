@@ -25,6 +25,11 @@ import {
 } from "../../noyau/modele/concepts.ts";
 import { designer } from "../../noyau/modele/designer.ts";
 import {
+  arbre, creer as creerDossier, renommer as renommerDossier, deplacer as deplacerDossier,
+  supprimer as supprimerDossier, ranger as rangerDansDossier, sortir as sortirDuDossier,
+  dossiersDe, dossier as dossierDe, total as totalDeLaBase, nonClasses,
+} from "../../noyau/modele/dossiers.ts";
+import {
   versionner, versionsDe,
   type Role,
 } from "../../noyau/modele/versionner.ts";
@@ -152,6 +157,11 @@ function predicat(p: URLSearchParams): Predicat {
     concepts: p.getAll("tag"),
     conceptsStricts: p.get("strict") === "1",
     collections: p.getAll("collection"),
+    // Les dossiers, sous-dossiers compris sauf demande contraire : la case « avec les
+    // sous-dossiers » est cochée d'office, et c'est sa forme décochée qui voyage.
+    dossiers: p.getAll("dossier"),
+    dossiersStricts: p.get("sous-dossiers") === "0",
+    nonClasses: p.get("non-classees") === "1",
     langues: p.getAll("langue"),
     editions: p.getAll("edition"),
     oeuvres: p.getAll("oeuvre"),
@@ -255,15 +265,22 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           muettes: muettes(db),
           concepts: tousLesConcepts(db).length,
           collections: collections(db).length,
+          dossiers: arbre(db).length,
         },
       };
     }
 
     if (r.methode === "GET" && chemin === "/api/chercher") {
-      const reponse = chercher(db, predicat(p), {
-        page: entier(p.get("page"), 20),
-        depuis: entier(p.get("depuis"), 0),
-      });
+      let reponse;
+      try {
+        reponse = chercher(db, predicat(p), {
+          page: entier(p.get("page"), 20),
+          depuis: entier(p.get("depuis"), 0),
+        });
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
       // Le sens d'écriture se décide PAR L'ÉTIQUETTE DE LANGUE, et cette règle vit dans
       // le noyau — « une citation hébraïque peut commencer par un chiffre », dit-il.
       // L'écran ne doit ni la redécider ni s'en remettre à l'heuristique du navigateur,
@@ -379,6 +396,101 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         return { statut: 200, corps: await monter(db, versions(db, ids), { profil: regles, styleXml: xml }) };
       } catch (e) {
         if (StyleIllisible && e instanceof StyleIllisible) throw new Refus(e.message);
+        throw e;
+      }
+    }
+
+    // ─── les dossiers ────────────────────────────────────────────────────────
+    //
+    // Le contenant qui manquait pour naviguer dans une base comme dans une bibliothèque.
+    // Un dossier range des PASSAGES ; un travail range des USAGES. L'écran ne les confond
+    // pas, et la couture non plus : deux familles de routes, deux noyaux.
+    //
+    // Les dossiers se désignent par IDENTIFIANT, comme les tags dans une recherche : le
+    // libellé n'est unique qu'entre frères, et l'écran a l'identifiant sous la main.
+
+    if (r.methode === "GET" && chemin === "/api/dossiers") {
+      return {
+        statut: 200,
+        corps: {
+          // Les deux entrées fixes de la barre latérale, comptées dans la même unité que
+          // l'arbre : la citation, c'est-à-dire ce qu'une recherche rend.
+          total: totalDeLaBase(db),
+          nonClasses: nonClasses(db),
+          dossiers: arbre(db, p.get("langue") || "fr"),
+        },
+      };
+    }
+
+    if (r.methode === "GET" && chemin === "/api/dossiers/de") {
+      const version = p.get("version") ?? "";
+      try {
+        const d = designer(db, { version });
+        return { statut: 200, corps: { dossiers: dossiersDe(db, d.passage) } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin.startsWith("/api/dossiers/")) {
+      const geste = chemin.slice("/api/dossiers/".length);
+      const lus: Record<string, readonly string[]> = {
+        creer: ["label", "parent", "tri"],
+        renommer: ["dossier", "label", "tri"],
+        deplacer: ["dossier", "parent"],
+        supprimer: ["dossier", "ecrire"],
+        ranger: ["version", "dossier", "retirer"],
+      };
+      if (!Object.hasOwn(lus, geste))
+        return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
+      const dit = seulement(r.corps, lus[geste]!);
+      const mot = (n: string): string => (typeof dit[n] === "string" ? (dit[n] as string).trim() : "");
+      // `parent` vide ou nul : la racine. C'est la seule valeur que l'écran n'a pas à
+      // inventer — « aucun parent » se dit par l'absence.
+      const parent = (): string | null => {
+        const v = dit.parent;
+        if (v === undefined || v === null || v === "") return null;
+        if (typeof v !== "string") throw new Refus("« parent » est l'identifiant d'un dossier, ou rien");
+        return v;
+      };
+      try {
+        if (geste === "creer") {
+          const d = creerDossier(db, mot("label"),
+            { parent: parent(), ...(mot("tri") ? { sortLabel: mot("tri") } : {}) });
+          return { statut: 200, corps: { dossier: d } };
+        }
+        if (geste === "renommer") {
+          if (!mot("dossier")) throw new Refus("il faut dire quel dossier renommer");
+          const d = renommerDossier(db, mot("dossier"), mot("label"), mot("tri") || undefined);
+          return { statut: 200, corps: { dossier: d } };
+        }
+        if (geste === "deplacer") {
+          if (!mot("dossier")) throw new Refus("il faut dire quel dossier déplacer");
+          return { statut: 200, corps: { dossier: deplacerDossier(db, mot("dossier"), parent()) } };
+        }
+        if (geste === "supprimer") {
+          if (!mot("dossier")) throw new Refus("il faut dire quel dossier supprimer");
+          // ANNONCER D'ABORD, comme pour un usage : sans `ecrire`, la route dit ce qui
+          // partirait et ne touche à rien. Le second appel est la confirmation.
+          return { statut: 200, corps: supprimerDossier(db, mot("dossier"), { ecrire: oui(dit, "ecrire") }) };
+        }
+        // ranger, ou sortir avec `retirer`.
+        if (!mot("dossier")) throw new Refus("il faut un dossier où ranger la citation");
+        const d = designer(db, { version: mot("version") });
+        const retire = oui(dit, "retirer");
+        const change = retire
+          ? sortirDuDossier(db, d.passage, mot("dossier"))
+          : rangerDansDossier(db, d.passage, mot("dossier"));
+        return {
+          statut: 200,
+          corps: {
+            dossier: dossierDe(db, mot("dossier")).label, retire, change,
+            dossiers: dossiersDe(db, d.passage),
+          },
+        };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
     }

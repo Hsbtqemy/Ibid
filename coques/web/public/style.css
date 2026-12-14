@@ -87,3 +87,19 @@ blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }
 .gestes summary { cursor: pointer; opacity: .7; }
 .geste { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; margin: .2rem 0 .6rem; }
 .geste textarea { flex: 1 1 18rem; min-width: 12rem; }
+
+/* ─── les dossiers ────────────────────────────────────────────────────────────
+   Un arbre qu'on lit d'un coup d'œil : l'emboîtement par le retrait, le dossier choisi
+   par un fond, le compte en retrait de couleur. Rien ici ne touche au texte cité. */
+.dossiers { border: 1px solid; border-radius: .3rem; padding: .4rem .8rem; margin: 1rem 0; }
+.dossiers summary { cursor: pointer; font-weight: 600; }
+.arbre { list-style: none; padding: 0; margin: .4rem 0; }
+.arbre li { margin: 0; }
+.arbre button { background: none; border: 0; padding: .1rem .4rem; cursor: pointer; color: inherit;
+                text-align: left; border-radius: .2rem; }
+.arbre button[aria-current="true"] { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 600; }
+.arbre .nombre { opacity: .6; font-size: .85em; margin-left: .4rem; }
+.lieu { margin: .6rem 0 0; opacity: .8; font-size: .9em; }
+.pastille { display: inline-flex; align-items: center; gap: .2rem; border: 1px solid; border-radius: 1rem;
+            padding: 0 .2rem 0 .6rem; margin: 0 .3rem .2rem 0; font-size: .85em; }
+.pastille button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0 .3rem; }

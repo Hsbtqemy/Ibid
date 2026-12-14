@@ -8,6 +8,8 @@
 import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex,
   phraseDesMuettes, phraseDuRetrait, ligneDUsage,
+  SEPARATEUR, compteDuDossier, phraseDuLieu, phraseDuDossierVide, phraseDeLaSuppression,
+  phraseDesDossiers,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -65,6 +67,128 @@ async function poserLesFacettes() {
          "minimale, qui n'est celle d'aucune discipline.");
 }
 
+// ─── les dossiers ─────────────────────────────────────────────────────────────
+//
+// L'arbre vient du noyau, comptes compris : l'écran ne compte rien, il choisit lequel des
+// deux comptes montrer selon la case « avec les sous-dossiers », et c'est celui que le
+// clic rendra.
+
+/** Ce que la couture a rendu de l'arbre : `{ total, nonClasses, dossiers }`. */
+let arbre = { total: 0, nonClasses: 0, dossiers: [] };
+/** Le lieu choisi : `null` (toute la base), `{ nonClassees: true }` ou `{ id }`. */
+let lieu = null;
+
+const avecSous = () => $("sous-dossiers").checked;
+const noeud = (id) => arbre.dossiers.find((n) => n.id === id) ?? null;
+const aDesEnfants = (id) => arbre.dossiers.some((n) => n.parent === id);
+
+/** Une liste déroulante de dossiers, chacun par son chemin entier : deux « Livre VII »
+ *  ne se distinguent que par là. `sauf` écarte un dossier et sa branche — on ne
+ *  déplace pas un dossier sous lui-même, et le noyau le refuserait de toute façon. */
+function remplirLesDossiers(select, premier, sauf = null) {
+  select.replaceChildren(new Option(premier, ""));
+  const branche = sauf ? arbre.dossiers.filter((n) => n.chemin.slice(0, noeud(sauf).chemin.length)
+    .join(SEPARATEUR) === noeud(sauf).chemin.join(SEPARATEUR)).map((n) => n.id) : [];
+  for (const n of arbre.dossiers)
+    if (!branche.includes(n.id)) select.append(new Option(n.chemin.join(SEPARATEUR), n.id));
+}
+
+function dessinerLArbre() {
+  const ul = $("arbre");
+  ul.replaceChildren();
+  const entree = (libelle, compte, choisi, profondeur, quand) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.paddingLeft = `${0.4 + profondeur * 1.2}rem`;
+    b.append(libelle);
+    const n = document.createElement("span");
+    n.className = "nombre";
+    n.textContent = String(compte);
+    b.append(n);
+    b.setAttribute("aria-current", String(choisi));
+    b.addEventListener("click", quand);
+    li.append(b);
+    ul.append(li);
+  };
+  entree("Toute la base", arbre.total, lieu === null, 0, () => choisir(null));
+  entree("Non classées", arbre.nonClasses, Boolean(lieu?.nonClassees), 0, () => choisir({ nonClassees: true }));
+  for (const n of arbre.dossiers)
+    entree(n.label, compteDuDossier(n, avecSous()), lieu?.id === n.id, n.profondeur, () => choisir({ id: n.id }));
+
+  remplirLesDossiers($("nouveau-parent"), "à la racine");
+  if (lieu?.id) $("nouveau-parent").value = lieu.id;
+  const choisi = lieu?.id ? noeud(lieu.id) : null;
+  $("geste-dossier").hidden = !choisi;
+  $("dossier-supprimer").textContent = annonceDeSuppression ? "Confirmer la suppression" : "Supprimer…";
+  if (choisi) {
+    $("dossier-nom").value = choisi.label;
+    remplirLesDossiers($("dossier-parent-nouveau"), "à la racine", choisi.id);
+    $("dossier-parent-nouveau").value = choisi.parent ?? "";
+  }
+}
+
+async function poserLesDossiers() {
+  arbre = await appeler("/api/dossiers");
+  // Un dossier choisi qui n'existe plus — supprimé à l'instant — rend la main à la base.
+  if (lieu?.id && !noeud(lieu.id)) lieu = null;
+  dessinerLArbre();
+}
+
+function choisir(nouveau) {
+  lieu = nouveau;
+  annonceDeSuppression = false;
+  dire("dossier-dit", null);
+  dessinerLArbre();
+  void chercher();
+}
+
+/** La suppression se fait en deux clics, comme le retrait d'un usage : le premier
+ *  annonce, le second confirme avec l'annonce sous les yeux. */
+let annonceDeSuppression = false;
+
+async function gesteSurLeDossier(geste, corps) {
+  try {
+    const r = await appeler(`/api/dossiers/${geste}`, {}, corps);
+    await poserLesDossiers();
+    return r;
+  } catch (e) {
+    dire("alerte", e.message);
+    return null;
+  }
+}
+
+$("sous-dossiers").addEventListener("change", () => { dessinerLArbre(); if (lieu?.id) void chercher(); });
+
+$("nouveau-dossier").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const label = $("nouveau-nom").value.trim();
+  if (!label) return;
+  const r = await gesteSurLeDossier("creer", { label, parent: $("nouveau-parent").value || null });
+  // Le champ ne se vide qu'après une réussite : un refus n'efface pas ce qu'on a tapé.
+  if (r) { $("nouveau-nom").value = ""; choisir({ id: r.dossier.id }); }
+});
+
+$("dossier-renommer").addEventListener("click", async () => {
+  if (await gesteSurLeDossier("renommer", { dossier: lieu.id, label: $("dossier-nom").value }))
+    void chercher();
+});
+
+$("dossier-deplacer").addEventListener("click", async () => {
+  await gesteSurLeDossier("deplacer", { dossier: lieu.id, parent: $("dossier-parent-nouveau").value || null });
+});
+
+$("dossier-supprimer").addEventListener("click", async () => {
+  const r = await gesteSurLeDossier("supprimer",
+    { dossier: lieu.id, ...(annonceDeSuppression ? { ecrire: true } : {}) });
+  if (!r) return;
+  if (r.ecrit) { annonceDeSuppression = false; choisir(null); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
+  dire("dossier-dit", phraseDeLaSuppression(r));
+  // Un dossier qui en porte d'autres ne se confirme pas : le noyau le refuserait.
+  annonceDeSuppression = !r.sousDossiers;
+  dessinerLArbre();
+});
+
 /** Les langues effectivement présentes, tirées de ce qui répond. Les énumérer d'avance
  *  proposerait des filtres qui ne rendent rien. */
 function poserLesLangues(trouvailles) {
@@ -101,17 +225,39 @@ function critères() {
   };
 }
 
+/** Le lieu, en paramètres : le dossier, et la case décochée seulement quand elle l'est. */
+function parametresDuLieu() {
+  if (lieu?.nonClassees) return { "non-classees": "1" };
+  if (lieu?.id) return { dossier: lieu.id, "sous-dossiers": avecSous() ? "" : "0" };
+  return {};
+}
+
 async function chercher(suite = false) {
   depuis = suite ? depuis : 0;
   dire("alerte", null);
   if (!suite) $("resultats").replaceChildren();
-  $("compte").textContent = "…";
   $("suite").hidden = true;
+  const choisi = lieu?.id ? noeud(lieu.id) : null;
+  $("lieu").textContent = phraseDuLieu(choisi
+    ? { chemin: choisi.chemin, avecSousDossiers: avecSous(), aDesSousDossiers: aDesEnfants(choisi.id) }
+    : lieu);
+
+  const demandes = critères();
+  const sansCritere = Object.values(demandes).every((v) => !v);
+  // Toute la base, sans rien chercher : le noyau refuse de la sortir entière, et il a
+  // raison. On le dit plutôt que d'afficher son refus comme une erreur.
+  if (sansCritere && !lieu) {
+    $("compte").textContent = `${arbre.total} citation(s) dans la base. Choisir un dossier, ou chercher.`;
+    return;
+  }
+  $("compte").textContent = "…";
 
   try {
-    const r = await appeler("/api/chercher", { ...critères(), depuis: String(depuis) });
+    const r = await appeler("/api/chercher", { ...demandes, ...parametresDuLieu(), depuis: String(depuis) });
     poserLesLangues(r.trouvailles);
-    $("compte").textContent = phraseDuCompte(r.total, $("resultats").children.length + r.trouvailles.length);
+    $("compte").textContent = r.total === 0 && sansCritere && choisi
+      ? phraseDuDossierVide(choisi.label)
+      : phraseDuCompte(r.total, $("resultats").children.length + r.trouvailles.length);
     dire("alerte", r.avertissement);
     for (const t of r.trouvailles) $("resultats").append(ligne(t));
     const apres = suivante(r, depuis);
@@ -280,6 +426,59 @@ function gestes(t) {
   pli.addEventListener("toggle", () => { if (pli.open) void montrerLesUsages(); });
   pli.append(usages);
 
+  // LES DOSSIERS DE LA CITATION, et le moyen d'en ajouter ou d'en retirer un. Un dossier
+  // range le passage : l'original et sa traduction y entrent ensemble.
+  const rangement = document.createElement("div");
+  rangement.className = "geste-dossiers";
+  const montrerLesDossiers = (liste) => {
+    rangement.replaceChildren();
+    const legende = document.createElement("p");
+    legende.className = "marge";
+    legende.textContent = phraseDesDossiers(liste);
+    const pastilles = document.createElement("p");
+    for (const d of liste) {
+      const pastille = document.createElement("span");
+      pastille.className = "pastille";
+      pastille.append(d.chemin.join(SEPARATEUR));
+      const sortir = document.createElement("button");
+      sortir.type = "button";
+      sortir.textContent = "×";
+      sortir.title = "l'en sortir — de ce dossier-là seulement";
+      sortir.setAttribute("aria-label", `sortir de ${d.chemin.join(SEPARATEUR)}`);
+      sortir.addEventListener("click", () => void ranger(d.id, true));
+      pastille.append(sortir);
+      pastilles.append(pastille);
+    }
+    const choix = document.createElement("select");
+    remplirLesDossiers(choix, "ranger dans un dossier…");
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = "Ranger";
+    bouton.addEventListener("click", () => { if (choix.value) void ranger(choix.value, false); });
+    const ligne = document.createElement("p");
+    ligne.className = "geste";
+    ligne.append(choix, bouton);
+    rangement.append(legende, pastilles, ligne);
+  };
+  const ranger = async (dossier, retirer) => {
+    try {
+      const r = await appeler("/api/dossiers/ranger", {},
+        { version: t.version, dossier, ...(retirer ? { retirer: true } : {}) });
+      montrerLesDossiers(r.dossiers);
+      // Les comptes de l'arbre ont changé : on les relit du noyau plutôt que de les
+      // corriger ici, ce qui en ferait une seconde arithmétique.
+      await poserLesDossiers();
+    } catch (e) {
+      dire("alerte", e.message);
+    }
+  };
+  pli.addEventListener("toggle", async () => {
+    if (!pli.open) return;
+    try { montrerLesDossiers((await appeler("/api/dossiers/de", { version: t.version })).dossiers); }
+    catch (e) { dire("alerte", e.message); }
+  });
+  pli.append(rangement);
+
   pli.append(geste("Dans quel travail, et pour établir quoi",
     [{ nom: "collection", invite: "Chapitre I", taille: 18 },
      { nom: "tri", invite: "forme à trier, si elle diffère", taille: 22 },
@@ -360,3 +559,5 @@ if (demande("mots")) { $("mots").value = demande("mots"); void chercher(); }
 $("suite").addEventListener("click", () => void chercher(true));
 
 poserLesFacettes().catch((e) => dire("alerte", e.message));
+poserLesDossiers().then(() => { if (!demande("mots")) void chercher(); })
+  .catch((e) => dire("alerte", e.message));

@@ -1068,3 +1068,90 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
                      ["original", "translation", "transliteration", "modernized"]);
   });
 });
+
+describe("les dossiers, depuis l'écran", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const poste = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) => traiter(db, {
+    methode: "POST", chemin, parametres: new URLSearchParams(), corps,
+  });
+
+  test("créer, ranger, et l'arbre rend les comptes qu'un clic rend", async (ctx) => {
+    const db = neuve(ctx);
+    const a = saisir(db, { texte: "la caverne", langue: "fr" });
+    saisir(db, { texte: "le soleil", langue: "fr" });
+    indexer(db);
+    const platon = lu(await poste(db, "/api/dossiers/creer", { label: "Platon" })).dossier as { id: string };
+    const rep = lu(await poste(db, "/api/dossiers/creer", { label: "République", parent: platon.id }))
+      .dossier as { id: string };
+    const range = await poste(db, "/api/dossiers/ranger", { version: a.version, dossier: rep.id });
+    assert.equal(range.statut, 200, JSON.stringify(range.corps));
+    assert.deepEqual((lu(range).dossiers as Array<{ chemin: string[] }>).map((d) => d.chemin),
+                     [["Platon", "République"]]);
+
+    const arbre = lu(await traiter(db, q("/api/dossiers")));
+    assert.equal(arbre.total, 2);
+    assert.equal(arbre.nonClasses, 1);
+    const p = (arbre.dossiers as Array<{ id: string; citations: number; avecSousDossiers: number }>)
+      .find((d) => d.id === platon.id)!;
+    assert.deepEqual([p.citations, p.avecSousDossiers], [0, 1]);
+
+    // Le compte « avec les sous-dossiers » est celui que la recherche rend, et la case
+    // décochée rend l'autre.
+    assert.equal(lu(await traiter(db, q("/api/chercher", `dossier=${platon.id}`))).total, 1);
+    assert.equal(lu(await traiter(db, q("/api/chercher", `dossier=${platon.id}&sous-dossiers=0`))).total, 0);
+    assert.equal(lu(await traiter(db, q("/api/chercher", "non-classees=1"))).total, 1);
+    // Les deux à la fois n'ont pas de réponse : un refus lisible, pas une liste vide.
+    const contradiction = await traiter(db, q("/api/chercher", `dossier=${platon.id}&non-classees=1`));
+    assert.equal(contradiction.statut, 400);
+    assert.match(String(lu(contradiction).erreur), /non classées/);
+
+    const de = lu(await traiter(db, q("/api/dossiers/de", `version=${a.version}`)));
+    assert.equal((de.dossiers as unknown[]).length, 1);
+
+    const sortie = lu(await poste(db, "/api/dossiers/ranger", { version: a.version, dossier: rep.id, retirer: true }));
+    assert.deepEqual([sortie.retire, sortie.change, (sortie.dossiers as unknown[]).length], [true, true, 0]);
+  });
+
+  test("supprimer annonce d'abord, puis écrit ; renommer et déplacer répondent", async (ctx) => {
+    const db = neuve(ctx);
+    const a = saisir(db, { texte: "une citation", langue: "fr" });
+    const x = lu(await poste(db, "/api/dossiers/creer", { label: "X" })).dossier as { id: string };
+    const y = lu(await poste(db, "/api/dossiers/creer", { label: "Y" })).dossier as { id: string };
+    await poste(db, "/api/dossiers/ranger", { version: a.version, dossier: x.id });
+
+    assert.equal((lu(await poste(db, "/api/dossiers/renommer", { dossier: x.id, label: "Corpus" }))
+      .dossier as { label: string }).label, "Corpus");
+    assert.equal((lu(await poste(db, "/api/dossiers/deplacer", { dossier: x.id, parent: y.id }))
+      .dossier as { parent: string }).parent, y.id);
+    const boucle = await poste(db, "/api/dossiers/deplacer", { dossier: y.id, parent: x.id });
+    assert.equal(boucle.statut, 400);
+    assert.match(String(lu(boucle).erreur), /boucle/);
+
+    const porteur = lu(await poste(db, "/api/dossiers/supprimer", { dossier: y.id }));
+    assert.deepEqual([porteur.sousDossiers, porteur.ecrit], [1, false]);
+    assert.equal((await poste(db, "/api/dossiers/supprimer", { dossier: y.id, ecrire: true })).statut, 400);
+
+    const annonce = lu(await poste(db, "/api/dossiers/supprimer", { dossier: x.id }));
+    assert.deepEqual([annonce.citations, annonce.ecrit], [1, false]);
+    const fait = lu(await poste(db, "/api/dossiers/supprimer", { dossier: x.id, ecrire: true }));
+    assert.equal(fait.ecrit, true);
+    assert.ok(db.prepare("SELECT 1 FROM passage WHERE id = ?").get(a.passage), "aucune citation ne part");
+  });
+
+  test("chaque route refuse un champ qu'elle ne lit pas, et un oui qui n'est pas un booléen", async (ctx) => {
+    const db = neuve(ctx);
+    const x = lu(await poste(db, "/api/dossiers/creer", { label: "X" })).dossier as { id: string };
+    for (const [route, corpsFautif] of [
+      ["creer", { label: "Z", nature: "free" }],
+      ["renommer", { dossier: x.id, label: "Z", collection: "c" }],
+      ["deplacer", { dossier: x.id, parent: null, tri: "z" }],
+      ["supprimer", { dossier: x.id, ecrire: "oui" }],
+      ["ranger", { version: "v", dossier: x.id, retirer: 1 }],
+    ] as const) {
+      const r = await poste(db, `/api/dossiers/${route}`, corpsFautif);
+      assert.equal(r.statut, 400, route);
+    }
+    assert.equal((await poste(db, "/api/dossiers/inconnu", {})).statut, 404);
+    assert.ok(db.prepare("SELECT 1 FROM folder WHERE id = ?").get(x.id), "le refus n'a rien supprimé");
+  });
+});

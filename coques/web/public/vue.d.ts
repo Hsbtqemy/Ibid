@@ -21,13 +21,13 @@ export type Reponse = {
   trouvailles: readonly unknown[];
 };
 
-export type Etat = { concepts: number; collections: number; perimees: number; muettes?: number };
+export type Etat = { concepts: number; collections: number; perimees: number; muettes?: number; dossiers?: number };
 
 export function phraseDuCompte(total: number, montrees: number): string;
 export function suivante(reponse: Reponse, depuis?: number): number | null;
 export function margeDe(t: Trouvaille): string;
 export function presseCitation(rendu: { html: string; plat: string }): Record<string, string>;
-export function phraseDeLEtat(etat: Pick<Etat, "concepts" | "collections">): string;
+export function phraseDeLEtat(etat: Pick<Etat, "concepts" | "collections" | "dossiers">): string;
 export function alerteDIndex(etat: Pick<Etat, "perimees">): string | null;
 export function phraseDesMuettes(etat: Pick<Etat, "muettes">): string | null;
 
@@ -112,3 +112,17 @@ export type Recueil = {
 
 export function lignesDuRecueil(r: Recueil): Array<[string, string]>;
 export function avisDuRecueil(r: Recueil): string[];
+
+export type NoeudDeDossier = { citations: number; avecSousDossiers: number };
+export type Lieu =
+  | null
+  | { nonClassees: true }
+  | { nonClassees?: false; chemin: readonly string[]; avecSousDossiers: boolean; aDesSousDossiers: boolean };
+export type SuppressionDeDossier = { label: string; citations: number; sousDossiers: number; ecrit: boolean };
+
+export const SEPARATEUR: string;
+export function compteDuDossier(n: NoeudDeDossier, avecSousDossiers: boolean): number;
+export function phraseDuLieu(lieu: Lieu): string;
+export function phraseDuDossierVide(label: string): string;
+export function phraseDeLaSuppression(s: SuppressionDeDossier): string;
+export function phraseDesDossiers(dossiers: readonly unknown[]): string;

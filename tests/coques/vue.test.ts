@@ -7,6 +7,7 @@ import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes,
   libelleSansSource,
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
+  compteDuDossier, phraseDuLieu, phraseDeLaSuppression, phraseDuDossierVide, phraseDesDossiers,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -225,5 +226,35 @@ describe("le reçu d'une saisie montre l'œuvre et sa forme à trier", () => {
 
     const original = new Map(lignesDuRecu({ ...base, role: "original" } as unknown as Recu));
     assert.equal(original.has("rôle"), false, "« original » est le défaut : ne rien dire");
+  });
+});
+
+describe("ce que l'écran dit des dossiers", () => {
+  test("le compte montré est celui que le clic rendra, selon la case", () => {
+    const n = { citations: 1, avecSousDossiers: 4 };
+    assert.equal(compteDuDossier(n, true), 4);
+    assert.equal(compteDuDossier(n, false), 1);
+  });
+
+  test("le fil d'Ariane dit le lieu, et dit quand les sous-dossiers sont laissés dehors", () => {
+    assert.equal(phraseDuLieu(null), "Toute la base");
+    assert.match(phraseDuLieu({ nonClassees: true }), /^Non classées/);
+    const lieu = { chemin: ["Platon", "République"], avecSousDossiers: true, aDesSousDossiers: true };
+    assert.equal(phraseDuLieu(lieu), "Platon › République");
+    assert.match(phraseDuLieu({ ...lieu, avecSousDossiers: false }), /ici seulement/);
+    // Sans sous-dossier, la case ne change rien : la phrase n'a pas à le dire.
+    assert.equal(phraseDuLieu({ ...lieu, avecSousDossiers: false, aDesSousDossiers: false }),
+                 "Platon › République");
+  });
+
+  test("supprimer un dossier dit toujours qu'aucune citation ne part", () => {
+    const s = { label: "X", citations: 3, sousDossiers: 0, ecrit: false };
+    assert.match(phraseDeLaSuppression(s), /n'en supprime aucune/);
+    assert.match(phraseDeLaSuppression({ ...s, ecrit: true }), /aucune n'a disparu/);
+    assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
+    assert.match(phraseDuDossierVide("Livre X"), /« Livre X » est vide/);
+    assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
+    assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
+                 "5 dossier(s), 3 tag(s), 2 collection(s)");
   });
 });
