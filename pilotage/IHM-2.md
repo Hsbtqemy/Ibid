@@ -26,7 +26,7 @@ assemblé compris ; jamais dans le vrai, les machines de l'auteur étant éteint
 
 ### Ce qui manque au geste
 - [ ] Copier une citation depuis la section, prête à coller dans Word avec sa référence
-- [ ] Un verrou périmé se reconnaît : aujourd'hui le greffon ne sait pas dire si le processus qui le tient vit encore
+- [ ] Un verrou périmé se reconnaît — fait pour la base du dossier de données (un verrou de greffon d'un autre processus y est d'une session morte) ; reste une base nommée par la préférence
 - [ ] Le garde-fou du dossier synchronisé vaut aussi pour le greffon
 - [ ] La section se rafraîchit d'elle-même après un recueil
 
