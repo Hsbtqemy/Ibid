@@ -66,13 +66,18 @@ export type FausseConnexion = Omit<ConnexionMoz, "affectedRows" | "lastInsertRow
 
 export function connexionMoz(chemin: string): FausseConnexion {
   const db = new DatabaseSync(chemin);
+  // Comme mozStorage : `Services.storage.openDatabase` ouvre par un VFS exclusif, et la
+  // connexion garde le fichier tant qu'elle vit. Le faux ne le faisait pas, et le greffon
+  // a tenu la base de l'auteur pour lui seul tant que Zotero restait ouvert.
+  db.exec("PRAGMA locking_mode = EXCLUSIVE");
   const vivantes = new Set<object>();
   const cnx: FausseConnexion = {
     instructionsCreees: 0,
     fermee: false,
     lastInsertRowID: 0,
     affectedRows: 0,
-    executeSimpleSQL(sql) { db.exec(sql); },
+    // Le VFS exclusif de mozStorage ne se règle pas par un PRAGMA : le faux l'ignore.
+    executeSimpleSQL(sql) { if (!/^\s*PRAGMA\s+locking_mode/i.test(sql)) db.exec(sql); },
     createFunction(nom, _arite, f) {
       db.function(nom, { varargs: true }, (...args: unknown[]) =>
         f.onFunctionCall(valeurs(args)) as string | number | null);

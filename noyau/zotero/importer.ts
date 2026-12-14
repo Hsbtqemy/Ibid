@@ -26,7 +26,8 @@ import { lienZotero, type Piece } from "./liens.ts";
 
 export type Rapport = {
   annotations: number;
-  citations: { total: number; creees: number; majes: number; preservees: number };
+  /** `dejaLa` n'est compté qu'à l'annonce : les citations qui sont déjà dans la base. */
+  citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number };
   /** Les annotations corrigées ici ET modifiées depuis côté Zotero. Signalées, jamais
    *  tranchées : choisir à la place de l'utilisateur, c'est perdre l'une des deux
    *  versions sans qu'il l'ait su. */
@@ -139,7 +140,7 @@ export async function importer(
 
   const rapport: Rapport = {
     annotations: annotations.length,
-    citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
+    citations: { total: 0, creees: 0, majes: 0, preservees: 0, dejaLa: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
     notes: 0, disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
@@ -182,7 +183,17 @@ export async function importer(
     if (!cleNotice) rapport.orphelines++;
     else notices.add(cleNotice);
 
-    if (!ecrire) continue;
+    if (!ecrire) {
+      // L'annonce dit aussi ce qui est DÉJÀ là : un second recueil annonçait « 8
+      // deviendraient des citations » pour huit citations déjà entrées (vu dans le greffon,
+      // sur la machine de l'auteur). Même requête d'identité qu'`ecrireCitation`.
+      const deja = db.prepare(`
+        SELECT 1 FROM text_version
+         WHERE origin = 'zotero_annotation' AND origin_key = ?
+           AND (origin_scope = ? OR origin_scope = '')`).get(String(a.key ?? ""), bibliotheque);
+      if (deja) rapport.citations.dejaLa++;
+      continue;
+    }
 
     let edition: string | undefined;
     if (cleNotice) {
@@ -529,7 +540,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `  citations     ${r.citations.total}` +
       (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour` +
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
-               : ""),
+               : r.citations.dejaLa ? `   (${r.citations.dejaLa} déjà dans la base)` : ""),
     `  dont notées   ${r.notes}   — elles portent une note de lecture, gardée à côté`,
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
     `  écartées      ${r.ecartees}` +

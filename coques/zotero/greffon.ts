@@ -93,9 +93,10 @@ type Contexte = { id: string; version: string; rootURI: string };
 let ctx: Contexte | null = null;
 let section: string | false = false;
 let menu: string | false = false;
-let db: DatabaseSync | null = null;
 let verrou: string | null = null;
-let ouverture: Promise<DatabaseSync> | null = null;
+let file: Promise<unknown> = Promise.resolve();
+let migree = false;
+let ouvertes = 0;
 
 /** Un refus qui se dit à l'utilisateur tel quel, sans trace d'exception. */
 export class Refus extends Error {}
@@ -175,39 +176,47 @@ function assurerLeHasard(): void {
   g.crypto = f.crypto;
 }
 
-/** La base, ouverte et à jour. Ouverte une fois, gardée jusqu'à l'arrêt du greffon. */
-export function base(): Promise<DatabaseSync> {
-  if (db) return Promise.resolve(db);
-  assurerLeHasard();
-  ouverture ??= (async () => {
+/** La base, le temps d'un geste — et refermée aussitôt.
+ *
+ *  `Services.storage.openDatabase` ouvre par un VFS EXCLUSIF : tant que la connexion vit,
+ *  aucun autre processus ne lit le fichier, et `PRAGMA locking_mode` n'y change rien.
+ *  La première version gardait la connexion jusqu'à l'arrêt du greffon : sur la machine
+ *  de l'auteur (Zotero 9.0.4), `trouver` et l'écran tombaient alors sur « database is
+ *  locked » tant que Zotero restait ouvert. Une connexion par geste — afficher une
+ *  section, annoncer, écrire — rend la base aux commandes entre deux gestes.
+ *
+ *  Le VERROU, lui, reste pris jusqu'à l'arrêt : il dit qu'un écrivain de longue durée
+ *  tient la base, et c'est toujours vrai. Les gestes passent un par un, pour que deux
+ *  connexions du greffon ne se disputent jamais le fichier. */
+export function avecBase<T>(geste: (d: DatabaseSync) => T | Promise<T>): Promise<T> {
+  const tour = file.then(async () => {
+    assurerLeHasard();
     const chemin = cheminDeLaBase();
-    const pris = await prendreLeVerrou(chemin);
+    verrou ??= await prendreLeVerrou(chemin);
+    const d = habiller(Services.storage.openDatabase(Zotero.File.pathToFile(chemin)));
     try {
-      const d = habiller(Services.storage.openDatabase(Zotero.File.pathToFile(chemin)));
       // Les deux réglages d'`ouvrir` dans le noyau, et pour les mêmes raisons.
       d.exec("PRAGMA foreign_keys = ON");
       d.exec("PRAGMA busy_timeout = 5000");
-      migrer(d, IBID_MIGRATIONS);
-      db = d;
-      verrou = pris;
-      return d;
-    } catch (e) {
-      await IOUtils.remove(pris, { ignoreAbsent: true });
-      throw e;
+      if (!migree) { migrer(d, IBID_MIGRATIONS); migree = true; }
+      ouvertes++;
+      return await geste(d);
+    } finally {
+      ouvertes--;
+      d.close();
     }
-  })();
-  // Un échec ne doit pas rester en mémoire : réessayer après avoir fermé l'écran doit
+  });
+  // Un geste raté ne bloque pas les suivants : réessayer après avoir fermé l'écran doit
   // marcher sans redémarrer Zotero.
-  ouverture.catch(() => { ouverture = null; });
-  return ouverture;
+  file = tour.catch(() => {});
+  return tour;
 }
 
-/** La base si son fichier existe déjà, `null` sinon. Regarder un document ne doit pas
- *  créer de base : c'est le recueil qui la fait naître, quand on l'a demandé. */
-async function baseSiElleExiste(): Promise<DatabaseSync | null> {
-  if (db) return db;
-  if (!(await IOUtils.exists(cheminDeLaBase()))) return null;
-  return base();
+/** Le geste si la base existe déjà, `null` sinon. Regarder un document ne doit pas créer
+ *  de base : c'est le recueil qui la fait naître, quand on l'a demandé. */
+async function avecBaseSiElleExiste<T>(geste: (d: DatabaseSync) => T): Promise<T | null> {
+  if (!verrou && !(await IOUtils.exists(cheminDeLaBase()))) return null;
+  return avecBase(geste);
 }
 
 // ─── recueillir ──────────────────────────────────────────────────────────────
@@ -227,17 +236,20 @@ export async function recueillir(
       "Ibid range les citations sous le numéro de compte, pour qu'une même bibliothèque " +
       "porte le même nom ici et dans les commandes d'Ibid. Se connecter dans " +
       "Paramètres → Synchronisation, puis réessayer.");
-  const d = await base();
   const lecteur = new LecteurInterne(Zotero, compte);
-  const anciennes = autresBibliotheques(d, compte);
-  const annonce = await importer(d, lecteur, compte, { ecrire: false });
+  // Deux gestes, et la base rendue entre les deux : la question peut rester posée
+  // longtemps, et les commandes doivent pouvoir lire pendant ce temps.
+  const { annonce, anciennes } = await avecBase(async (d) => ({
+    anciennes: autresBibliotheques(d, compte),
+    annonce: await importer(d, lecteur, compte, { ecrire: false }),
+  }));
   if (!annonce.citations.total && !annonce.disparues.length && !annonce.revenues.length) {
     dire(resumer(annonce, anciennes).replace(/\n\nRien n'a encore été écrit\.$/, "") +
       "\n\nRien à faire entrer.");
     return;
   }
   if (!(await confirmer(resumer(annonce, anciennes)))) return;
-  dire(resumer(await importer(d, lecteur, compte, { ecrire: true }), anciennes));
+  dire(resumer(await avecBase((d) => importer(d, lecteur, compte, { ecrire: true })), anciennes));
 }
 
 async function recueillirDepuis(fenetre: unknown): Promise<void> {
@@ -318,8 +330,8 @@ function enregistrerSection(c: Contexte): void {
       const notice = noticeDe(item);
       const compte = compteZotero(Zotero);
       try {
-        const d = await baseSiElleExiste();
-        const cs = d && notice && compte ? citationsDeLaNotice(d, compte, notice.key) : d ? [] : null;
+        const cs = await avecBaseSiElleExiste((d) =>
+          notice && compte ? citationsDeLaNotice(d, compte, notice.key) : []);
         dessiner(body, cs);
         setSectionSummary(cs?.length ? String(cs.length) : "");
       } catch (e) {
@@ -374,9 +386,9 @@ export async function arreter(): Promise<void> {
   if (section) Zotero.ItemPaneManager.unregisterSection(section);
   if (menu) Zotero.MenuManager?.unregisterMenu(menu);
   section = menu = false;
-  db?.close();
-  db = null;
-  ouverture = null;
+  // Un geste en cours finit avant que le verrou ne soit rendu.
+  await file;
+  migree = false;
   if (verrou) await IOUtils.remove(verrou, { ignoreAbsent: true });
   verrou = null;
   ctx = null;
@@ -384,5 +396,5 @@ export async function arreter(): Promise<void> {
 
 /** Pour l'essai : ce que le greffon tient en ce moment. */
 export function etat() {
-  return { demarre: ctx !== null, section, menu, ouverte: db !== null, verrou };
+  return { demarre: ctx !== null, section, menu, ouvertes, verrou };
 }

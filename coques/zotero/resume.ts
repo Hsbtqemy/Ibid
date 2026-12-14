@@ -24,8 +24,16 @@ export function resumer(r: Rapport, anciennes: string[] = []): string {
         "garde son texte.");
   } else {
     l.push(`${pluriel(r.annotations, "annotation lue", "annotations lues")} dans ta bibliothèque.`);
-    l.push(`${pluriel(c.total, "deviendrait une citation", "deviendraient des citations")}, ` +
-      `tirées de ${pluriel(r.sources, "document", "documents")}.`);
+    const nouvelles = c.total - c.dejaLa;
+    const docs = pluriel(r.sources, "document", "documents");
+    if (!c.dejaLa)
+      l.push(`${pluriel(c.total, "deviendrait une citation", "deviendraient des citations")}, tirées de ${docs}.`);
+    else if (!nouvelles)
+      l.push(`${c.total === 1 ? "La citation, tirée" : `Les ${c.total} citations, tirées`} de ${docs}, ` +
+        `${c.total === 1 ? "est déjà dans Ibid : elle serait mise à jour" : "sont déjà dans Ibid : elles seraient mises à jour"}.`);
+    else
+      l.push(`${pluriel(nouvelles, "deviendrait une citation", "deviendraient des citations")}, ` +
+        `et ${pluriel(c.dejaLa, "déjà dans Ibid serait mise", "déjà dans Ibid seraient mises")} à jour, tirées de ${docs}.`);
   }
   if (r.notes) l.push(`${pluriel(r.notes, "porte", "portent")} une note de lecture, gardée à côté.`);
 

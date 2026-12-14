@@ -398,6 +398,18 @@ export function baseOuSortir(
     console.error((e as Error).message);
     process.exit(1);
   }
+  // Une base qu'un autre programme tient en verrouillage exclusif — le greffon Zotero,
+  // dans sa première version, la gardait ainsi jusqu'à la fermeture de Zotero. Sans cette
+  // sonde, la première requête de la commande jetait « database is locked » sous une pile
+  // d'appels. Trouvé sur la machine de l'auteur.
+  try {
+    db.prepare("SELECT count(*) FROM sqlite_master").get();
+  } catch (e) {
+    if (!/database is locked|SQLITE_BUSY/i.test((e as Error).message)) throw e;
+    db.close();
+    console.error(baseTenue(chemin));
+    process.exit(1);
+  }
   // Une restauration VEUT une base neuve : c'est même la seule qu'elle accepte. Lui dire
   // « si vous attendiez des citations, la vôtre est ailleurs » au moment où elle va en
   // recevoir décrivait le contraire de ce qui se passait.
@@ -414,6 +426,24 @@ export function baseOuSortir(
         : ""));
   }
   return db;
+}
+
+/** Ce qu'on dit d'une base qu'un autre programme garde pour lui.
+ *
+ *  Le verrou de la coque est relu ici sans passer par `coques/web/verrou.ts` : le noyau
+ *  n'importe pas les coques. Un port nul est la marque du greffon Zotero. */
+export function baseTenue(chemin: string): string {
+  let parZotero = false;
+  try {
+    const o = JSON.parse(readFileSync(`${chemin}.verrou`, "utf8")) as { port?: unknown };
+    parZotero = o?.port === 0;
+  } catch { /* pas de verrou lisible : un autre programme, sans plus */ }
+  return parZotero
+    ? `${chemin} est tenue par Zotero, avec le greffon Ibid, qui ne la laisse pas lire.\n` +
+      "Fermer Zotero, puis relancer la commande. Si le greffon est d'avant le 14 décembre\n" +
+      "2026, le réinstaller : les versions suivantes laissent lire la base Zotero ouvert."
+    : `${chemin} est tenue par un autre programme, qui ne la laisse pas lire.\n` +
+      "Le fermer, puis relancer la commande.";
 }
 
 // ─── le nom de la base, et l'ancien nom ──────────────────────────────────────
