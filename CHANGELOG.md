@@ -11,21 +11,34 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+Rien pour l'instant.
+
+## 1.0.0 — 14 décembre 2026
+
+Première version stable : `main` reçoit tout ce que `dev` a accumulé depuis la 0.1.0. Avant
+de la poser, l'auteur l'a éprouvée sur son Mac — 1115 essais au vert, puis Zotero, le
+greffon, Apple Books et le carnet de l'appli Kindle avec ses propres fichiers. La CI passe
+sous Ubuntu et Windows.
+
+**Ce qui n'a pas encore été éprouvé en vrai** : l'import d'un EPUB, le grec et l'hébreu de
+bout en bout, la corbeille de Zotero, et une liseuse branchée au lieu d'un fichier copié.
+Le greffon demande une bibliothèque Zotero liée à un compte zotero.org.
+
 **Les surlignages de l'appli Kindle et d'Apple Books.** `npm run recueillir -- --carnet`
 lit le carnet de notes que l'appli Kindle exporte par courriel (HTML ou CSV), et le range
 avec ceux de la liseuse Kindle, sans doublon quand les deux disent la même chose.
 `npm run recueillir -- --apple-books` lit les surlignages d'Apple Books sur le Mac, sans
 rien y écrire. Les deux existent aussi à l'écran, page « importer ». Mêmes garanties que
 pour Kindle et Kobo : annonce d'abord, rien de doublé, une citation supprimée ici ne
-revient pas. Écrits sans fichier réel : à éprouver sur ceux de l'auteur.
+revient pas. Éprouvés sur les fichiers de l'auteur avant la 1.0.0.
 
 **Un greffon Zotero.** `npm run greffon` assemble un `.xpi` pour Zotero 8 et suivants. Il
 fait entrer les annotations de la bibliothèque dans Ibid depuis le menu Outils — annonce
 d'abord, écriture ensuite —, et montre sous chaque document les citations qu'Ibid en
 tient. Il lit Zotero de l'intérieur : ni l'API locale à activer, ni clé à créer. Une base
 déjà remplie par `npm run importer` se partage avec lui sans doublon, sous le même numéro
-de bibliothèque. Il n'a pas encore tourné dans un vrai Zotero : la passe
-`pilotage/qa/greffon.md` est écrite pour ça.
+de bibliothèque. Il a tourné dans le Zotero de l'auteur, en suivant la passe
+`pilotage/qa/greffon.md`.
 
 **`npm run migrer` crée de nouveau la base.** Depuis le 19 septembre, la première commande
 du README sortait sans rien faire ni rien dire d'utile : deux modules s'attendaient l'un
