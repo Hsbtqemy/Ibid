@@ -183,6 +183,14 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
         "la base se lit pendant que le greffon la tient ouverte");
     } finally { lectrice.close(); }
 
+    // Un second recueil annonce des mises à jour, pas trois citations de plus : la
+    // première version redisait « 3 deviendraient des citations ».
+    m.dits.length = 0;
+    await cliquer(m);
+    assert.match(m.demandes[1]!, /Les 3 citations, tirées de 1 document, sont déjà dans Ibid : elles seraient mises à jour/);
+    assert.doesNotMatch(m.demandes[1]!, /deviendraient/);
+    assert.match(m.dits[0]!, /^0 citations sont entrées dans Ibid, 3 ont été mises à jour/, m.dits[0]);
+
     // Depuis la notice, la pièce jointe ou une annotation : la même liste.
     for (const cle of ["LIVRE", "PDF", "A1"]) {
       const { corps, resume } = await afficher(m, cle);
