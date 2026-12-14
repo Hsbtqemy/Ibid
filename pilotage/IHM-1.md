@@ -122,7 +122,7 @@ depuis l'écran — qui attend IMP-1.
 - [x] Le service ne démarre pas sans que l'utilisateur l'ait lancé, et s'arrête avec lui
 
 ### La refonte des écrans, d'après la maquette validée le 14 décembre
-- [ ] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2 ; Hugo les veut en premier
+- [ ] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2, schéma validé ; Hugo les veut en premier
 - [ ] Le changement de base depuis le bandeau, après les dossiers
 - [ ] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard »
 - [ ] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main
@@ -131,7 +131,8 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Modifier une citation, version par version
 - [ ] La page des tags et la page d'une œuvre
 - [ ] La barre d'onglets sur téléphone
-- [ ] Trancher si la saisie interroge Zotero en direct, contre la règle actuelle de `/api/saisie`
+- [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
+- [ ] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie`
 
 ## Ce que la passe du 21 septembre a appris sur la couture
 
