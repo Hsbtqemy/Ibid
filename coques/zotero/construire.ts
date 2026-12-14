@@ -33,6 +33,15 @@ const RACINE = join(ICI, "..", "..");
 const PAQUET = join(ICI, "paquet");
 
 export const IDENTIFIANT = "ibid@hsbtqemy.github.io";
+/** Où Zotero va chercher une version plus récente du greffon.
+ *
+ *  EXIGÉ : sans lui, Zotero refuse l'installation (« applications.zotero.update_url not
+ *  provided », dans `Extension.sys.mjs`) et ne dit à l'utilisateur que « peut-être
+ *  incompatible ». Les essais, qui chargent le greffon dans un faux Zotero, ne pouvaient
+ *  pas le voir ; Zotero 9.0.4 l'a refusé sur la machine de l'auteur. Le fichier est dans
+ *  le dépôt ; tant que celui-ci est privé, la vérification échoue sans bruit. */
+export const MISES_A_JOUR =
+  "https://raw.githubusercontent.com/Hsbtqemy/Ibid/dev/coques/zotero/mises-a-jour.json";
 /** Les versions de Zotero où le greffon a été éprouvé, ou doit l'être.
  *
  *  Zotero sort une version majeure toutes les huit semaines environ depuis Zotero 8, et
@@ -114,6 +123,7 @@ export function manifeste(version: string): string {
         id: IDENTIFIANT,
         strict_min_version: ZOTERO_MIN,
         strict_max_version: ZOTERO_MAX,
+        update_url: MISES_A_JOUR,
       },
     },
   }, null, 2);
