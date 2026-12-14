@@ -66,6 +66,9 @@ export type FausseConnexion = Omit<ConnexionMoz, "affectedRows" | "lastInsertRow
 
 export function connexionMoz(chemin: string): FausseConnexion {
   const db = new DatabaseSync(chemin);
+  // Comme mozStorage : `Services.storage.openDatabase` ouvre en verrouillage exclusif.
+  // Le faux ne le faisait pas, et le greffon a tenu la base de l'auteur pour lui seul.
+  db.exec("PRAGMA locking_mode = EXCLUSIVE");
   const vivantes = new Set<object>();
   const cnx: FausseConnexion = {
     instructionsCreees: 0,

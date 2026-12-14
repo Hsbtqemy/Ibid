@@ -174,6 +174,15 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
       (e: unknown) => e instanceof DejaOuverte && /par Zotero, avec le greffon Ibid/.test(e.message)
         && !/127\.0\.0\.1:0/.test(e.message));
 
+    // Et les commandes lisent la base pendant que Zotero la tient : le verrou de la
+    // coque arrête un second ÉCRIVAIN, pas un lecteur. Vu sur la machine de l'auteur :
+    // en mode exclusif, `trouver` tombait sur « database is locked ».
+    const lectrice = new DatabaseSync(m.base);
+    try {
+      assert.equal(lectrice.prepare("SELECT count(*) AS n FROM text_version").get()!.n, 3,
+        "la base se lit pendant que le greffon la tient ouverte");
+    } finally { lectrice.close(); }
+
     // Depuis la notice, la pièce jointe ou une annotation : la même liste.
     for (const cle of ["LIVRE", "PDF", "A1"]) {
       const { corps, resume } = await afficher(m, cle);

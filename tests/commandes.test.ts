@@ -1766,6 +1766,29 @@ describe("les deux écritures d'une option disent la même chose", () => {
   });
 });
 
+describe("une base qu'un autre programme garde pour lui", () => {
+  test("se dit, en nommant Zotero, au lieu d'une pile « database is locked »", async () => {
+    // Trouvé sur la machine de l'auteur : le premier greffon ouvrait la base en mode
+    // exclusif, et `trouver` comme l'écran jetaient une pile d'appels.
+    const b = join(dossierTemporaire("ibid-cmd-tenue-"), "t.db");
+    const neuve = ouvrir(b); migrer(neuve); neuve.close();
+    const { DatabaseSync } = await import("node:sqlite");
+    const tenante = new DatabaseSync(b);
+    try {
+      tenante.exec("PRAGMA locking_mode = EXCLUSIVE");
+      tenante.exec("CREATE TABLE IF NOT EXISTS t (x); INSERT INTO t VALUES (1)");
+      writeFileSync(`${b}.verrou`, JSON.stringify({ pid: process.pid, port: 0, depuis: new Date().toISOString() }));
+      for (const [chemin, ...a] of [["noyau/modele/trouver.ts", "Chante"],
+                                    ["coques/web/service.ts"]]) {
+        const r = commande(chemin!, "--base", b, ...a);
+        assert.equal(r.code, 1, r.texte);
+        assert.match(r.texte, /tenue par Zotero, avec le greffon Ibid/);
+        assert.doesNotMatch(r.texte, PILE);
+      }
+    } finally { tenante.close(); }
+  });
+});
+
 describe("la langue est une étiquette, et les trois portes le tiennent", () => {
   test("« Grec ancien » est refusé à la saisie comme au versionnement", () => {
     // Mesuré le 22 septembre : n'importe quelle chaîne entrait. « fr » et « francais »

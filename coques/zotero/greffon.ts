@@ -184,6 +184,12 @@ export function base(): Promise<DatabaseSync> {
     const pris = await prendreLeVerrou(chemin);
     try {
       const d = habiller(Services.storage.openDatabase(Zotero.File.pathToFile(chemin)));
+      // `Services.storage.openDatabase` ouvre en verrouillage EXCLUSIF : après la première
+      // écriture, Zotero gardait la base pour lui seul jusqu'à sa fermeture, et `trouver`
+      // comme l'écran tombaient sur « database is locked ». Vu sur Zotero 9.0.4 ; le faux
+      // Zotero des essais ne verrouille rien. Le mode normal prend effet au prochain accès
+      // au fichier, que la migration fait juste en dessous.
+      d.exec("PRAGMA locking_mode = NORMAL");
       // Les deux réglages d'`ouvrir` dans le noyau, et pour les mêmes raisons.
       d.exec("PRAGMA foreign_keys = ON");
       d.exec("PRAGMA busy_timeout = 5000");
