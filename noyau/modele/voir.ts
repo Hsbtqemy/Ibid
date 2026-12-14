@@ -45,6 +45,8 @@ export type Vue = {
       lien: string;
     } | null;
   };
+  /** La note du lecteur, hors du texte cité : commentaire Zotero ou note de liseuse. */
+  note: string | null;
   tireeDe: string | null;
   creeeLe: string;
   modifieeLe: string;
@@ -77,9 +79,14 @@ export function voir(db: DatabaseSync, version: string): Vue {
      WHERE v.id = ?`).get(version) as Record<string, unknown>;
   const passage = String(l.passage);
   const annotation = db.prepare(
-    `SELECT forme, provenance, couleur, position_json, piece, piece_format
+    `SELECT forme, provenance, couleur, position_json, piece, piece_format, commentaire
        FROM zotero_annotation WHERE version_id = ?`)
     .get(version) as Record<string, unknown> | undefined;
+  // La note du lecteur — commentaire Zotero ou note de liseuse — était gardée et montrée
+  // nulle part : la passe des liseuses demandait qu'elle soit visible, et `voir` est
+  // l'endroit qui dit « tout ce qui pend d'une citation ».
+  const liseuse = db.prepare(`SELECT note FROM reader_highlight WHERE version_id = ?`)
+    .get(version) as { note?: unknown } | undefined;
   const nul = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
   // Les trois tables d'ancrage, une par famille de mode. Une carte ne peut figurer que
@@ -110,6 +117,7 @@ export function voir(db: DatabaseSync, version: string): Vue {
               nul(annotation.position_json)) }
         : null,
     },
+    note: nul(annotation?.commentaire ?? liseuse?.note),
     tireeDe: nul(l.derived_from_id),
     creeeLe: String(l.created_at), modifieeLe: String(l.updated_at),
     passage: {
@@ -223,6 +231,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
          `${v.origine.annotation ? ` · ${v.origine.annotation.forme}, provenance ${v.origine.annotation.provenance}` : ""}`,
          ...(v.origine.annotation ? [`source     ${v.origine.annotation.lien}`] : [])]
       : []),
+    ...(v.note ? [`note       ${v.note.split("\n").join("\n           ")}`] : []),
     "",
     `version    ${t.version}   créée le ${jour(v.creeeLe)}${v.modifieeLe !== v.creeeLe ? `, modifiée le ${jour(v.modifieeLe)}` : ""}`,
     `passage    ${v.passage.id}`,
