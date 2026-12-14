@@ -20,7 +20,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dossierTemporaire } from "./temporaire.ts";
 import { readFileSync } from "node:fs";
@@ -297,6 +297,30 @@ describe("le chemin heureux des commandes qui écrivent", () => {
     assert.ok(existsSync(b), "la base existe");
     assert.match(r.texte, /appliquées : 001-initial/);
     assert.match(commande("noyau/modele/migrer.ts", b).texte, /à jour, rien à faire/);
+  });
+
+  test("« migrer --help » donne le mode d'emploi, et ne crée aucune base", () => {
+    // Trouvé sur la machine de l'auteur : la commande prenait « --help » pour rien, et
+    // créait ibid.db dans le dossier courant sans le dire.
+    const d = dossierTemporaire("ibid-migrer-aide-");
+    const ici = (...a: string[]) => {
+      const r = spawnSync(process.execPath, [...NODE, join(RACINE, "noyau/modele/migrer.ts"), ...a],
+                          { encoding: "utf8", cwd: d });
+      return { code: r.status ?? 1, texte: `${r.stderr ?? ""}${r.stdout ?? ""}` };
+    };
+    const r = ici("--help");
+    assert.equal(r.code, 0, r.texte);
+    assert.match(r.texte, /usage : migrer/);
+    assert.deepEqual(readdirSync(d), []);
+    const faute = ici("--bsae", join(d, "x.db"));
+    assert.equal(faute.code, 2, faute.texte);
+    assert.match(faute.texte, /option inconnue : --bsae/);
+    assert.deepEqual(readdirSync(d), []);
+    const b = join(d, "nommee.db");
+    const n = commande("noyau/modele/migrer.ts", `--base=${b}`);
+    assert.equal(n.code, 0, n.texte);
+    assert.match(n.texte, /base créée/);
+    assert.ok(existsSync(b));
   });
 
   test("saisir, retrouver, corriger, supprimer — de bout en bout", () => {
