@@ -36,7 +36,7 @@
 // une page bornée — d'où la forme de ce module.
 
 import type { DatabaseSync } from "node:sqlite";
-import { REGLE_VERSION } from "../typo/regles.ts";
+import { REGLE_VERSION, plierAccents } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
 import { descendants } from "../modele/concepts.ts";
 import { avertirIndex } from "../modele/indexer.ts";
@@ -155,6 +155,19 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
   ];
 }
 
+/** La forme accentuée se calcule à la requête, par une fonction de l'application : elle
+ *  n'est écrite dans aucune colonne, donc le schéma reste lisible par `sqlite3` seul —
+ *  c'est la raison pour laquelle la clé de repli n'est PAS une colonne générée. Une
+ *  fonction de requête n'a pas ce défaut : sans elle, c'est la requête qui échoue, pas
+ *  le fichier qui devient illisible. Enregistrée une fois par connexion. */
+const AVEC_ACCENTS = new WeakSet<DatabaseSync>();
+function fonctionAccents(db: DatabaseSync): void {
+  if (AVEC_ACCENTS.has(db)) return;
+  db.function("ibid_plier_accents", { deterministic: true },
+    (t) => (typeof t === "string" ? plierAccents(t) : null));
+  AVEC_ACCENTS.add(db);
+}
+
 /** La clause commune aux deux requêtes — le compte et la page —, pour qu'elles ne
  *  puissent pas diverger. Deux clauses écrites deux fois donneraient un jour un total
  *  qui ne correspond plus aux lignes. */
@@ -175,6 +188,15 @@ function clause(db: DatabaseSync, p: Predicat):
     // recherche d'expression exacte — elle ne coûte rien de plus que le mot seul.
     ou.push("f.fold_key LIKE '%' || ? || '%' ESCAPE '\\'");
     valeurs.push(cle.replace(/[\\%_]/g, "\\$&"));
+    // ACCENTS EXACTS : un second filtre, jamais un remplaçant. La clé de repli trie
+    // d'abord ; la forme accentuée ne se calcule que sur ce qui a passé.
+    // Et le critère reste DANS la clause commune : le total et la page ne peuvent donc
+    // pas diverger, ce qu'un tri après coup en JavaScript aurait cassé.
+    if (p.accentsExacts) {
+      fonctionAccents(db);
+      ou.push("ibid_plier_accents(v.text_raw) LIKE '%' || ? || '%' ESCAPE '\\'");
+      valeurs.push(plierAccents(p.texte!).replace(/[\\%_]/g, "\\$&"));
+    }
   }
 
   if (p.langues?.length) {

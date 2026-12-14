@@ -6,13 +6,24 @@
 // reste lisible par un client `sqlite3` quelconque.
 
 import { DatabaseSync } from "node:sqlite";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commencer } from "./transaction.ts";
 import { Refusable } from "../refus.ts";
+// STATIQUE, et c'est la correction. `entree.ts` importe ce module ; l'importer ici par un
+// `await import` de haut niveau faisait attendre ce module sur un module qui l'attendait,
+// et Node sortait en code 13 sur « unsettled top-level await », sans créer la base ni rien
+// dire d'autre. `npm run migrer` — la première commande du README — ne faisait donc plus
+// rien depuis le 19 septembre. Un cycle statique est sans danger tant que ni l'un ni
+// l'autre ne se sert de l'autre au chargement : ici, seulement dans des fonctions.
+import { baseDemandee, lecteur, refuserLesInconnues } from "./entree.ts";
 
-const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
+// Calculé à l'appel et non au chargement. Au chargement, `import.meta.url` désigne le
+// fichier sur le disque — et dans le greffon Zotero il n'y a pas de disque : les
+// migrations y voyagent dans le paquet, et ce module y est chargé sans `node:url`. Une
+// constante de haut niveau aurait fait tomber le greffon avant sa première ligne.
+const dossierParDefaut = () => join(dirname(fileURLToPath(import.meta.url)), "migrations");
 
 // Une migration déjà jouée n'est PAS rejouée : corriger son fichier ne corrige donc
 // aucune base existante. C'est sans conséquence tant qu'aucune base n'existe — d'où
@@ -20,7 +31,7 @@ const DOSSIER = join(dirname(fileURLToPath(import.meta.url)), "migrations");
 // utilisateur. À partir de là, une correction est une migration de plus.
 export type Migration = { id: string; sql: string };
 
-export function lireMigrations(dossier: string = DOSSIER): Migration[] {
+export function lireMigrations(dossier: string = dossierParDefaut()): Migration[] {
   return readdirSync(dossier)
     .filter((f) => f.endsWith(".sql"))
     .sort() // les noms sont numérotés : l'ordre lexicographique est l'ordre d'application
@@ -100,9 +111,28 @@ export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigration
 // Tout dans le noyau s'exerce en ligne de commande, y compris ceci.
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  const { baseDemandee } = await import("./entree.ts");
-  const chemin = baseDemandee(args.find((a) => !a.startsWith("--")));
+  // « migrer --help » créait ibid.db en silence, là où on l'avait tapé : la seule
+  // commande qui crée une base n'avait ni mode d'emploi ni refus des options.
+  if (args.includes("--help") || args.includes("--aide") || args.includes("-h")) {
+    console.log(
+      "usage : migrer [BASE] [--etat]\n" +
+      "        migrer --base BASE [--etat]\n\n" +
+      "  Crée la base si elle n'existe pas, puis lui applique les migrations qui lui\n" +
+      "  manquent. Sans BASE, la base par défaut.\n\n" +
+      "  --etat   liste les migrations, appliquées (✓) ou non (·), sans rien appliquer");
+    process.exit(0);
+  }
+  refuserLesInconnues(args, ["base", "etat"], "la commande aurait créé ou migré une autre base que celle-ci.");
+  const nommee = lecteur(args)("base");
+  const libres = args.filter((a) => !a.startsWith("-") && a !== nommee);
+  if (libres.length > 1 || (nommee !== undefined && libres.length)) {
+    console.error(`une seule base à la fois, et en voici plusieurs : ${[nommee, ...libres].filter(Boolean).join(", ")}`);
+    process.exit(2);
+  }
+  const chemin = baseDemandee(nommee ?? libres[0]);
+  const neuve = !existsSync(chemin);
   const db = ouvrir(chemin);
+  if (neuve) console.log(`base créée : ${resolve(chemin)}`);
   if (args.includes("--etat")) {
     const deja = appliquees(db);
     for (const m of lireMigrations()) console.log(`${deja.has(m.id) ? "✓" : "·"} ${m.id}`);

@@ -97,6 +97,7 @@ function critères() {
     autorite: $("autorite").value,
     // « 1 » et non `true` : les critères partent dans l'URL, où un booléen n'existe pas.
     "a-verifier": $("a-verifier").checked ? "1" : "",
+    accents: $("accents").checked ? "1" : "",
   };
 }
 

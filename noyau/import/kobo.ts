@@ -178,3 +178,118 @@ export const candidatsIdentite = (t: Table): string[] =>
   t.lignes === 0 ? []
     : t.colonnes.filter((c) => c.remplies === t.lignes && c.distinctes === t.lignes)
         .map((c) => c.nom);
+
+// ─── L'import ────────────────────────────────────────────────────────────────
+//
+// Tranché le 13 décembre, sans base réelle sous les yeux : LA BASE SE LIT SUR UNE COPIE.
+// Ouvrir en lecture seule ne suffit pas à n'y rien écrire : une base en mode WAL dont le
+// journal n'est pas vide demande, même en lecture, un fichier `-shm` à côté d'elle — donc
+// une écriture dans le dossier de l'appareil. La copie, dans un dossier temporaire, rend
+// la garantie vraie au lieu de probable. Elle coûte quelques mégaoctets et une seconde.
+//
+// Le schéma supposé est celui que Kobo emploie depuis des années, et qu'on lit partout :
+// une table `Bookmark` avec `BookmarkID`, `VolumeID`, `Text`, `Annotation`, `Type`,
+// `Hidden`, `StartContainerPath`… et une table `content` pour le titre. Une colonne
+// INDISPENSABLE qui manque fait refuser l'import en la nommant ; une colonne facultative
+// qui manque se passe. Le relevé d'une vraie base dira si la liste est juste.
+
+import type { Surlignage } from "./liseuse.ts";
+
+export class SchemaKoboInattendu extends Refusable {}
+
+/** Copie la base (et son journal) dans un dossier temporaire, l'ouvre en lecture seule, et
+ *  rend de quoi tout effacer ensuite. */
+export async function ouvrirCopieKobo(chemin: string): Promise<{ db: DatabaseSync; fermer: () => void }> {
+  const { mkdtempSync, copyFileSync, existsSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  if (!existsSync(chemin)) throw new BaseKoboIllisible(`${chemin} n'existe pas.`);
+  const dossier = mkdtempSync(join(tmpdir(), "ibid-kobo-"));
+  const copie = join(dossier, "KoboReader.sqlite");
+  try {
+    copyFileSync(chemin, copie);
+    for (const suffixe of ["-wal", "-shm"])
+      if (existsSync(chemin + suffixe)) copyFileSync(chemin + suffixe, copie + suffixe);
+    const db = await ouvrirKobo(copie);
+    return { db, fermer: () => { db.close(); rmSync(dossier, { recursive: true, force: true }); } };
+  } catch (e) {
+    rmSync(dossier, { recursive: true, force: true });
+    throw e;
+  }
+}
+
+const colonnesDe = (db: DatabaseSync, table: string): Set<string> =>
+  new Set(db.prepare(`PRAGMA table_info("${table.replace(/"/g, '""')}")`).all()
+    .map((c) => String((c as { name: unknown }).name)));
+
+export type LectureKobo = {
+  lignes: number;
+  surlignages: Surlignage[];
+  /** Les marque-pages et les lignes sans texte : pas des citations. */
+  sansTexte: number;
+  /** Les surlignages que Kobo garde mais n'affiche plus — effacés par le lecteur. */
+  caches: number;
+  /** Les colonnes facultatives absentes : ce que l'import n'a pas pu garder. */
+  absentes: string[];
+};
+
+export function lireSurlignagesKobo(db: DatabaseSync): LectureKobo {
+  const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+    .map((l) => String((l as { name: unknown }).name)));
+  if (!tables.has("Bookmark"))
+    throw new SchemaKoboInattendu(
+      "cette base n'a pas de table « Bookmark », où Kobo range ses surlignages.\n" +
+      "Le relevé montre ce qu'elle contient :  npm run relever -- --kobo FICHIER");
+  const b = colonnesDe(db, "Bookmark");
+  const manquent = ["BookmarkID", "VolumeID", "Text"].filter((c) => !b.has(c));
+  if (manquent.length)
+    throw new SchemaKoboInattendu(
+      `la table « Bookmark » n'a pas ${manquent.join(", ")} — l'import ne sait pas lire ` +
+      "cette version de Kobo.\nLe relevé montre ce qu'elle contient :  npm run relever -- --kobo FICHIER");
+  const facultatives = ["Annotation", "Type", "Hidden", "StartContainerPath", "StartOffset",
+                        "EndContainerPath", "EndOffset", "ContentID", "DateCreated"];
+  const absentes = facultatives.filter((c) => !b.has(c));
+  const col = (c: string) => (b.has(c) ? `b."${c}"` : "NULL");
+  const c = tables.has("content") ? colonnesDe(db, "content") : new Set<string>();
+  const ccol = (x: string) => (c.has(x) ? `c."${x}"` : "NULL");
+  const joint = c.has("ContentID") ? `LEFT JOIN content c ON c.ContentID = b.VolumeID` : "";
+
+  const lignes = db.prepare(`
+    SELECT b.BookmarkID AS id, b.VolumeID AS volume, b.Text AS texte,
+           ${col("Annotation")} AS note, ${col("Type")} AS sorte, ${col("Hidden")} AS cache,
+           ${col("StartContainerPath")} AS de, ${col("StartOffset")} AS de_decalage,
+           ${col("EndContainerPath")} AS a, ${col("EndOffset")} AS a_decalage,
+           ${col("ContentID")} AS chapitre, ${col("DateCreated")} AS date,
+           ${joint ? ccol("Title") : "NULL"} AS titre, ${joint ? ccol("Attribution") : "NULL"} AS auteur,
+           ${joint ? ccol("Language") : "NULL"} AS langue
+      FROM Bookmark b ${joint}
+     ORDER BY ${col("DateCreated")}, b.BookmarkID`).all() as Array<Record<string, unknown>>;
+
+  const r: LectureKobo = { lignes: lignes.length, surlignages: [], sansTexte: 0, caches: 0, absentes };
+  const vus = new Set<string>();
+  for (const l of lignes) {
+    // Les blancs de bord partent : Kobo garde souvent le saut de ligne et l'indentation
+    // du XHTML autour du passage surligné. Le My Clippings.txt est rogné de même.
+    const texte = l.texte === null || l.texte === undefined ? "" : String(l.texte).trim();
+    // Le titre de la table `content` peut se répéter une ligne par chapitre : on ne garde
+    // qu'une ligne par signet.
+    const id = String(l.id);
+    if (vus.has(id)) continue;
+    vus.add(id);
+    if (!texte.trim() || String(l.sorte ?? "") === "dogear") { r.sansTexte++; continue; }
+    if (String(l.cache ?? "").toLowerCase() === "true" || l.cache === 1) { r.caches++; continue; }
+    const titre = l.titre ? String(l.titre) : String(l.volume);
+    const ouvrage = l.auteur ? `${titre} (${String(l.auteur)})` : titre;
+    const pos = { chapitre: l.chapitre ?? null, de: l.de ?? null, deDecalage: l.de_decalage ?? null,
+                  a: l.a ?? null, aDecalage: l.a_decalage ?? null };
+    r.surlignages.push({
+      cle: id, ouvrage, texte,
+      note: l.note && String(l.note).trim() ? String(l.note) : null,
+      langue: l.langue && String(l.langue).trim() ? String(l.langue).trim() : null,
+      page: null, emplacement: null,
+      position: Object.values(pos).some((v) => v !== null) ? JSON.stringify(pos) : null,
+      ajouteLe: l.date ? String(l.date) : null,
+    });
+  }
+  return r;
+}

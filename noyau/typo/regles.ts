@@ -176,6 +176,33 @@ export function plier(texte: string): string {
   return s.replace(PONCTUATION, " ").replace(TIRETS, "").replace(ESPACES, " ").trim();
 }
 
+/** La même règle, accents gardés — pour la recherche « accents exacts ».
+ *
+ *  Le repli sert tout le monde, et c'est pourquoi il est le défaut : chercher « psyche »
+ *  doit trouver ψυχή. Mais un helléniste doit pouvoir séparer ἤ de ἥ, ou ὅ de ὃ, que
+ *  seuls l'accent et l'esprit distinguent. Tranché le 13 décembre : repli par défaut,
+ *  forme exacte au choix.
+ *
+ *  « Exact » ne veut dire QUE les marques. Tout le reste de la règle s'applique, sinon
+ *  l'option ferait taire des correspondances pour des raisons qui n'ont rien à voir avec
+ *  les accents : la casse, la césure, les invisibles, la ponctuation, le sigma final.
+ *  Et la forme est recomposée (NFC) à la fin : un texte précomposé et le même en
+ *  marques combinantes doivent encore se rejoindre — c'est la promesse de TYP-1, et une
+ *  option ne la reprend pas.
+ *
+ *  Pas de version propre ni de colonne : la clé ne s'écrit nulle part, elle se calcule à
+ *  la requête, sur `text_raw`. Ce qui n'est stocké ne peut pas se périmer. */
+export function plierAccents(texte: string): string {
+  let s = texte
+    .replace(INVISIBLES, "")
+    .replace(CESURE, "$1$2")
+    .normalize("NFKD")
+    .toLowerCase();
+  for (const [de, vers] of REPLIS) s = s.replaceAll(de, vers);
+  return s.replace(PONCTUATION, " ").replace(TIRETS, "").replace(ESPACES, " ").trim()
+    .normalize("NFC");
+}
+
 /** La plainte d'une requête qui ne contient AUCUN mot cherchable — « … », « ; », « — ».
  *  `null` quand il n'y a rien à dire, pour que l'appelant n'ait pas à savoir se taire.
  *

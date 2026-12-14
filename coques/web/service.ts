@@ -103,7 +103,12 @@ const IMAGE_MAX = 25 * 1024 * 1024;
 /** Les chemins dont le corps est des OCTETS et non du JSON. Par le CHEMIN et non par
  *  l'en-tête `Content-Type` : un en-tête se choisit par l'appelant, et ce qui décide de
  *  la façon dont on lit un corps ne doit pas se décider dehors. */
-const EN_OCTETS = new Set(["/api/ocr/lire"]);
+/** Le plafond d'un FICHIER DE LISEUSE. Un « My Clippings.txt » fait quelques
+ *  mégaoctets après des années ; une base Kobo en fait plusieurs dizaines, parce qu'elle
+ *  tient tout le catalogue de l'appareil et pas seulement les surlignages. Deux cents
+ *  mégaoctets laissent passer les deux, et gardent une borne. */
+const LISEUSE_MAX = 200 * 1024 * 1024;
+const EN_OCTETS = new Map([["/api/ocr/lire", IMAGE_MAX], ["/api/recueillir", LISEUSE_MAX]]);
 
 export class CorpsTropGros extends Error {}
 
@@ -234,8 +239,22 @@ export async function demarrer(
     // jamais regardé. Un 403 sur une page dont tout était en ordre. Troisième fois que
     // cette distinction mord dans ce dépôt.
     const donne = String(req.headers["ibid-jeton"] || parAdresse || cookie(req, ecoute) || "");
-    if (!memeJeton(donne, jeton))
-      return refuser(res, 403, "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée");
+    if (!memeJeton(donne, jeton)) {
+      const message = "jeton absent ou faux — rouvrir l'adresse que la commande a imprimée";
+      // Un navigateur qui demande une PAGE reçoit une page : un objet JSON brut dans un
+      // onglet se lit comme une panne, pas comme un refus. L'API, elle, garde son JSON.
+      if (!url.pathname.startsWith("/api/") && /text\/html/.test(req.headers.accept ?? "")) {
+        res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Ibid — accès refusé</title>" +
+          "<body style=\"font-family:sans-serif;max-width:36em;margin:4em auto;line-height:1.5\">" +
+          "<h1>Cette adresse n'ouvre pas Ibid</h1>" +
+          "<p>Il lui manque le jeton de la session, ou il n'est plus le bon : le service a pu être relancé.</p>" +
+          "<p>Rouvrir l'adresse complète que <code>npm run coque</code> a imprimée dans le terminal — " +
+          "celle qui se termine par <code>?jeton=…</code>.</p></body></html>");
+        return;
+      }
+      return refuser(res, 403, message);
+    }
 
     // Posé dès que l'adresse l'a porté : la page qui suit ira chercher sa feuille de
     // style et ses modules toute seule, sans rien pouvoir y ajouter.
@@ -255,8 +274,8 @@ export async function demarrer(
     if (url.pathname.startsWith("/api/")) {
       let corpsRecu: unknown;
       if (req.method === "POST") {
-        const brut = EN_OCTETS.has(url.pathname);
-        try { corpsRecu = await lireLeCorps(req, brut ? IMAGE_MAX : CORPS_MAX, brut); }
+        const brut = EN_OCTETS.get(url.pathname);
+        try { corpsRecu = await lireLeCorps(req, brut ?? CORPS_MAX, brut !== undefined); }
         catch (e) { return refuser(res, 413, (e as Error).message); }
       }
       try {

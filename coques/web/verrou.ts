@@ -92,6 +92,18 @@ function lire(fichier: string): Occupant | null {
  *
  *  Rend la fonction qui le rend. Une base en mémoire n'a pas de fichier, donc pas de
  *  verrou : deux essais qui tournent en parallèle ne se gênent pas. */
+/** Qui tient la base, en une phrase qui finit par un saut de ligne. */
+export function quiTient(occupant: Occupant): string {
+  // Un port nul est la marque du greffon Zotero (IHM-2) : il tient la base sans servir
+  // aucune page, et « sur http://127.0.0.1:0 » enverrait chercher un écran qui n'existe
+  // pas.
+  return occupant.port
+    ? `Cette base est déjà ouverte par le processus ${occupant.pid}, ` +
+      `sur http://127.0.0.1:${occupant.port}.\n`
+    : `Cette base est déjà ouverte par Zotero, avec le greffon Ibid ` +
+      `(processus ${occupant.pid}).\n`;
+}
+
 export function verrouiller(base: string, port: number): () => void {
   if (base === ":memory:" || base === "") return () => {};
   const fichier = chemin(base);
@@ -108,8 +120,7 @@ export function verrouiller(base: string, port: number): () => void {
       const occupant = lire(fichier);
       if (occupant && tenu(occupant))
         throw new DejaOuverte(
-          `Cette base est déjà ouverte par le processus ${occupant.pid}, ` +
-          `sur http://127.0.0.1:${occupant.port}.\n` +
+          quiTient(occupant) +
           "Un seul service écrit dans une base à la fois : c'est ce qui fait tenir les\n" +
           "garanties du noyau, que le fichier ne porte pas tout seul.\n" +
           // Sans ce chemin, un refus qu'on juge injustifié n'a aucune issue : personne ne

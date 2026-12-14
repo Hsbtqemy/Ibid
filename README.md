@@ -192,8 +192,14 @@ pour un même livre. Les rapprocher est une fusion, et la fusion n'est pas écri
 npm run styles -- --liste                       # les styles installés dans Zotero
 npm run rendre -- "mimèsis" --style "chicago-note-bibliography"
 npm run rendre -- "mimèsis" --docx citations.docx
+npm run rendre -- "mimèsis" --latex citations.tex   # puis : lualatex citations.tex
 npm run rendre -- "mimèsis" --profil francais-insecables
 ```
+
+Le fichier LaTeX dit les mêmes paragraphes que le docx — bloc, note, appel avant la
+ponctuation, index des passages cités — et se compile avec **LuaLaTeX**, deux fois s'il
+porte un index. La note y est le texte que le style a produit : LaTeX n'a pas de champ
+Zotero à garder à côté.
 
 Un profil règle ce qui s'applique **au rendu** : espaces avant les signes doubles et pour
 quelles langues, seuil de bloc, isolants bidi, place de l'appel de note. Jamais au texte —
@@ -342,6 +348,32 @@ fois : un verrou à côté du fichier le garantit, et dit où est l'autre.
 commande est le noyau, et le noyau est l'écrivain ; deux écritures qui se croisent
 s'attendent.
 
+## Le greffon Zotero
+
+```
+npm run greffon
+```
+
+Assemble `construit/ibid-<version>.xpi`, à installer dans Zotero 8 ou suivant : Outils →
+Greffons → roue dentée → Installer depuis un fichier. Le greffon embarque le noyau tel
+quel ; rien ne demande Node chez qui l'installe.
+
+Il ajoute deux choses à Zotero. **Outils → Recueillir mes annotations dans Ibid** lit la
+bibliothèque de l'intérieur — sans l'API locale, sans clé —, annonce ce qui entrerait, et
+écrit si on confirme. Une réimportation ne double rien, et un document mis à la corbeille
+garde ses citations. **Une section « Ibid »** dans le panneau d'un document liste, dans
+l'ordre du livre, les citations qu'Ibid en tient.
+
+La base est `ibid.db` dans le dossier de données de Zotero, ou celle que nomme la
+préférence `extensions.ibid.base`. Les commandes s'en servent avec `--base`. Le greffon
+pose le même verrou que l'écran : l'un des deux à la fois sur une même base. Après un
+plantage de Zotero, le greffon reprend de lui-même le verrou laissé sur la base du dossier
+de données ; sur une base nommée par la préférence, il le respecte et nomme le fichier à
+effacer.
+
+Zotero doit être relié à un compte zotero.org : la bibliothèque porte dans Ibid le numéro
+de ce compte, le même que `npm run importer -- --bibliotheque` emploie.
+
 ## Les surlignages d'une liseuse
 
 ```
@@ -357,9 +389,50 @@ s'ouvre en lecture seule.
 **Aucun texte surligné n'en sort** : des comptes, des longueurs et des formes. Le relevé
 d'une liseuse est le relevé d'une lecture.
 
-L'import lui-même n'est pas écrit : ce relevé est ce qui doit le précéder, sur de vrais
-fichiers. Sur un Kobo branché, la base est dans `.kobo/KoboReader.sqlite` à la racine du
-volume — un dossier caché. Sur un Kindle, `documents/My Clippings.txt`.
+Sur un Kobo branché, la base est dans `.kobo/KoboReader.sqlite` à la racine du volume — un
+dossier caché. Sur un Kindle, `documents/My Clippings.txt`.
+
+```
+npm run recueillir -- --clippings "My Clippings.txt" --langue fr
+npm run recueillir -- --kobo KoboReader.sqlite --ecrire
+```
+
+Fait entrer les surlignages comme des citations, et **annonce d'abord** : sans `--ecrire`,
+rien n'est enregistré. Le même geste existe à l'écran, page « importer » de `npm run coque` :
+on choisit le fichier, on voit ce qui entrerait, on confirme — l'appareil se reconnaît au
+fichier. Le fichier n'est jamais modifié, et la base Kobo est copiée avant
+d'être lue. Une réimportation ne double rien et ne retire rien ; une citation corrigée ici
+depuis reste telle qu'on l'a corrigée. La note du lecteur est gardée à côté de la citation,
+jamais dans son texte. Chaque ouvrage devient une édition, nommée par son titre.
+
+Kindle ne dit ni la langue ni l'identité d'un surlignage : `--langue` donne la première
+(sinon `und`, non déterminée), et l'identité est fabriquée à partir de l'ouvrage, de
+l'emplacement et du texte. Un surlignage étendu depuis la dernière lecture remplace
+l'ancien dans le fichier ; s'il était déjà en base, l'ancien est signalé, jamais retiré.
+
+```
+npm run recueillir -- --carnet "Notebook - La République.html" --langue fr
+npm run recueillir -- --apple-books --ecrire
+```
+
+**L'appli Kindle** (téléphone, tablette, ordinateur) n'écrit pas de `My Clippings.txt`. Dans
+le livre, ouvrir le carnet de notes et « Exporter le carnet » : l'appli l'envoie par
+courriel, en HTML (parfois un CSV à côté). `--carnet` lit l'un ou l'autre, un livre par
+fichier, et le range sous l'appareil `kindle` : un surlignage déjà recueilli depuis la
+liseuse est reconnu au lieu d'être doublé, quand les deux écrivent l'ouvrage de la même
+façon. Amazon peut tronquer le carnet d'un livre, selon la limite fixée par l'éditeur.
+
+**Apple Books** n'exporte rien. Sur un Mac, `--apple-books` lit ses deux bases dans
+`~/Library/Containers/com.apple.iBooksX/Data/Documents/` — copiées avant d'être ouvertes,
+Apple Books peut rester ouvert. L'identité est l'UUID de chaque annotation ; une
+annotation supprimée dans Apple Books est comptée, jamais recueillie. macOS peut demander
+d'autoriser le Terminal à lire les données des autres applis. Les surlignages faits sur
+iPhone n'arrivent sur le Mac que si Books est synchronisé par iCloud. À l'écran, c'est le
+bouton « Lire Apple Books sur ce Mac » : rien à choisir.
+
+**Écrit avant d'avoir vu un vrai fichier.** La forme reconnue est la forme publique du
+format, en sept langues. Ce qui ne se reconnaît pas est compté et montré, jamais deviné :
+le relevé d'un vrai fichier dira ce qu'il faut ajouter.
 
 ## Quand quelque chose cloche
 
@@ -387,7 +460,7 @@ npm run arreter
 ## Éprouver
 
 ```
-npm test               # 921 essais, dont les commandes lancées pour de bon
+npm test               # plus de mille essais, dont les commandes lancées pour de bon
 npm run typecheck
 ```
 
@@ -399,7 +472,7 @@ noyau/      le noyau portable, sans dépendance d'interface
   typo/       normalisation et collation
   zotero/     client, import, cache
   recherche/  prédicats, recherches sauvegardées
-  rendu/      profils, CSL, docx
+  rendu/      profils, CSL, docx, LaTeX
 coques/web/ l'écran, servi sur la boucle locale
 tests/
 docs/       notes de conception
@@ -409,3 +482,14 @@ pilotage/   les chantiers et leur état
 **Rien dans `noyau/` n'importe quoi que ce soit de `coques/`, et tout dans `noyau/`
 s'exerce en ligne de commande.** Ce n'est pas une élégance : c'est ce qui a permis
 d'éprouver le modèle entier avant qu'aucun écran n'existe.
+
+## Licence
+
+Ibid est distribué sous la **GNU Affero General Public License, version 3 ou toute
+version ultérieure** (`AGPL-3.0-or-later`) — le texte est dans `LICENSE`. C'est la
+licence de Zotero. Qui reprend ce code, y compris pour le servir en ligne, doit en
+publier les modifications.
+
+Les composants tiers gardent leur propre licence, et `TIERS.md` dit ce qu'elle exige :
+`citeproc-js` sous CPAL-1.0, les localisations CSL sous CC-BY-SA 3.0, l'ordonnanceur
+FSRS d'après `py-fsrs`, sous MIT.

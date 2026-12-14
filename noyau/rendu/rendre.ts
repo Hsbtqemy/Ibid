@@ -23,7 +23,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { refuserLesInconnues, OPTIONS_DE_LA_PORTE, lecteur, motsLibres } = await import("../modele/entree.ts");
   refuserLesInconnues(args,
     [...OPTIONS_DE_LA_PORTE, "bibliographie", "brut", "collection", "docx", "dossier",
-     "html", "index", "niveaux", "profil", "style", "suite"],
+     "html", "index", "latex", "niveaux", "profil", "style", "suite"],
     "sa VALEUR serait devenue un mot de la requête : « rien » aurait voulu dire\n" +
     "« rien pour une question que vous n'avez pas posée ».");
   const arg = lecteur(args);
@@ -38,20 +38,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // `--profil aucun` rend le comportement d'avant, et l'aide le dit.
   let nomProfil = "francais";
   let docxVers: string | null = null;
+  let latexVers: string | null = null;
   // Le document d'un TRAVAIL, par opposition au résultat d'une recherche : ses usages,
   // dans l'ordre, un passage autant de fois qu'il est cité.
   let travail: string | null = null;
   let niveauxDonnes: string | null = null;
-  // LES SEPT OPTIONS À VALEUR, nommées une fois : `motsLibres` les saute, et le lecteur
+  // LES HUIT OPTIONS À VALEUR, nommées une fois : `motsLibres` les saute, et le lecteur
   // les lit. La boucle d'avant faisait les deux à la main et ne voyait pas la forme
   // collée — `rendre --style=chicago` rendait SANS le style, en silence, ce qui donne un
   // texte nu qu'on colle dans un mémoire en croyant qu'il porte sa référence.
-  const A_VALEUR = ["base", "style", "dossier", "profil", "docx", "collection", "niveaux"];
+  const A_VALEUR = ["base", "style", "dossier", "profil", "docx", "latex", "collection", "niveaux"];
   base = arg("base") ?? base;
   nomStyle = arg("style") ?? null;
   dossierZotero = arg("dossier") ?? null;
   nomProfil = arg("profil") ?? nomProfil;
   docxVers = arg("docx") ?? null;
+  latexVers = arg("latex") ?? null;
   travail = arg("collection") ?? null;
   niveauxDonnes = arg("niveaux") ?? null;
   const requete = motsLibres(args, A_VALEUR).join(" ");
@@ -100,6 +102,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --docx FICHIER  écrit un document Word au lieu d'afficher. La référence y\n" +
       "                  descend en NOTE DE BAS DE PAGE — ce que le presse-papier ne\n" +
       "                  sait pas porter, et que ton style à notes demande.\n" +
+      "  --latex FICHIER le même document, en LaTeX, à compiler avec LuaLaTeX — deux\n" +
+      "                  passes s'il porte un index. La note y est le texte que le\n" +
+      "                  style a produit : LaTeX n'a pas de champ Zotero à garder.\n" +
       "  --profil NOM    règles typographiques appliquées au RENDU : espaces avant les\n" +
       "                  signes doubles, seuil de bloc, isolants bidi. Défaut :\n" +
       "                  « francais ». « aucun » ne touche à rien. Un profil reçu\n" +
@@ -291,8 +296,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   if (enBrut) {
     console.log(trouvees.map((t) => t.texte).join("\n\n"));
-  } else if (docxVers) {
-    const { docx } = await import("./docx.ts");
+  } else if (docxVers || latexVers) {
     const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
     const pages = sortie!.rendus.map((r) => r.paragraphe);
     // La bibliographie à la suite, après un paragraphe vide. Pas de titre : Zotero n'en
@@ -317,10 +321,14 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       // document précédent avant d'avoir produit le nouveau. Le second cas est le pire
       // des deux : ce qui écrase une sauvegarde est une sauvegarde, mais ce qui écrase
       // un chapitre de thèse est une liste de citations, et l'original n'est nulle part.
-      ecrireFichier(docxVers, docx(pages), base);
+      // Les DEUX formats disent les mêmes paragraphes : le montage est fait une fois, et
+      // chacun le dit dans sa langue.
+      if (docxVers) ecrireFichier(docxVers, (await import("./docx.ts")).docx(pages), base);
+      if (latexVers) ecrireFichier(latexVers, (await import("./latex.ts")).latex(pages), base);
     } catch (e) {
       if (!(e instanceof CibleEstUneBase)) throw e;
-      console.error(`${(e as Error).message}\nChoisir un autre fichier : --docx citations.docx`);
+      console.error(`${(e as Error).message}\nChoisir un autre fichier : ` +
+                    (latexVers && !docxVers ? "--latex citations.tex" : "--docx citations.docx"));
       db.close();
       process.exit(1);
     }
@@ -338,7 +346,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
              : "sans référence";
     const nbBiblio = biblio?.entrees.length ?? 0;
     const suite = nbBiblio ? `, et ${nbBiblio} ouvrage(s) en bibliographie` : "";
-    console.log(`${docxVers}\n  ${citations.length} citation(s), ${ou}${suite}`);
+    const fichiers = [docxVers, latexVers].filter(Boolean).join("\n");
+    console.log(`${fichiers}\n  ${citations.length} citation(s), ${ou}${suite}`);
   } else {
     // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
     // qui écrit. Affiner la requête est son geste, pas le nôtre.

@@ -5,7 +5,10 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — l'édition en texte libre tranchée et bâtie, commits `85c2688` et
+**Arrêté sur** — le parcours écrit et le glossaire complété, commit `71216c0`, 16 octobre :
+un passage suivi de la base vide au document compilé, chaque commande lancée avant d'être
+écrite — ce qui a montré `migrer` cassé depuis le 19 septembre (`d30524f`). Avant lui,
+l'édition en texte libre tranchée et bâtie, commits `85c2688` et
 `24447d8`, 21 septembre : l'arbitrage se répondait seul, et la vraie question était la
 frontière de l'invariant 4 — à qui appartient le libellé d'une édition. Avant lui, la
 passe adverse sur le garde-fou, commit `ba15b6b`, 21 septembre : le
@@ -25,7 +28,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [x] Ce qu'est la v1 : ce qui existe, plus la passe de QA jouée, plus la licence — voir le contexte
 - [x] Le mobile n'est pas dans la v1, et reste au cahier des charges
 - [x] Une base par machine en v1 ; un protocole de synchronisation est une question d'échelle, à rediscuter
-- [ ] Trancher la licence du dépôt — la question ouverte est le modèle payant, et elle a une réponse précise dans le contexte
+- [x] Trancher la licence du dépôt — AGPL-3.0-or-later, tranché le 13 décembre : celle
+      de Zotero ; aucune dépendance ne s'y opposait, `TIERS.md` le dit, commit `0ca84e7`
 - [x] La v1 refuse une base dans un dossier synchronisé, et dit les deux issues
 - [x] La reconnaissance se dit heuristique, et un mot permet de passer outre
 - [x] L'issue de secours s'ouvre D'ICI : la sauvegarde se lit depuis un dossier synchronisé
@@ -40,8 +44,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [ ] Trancher ce qu'un index locorum devient quand la même collection sert deux documents
 
 ### Ce qui doit exister comme document, et n'existe pas
-- [ ] Un parcours écrit de bout en bout, de la source au texte cité — INF-1 le porte en case, sans document
-- [ ] Le glossaire couvre les mots du domaine et ignore « collection », « usage », « palier », « feuillet »
+- [x] Un parcours écrit de bout en bout, de la source au texte cité — `docs/2026-10-16-parcours.md`
+- [x] Le glossaire couvre les mots du domaine et ignore « collection », « usage », « palier », « feuillet »
 - [ ] Une note de conception sur l'index locorum : l'appareil que Zotero ne peut pas produire n'est expliqué que dans une fiche
 
 ### Ce qui doit être éprouvé sur du réel avant de parler de conception finie

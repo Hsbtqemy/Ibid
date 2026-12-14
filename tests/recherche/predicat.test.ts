@@ -20,6 +20,14 @@ describe("le prédicat de recherche", () => {
                      { concepts: ["A"], conceptsStricts: true });
   });
 
+  test("« accents exacts » qualifie le texte, se relit, et n'existe pas sans lui", () => {
+    assert.deepEqual(lire(ecrire({ texte: "ὅς", accentsExacts: true })), { texte: "ὅς", accentsExacts: true });
+    // Sans texte, l'option ne qualifie rien : même règle que « strict » sans concepts.
+    assert.deepEqual(normaliser({ accentsExacts: true }), {});
+    assert.deepEqual(normaliser({ texte: "ὅς", accentsExacts: false }), { texte: "ὅς" });
+    assert.throws(() => lire('{"texte":"x","accentsExacts":"oui"}'), /accentsExacts/);
+  });
+
   test("l'œuvre et l'auteur s'écrivent, se relisent, et comptent comme critères", () => {
     const p = { auteurs: ["P2", "P1"], oeuvres: ["W1"], traducteurs: ["P3"] };
     assert.deepEqual(lire(ecrire(p)), { auteurs: ["P1", "P2"], oeuvres: ["W1"], traducteurs: ["P3"] });

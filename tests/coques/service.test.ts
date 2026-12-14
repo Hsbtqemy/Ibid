@@ -84,6 +84,20 @@ describe("un service local est un service", () => {
     assert.equal((await avec(service, "/api/etat")).statut, 200);
   });
 
+  test("un navigateur sans le jeton reçoit une page qui dit quoi faire, et l'API garde son JSON", async (ctx) => {
+    // La passe du cheminement : « ouvrir l'écran sans le jeton donne un refus lisible,
+    // pas une page blanche ». Un JSON brut dans un onglet n'en est pas un.
+    const { service } = await monter(ctx);
+    const page = await brut(service.port, "/", { Accept: "text/html,application/xhtml+xml" });
+    assert.equal(page.statut, 403);
+    assert.match(String(page.entetes["content-type"]), /text\/html/);
+    assert.match(page.corps, /npm run coque/);
+    assert.ok(!page.corps.includes(service.jeton), "la page de refus ne livre pas le jeton");
+    const api = await brut(service.port, "/api/etat", { Accept: "text/html" });
+    assert.equal(api.statut, 403);
+    assert.match(String(api.entetes["content-type"]), /application\/json/);
+  });
+
   test("sans le bon jeton, rien ne répond", async (ctx) => {
     const { service } = await monter(ctx);
     assert.equal((await brut(service.port, "/api/etat")).statut, 403);

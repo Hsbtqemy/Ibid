@@ -1,11 +1,23 @@
 ---
 chantier: IMP-1
-statut: différé
+statut: interrompu
 ---
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — l'instrument du relevé, commits `868bad8` et `7510396`, 20 septembre : `npm run relever`
+**Arrêté sur** — l'appli Kindle et Apple Books, commit `aa4eb7d`, 13 décembre :
+`recueillir --carnet` lit le carnet exporté par l'appli Kindle (HTML ou CSV) et le range
+sous `kindle`, avec l'identité de la liseuse ; `recueillir --apple-books` lit les deux
+bases d'Apple Books sur le Mac, copiées, l'UUID pour identité. Écrits sans fichier réel,
+comme le reste. Avant lui, une citation recueillie puis supprimée ici ne revient plus, commit
+`35788e4`, 13 décembre : la suppression l'écarte sous son appareil, et le recueil suivant
+la compte au lieu de la recréer. Avant lui, le recueil ouvert depuis l'écran, commit `710d972`, 13 décembre : le
+geste vit dans `noyau/import/recueil.ts`, que la commande et la couture appellent toutes
+deux. Les relevés sur fichiers réels restent à faire. Avant lui, l'import écrit AVANT les relevés, à la demande de l'auteur, commit
+`2e27a89`, 13 décembre : `npm run recueillir` fait entrer un `My Clippings.txt` ou une base
+Kobo, annonce avant d'écrire, et compte ce qu'il ne reconnaît pas au lieu de le deviner. Les
+relevés sur fichiers réels restent à faire, et diront ce qu'il faut corriger. Avant lui,
+l'instrument du relevé, commits `868bad8` et `7510396`, 20 septembre : `npm run relever`
 lit un `My Clippings.txt` et une base Kobo, rend compte de ce qu'ils portent, et n'écrit
 rien — ni en base, ni dans le fichier, ni dans l'appareil. Aucun import n'est écrit : la
 fiche demande une zone entière de relevés AVANT, et l'instrument est ce qu'il fallait pour
@@ -15,9 +27,9 @@ Avant lui, le cadrage du 19 septembre.
 ## Reste
 
 ### Arbitrages
-- [ ] Trancher l'identité d'un surlignage Kindle, qui n'en porte aucune
-- [ ] Trancher ce qu'on fait d'un surlignage que Kindle a tronqué, et qui le dit
-- [ ] Trancher si la base Kobo se lit en place ou sur une copie
+- [x] Trancher l'identité d'un surlignage Kindle, qui n'en porte aucune — ouvrage, début d'emplacement, texte ; à revoir sur un vrai fichier
+- [x] Trancher ce qu'on fait d'un surlignage que Kindle a tronqué, et qui le dit — la phrase de limite n'entre pas, l'ouvrage est nommé
+- [x] Trancher si la base Kobo se lit en place ou sur une copie — sur une copie : une base WAL ouverte en lecture seule écrit encore un `-shm`
 - [ ] Trancher quand se propose le rapprochement d'une édition à nous avec une notice Zotero
 - [ ] Trancher si un import sans appareil branché a un sens, et lequel
 
@@ -40,34 +52,52 @@ Avant lui, le cadrage du 19 septembre.
 
 ### Kindle
 - [ ] `My Clippings.txt` se lit quelle que soit la langue de l'appareil
-- [ ] Les trois sortes — surlignage, note, signet — sont distinguées, et seule la première produit une citation
-- [ ] Une note de lecture est conservée sans jamais devenir un `text_raw`
-- [ ] Un emplacement Kindle s'enregistre comme tel, et ne sort jamais en fausse page
-- [ ] Une page annoncée par Kindle s'enregistre comme page, quand il y en a une
-- [ ] Une réimportation du même fichier ne crée aucun doublon
+- [x] Les trois sortes — surlignage, note, signet — sont distinguées, et seule la première produit une citation
+- [x] Une note de lecture est conservée sans jamais devenir un `text_raw` — quand un surlignage la porte ; une note seule est comptée, pas gardée
+- [x] Un emplacement Kindle s'enregistre comme tel, et ne sort jamais en fausse page
+- [x] Une page annoncée par Kindle s'enregistre comme page, quand il y en a une — sans emplacement seulement : l'emplacement passe devant
+- [x] Une réimportation du même fichier ne crée aucun doublon
 - [ ] Un surlignage étendu depuis la dernière lecture met à jour le précédent au lieu d'en créer un second
-- [ ] Un surlignage tronqué par Kindle est signalé, et jamais donné pour entier
+- [x] Un surlignage tronqué par Kindle est signalé, et jamais donné pour entier — la limite de l'éditeur ; une troncature silencieuse ne se voit pas
 
 ### Kobo
-- [ ] Les surlignages se lisent sans qu'une seule écriture parte vers l'appareil
-- [ ] L'identifiant que Kobo donne sert d'identité, au lieu d'en dériver une
+- [x] Les surlignages se lisent sans qu'une seule écriture parte vers l'appareil
+- [x] L'identifiant que Kobo donne sert d'identité, au lieu d'en dériver une
 - [ ] La position Kobo s'enregistre sous une forme que le retour au texte sait utiliser
-- [ ] L'annotation du lecteur est conservée sans entrer dans le texte cité
+- [x] L'annotation du lecteur est conservée sans entrer dans le texte cité
 
 ### Identité et source
-- [ ] Une citation importée porte sa portée, qui est le fichier
-- [ ] Deux fichiers portant les mêmes identifiants internes donnent deux citations, et non une écrasée
+- [x] Une citation importée porte sa portée, qui est le fichier — l'APPAREIL, nommé par `--appareil` : un chemin change à chaque branchement
+- [x] Deux fichiers portant les mêmes identifiants internes donnent deux citations, et non une écrasée — sous deux appareils
 - [x] Un ouvrage nommé en texte libre donne une édition à nous, sans identifiant Zotero —
       la porte est venue de MOD-4 le 21 septembre, avant l'import : `npm run editions`
-- [ ] Deux surlignages du même ouvrage ne créent qu'une seule édition
+- [x] Deux surlignages du même ouvrage ne créent qu'une seule édition
 - [ ] Une édition à nous se rattache à une notice Zotero sans qu'aucune citation bouge
-- [ ] Un ouvrage déjà connu de Zotero est signalé comme tel, et le rapprochement reste un geste
+- [x] Un ouvrage déjà connu de Zotero est signalé comme tel, et le rapprochement reste un geste
+
+### Ce que l'écriture du 13 décembre a laissé ouvert
+- [x] Une citation recueillie puis supprimée ici revient au recueil suivant — `reader_highlight_ecarte`, le pendant de `zotero_annotation_ecartee`, sous (appareil, clé)
+- [ ] Une note Kindle sans surlignage pour la porter n'est gardée nulle part
+- [x] Le recueil s'ouvre depuis l'écran — page « importer », le même geste que la commande, porté par `recueil.ts`
+- [ ] Les mots de sorte et de position, éprouvés sur un fichier réel dans la langue de l'appareil de l'auteur
+
+### L'appli Kindle et Apple Books
+- [x] Le carnet exporté par l'appli Kindle entre, en HTML comme en CSV, sous l'appareil `kindle`
+- [x] Un surlignage du carnet déjà recueilli depuis la liseuse n'est pas doublé — même ouvrage, même début, même texte
+- [x] Apple Books se lit sur le Mac sans qu'une écriture parte vers ses bases, et l'UUID sert d'identité
+- [x] Une annotation supprimée dans Apple Books est comptée, jamais recueillie
+- [ ] Un vrai carnet HTML de l'appli, dans la langue de l'auteur : les classes, la tournure de l'en-tête
+- [ ] Le CSV de l'appli existe-t-il encore, et sous quelle forme exacte d'en-tête
+- [ ] Le titre du carnet et celui du `My Clippings.txt` s'écrivent-ils pareil — sinon, pas de reconnaissance entre les deux
+- [ ] Une vraie base Apple Books : les noms de colonnes, `ZANNOTATIONDELETED`, les signets sans texte
+- [ ] macOS laisse-t-il lire le conteneur d'Apple Books sans « Accès complet au disque »
+- [ ] Le CFI d'Apple Books, utilisable par le retour au texte
 
 ### Ce que l'import n'a pas le droit de faire
-- [ ] Aucun fichier source n'est modifié, jamais
-- [ ] Un surlignage effacé de l'appareil laisse sa citation en place
-- [ ] L'import annonce sa répartition avant d'écrire, et `--ecrire` est un geste séparé
-- [ ] Ce que le fichier porte comme texte entre tel quel dans `text_raw`
+- [x] Aucun fichier source n'est modifié, jamais
+- [x] Un surlignage effacé de l'appareil laisse sa citation en place
+- [x] L'import annonce sa répartition avant d'écrire, et `--ecrire` est un geste séparé
+- [x] Ce que le fichier porte comme texte entre tel quel dans `text_raw`
 
 ## Mis en attente le 21 septembre
 

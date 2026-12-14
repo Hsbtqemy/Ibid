@@ -10,7 +10,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
-import type { ClientZotero } from "./client.ts";
+import type { LecteurZotero } from "./lecteur.ts";
+import type { Source as Voie } from "./etat.ts";
 import { commencer } from "../modele/transaction.ts";
 
 export type Source = { edition: string; work: string; label: string };
@@ -98,7 +99,7 @@ export function rapatrier(
   // vit dans `zotero_sync_state`, pas ici. L'argument reste dans la signature parce que
   // l'appelant l'a sous la main et que le jour où une divergence se mesurerait, c'est ici
   // qu'on voudrait la noter.
-  db: DatabaseSync, bibliotheque: string, _source: "local" | "web", item: unknown,
+  db: DatabaseSync, bibliotheque: string, _source: Voie, item: unknown,
 ): Source {
   const brut = item as { key?: string; version?: number; data?: Record<string, unknown> };
   const cle = brut.key ?? String(brut.data?.key ?? "");
@@ -155,7 +156,7 @@ function poser(
 
 /** Va chercher un item précis chez Zotero et le rapatrie. */
 export async function rapatrierParCle(
-  db: DatabaseSync, client: ClientZotero, bibliotheque: string, cleItem: string,
+  db: DatabaseSync, client: LecteurZotero, bibliotheque: string, cleItem: string,
 ): Promise<Source> {
   const item = await client.item(cleItem);
   return rapatrier(db, bibliotheque, await client.source(), item);

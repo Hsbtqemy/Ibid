@@ -12,7 +12,7 @@
 // qu'on annote, pas ce qu'on possède.
 
 import type { DatabaseSync } from "node:sqlite";
-import type { ClientZotero } from "./client.ts";
+import type { LecteurZotero } from "./lecteur.ts";
 import { rapatrierParCle } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
@@ -22,10 +22,12 @@ import { comparer, marquer, LectureVide, type Disparition } from "./disparition.
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { commencer } from "../modele/transaction.ts";
+import { lienZotero, type Piece } from "./liens.ts";
 
 export type Rapport = {
   annotations: number;
-  citations: { total: number; creees: number; majes: number; preservees: number };
+  /** `dejaLa` n'est compté qu'à l'annonce : les citations qui sont déjà dans la base. */
+  citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number };
   /** Les annotations corrigées ici ET modifiées depuis côté Zotero. Signalées, jamais
    *  tranchées : choisir à la place de l'utilisateur, c'est perdre l'une des deux
    *  versions sans qu'il l'ait su. */
@@ -63,7 +65,7 @@ export type Rapport = {
   ecrit: boolean;
 };
 
-type Filiation = { type: string; parent: string | null };
+type Filiation = { type: string; parent: string | null; format: string | null };
 
 /** Ce qu'il faut ajouter pour qu'« elles n'ont pas été comparées » soit actionnable.
  *
@@ -83,7 +85,7 @@ function rappelIntegral(connu: Etat | null): string {
 /** Lit la bibliothèque et rend ce qu'on y trouverait, sans rien écrire par défaut :
  *  un import doit pouvoir annoncer sa répartition avant d'agir. */
 export async function importer(
-  db: DatabaseSync, client: ClientZotero, bibliotheque: string,
+  db: DatabaseSync, client: LecteurZotero, bibliotheque: string,
   options: { ecrire?: boolean; rapide?: boolean } = {},
 ): Promise<Rapport> {
   const ecrire = options.ecrire ?? false;
@@ -130,6 +132,7 @@ export async function importer(
       filiation.set(cle, {
         type: String(d.itemType ?? ""),
         parent: typeof d.parentItem === "string" ? d.parentItem : null,
+        format: typeof d.contentType === "string" ? d.contentType : null,
       });
       if (d.itemType === "annotation") annotations.push(d);
     }
@@ -137,7 +140,7 @@ export async function importer(
 
   const rapport: Rapport = {
     annotations: annotations.length,
-    citations: { total: 0, creees: 0, majes: 0, preservees: 0 }, divergentes: [],
+    citations: { total: 0, creees: 0, majes: 0, preservees: 0, dejaLa: 0 }, divergentes: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
     notes: 0, disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
@@ -180,7 +183,17 @@ export async function importer(
     if (!cleNotice) rapport.orphelines++;
     else notices.add(cleNotice);
 
-    if (!ecrire) continue;
+    if (!ecrire) {
+      // L'annonce dit aussi ce qui est DÉJÀ là : un second recueil annonçait « 8
+      // deviendraient des citations » pour huit citations déjà entrées (vu dans le greffon,
+      // sur la machine de l'auteur). Même requête d'identité qu'`ecrireCitation`.
+      const deja = db.prepare(`
+        SELECT 1 FROM text_version
+         WHERE origin = 'zotero_annotation' AND origin_key = ?
+           AND (origin_scope = ? OR origin_scope = '')`).get(String(a.key ?? ""), bibliotheque);
+      if (deja) rapport.citations.dejaLa++;
+      continue;
+    }
 
     let edition: string | undefined;
     if (cleNotice) {
@@ -196,7 +209,10 @@ export async function importer(
     // l'ouvrage. Un surlignage dans un texte grec est du grec ; s'en tenir à
     // « indéterminé » rendrait inutile, sur tout l'import, le filtre par langue que
     // RCH-1 exige.
-    const issue = ecrireCitation(db, bibliotheque, cle, i, edition, langueDe(db, edition));
+    const issue = ecrireCitation(db, bibliotheque, cle, i, edition, langueDe(db, edition),
+      typeof a.parentItem === "string"
+        ? { cle: a.parentItem, format: piece?.format ?? null }
+        : undefined);
     if (issue === "creee") rapport.citations.creees++;
     else if (issue === "maj") rapport.citations.majes++;
     else {
@@ -271,7 +287,7 @@ export type Issue = "creee" | "maj" | "preservee" | "divergente";
  *  qu'un autre champ aurait été retouché. */
 export function ecrireCitation(
   db: DatabaseSync, bibliotheque: string, cleAnnotation: string, i: Interpretation,
-  edition?: string, langue = "und",
+  edition?: string, langue = "und", piece?: Piece,
 ): Issue {
   if (i.sorte !== "citation" && i.sorte !== "à confirmer")
     throw new Error("seule une citation s'écrit comme telle");
@@ -365,18 +381,23 @@ export function ecrireCitation(
     // reviendrait à signaler le conflit une seule fois, puis à l'oublier.
     db.prepare(`INSERT INTO zotero_annotation
                 (version_id, forme, provenance, couleur, position_json, ordre, texte_importe,
-                 commentaire)
-                VALUES (?,?,?,?,?,?,?,?)
+                 commentaire, piece, piece_format)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT (version_id) DO UPDATE SET forme = excluded.forme,
                   provenance = excluded.provenance, couleur = excluded.couleur,
                   position_json = excluded.position_json, ordre = excluded.ordre,
                   texte_importe = excluded.texte_importe,
-                  commentaire = excluded.commentaire`)
+                  commentaire = excluded.commentaire,
+                  -- Une lecture --rapide ne revoit pas la pièce qui n'a pas bougé : elle
+                  -- connaît sa clé, pas son format. Ne pas savoir n'est pas savoir que non.
+                  piece = COALESCE(excluded.piece, piece),
+                  piece_format = COALESCE(excluded.piece_format, piece_format)`)
       .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre,
            preserve ? existante!.base! : i.texte,
            // Les mots du LECTEUR, gardés à part de ceux de l'auteur. Ils ne touchent
            // jamais `text_raw` : l'invariant 1 les en exclut dans son esprit même.
-           "commentaire" in i ? i.commentaire : null);
+           "commentaire" in i ? i.commentaire : null,
+           piece?.cle ?? null, piece?.format ?? null);
 
     // Dans la même transaction que la ligne qui porte la couleur : un tag posé sans que
     // la couleur soit enregistrée serait rétracté au prochain import, et une couleur
@@ -427,9 +448,8 @@ export function langueDe(db: DatabaseSync, edition?: string): string {
   } catch { return "und"; }
 }
 
-/** Le lien qui rouvre l'annotation dans Zotero. Dérivé de la clé, donc rien à stocker. */
-export const lienZotero = (cleAnnotation: string): string =>
-  `zotero://select/library/items/${cleAnnotation}`;
+// Les liens vivent à part, pour que `voir` les dérive sans charger tout l'import.
+export { lienZotero, lienSource, type Piece } from "./liens.ts";
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
@@ -520,7 +540,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `  citations     ${r.citations.total}` +
       (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour` +
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
-               : ""),
+               : r.citations.dejaLa ? `   (${r.citations.dejaLa} déjà dans la base)` : ""),
     `  dont notées   ${r.notes}   — elles portent une note de lecture, gardée à côté`,
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
     `  écartées      ${r.ecartees}` +

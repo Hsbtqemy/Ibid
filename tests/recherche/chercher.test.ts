@@ -32,6 +32,57 @@ const versionner = (
   return id;
 };
 
+describe("chercher, accents exacts", () => {
+  // Tranché le 13 décembre : le repli par défaut, la forme exacte au choix. Un helléniste
+  // doit pouvoir séparer ce que seuls l'accent et l'esprit distinguent.
+  test("ἤ ne rend plus ἥ, et le repli par défaut rend les deux", (ctx) => {
+    const db = monter(ctx);
+    // La même lettre, deux esprits : la conjonction « ou » et le relatif féminin.
+    saisir(db, { texte: "ἤ τι ἄλλο", langue: "grc" });
+    saisir(db, { texte: "ἥ τι ἄλλο", langue: "grc" });
+    assert.equal(chercher(db, { texte: "ἤ τι" }).total, 2);
+    assert.equal(chercher(db, { texte: "ἤ τι", accentsExacts: true }).total, 1);
+    assert.equal(chercher(db, { texte: "ἥ τι", accentsExacts: true }).total, 1);
+    assert.equal(chercher(db, { texte: "η τι", accentsExacts: true }).total, 0,
+      "sans accent, la forme exacte n'en a aucun");
+  });
+
+  test("seuls les accents comptent : casse, composition, sigma final et ponctuation restent repliés", (ctx) => {
+    const db = monter(ctx);
+    // Précomposé dans la base, combinant dans la requête : la promesse de TYP-1 tient
+    // aussi en mode exact, sinon l'option ferait taire une correspondance pour une
+    // raison qui n'a rien à voir avec l'accent.
+    saisir(db, { texte: "Ψυχὴ δέ, φησίν, ἀθάνατος.", langue: "grc" });
+    const combinant = "ψυχὴ".normalize("NFD");
+    assert.notEqual(combinant, "ψυχὴ");
+    assert.equal(chercher(db, { texte: combinant, accentsExacts: true }).total, 1);
+    assert.equal(chercher(db, { texte: "ΨΥΧῊ", accentsExacts: true }).total, 1, "la casse");
+    assert.equal(chercher(db, { texte: "ψυχὴ δέ φησίν", accentsExacts: true }).total, 1, "la ponctuation");
+    assert.equal(chercher(db, { texte: "ψυχή", accentsExacts: true }).total, 0, "l'aigu n'est pas le grave");
+  });
+
+  test("le total et la page restent d'accord, et la locution aussi", (ctx) => {
+    const db = monter(ctx);
+    for (let i = 0; i < 5; i++) saisir(db, { texte: `ἦ μήν ${i}`, langue: "grc" });
+    for (let i = 0; i < 4; i++) saisir(db, { texte: `ἢ μήν ${i}`, langue: "grc" });
+    const r = chercher(db, { texte: "ἦ μήν", accentsExacts: true }, { page: 3 });
+    assert.equal(r.total, 5);
+    assert.equal(r.trouvailles.length, 3);
+    assert.ok(r.tronquee);
+    const suite = chercher(db, { texte: "ἦ μήν", accentsExacts: true }, { page: 3, depuis: 3 });
+    assert.equal(suite.trouvailles.length, 2);
+    assert.ok(r.trouvailles.concat(suite.trouvailles).every((t) => t.texte.startsWith("ἦ")));
+  });
+
+  test("le français aussi : « pêche » n'est plus « péché »", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "la pêche", langue: "fr" });
+    saisir(db, { texte: "le péché", langue: "fr" });
+    assert.equal(chercher(db, { texte: "peche" }).total, 2);
+    assert.equal(chercher(db, { texte: "pêche", accentsExacts: true }).total, 1);
+  });
+});
+
 describe("chercher", () => {
   test("une requête sans accents remonte les formes accentuées", (ctx) => {
     const db = monter(ctx);

@@ -17,8 +17,10 @@ commit `d712d25`, 20 septembre ; puis la barre de fraction, qui rendait « ½ »
 introuvable par « 1/2 », commit `58cbf58` — et qui a fait servir le numéro de règle pour
 la première fois ; puis la ponctuation, qui rendait muettes quatre façons normales de
 chercher sur cinq, commit `7998c1f`, 21 septembre. Puis l'étiquette de
-langue contrôlée pour ce qu'elle décide, commit `e5a6197`, 22 septembre. Ne restent que
-les deux arbitrages : le repli optionnel des accents grecs, et le périmètre linguistique.
+langue contrôlée pour ce qu'elle décide, commit `e5a6197`, 22 septembre. Puis, le
+13 décembre, l'arbitrage des accents tranché et bâti, commit `8adeaf0` : le repli reste
+le défaut, la forme exacte se choisit (`chercher --accents`, case « accents exacts » de
+l'écran). Ne reste que le périmètre linguistique.
 
 ## Reste
 
@@ -27,7 +29,9 @@ les deux arbitrages : le repli optionnel des accents grecs, et le périmètre li
 
 ### Arbitrages
 - [x] Trancher si la clé de recherche est une colonne stockée ou un index calculé
-- [ ] Trancher si le repli des accents grecs est systématique ou optionnel à la requête
+- [x] Trancher si le repli des accents grecs est systématique ou optionnel à la requête —
+      tranché le 13 décembre : repli par défaut, forme exacte au choix, calculée à la
+      requête sur `text_raw` et jamais stockée
 - [ ] Trancher le périmètre linguistique : l'hébreu reste-t-il un cas porteur, ou l'effort se concentre-t-il sur les écritures européennes
 
 ### L'étiquette de langue
