@@ -29,9 +29,11 @@
 //     liseuse est reconnu au lieu d'être doublé — QUAND les deux écrivent l'ouvrage de la
 //     même façon, ce qu'on ne saura que sur de vrais fichiers. Sinon, deux citations : le
 //     sens sûr de l'erreur, jamais un écrasement.
-//   · LA NOTE suit son surlignage dans le carnet. Elle se pose sur le surlignage qui la
-//     PRÉCÈDE immédiatement dans le même ouvrage ; sans lui, elle est comptée et n'entre
-//     pas — une note n'est jamais un texte cité.
+//   · LA NOTE se pose sur le surlignage du même ouvrage qui porte le MÊME emplacement,
+//     qu'il la suive ou la précède : le premier vrai carnet (appli Kindle sur Mac,
+//     décembre 2026) mettait la note AVANT son surlignage, les deux à l'emplacement 347.
+//     À défaut, sur le surlignage qui la précède immédiatement ; sans lui, elle est
+//     comptée et n'entre pas — une note n'est jamais un texte cité.
 //   · LE TEXTE est celui que le HTML porte, entités décodées. Les blancs du source HTML
 //     n'ont pas de sens (le navigateur les replie) : ils sont repliés de même, et un
 //     `<br>` devient un saut de ligne. Rien d'autre n'est touché.
@@ -143,6 +145,8 @@ function assembler(lignes: Ligne[], format: LectureCarnet["format"], encodage: s
   };
   let precedent: Surlignage | null = null;
   const parCle = new Map<string, Surlignage>();
+  const notes: { ouvrage: string; emplacement: string | null; page: string | null;
+                 texte: string; precedent: Surlignage | null }[] = [];
   for (const l of lignes) {
     const sorte = sorteDe(l.sorte);
     if (!sorte) {
@@ -159,9 +163,10 @@ function assembler(lignes: Ligne[], format: LectureCarnet["format"], encodage: s
     }
     if (sorte === "note") {
       if (!l.texte) continue;
-      if (precedent && precedent.ouvrage === l.ouvrage)
-        precedent.note = precedent.note ? `${precedent.note}\n\n${l.texte}` : l.texte;
-      else r.notesSansSurlignage++;
+      // Posée à la fin : le surlignage de même emplacement peut venir APRÈS elle.
+      notes.push({ ouvrage: l.ouvrage, emplacement: pos.debut ?? null, page: pos.page ?? null,
+                   texte: l.texte,
+                   precedent: precedent && precedent.ouvrage === l.ouvrage ? precedent : null });
       continue;
     }
     if (!l.texte) {
@@ -181,6 +186,14 @@ function assembler(lignes: Ligne[], format: LectureCarnet["format"], encodage: s
     if (!r.ouvrages.includes(l.ouvrage)) r.ouvrages.push(l.ouvrage);
   }
   r.surlignages = [...parCle.values()];
+  for (const n of notes) {
+    const memeLieu = r.surlignages.find((s) => s.ouvrage === n.ouvrage &&
+      (n.emplacement !== null ? s.emplacement === n.emplacement
+                              : n.page !== null && s.emplacement === null && s.page === n.page));
+    const cible = memeLieu ?? n.precedent;
+    if (cible) cible.note = cible.note ? `${cible.note}\n\n${n.texte}` : n.texte;
+    else r.notesSansSurlignage++;
+  }
   return r;
 }
 

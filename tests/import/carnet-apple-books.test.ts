@@ -19,6 +19,7 @@ import { lireCarnetKindle, formeDuCarnet, lireEnTete, texteDuHtml, lignesCsv } f
 import { lireAppleBooksDuDisque, AppleBooksIntrouvable } from "../../noyau/import/apple-books.ts";
 import { lireClippings, lireCarnet, lireAppleBooks, lireDesOctets, recueillir } from "../../noyau/import/recueil.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
+import { voir } from "../../noyau/modele/voir.ts";
 import { traiter } from "../../coques/web/api.ts";
 import { lignesDuRecueil, avisDuRecueil, type Recueil } from "../../coques/web/public/vue.js";
 import { ulid } from "../../noyau/modele/id.ts";
@@ -101,6 +102,27 @@ describe("le carnet de l'appli Kindle, en HTML", () => {
     assert.equal(troisieme!.page, "xii");
   });
 
+  test("une note posée AVANT son surlignage, au même emplacement, lui revient", () => {
+    // La forme du premier vrai carnet, exporté par l'appli Kindle du Mac en décembre 2026 :
+    // la note vient avant le surlignage, les deux à l'emplacement 347. L'hypothèse « la
+    // note suit son surlignage » la comptait sans surlignage, et elle était perdue.
+    const c = lireCarnetKindle(`<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>
+<div class="bodyContainer"><div class="notebookFor">Export dans le Bloc-notes</div>
+<div class="bookTitle">Un livre</div><div class="authors">Quelqu'un</div>
+<div class="sectionHeading">1 Affect</div>
+<div class="noteHeading">Surlignement(<span class="highlight_yellow">Jaune</span>) - Page 12 · Emplacement 200</div>
+<div class="noteText">un autre passage</div>
+<div class="noteHeading">Note - Page 28 · Emplacement 347</div>
+<div class="noteText">à approfondir</div>
+<div class="noteHeading">Surlignement(<span class="highlight_yellow">Jaune</span>) - Page 28 · Emplacement 347</div>
+<div class="noteText">values, and objects’.</div>
+</div></body></html>`);
+    assert.equal(c.notesSansSurlignage, 0);
+    assert.equal(c.surlignages.length, 2);
+    assert.equal(c.surlignages[0]!.note, null, "pas sur le surlignage qui la précède");
+    assert.equal(c.surlignages[1]!.note, "à approfondir");
+  });
+
   test("l'en-tête : sorte avant le premier tiret, position après le dernier chevron", () => {
     assert.equal(lireEnTete("Highlight (yellow) - Part 1 - Intro > Location 38").champs, "Location 38");
     assert.equal(lireEnTete("Highlight (yellow) - Page 12 · Location 145").champs, "Page 12 | Location 145");
@@ -138,10 +160,12 @@ describe("le carnet de l'appli Kindle, en HTML", () => {
     recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
     recueillir(db, lireCarnet(carnetHtml), { langue: "fr", ecrire: true });
     recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
-    const l = db.prepare(`SELECT rh.note, rh.ajoute_le, v.locator FROM reader_highlight rh
+    const l = db.prepare(`SELECT rh.note, rh.ajoute_le, v.locator, v.id FROM reader_highlight rh
                             JOIN text_version v ON v.id = rh.version_id WHERE v.text_raw = ?`)
-      .get(PASSAGE) as { note: string | null; ajoute_le: string | null; locator: string | null };
+      .get(PASSAGE) as { note: string | null; ajoute_le: string | null; locator: string | null; id: string };
     assert.equal(l.note, "la caverne\n— à relire", "la note du carnet reste après le My Clippings");
+    // Et elle se VOIT : gardée, elle n'était montrée nulle part.
+    assert.equal(voir(db, l.id).note, "la caverne\n— à relire");
     assert.match(l.ajoute_le ?? "", /14:22:31/, "la date du My Clippings reste après le carnet");
     assert.equal(l.locator, "4102-4104");
   });
