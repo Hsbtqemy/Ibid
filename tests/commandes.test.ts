@@ -1466,9 +1466,10 @@ writeFileSync(process.argv[2], lignes.slice(2, 4).join("\\n").replace("¹", ""),
     // « code --wait ».
     const avant = editeurPose.EDITOR;
     // Un « éditeur » à arguments : il garde les lignes 3 et 4, comme un humain le ferait.
-    editeurPose.EDITOR = process.platform === "win32"
-      ? `"${process.execPath}" -e "const f=process.argv[1];const{readFileSync,writeFileSync}=require('fs');writeFileSync(f,readFileSync(f,'utf8').split('\\n').slice(2,4).join('\\n'))"`
-      : "sed -i -n 3,4p";
+    // Node partout, et non `sed -i` : le sed de macOS lit « -i -n » comme un suffixe de
+    // sauvegarde nommé « -n », et garde tout le texte en doublant les lignes 3 et 4.
+    editeurPose.EDITOR =
+      `"${process.execPath}" -e "const f=process.argv[1];const{readFileSync,writeFileSync}=require('fs');writeFileSync(f,readFileSync(f,'utf8').split('\\n').slice(2,4).join('\\n'))"`;
     try {
       const r = oceriser("--rediger", "--ecrire");
       assert.equal(r.code, 0, r.texte);
@@ -1762,7 +1763,9 @@ describe("les deux écritures d'une option disent la même chose", () => {
     // Sans le style, la commande rendrait le texte SANS référence et sans se plaindre :
     // un texte nu qu'on colle dans un mémoire en croyant qu'il porte sa source.
     assert.equal(colle.code, espace.code, colle.texte);
-    assert.match(colle.texte, /n'est pas un chemin de fichier|style introuvable/);
+    // Le refus dépend de la machine : sans Zotero, pas de dossier de styles ; avec, le
+    // style manque dans ce dossier.
+    assert.match(colle.texte, /n'est pas un chemin de fichier|style introuvable|aucun style « nimportequoi »/);
   });
 });
 
