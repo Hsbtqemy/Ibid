@@ -43,8 +43,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Le fichier n'est jamais modifié. La base Kobo est copiée avant d'être lue :\n" +
       "  même ouverte en lecture seule, elle peut écrire à côté d'elle.\n\n" +
       "  --appareil NOM   distingue deux appareils du même genre. Le même surlignage\n" +
-      "                   recueilli sous deux noms donne deux citations. Défaut : kindle,\n" +
-      "                   ou kobo\n" +
+      "                   recueilli sous deux noms donne deux citations. Défaut : kindle\n" +
+      "                   (carnet compris), kobo ou apple_books\n" +
       "  --langue ÉTIQ.   la langue des textes quand le fichier ne la dit pas — un\n" +
       "                   Kindle ne la dit jamais. Défaut : und, « non déterminée »\n\n" +
       "  Un fichier se recueille autant de fois qu'on veut : rien n'est doublé, rien\n" +

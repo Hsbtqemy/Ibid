@@ -268,7 +268,9 @@ export function lireSurlignagesKobo(db: DatabaseSync): LectureKobo {
   const r: LectureKobo = { lignes: lignes.length, surlignages: [], sansTexte: 0, caches: 0, absentes };
   const vus = new Set<string>();
   for (const l of lignes) {
-    const texte = l.texte === null || l.texte === undefined ? "" : String(l.texte);
+    // Les blancs de bord partent : Kobo garde souvent le saut de ligne et l'indentation
+    // du XHTML autour du passage surligné. Le My Clippings.txt est rogné de même.
+    const texte = l.texte === null || l.texte === undefined ? "" : String(l.texte).trim();
     // Le titre de la table `content` peut se répéter une ligne par chapitre : on ne garde
     // qu'une ligne par signet.
     const id = String(l.id);
