@@ -14,7 +14,7 @@ import { readFile, writeFile, rm, access } from "node:fs/promises";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
-import { assembler, construire, manifeste, ZOTERO_MAX, ZOTERO_MIN } from "../../../coques/zotero/construire.ts";
+import { assembler, construire, manifeste, MISES_A_JOUR, ZOTERO_MAX, ZOTERO_MIN } from "../../../coques/zotero/construire.ts";
 import { lireZip } from "../../../noyau/rendu/zip.ts";
 import { verrouiller, DejaOuverte } from "../../../coques/web/verrou.ts";
 import { connexionMoz, fauxZotero, BIBLIOTHEQUE, type FausseConnexion } from "./faux.ts";
@@ -259,7 +259,12 @@ describe("le paquet .xpi", () => {
     const m = JSON.parse(new TextDecoder().decode(f.get("manifest.json")));
     assert.equal(m.version, version);
     assert.deepEqual(m.applications.zotero,
-      { id: "ibid@hsbtqemy.github.io", strict_min_version: ZOTERO_MIN, strict_max_version: ZOTERO_MAX });
+      { id: "ibid@hsbtqemy.github.io", strict_min_version: ZOTERO_MIN, strict_max_version: ZOTERO_MAX,
+        update_url: MISES_A_JOUR });
+    // Zotero refuse un greffon sans update_url, et ne dit que « peut-être incompatible ».
+    // Le fichier qu'il désigne existe, et ne propose aucune version fausse.
+    const maj = JSON.parse(readFileSync(join(import.meta.dirname, "../../../coques/zotero/mises-a-jour.json"), "utf8"));
+    assert.ok(Array.isArray(maj.addons["ibid@hsbtqemy.github.io"].updates));
     assert.notEqual(ZOTERO_MAX, "*", "Zotero désactive à terme un greffon sans plafond");
     assert.equal(manifeste(version), new TextDecoder().decode(f.get("manifest.json")));
     const ftl = new TextDecoder().decode(f.get("locale/fr-FR/ibid.ftl"));
