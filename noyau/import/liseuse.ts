@@ -117,8 +117,13 @@ export function ecrireSurlignages(
       let version: string;
       if (vue?.id) {
         version = vue.id;
-        db.prepare(`UPDATE text_version SET text_raw = ?, locator = ?, locator_kind = ?
-                     WHERE id = ?`).run(texte, locator, kind, version);
+        // Une lecture qui ne dit pas la position ne l'efface pas : le carnet de l'appli
+        // Kindle et le `My Clippings.txt` décrivent le même surlignage, et l'un peut ne
+        // porter que ce que l'autre tait.
+        db.prepare(`UPDATE text_version SET text_raw = ?,
+                       locator = COALESCE(?, locator),
+                       locator_kind = CASE WHEN ? IS NULL THEN locator_kind ELSE ? END
+                     WHERE id = ?`).run(texte, locator, locator, kind, version);
       } else {
         version = ulid();
         const passage = ulid();
@@ -139,12 +144,19 @@ export function ecrireSurlignages(
         .run(version, plier(texte), REGLE_VERSION);
       // La base ne bouge pas tant qu'une correction locale est gardée : l'adopter ferait
       // passer la correction pour le texte de l'appareil, et le prochain import l'écraserait.
+      //
+      // La note, la position et la date ne s'effacent pas sur une lecture qui ne les porte
+      // pas. Le carnet de l'appli Kindle a les notes mais pas les dates ; le
+      // `My Clippings.txt` a les dates, et pas toujours les notes. Recueillir l'un puis
+      // l'autre effaçait ce que le premier avait apporté — rien ne se retire par un import.
       db.prepare(`INSERT INTO reader_highlight
                   (version_id, device, ouvrage, texte_importe, note, position_json, ajoute_le)
                   VALUES (?,?,?,?,?,?,?)
                   ON CONFLICT (version_id) DO UPDATE SET ouvrage = excluded.ouvrage,
-                    texte_importe = excluded.texte_importe, note = excluded.note,
-                    position_json = excluded.position_json, ajoute_le = excluded.ajoute_le`)
+                    texte_importe = excluded.texte_importe,
+                    note = COALESCE(excluded.note, note),
+                    position_json = COALESCE(excluded.position_json, position_json),
+                    ajoute_le = COALESCE(excluded.ajoute_le, ajoute_le)`)
         .run(version, appareil, s.ouvrage, issue === "preserve" ? vue!.base! : s.texte,
              s.note, s.position, s.ajouteLe);
     }

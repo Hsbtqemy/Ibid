@@ -53,7 +53,7 @@ const SORTES: ReadonlyArray<readonly [Sorte, readonly string[]]> = [
 /** Le mot qui annonce un EMPLACEMENT, et celui qui annonce une PAGE. Un nombre que ni
  *  l'un ni l'autre ne précède ne se range nulle part : il n'est pas une position. */
 const EMPLACEMENT = ["location", "loc", "emplacement", "position", "posicion", "posizione", "posicao",
-                     "positie", "pozycja"];
+                     "positie", "locatie", "pozycja"];
 const PAGE = ["page", "seite", "pagina", "pag", "bladzijde", "strona"];
 
 const plie = (s: string) => s.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase();

@@ -366,7 +366,10 @@ l'ordre du livre, les citations qu'Ibid en tient.
 
 La base est `ibid.db` dans le dossier de données de Zotero, ou celle que nomme la
 préférence `extensions.ibid.base`. Les commandes s'en servent avec `--base`. Le greffon
-pose le même verrou que l'écran : l'un des deux à la fois sur une même base.
+pose le même verrou que l'écran : l'un des deux à la fois sur une même base. Après un
+plantage de Zotero, le greffon reprend de lui-même le verrou laissé sur la base du dossier
+de données ; sur une base nommée par la préférence, il le respecte et nomme le fichier à
+effacer.
 
 Zotero doit être relié à un compte zotero.org : la bibliothèque porte dans Ibid le numéro
 de ce compte, le même que `npm run importer -- --bibliotheque` emploie.
@@ -457,7 +460,7 @@ npm run arreter
 ## Éprouver
 
 ```
-npm test               # 921 essais, dont les commandes lancées pour de bon
+npm test               # plus de mille essais, dont les commandes lancées pour de bon
 npm run typecheck
 ```
 

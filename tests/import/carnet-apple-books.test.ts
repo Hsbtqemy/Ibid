@@ -130,6 +130,22 @@ describe("le carnet de l'appli Kindle, en HTML", () => {
     assert.equal(compte(db), 3);
   });
 
+  test("recueillir le carnet puis le My Clippings n'efface ni la note, ni la date, ni l'emplacement", (ctx) => {
+    const db = monter(ctx);
+    const S = "=".repeat(10);
+    const clippings = `La République (Platon)\n- Votre surlignement sur la page 273 | emplacement 4102-4104 | ` +
+      `Ajouté le mardi 3 mars 2026 14:22:31\n\n${PASSAGE}\n${S}\n`;
+    recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
+    recueillir(db, lireCarnet(carnetHtml), { langue: "fr", ecrire: true });
+    recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
+    const l = db.prepare(`SELECT rh.note, rh.ajoute_le, v.locator FROM reader_highlight rh
+                            JOIN text_version v ON v.id = rh.version_id WHERE v.text_raw = ?`)
+      .get(PASSAGE) as { note: string | null; ajoute_le: string | null; locator: string | null };
+    assert.equal(l.note, "la caverne\n— à relire", "la note du carnet reste après le My Clippings");
+    assert.match(l.ajoute_le ?? "", /14:22:31/, "la date du My Clippings reste après le carnet");
+    assert.equal(l.locator, "4102-4104");
+  });
+
   test("supprimé ici, un surlignage du carnet ne revient pas", (ctx) => {
     const db = monter(ctx);
     recueillir(db, lireCarnet(carnetHtml), { langue: "fr", ecrire: true });
@@ -170,6 +186,25 @@ describe("le carnet de l'appli Kindle, en CSV", () => {
     assert.equal(c.surlignages[1]!.page, "12");
     // Même identité que le HTML pour le même surlignage : les deux formes se reconnaissent.
     assert.equal(c.surlignages[0]!.cle, lireCarnetKindle(carnetHtml).surlignages[0]!.cle);
+  });
+
+  test("un en-tête complété à quatre colonnes vides nomme encore l'ouvrage", () => {
+    // La même forme, chaque ligne d'en-tête portant ses quatre colonnes — ce que font des
+    // exports réels. Le premier jet prenait la toute première ligne pour les noms de
+    // colonnes, et l'ouvrage devenait « (sans titre) ».
+    const plein = carnetCsv.split("\r\n").map((l, i) => (i < 7 && l ? `${l},"","",""` : l)).join("\r\n");
+    const c = lireCarnetKindle(plein);
+    assert.equal(c.format, "csv");
+    assert.deepEqual(c.ouvrages, ["La République (Platon)"]);
+    assert.equal(c.surlignages.length, 2);
+    assert.equal(c.nonReconnues.length, 0, JSON.stringify(c.nonReconnues));
+    assert.equal(c.surlignages[0]!.cle, lireCarnetKindle(carnetCsv).surlignages[0]!.cle);
+  });
+
+  test("un en-tête séparé par « | » garde sa position", () => {
+    const e = lireEnTete("Highlight (yellow) | Page 12 · Location 145");
+    assert.equal(e.sorte, "surlignage");
+    assert.equal(e.champs, "Page 12 | Location 145");
   });
 
   test("lignesCsv : les guillemets doublés et les sauts de ligne dans un champ", () => {

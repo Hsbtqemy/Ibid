@@ -105,8 +105,10 @@ export class Refus extends Error {}
  *  bibliothèque, et c'est le seul qu'on soit sûr de pouvoir écrire. */
 export function cheminDeLaBase(): string {
   const p = Zotero.Prefs.get(PREF_BASE, true);
-  return typeof p === "string" && p.trim() ? p.trim() : PathUtils.join(Zotero.DataDirectory.dir, "ibid.db");
+  return typeof p === "string" && p.trim() ? p.trim() : cheminParDefaut();
 }
+
+const cheminParDefaut = (): string => PathUtils.join(Zotero.DataDirectory.dir, "ibid.db");
 
 /** Le verrou de la coque web, que le greffon respecte et qu'il pose à son tour.
  *
@@ -133,6 +135,19 @@ async function prendreLeVerrou(base: string): Promise<string> {
       const o = JSON.parse(await IOUtils.readUTF8(fichier)) as { pid?: number; port?: number };
       if (o.pid === Services.appinfo.processID) {
         // Le nôtre — un greffon désactivé puis réactivé dans la même session.
+        await IOUtils.writeUTF8(fichier, contenu);
+        return fichier;
+      }
+      // Le verrou d'un AUTRE Zotero, sur la base du dossier de données : c'est celui d'une
+      // session précédente, que Zotero a quittée sans que le greffon ait pu le rendre — un
+      // plantage, un arrêt forcé. Deux Zotero ne tournent jamais sur le même dossier de
+      // données ; un verrou de greffon posé là par un autre processus ne tient donc
+      // personne. Sans cette reprise, le premier plantage rendait la base inouvrable
+      // depuis Zotero jusqu'à ce qu'on efface un fichier à la main.
+      //
+      // Une base nommée par la préférence n'a pas cette garantie — deux profils peuvent
+      // la viser —, et le verrou y reste respecté.
+      if (o.port === 0 && base === cheminParDefaut()) {
         await IOUtils.writeUTF8(fichier, contenu);
         return fichier;
       }

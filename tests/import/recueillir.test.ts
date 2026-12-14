@@ -269,7 +269,8 @@ async function baseKobo(nom: string, o: { sansText?: boolean } = {}): Promise<st
   db.prepare("INSERT INTO content VALUES ('file:///mnt/onboard/ion.epub', 6, 'Ion', 'Platon', 'fr')").run();
   const ins = db.prepare("INSERT INTO Bookmark VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
   ins.run("aaaa-1", "file:///mnt/onboard/ion.epub", "ch1", "span#kobo\\.3\\.1", 0, "span#kobo\\.3\\.1", 40,
-          "Ce n'est pas un art qui te fait parler.", null, "highlight", "false", "2026-03-01T10:00:00Z");
+          // Les blancs du XHTML autour du passage, que Kobo garde souvent.
+          "\n    Ce n'est pas un art qui te fait parler.  \n", null, "highlight", "false", "2026-03-01T10:00:00Z");
   ins.run("aaaa-2", "file:///mnt/onboard/ion.epub", "ch1", "span#kobo\\.4\\.1", 0, "span#kobo\\.4\\.1", 30,
           "c'est une puissance divine", "Socrate ironise ?", "note", "false", "2026-03-01T10:05:00Z");
   ins.run("aaaa-3", "file:///mnt/onboard/ion.epub", "ch1", "span#kobo\\.5\\.1", 0, null, null,
@@ -312,6 +313,8 @@ describe("Kobo : une copie, l'identifiant donné, et la note à côté", () => {
     assert.equal(v.label, "Ion (Platon)");
     assert.equal(v.locator, null, "Kobo ne donne pas de page, et on n'en invente pas");
     assert.match(String(v.position_json), /kobo/);
+    const t = db.prepare("SELECT text_raw FROM text_version WHERE origin_key = 'aaaa-1'").get() as { text_raw: string };
+    assert.equal(t.text_raw, "Ce n'est pas un art qui te fait parler.", "les blancs de bord du XHTML partent");
   });
 
   test("une base sans la colonne du texte est refusée en la nommant", async () => {

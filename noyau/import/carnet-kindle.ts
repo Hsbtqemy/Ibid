@@ -113,9 +113,18 @@ function elements(html: string): Array<{ classe: Classe; texte: string }> {
   });
 }
 
+/** Où finit la sorte dans un en-tête : au premier « - » entouré de blancs, et sinon au
+ *  premier « | » ou « · ». Sans ce repli, un en-tête écrit « Highlight (yellow) | Location
+ *  145 » gardait sa sorte mais perdait sa position en silence — et avec elle l'identité
+ *  qui le fait reconnaître du `My Clippings.txt`. */
+function finDeSorte(entete: string): number {
+  const tiret = entete.search(/\s[-–]\s/);
+  return tiret >= 0 ? tiret : entete.search(/\s[|·]\s/);
+}
+
 /** « Highlight (yellow) - Chapitre 3 > Page 12 · Location 145 » → sorte et position. */
 export function lireEnTete(entete: string): { sorte: ReturnType<typeof sorteDe>; champs: string } {
-  const i = entete.search(/\s[-–]\s/);
+  const i = finDeSorte(entete);
   const sorteTexte = i < 0 ? entete : entete.slice(0, i);
   let reste = i < 0 ? "" : entete.slice(i + 3);
   const chevron = reste.lastIndexOf(">");
@@ -203,7 +212,7 @@ function lireHtml(texte: string, encodage: string): LectureCarnet {
 
   function pousser(corps: string) {
     const { champs } = lireEnTete(entete!);
-    const i = entete!.search(/\s[-–]\s/);
+    const i = finDeSorte(entete!);
     lignes.push({ rang, ouvrage: nommer(titre || "(sans titre)", auteurs), entete: entete!,
                   sorte: i < 0 ? entete! : entete!.slice(0, i), position: champs, texte: corps });
     entete = null;
@@ -242,11 +251,18 @@ const PAR = /^(by|par|de|von|di|door|por|przez)\s+/i;
 
 function lireCsv(texte: string, encodage: string): LectureCarnet {
   const toutes = lignesCsv(texte);
-  const iEntete = toutes.findIndex((l) => l.length >= 4);
+  // La ligne des noms de colonnes : quatre champs au moins, dont DEUX remplis au moins.
+  // L'export peut compléter chaque ligne d'en-tête à quatre colonnes vides —
+  // « "Your Kindle Notes For:","","","" » — et le premier jet, qui ne comptait que les
+  // champs, prenait alors la toute première ligne pour les noms de colonnes : l'ouvrage
+  // devenait « (sans titre) » et le titre, l'auteur et le lien, des entrées non reconnues.
+  const iEntete = toutes.findIndex((l) => l.length >= 4 && l.filter((c) => c.trim()).length >= 2);
   // L'en-tête du fichier : « Your Kindle Notes For: », le titre, « by Auteur », puis un
-  // lien et des tirets. On prend les deux lignes qui suivent la première.
+  // lien et des tirets. On prend les deux lignes qui suivent la première — leurs champs
+  // REMPLIS seulement, pour que les colonnes vides n'y ajoutent pas de virgules.
   const tete = toutes.slice(0, iEntete < 0 ? 0 : iEntete)
-    .map((l) => l.join(",").trim()).filter((l) => l && !/^-+$/.test(l) && !/^https?:/i.test(l));
+    .map((l) => l.filter((c) => c.trim()).join(",").trim())
+    .filter((l) => l && !/^-+$/.test(l) && !/^https?:/i.test(l));
   const titre = tete[1] ?? "(sans titre)";
   const auteurs = tete[2] && PAR.test(tete[2]) ? tete[2].replace(PAR, "").trim() : "";
   const ouvrage = nommer(titre, auteurs);

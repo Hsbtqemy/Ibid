@@ -226,6 +226,19 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
     assert.ok(existsSync(`${m.base}.verrou`), "le verrou d'un autre n'est pas touché");
   });
 
+  test("le verrou laissé par un Zotero précédent — un plantage — est repris", async () => {
+    const m = monter();
+    // Port nul : posé par le greffon ; pid d'un autre processus : une session de Zotero
+    // qui n'a pas pu le rendre. Deux Zotero ne partagent pas un dossier de données.
+    writeFileSync(`${m.base}.verrou`, JSON.stringify({ pid: 99, port: 0, depuis: "2026-01-01T00:00:00Z" }));
+    await demarrer(m);
+    await cliquer(m);
+    assert.doesNotMatch(m.dits[0]!, /déjà ouverte ailleurs/, m.dits[0]);
+    assert.match(readFileSync(`${m.base}.verrou`, "utf8"), new RegExp(`"pid": ${process.pid}`));
+    await m.appeler("shutdown", {});
+    assert.equal(existsSync(`${m.base}.verrou`), false);
+  });
+
   test("un Zotero sans compte se fait dire pourquoi, sans base créée", async () => {
     const m = monter({ compte: false });
     await demarrer(m);

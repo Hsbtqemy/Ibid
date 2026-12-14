@@ -309,7 +309,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     ...(c.passage ? [`  son passage${c.loci ? `, et ${adresses}` : ""}` +
                      `${c.concepts ? `, et ${tags}` : ""} — elle en était la seule version`] : []),
     ...(c.sansBase ? ["  son passage garderait ses autres versions, mais plus de texte de base"] : []),
-    ...(c.source ? ["Reste : l'édition, qui vient de Zotero et ne nous appartient pas."] : []),
+    // Une liseuse nomme son édition d'après le titre du livre : elle ne vient pas de
+    // Zotero, et la phrase de Zotero décrivait une autre édition que celle qui reste.
+    ...(c.source ? [c.liseuse ? "Reste : l'édition du livre, avec ses autres citations."
+                              : "Reste : l'édition, qui vient de Zotero et ne nous appartient pas."] : []),
   ].join("\n"));
 
   if (c.usages > 0) {
@@ -342,6 +345,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else if (c.ecarte && c.liseuse) {
     console.log("\nSupprimée. Le surlignage est écarté : le recueil suivant ne le ramènera pas.");
     console.log(`Le reprendre un jour : npm run supprimer -- --reprendre ${c.liseuse.cle}`);
+    db.close();
   } else if (c.ecarte) {
     console.log(`\nSupprimée. L'annotation ${c.origine} est écartée : l'import ne la ramènera pas.`);
     console.log(`La reprendre un jour : npm run supprimer -- --reprendre ${c.origine}`);
