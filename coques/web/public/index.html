@@ -16,6 +16,8 @@
   <h1>ibid</h1>
   <nav><strong>citer</strong> · <a href="/saisir.html">saisir</a> · <a href="/oceriser.html">océriser</a> · <a href="/importer.html">importer</a> · <a href="/reviser.html">réviser</a></nav>
   <p id="etat" class="discret">…</p>
+  <!-- Le choix de la base : le même bandeau sur chaque écran, rempli par `bandeau.js`. -->
+  <div id="choix-base"></div>
 </header>
 
 <p class="alerte" id="index" hidden></p>
@@ -82,6 +84,7 @@
 <ol id="resultats"></ol>
 <p><button id="suite" hidden>Montrer la suite</button></p>
 
+<script type="module" src="/bandeau.js"></script>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

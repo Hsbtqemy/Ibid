@@ -43,8 +43,12 @@ import { readFile } from "node:fs/promises";
 import { join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
-import { traiter } from "./api.ts";
-import { verrouiller } from "./verrou.ts";
+import { resolve } from "node:path";
+import { traiter, Refus } from "./api.ts";
+import { verrouiller, DejaOuverte } from "./verrou.ts";
+import { registre as registreVide, cheminDemande, nomDeBase, type Registre } from "./bases.ts";
+import { ouvrirLaBase } from "../../noyau/modele/entree.ts";
+import { migrer } from "../../noyau/modele/migrer.ts";
 import { creerAttente } from "../../noyau/modele/oceriser.ts";
 import type { Executant } from "../../outils/ocr/contrat.ts";
 
@@ -66,6 +70,8 @@ export type Service = {
   port: number;
   jeton: string;
   url: string;
+  /** La base que le service tient MAINTENANT : elle change quand l'écran en change. */
+  base: () => { chemin: string; db: DatabaseSync };
   arreter: () => Promise<void>;
 };
 
@@ -167,7 +173,7 @@ const NOTRE_HOTE = (hote: string | undefined, port: number): boolean => {
 
 export async function demarrer(
   db: DatabaseSync,
-  o: { base: string; port?: number; executant?: Executant } = { base: ":memory:" },
+  o: { base: string; port?: number; executant?: Executant; registre?: Registre } = { base: ":memory:" },
 ): Promise<Service> {
   const jeton = randomBytes(32).toString("base64url");
   // L'exécutant se choisit au LANCEMENT, comme la base, et non dans un champ de l'écran :
@@ -178,7 +184,9 @@ export async function demarrer(
   // L'attente vit ici, pour la durée du service : une lecture retenue meurt avec lui, et
   // c'est correct — rien n'a été écrit, rien n'a fui, et la page est toujours chez celui
   // qui la regarde.
-  const contexte = { executant: o.executant ?? null, attente: creerAttente() };
+  const contexte: Parameters<typeof traiter>[2] & { attente: ReturnType<typeof creerAttente> } =
+    { executant: o.executant ?? null, attente: creerAttente() };
+  const recentes = o.registre ?? registreVide(null);
 
   const serveur = createServer((req, res) => { void repondre(req, res); });
 
@@ -204,6 +212,55 @@ export async function demarrer(
   }
 
   const origineAttendue = `http://127.0.0.1:${ecoute}`;
+
+  // ─── la base tenue, et le changement sur place ───
+  //
+  // Mutable, et c'est le seul état du service qui le soit : l'écran peut changer de base.
+  // Chaque requête lit la base au moment où elle arrive.
+  let tenue = { chemin: o.base, db, rendreVerrou };
+  recentes.noter(o.base);
+
+  /** Changer de base : le verrou de la NOUVELLE d'abord, puis l'ouverture et la
+   *  migration, et seulement alors l'ancienne se ferme. Si quoi que ce soit refuse en
+   *  route, l'ancienne reste ouverte et rien n'a bougé — on ne se retrouve jamais sans
+   *  base, ni avec deux. */
+  function changer(tape: string, creer: boolean) {
+    const chemin = cheminDemande(tape, { creer, aCoteDe: tenue.chemin });
+    if (!creer && tenue.chemin !== ":memory:" && resolve(chemin) === resolve(tenue.chemin))
+      return;
+    let rendre: () => void;
+    try { rendre = verrouiller(chemin, ecoute); }
+    catch (e) {
+      // Le refus nomme l'autre service et son adresse : c'est « aller à l'autre fenêtre ».
+      if (e instanceof DejaOuverte) throw new Refus(e.message);
+      throw e;
+    }
+    let nouvelle: DatabaseSync;
+    try {
+      nouvelle = ouvrirLaBase(chemin).db;
+      migrer(nouvelle);
+    } catch (e) {
+      rendre();
+      throw e;
+    }
+    const ancienne = tenue;
+    tenue = { chemin, db: nouvelle, rendreVerrou: rendre };
+    // Une lecture d'océrisation en attente appartenait à l'autre base : elle ne survit pas.
+    contexte.attente = creerAttente();
+    ancienne.rendreVerrou();
+    ancienne.db.close();
+    recentes.noter(chemin);
+  }
+
+  contexte.bases = {
+    ouverte: () => ({
+      chemin: tenue.chemin === ":memory:" ? tenue.chemin : resolve(tenue.chemin),
+      nom: tenue.chemin === ":memory:" ? "en mémoire" : nomDeBase(tenue.chemin),
+    }),
+    recentes: () => recentes.lister(),
+    changer,
+    oublier: (chemin: string) => recentes.oublier(chemin),
+  };
 
   function refuser(res: ServerResponse, statut: number, message: string) {
     res.writeHead(statut, { "Content-Type": "application/json; charset=utf-8" });
@@ -279,7 +336,7 @@ export async function demarrer(
         catch (e) { return refuser(res, 413, (e as Error).message); }
       }
       try {
-        const { statut, corps } = await traiter(db, {
+        const { statut, corps } = await traiter(tenue.db, {
           methode: req.method, chemin: url.pathname, parametres: url.searchParams,
           ...(corpsRecu === undefined ? {} : { corps: corpsRecu }),
         }, contexte);
@@ -314,8 +371,9 @@ export async function demarrer(
     port: ecoute,
     jeton,
     url: `${origineAttendue}/?jeton=${jeton}`,
+    base: () => ({ chemin: tenue.chemin, db: tenue.db }),
     arreter: async () => {
-      rendreVerrou();
+      tenue.rendreVerrou();
       serveur.closeAllConnections();
       await new Promise<void>((ok) => serveur.close(() => ok()));
     },
@@ -384,7 +442,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   let service;
   try {
-    service = await demarrer(db, { base, port, ...(executant ? { executant } : {}) });
+    const { registre, registreParDefaut } = await import("./bases.ts");
+    service = await demarrer(db, { base, port, registre: registre(registreParDefaut()),
+                                   ...(executant ? { executant } : {}) });
   } catch (e) {
     if (!(e instanceof DejaOuverte)) throw e;
     console.error(e.message);
@@ -402,7 +462,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   ].join("\n"));
 
   const fermer = () => {
-    void service!.arreter().then(() => { db.close(); process.exit(0); });
+    // La base tenue MAINTENANT, qui n'est plus forcément celle du lancement.
+    const tenueAlaFin = service!.base().db;
+    void service!.arreter().then(() => { tenueAlaFin.close(); process.exit(0); });
   };
   process.on("SIGINT", fermer);
   process.on("SIGTERM", fermer);

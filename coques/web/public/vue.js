@@ -349,3 +349,15 @@ export function phraseDesDossiers(dossiers) {
     ? `Rangée dans ${dossiers.length} dossier(s) :`
     : "Rangée dans aucun dossier.";
 }
+
+// ─── la base ──────────────────────────────────────────────────────────────────
+
+/** Le libellé du bouton du bandeau, en morceaux : le second se met en gras. */
+export function libelleDeLaBase(ouverte) {
+  return ["base ", ouverte.nom];
+}
+
+/** Une base récente, telle que le menu la montre : son nom, et ce qui empêche de l'ouvrir. */
+export function ligneDeBaseRecente(b) {
+  return b.existe ? b.nom : `${b.nom} — introuvable à cet endroit`;
+}
