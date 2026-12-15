@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La page d'une œuvre
+
+- **Une œuvre se lit dans l'ordre du texte** : choisie sous Parcourir › Œuvres, elle
+  montre ses citations groupées par livre, sous une frise où chaque citation est un trait
+  et chaque livre une bande. Cliquer un livre de la frise ouvre son groupe. Les citations
+  sans adresse forment un groupe à part.
+- **Le découpage en livres** se pose dans le panneau « Cette œuvre » (« Livre VII, de
+  514 a à 541 b »). L'abréviation et les autres noms s'y écrivent aussi (migration 029).
+  Le panneau montre aussi les livres d'où viennent les citations et les travaux où elles
+  sont citées.
+- **« en regard »** dans les outils de la table passe chaque ligne en deux colonnes,
+  original et traduction ; une traduction qui manque se dit.
+
 ### La page des tags
 
 - **« ranger et fusionner les tags… »**, sous Parcourir › Tags, ouvre une page qui
