@@ -5,7 +5,13 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les dossiers, commit `5626f25`, 14 décembre : le premier chantier de
+**Arrêté sur** — le changement de base depuis le bandeau, commit `2935577`, 15 décembre :
+le service change de base sur place, même adresse et même jeton, et le verrou passe d'une
+base à l'autre. Bases récentes hors des bases, chemin écrit ou collé pour en ouvrir une
+autre — un navigateur ne donne pas le chemin d'un fichier choisi. Conduit dans Chromium,
+refus d'une base tenue ailleurs compris. L'option est celle recommandée à Hugo ; son
+arbitrage tranchera aussi la case « base ailleurs que dans le dossier courant ». Avant lui,
+les dossiers, commit `5626f25`, 14 décembre : le premier chantier de
 la refonte. Le noyau les tient (migration 026, `noyau/modele/dossiers.ts`, la commande
 `dossiers`), la recherche les prend avec ou sans leurs sous-dossiers, et l'écran montre
 l'arbre au-dessus de la recherche, avec « Toute la base » et « Non classées ». Conduit dans
