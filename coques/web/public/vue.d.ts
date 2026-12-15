@@ -152,3 +152,13 @@ export function phraseDeLaSuppressionEnLot(r: {
   citations: number; versions: number; usages: number; cartes: number; bloquees: number; ecrit: boolean;
 }): string;
 export function phraseDuGesteEnLot(geste: "classer" | "declasser" | "ranger" | "sortir" | "marquer" | "lever", n: number): string;
+export function difference(avant: string, apres: string): Array<{ genre: "meme" | "retire" | "ajoute"; texte: string }>;
+export function phraseDesCartes(n: number): string;
+export type EtatDeModif = {
+  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean }>;
+  tags: Array<{ id?: string; label: string }>;
+  dossiers: string[];
+  note: string | null;
+};
+export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
+export function phraseDesChangements(dits: readonly string[]): string;

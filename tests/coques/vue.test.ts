@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -337,5 +337,33 @@ describe("agir sur plusieurs citations, en phrases", () => {
     assert.equal(phraseDuGesteEnLot("classer", 0), "Toutes avaient déjà ce tag.");
     assert.equal(phraseDuGesteEnLot("ranger", 1), "Une citation rangée dans le dossier.");
     assert.equal(phraseDuGesteEnLot("marquer", 2), "2 citations marquées « à vérifier ».");
+  });
+});
+
+describe("modifier une citation, en phrases", () => {
+  test("la différence mot à mot redonne chaque texte", () => {
+    const avant = "nisi in caritate", apres = "non intratur in veritatem nisi per caritatem";
+    const d = difference(avant, apres);
+    assert.equal(d.filter((s) => s.genre !== "ajoute").map((s) => s.texte).join(""), avant);
+    assert.equal(d.filter((s) => s.genre !== "retire").map((s) => s.texte).join(""), apres);
+    assert.deepEqual(difference("le soleil", "le soleil"), [{ genre: "meme", texte: "le soleil" }]);
+    assert.deepEqual(difference("le soleil", "le grand soleil").map((s) => s.genre), ["meme", "ajoute", "meme"]);
+  });
+
+  test("le bandeau des cartes", () => {
+    assert.equal(phraseDesCartes(0), "");
+    assert.match(phraseDesCartes(1), /^1 carte de révision masque .* elle sera à refaire\.$/);
+    assert.match(phraseDesCartes(2), /^2 cartes .* elles seront à refaire\.$/);
+  });
+
+  test("le décompte compare l'état chargé à l'état courant", () => {
+    const v = { version: "a", langue: "grc", texte: "λόγος", role: "original", page: "273", aVerifier: false, fige: false };
+    const charge = { versions: [v], tags: [{ id: "t1", label: "logos" }], dossiers: ["d1"], note: null };
+    assert.deepEqual(changementsDeLaModif(charge, charge), []);
+    const courant = { versions: [{ ...v, texte: "λόγος ἐστί" }], tags: [{ label: "parole" }], dossiers: ["d1"], note: "à relire" };
+    const dits = changementsDeLaModif(charge, courant);
+    assert.deepEqual(dits, ["le texte grec ancien", "2 tags", "ma note"]);
+    assert.equal(phraseDesChangements(dits), "3 changements : le texte grec ancien, 2 tags, ma note");
+    assert.equal(phraseDesChangements([]), "aucun changement");
   });
 });

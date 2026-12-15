@@ -461,7 +461,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       try {
         const c = aModifier(db, designer(db, { version: p.get("version") ?? "" }).version, p.get("langue") || "fr");
         return { statut: 200, corps: {
-          ...c, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
+          ...c, origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
         } };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);

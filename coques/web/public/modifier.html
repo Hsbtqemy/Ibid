@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ibid — Modifier une citation</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- MODIFIER UNE CITATION (spécification des écrans, §13). Corriger sans jamais réécrire
+     en silence : chaque version a sa section, ce que Zotero avait donné reste visible,
+     les cartes qu'une correction périmerait sont annoncées avant, et tout part en UNE
+     transaction. -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/">Bibliothèque</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html">Océriser</a>
+    <a href="/reviser.html">Réviser</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
+</header>
+
+<main class="saisie">
+  <form id="modifier" class="formulaire-saisie" novalidate>
+    <p class="retour"><a id="retour" href="/">‹ Bibliothèque</a></p>
+    <div class="titre-saisie">
+      <h1>Modifier <strong id="titre" class="loc"></strong></h1>
+      <span class="provenance" id="provenance"></span>
+    </div>
+
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <div id="versions"></div>
+    <details class="cadre" id="autre-version">
+      <summary>+ autre version</summary>
+      <textarea id="av-texte" class="texte-saisi petit" aria-label="texte de la nouvelle version"></textarea>
+      <div class="outils">
+        <label>langue <input id="av-langue" size="6" placeholder="fr"></label>
+        <label>traducteur <input id="av-traducteur" size="16"></label>
+        <label>page <input id="av-page" size="6"></label>
+        <button type="button" id="av-ajouter">Ajouter cette version</button>
+        <span class="discret" id="av-dit"></span>
+      </div>
+    </details>
+
+    <div class="deux-cadres">
+      <fieldset class="cadre">
+        <legend>Où ça se trouve</legend>
+        <dl class="proprietes" id="ou"></dl>
+        <p class="sous-titre">page, dans chaque livre</p>
+        <div id="pages" class="pages"></div>
+      </fieldset>
+
+      <fieldset class="cadre">
+        <legend>Classer</legend>
+        <div class="champ-pastilles">
+          <span class="sous-titre">tags</span>
+          <span id="tags-poses"></span>
+          <input id="tag" list="tags-connus" placeholder="+ tag" aria-label="ajouter un tag">
+          <datalist id="tags-connus"></datalist>
+        </div>
+        <div class="champ-pastilles">
+          <span class="sous-titre">dossiers</span>
+          <span id="dossiers-poses"></span>
+          <select id="dossier" aria-label="ajouter un dossier"></select>
+        </div>
+        <p class="sous-titre">dans les travaux</p>
+        <ul id="usages" class="usages"></ul>
+        <label class="intitule-champ" for="note">ma note</label>
+        <textarea id="note" class="note-saisie"></textarea>
+      </fieldset>
+    </div>
+
+    <p class="suppression">
+      <button type="button" class="lien danger" id="supprimer">Supprimer cette citation…</button>
+      <span id="suppression-dit" class="annonce" role="status"></span>
+    </p>
+
+    <div class="barre-du-bas">
+      <button class="plein" id="enregistrer" disabled>Enregistrer</button>
+      <span id="decompte" class="compteur" role="status">aucun changement</span>
+      <a class="bouton" id="annuler" href="/">Annuler</a>
+      <span id="fait" class="fait" role="status"></span>
+    </div>
+  </form>
+</main>
+
+<script type="module" src="/bandeau.js"></script>
+<script type="module" src="/modifier.js"></script>
+</body>
+</html>

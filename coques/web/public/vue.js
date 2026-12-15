@@ -531,3 +531,79 @@ export function phraseDuGesteEnLot(geste, n) {
     default: return "";
   }
 }
+
+// ─── modifier une citation (§13) ──────────────────────────────────────────────
+
+/** Ce que Zotero avait donné, face au texte d'aujourd'hui : la différence mot à mot, en
+ *  segments. Les espaces restent attachés aux mots, pour que les segments mis bout à bout
+ *  redonnent chaque texte exactement — on ne montre pas une différence qui n'existe pas. */
+export function difference(avant, apres) {
+  const decouper = (t) => t.match(/\s*\S+|\s+$/g) ?? [];
+  const a = decouper(avant ?? ""), b = decouper(apres ?? "");
+  const cle = (x) => x.trim();
+  // La plus longue sous-suite commune, par programmation dynamique : les citations sont
+  // courtes, et un résultat exact vaut mieux qu'une heuristique rapide.
+  const L = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      L[i][j] = cle(a[i]) === cle(b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const segments = [];
+  const pousser = (genre, texte) => {
+    const dernier = segments[segments.length - 1];
+    if (dernier && dernier.genre === genre) dernier.texte += texte;
+    else segments.push({ genre, texte });
+  };
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (cle(a[i]) === cle(b[j])) { pousser("meme", b[j]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) pousser("retire", a[i++]);
+    else pousser("ajoute", b[j++]);
+  }
+  while (i < a.length) pousser("retire", a[i++]);
+  while (j < b.length) pousser("ajoute", b[j++]);
+  return segments;
+}
+
+/** Le bandeau ambre sur une version que des cartes à trous masquent. */
+export function phraseDesCartes(n) {
+  if (!n) return "";
+  return n > 1
+    ? `${n} cartes de révision masquent des mots de ce texte : si vous le corrigez, elles seront à refaire.`
+    : "1 carte de révision masque des mots de ce texte : si vous le corrigez, elle sera à refaire.";
+}
+
+/** Ce qui a changé entre l'état chargé et l'état courant, en mots, dans l'ordre de
+ *  l'écran. Chaque état : `{ versions: [{version, langue, texte, role, page, aVerifier,
+ *  fige}], tags: [{id?, label}], dossiers: [id], note }`. */
+export function changementsDeLaModif(charge, courant) {
+  const dits = [];
+  const plusieurs = charge.versions.length > 1;
+  for (const v of courant.versions) {
+    const avant = charge.versions.find((x) => x.version === v.version);
+    if (!avant) continue;
+    const de = plusieurs ? ` (${nomDeLangue(avant.langue)})` : "";
+    if (v.texte.trim() !== avant.texte) dits.push(`le texte ${nomDeLangue(v.langue)}`);
+    if (v.langue.trim() !== avant.langue) dits.push(`la langue${de}`);
+    if (v.role !== avant.role) dits.push(`le rôle${de}`);
+    if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
+    if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
+    if (v.fige !== avant.fige) dits.push(`la typographie${de}`);
+  }
+  const compte = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
+  const idsAvant = new Set(charge.tags.map((t) => t.id));
+  const idsApres = new Set(courant.tags.filter((t) => t.id).map((t) => t.id));
+  const tags = courant.tags.filter((t) => !t.id || !idsAvant.has(t.id)).length +
+    [...idsAvant].filter((id) => !idsApres.has(id)).length;
+  if (tags) dits.push(compte(tags, "un tag", "tags"));
+  const dAvant = new Set(charge.dossiers), dApres = new Set(courant.dossiers);
+  const dossiers = [...dApres].filter((d) => !dAvant.has(d)).length + [...dAvant].filter((d) => !dApres.has(d)).length;
+  if (dossiers) dits.push(compte(dossiers, "un dossier", "dossiers"));
+  if ((courant.note ?? "").trim() !== (charge.note ?? "")) dits.push("ma note");
+  return dits;
+}
+
+/** « 3 changements : le texte grec, un tag, ma note », dans la barre du bas. */
+export function phraseDesChangements(dits) {
+  if (!dits.length) return "aucun changement";
+  return `${dits.length > 1 ? `${dits.length} changements` : "1 changement"} : ${dits.join(", ")}`;
+}
