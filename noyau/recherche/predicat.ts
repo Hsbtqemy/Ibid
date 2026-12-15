@@ -65,6 +65,15 @@ export type Predicat = {
   conceptsStricts?: boolean;
   /** Identifiants de collections : les passages qu'elles citent. */
   collections?: readonly string[];
+  /** Identifiants de dossiers : les passages qui y sont rangés. Un axe du PASSAGE, et
+   *  l'héritage est le défaut, comme pour les concepts : « Platon » rend ce qui est rangé
+   *  sous « Platon › République ». C'est la case « avec les sous-dossiers », cochée. */
+  dossiers?: readonly string[];
+  dossiersStricts?: boolean;
+  /** Les passages rangés dans AUCUN dossier : « Non classées ». Il ne se combine pas
+   *  avec `dossiers` — la question n'aurait aucune réponse, et une liste vide passerait
+   *  pour un fait. */
+  nonClasses?: boolean;
   /** Étiquettes de langue, comparées sur leur base : `fr` rend aussi `fr-CA`. */
   langues?: readonly string[];
   /** Identifiants d'éditions. */
@@ -134,6 +143,7 @@ export function cleDeTexte(texte: string): string {
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
 export function vide(p: Predicat): boolean {
   return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
+      && !p.dossiers?.length && !p.nonClasses
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
       && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
       && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim()
@@ -162,6 +172,12 @@ export function normaliser(p: Predicat): Predicat {
   }
   const collections = liste(p.collections);
   if (collections) n.collections = collections;
+  const dossiers = liste(p.dossiers);
+  if (dossiers) {
+    n.dossiers = dossiers;
+    if (p.dossiersStricts) n.dossiersStricts = true;
+  }
+  if (p.nonClasses) n.nonClasses = true;
   const langues = liste(p.langues?.map((l) => l.toLowerCase()));
   if (langues) n.langues = langues;
   const editions = liste(p.editions);
@@ -216,6 +232,8 @@ export function lire(json: string): Predicat {
     throw new TypeError("conceptsStricts : un booléen");
   if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
     throw new TypeError("aVerifier : un booléen");
+  for (const nom of ["dossiersStricts", "nonClasses"] as const)
+    if (o[nom] !== undefined && typeof o[nom] !== "boolean") throw new TypeError(`${nom} : un booléen`);
   for (const nom of ["moteur", "claim"] as const)
     if (o[nom] !== undefined && typeof o[nom] !== "string") throw new TypeError(`${nom} : une chaîne`);
   const composantes = (v: unknown, nom: string): Composante[] | undefined => {
@@ -246,6 +264,9 @@ export function lire(json: string): Predicat {
     concepts: chaines(o.concepts, "concepts"),
     conceptsStricts: o.conceptsStricts as boolean | undefined,
     collections: chaines(o.collections, "collections"),
+    dossiers: chaines(o.dossiers, "dossiers"),
+    dossiersStricts: o.dossiersStricts as boolean | undefined,
+    nonClasses: o.nonClasses as boolean | undefined,
     langues: chaines(o.langues, "langues"),
     editions: chaines(o.editions, "editions"),
     oeuvres: chaines(o.oeuvres, "oeuvres"),

@@ -39,6 +39,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { REGLE_VERSION, plierAccents } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
 import { descendants } from "../modele/concepts.ts";
+import { descendants as sousDossiers } from "../modele/dossiers.ts";
 import { avertirIndex } from "../modele/indexer.ts";
 import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
@@ -49,6 +50,10 @@ import { Refusable } from "../refus.ts";
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
 export class AdresseIndicible extends Refusable {}
+
+/** « Dans ce dossier » ET « dans aucun dossier » : une question sans réponse possible.
+ *  La liste vide qu'elle rendrait passerait pour un fait sur la base. */
+export class DossiersContradictoires extends Refusable {}
 
 export type Trouvaille = {
   passage: string;
@@ -148,6 +153,7 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
       ? [`système ${p.adresse.systeme}`] : []),
     ...absents(p.concepts, "concept").map((i) => `concept ${i}`),
     ...absents(p.collections, "collection").map((i) => `collection ${i}`),
+    ...absents(p.dossiers, "folder").map((i) => `dossier ${i}`),
     ...absents(p.editions, "edition").map((i) => `édition ${i}`),
     ...absents(p.oeuvres, "work").map((i) => `œuvre ${i}`),
     ...absents(p.auteurs, "person").map((i) => `auteur ${i}`),
@@ -269,6 +275,25 @@ function clause(db: DatabaseSync, p: Predicat):
                                WHERE collection_id IN (${p.collections.map(() => "?").join(", ")}))`);
     valeurs.push(...p.collections);
   }
+
+  // LES DOSSIERS, un axe du passage, avec l'héritage par défaut comme les concepts :
+  // la case « avec les sous-dossiers » est cochée d'office, parce que c'est ce qu'on veut
+  // en cliquant sur « Platon » quand on a rangé sous « Platon › République ».
+  if (p.dossiers?.length && p.nonClasses)
+    throw new DossiersContradictoires(
+      "« dans ce dossier » et « non classées » ne peuvent pas être demandés ensemble : " +
+      "aucune citation ne répond aux deux.");
+  if (p.dossiers?.length) {
+    const ids = p.dossiersStricts
+      ? [...p.dossiers]
+      : [...new Set(p.dossiers.flatMap((d) => sousDossiers(db, d)))];
+    if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
+    ou.push(`v.passage_id IN (SELECT passage_id FROM folder_passage
+                               WHERE folder_id IN (${ids.map(() => "?").join(", ")}))`);
+    valeurs.push(...ids);
+  }
+  if (p.nonClasses)
+    ou.push("NOT EXISTS (SELECT 1 FROM folder_passage WHERE passage_id = v.passage_id)");
 
   if (p.claim?.trim()) {
     // Dans les mots du CLAIM, tous travaux confondus : ce que la citation a servi à

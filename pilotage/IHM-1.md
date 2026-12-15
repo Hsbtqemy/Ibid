@@ -5,7 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la page « importer », commit `710d972`, 13 décembre : un
+**Arrêté sur** — les dossiers, commit `5626f25`, 14 décembre : le premier chantier de
+la refonte. Le noyau les tient (migration 026, `noyau/modele/dossiers.ts`, la commande
+`dossiers`), la recherche les prend avec ou sans leurs sous-dossiers, et l'écran montre
+l'arbre au-dessus de la recherche, avec « Toute la base » et « Non classées ». Conduit dans
+Chromium : créer, ranger depuis une citation, compter, supprimer en deux temps. La barre
+latérale de la maquette attend la Bibliothèque. Avant eux, la page « importer », commit `710d972`, 13 décembre : un
 `My Clippings.txt` ou une base Kobo se choisit à l'écran, la couture annonce ce qui
 entrerait, et « Faire entrer » écrit. Le même fichier repart au second appel ; le service
 ne garde rien entre les deux. Conduite dans un vrai navigateur : annonce, écriture,
@@ -122,7 +127,9 @@ depuis l'écran — qui attend IMP-1.
 - [x] Le service ne démarre pas sans que l'utilisateur l'ait lancé, et s'arrête avec lui
 
 ### La refonte des écrans, d'après la maquette validée le 14 décembre
-- [ ] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2, schéma validé ; Hugo les veut en premier
+- [x] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2, schéma validé ; Hugo les veut en premier
+- [ ] « Toute la base » se liste à l'écran : le noyau refuse une recherche sans critère, l'écran n'en montre que le total
+- [ ] Glisser une citation sur un dossier — le geste existe sous chaque citation, pas encore au glisser
 - [ ] Le changement de base depuis le bandeau, après les dossiers
 - [ ] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard »
 - [ ] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main

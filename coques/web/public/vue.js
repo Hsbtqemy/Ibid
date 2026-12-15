@@ -74,7 +74,10 @@ export function presseCitation(rendu) {
  *  statistique : tant que ce nombre n'est pas nul, aucune liste de cette base n'est
  *  entière, et l'écran doit le porter aussi visiblement que la console le ferait. */
 export function phraseDeLEtat(etat) {
-  return `${etat.concepts} tag(s), ${etat.collections} collection(s)`;
+  // Les dossiers en tête quand la couture les compte : c'est le contenant par lequel on
+  // navigue. Sans compte — une couture plus ancienne —, on ne dit rien plutôt que zéro.
+  const dossiers = typeof etat.dossiers === "number" ? `${etat.dossiers} dossier(s), ` : "";
+  return `${dossiers}${etat.concepts} tag(s), ${etat.collections} collection(s)`;
 }
 
 export function alerteDIndex(etat) {
@@ -296,4 +299,53 @@ export function avisDuRecueil(r) {
     avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu ` +
               "depuis. Elles restent ; les retirer est un geste à part.");
   return avis;
+}
+
+
+// ─── les dossiers ─────────────────────────────────────────────────────────────
+
+/** Le séparateur d'un chemin de dossiers, le même que celui du noyau et du terminal. */
+export const SEPARATEUR = " › ";
+
+/** Une ligne de l'arbre : le libellé, et LE compte que le clic rendra.
+ *
+ *  Avec les sous-dossiers, le compte est celui de la branche entière ; sans, celui de ce
+ *  qui est rangé ici. Montrer l'un et cliquer sur l'autre ferait douter de la liste, pas
+ *  du nombre — la règle que la couture tient pour les tags. */
+export function compteDuDossier(n, avecSousDossiers) {
+  return avecSousDossiers ? n.avecSousDossiers : n.citations;
+}
+
+/** Le lieu choisi, en fil d'Ariane — ce que la liste en dessous contient. */
+export function phraseDuLieu(lieu) {
+  if (!lieu) return "Toute la base";
+  if (lieu.nonClassees) return "Non classées — les citations rangées dans aucun dossier";
+  const chemin = lieu.chemin.join(SEPARATEUR);
+  return lieu.avecSousDossiers || !lieu.aDesSousDossiers ? chemin : `${chemin} — ici seulement, sans les sous-dossiers`;
+}
+
+/** Ce qu'on dit d'un dossier vide, à la place de « Aucune citation ». Un dossier vide
+ *  n'est pas une recherche sans résultat : c'est un dossier qu'on vient de créer, et la
+ *  phrase dit comment le remplir. */
+export function phraseDuDossierVide(label) {
+  return `« ${label} » est vide. Range-y des citations depuis la liste : le geste est ` +
+    "sous chacune, dans « Ranger, classer, ajouter une version ».";
+}
+
+/** Ce qu'une suppression de dossier emporte, ou a emporté, à lire AVANT de confirmer.
+ *  La citation reste toujours, et la phrase le dit toujours. */
+export function phraseDeLaSuppression(s) {
+  if (s.ecrit)
+    return `« ${s.label} » supprimé. ${s.citations} citation(s) n'y sont plus rangées ; aucune n'a disparu.`;
+  if (s.sousDossiers)
+    return `« ${s.label} » porte ${s.sousDossiers} dossier(s) : les déplacer ou les supprimer d'abord.`;
+  return `« ${s.label} » contient ${s.citations} citation(s). Le supprimer les en sort, ` +
+    "et n'en supprime aucune.";
+}
+
+/** Les dossiers d'une citation, en une ligne. */
+export function phraseDesDossiers(dossiers) {
+  return dossiers.length
+    ? `Rangée dans ${dossiers.length} dossier(s) :`
+    : "Rangée dans aucun dossier.";
 }

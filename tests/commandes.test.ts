@@ -1660,6 +1660,31 @@ describe("une option sans valeur n'avale pas la suivante", () => {
   });
 });
 
+describe("les dossiers se tiennent au terminal", () => {
+  test("créer, ranger par le chemin, lister, supprimer en deux temps", () => {
+    const b = join(dossierTemporaire("ibid-cmd-dossiers-"), "t.db");
+    assert.equal(commande("noyau/modele/saisie.ts", "--base", b, "--sans-source",
+                          "--texte", "la caverne et ses ombres", "--langue", "fr").code, 0);
+    const d = (...a: string[]) => commande("noyau/modele/dossiers.ts", "--base", b, ...a);
+    assert.equal(d("--creer", "Platon").code, 0);
+    assert.match(d("--creer", "Livre VII", "--sous", "Platon").texte, /Platon › Livre VII/);
+    const range = d("--ranger", "Platon > Livre VII", "--trouve", "caverne");
+    assert.equal(range.code, 0, range.texte);
+    assert.match(range.texte, /Rangée dans « Platon › Livre VII »/);
+    const liste = d("--liste");
+    assert.match(liste.texte, /non classées : 0/);
+    assert.match(liste.texte, /Platon {2}\(0, 1 avec les sous-dossiers\)/);
+    // Supprimer annonce d'abord, et un dossier qui en porte d'autres se refuse lisiblement.
+    assert.match(d("--supprimer", "Platon").texte, /Rien n'a été supprimé/);
+    const refus = d("--supprimer", "Platon", "--ecrire");
+    assert.equal(refus.code, 1, refus.texte);
+    assert.match(refus.texte, /les déplacer ou les supprimer d'abord/);
+    assert.doesNotMatch(refus.texte, PILE);
+    assert.match(d("--supprimer", "Livre VII", "--ecrire").texte, /aucune citation/);
+    assert.match(d("--liste").texte, /non classées : 1/);
+  });
+});
+
 describe("une option que la commande ne connaît pas n'entre pas dans la requête", () => {
   // CINQ COMMANDES SUR VINGT-CINQ refusaient une option inconnue. Les vingt autres ne se
   // contentaient pas de l'ignorer : elles en avalaient la VALEUR. `rendre --stlye chicago

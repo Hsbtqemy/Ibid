@@ -21,6 +21,30 @@
 <p class="alerte" id="index" hidden></p>
 <p class="alerte" id="muettes" hidden></p>
 
+<!-- LES DOSSIERS. La barre latérale de la maquette viendra avec la Bibliothèque ; les
+     dossiers, eux, sont là dès maintenant, au-dessus de la recherche, parce que c'est par
+     eux qu'on choisit OÙ chercher. -->
+<details id="dossiers" class="dossiers" open>
+  <summary>Dossiers</summary>
+  <ul id="arbre" class="arbre"></ul>
+  <p class="facettes">
+    <label><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
+  </p>
+  <div id="geste-dossier" class="geste" hidden>
+    <input id="dossier-nom" size="18" aria-label="nouveau libellé">
+    <button type="button" id="dossier-renommer">Renommer</button>
+    <select id="dossier-parent-nouveau" aria-label="déplacer sous"></select>
+    <button type="button" id="dossier-deplacer">Déplacer</button>
+    <button type="button" id="dossier-supprimer">Supprimer…</button>
+    <span class="fait" id="dossier-dit"></span>
+  </div>
+  <form id="nouveau-dossier" class="geste">
+    <input id="nouveau-nom" size="18" placeholder="+ Nouveau dossier" aria-label="libellé du nouveau dossier">
+    <select id="nouveau-parent" aria-label="où le ranger"></select>
+    <button>Créer</button>
+  </form>
+</details>
+
 <form id="recherche">
   <input type="search" id="mots" placeholder="des mots — une expression entière cherche la locution" autofocus>
   <div class="facettes">
@@ -53,6 +77,7 @@
 </fieldset>
 
 <p class="alerte" id="alerte" hidden></p>
+<p id="lieu" class="lieu"></p>
 <p id="compte" class="compte"></p>
 <ol id="resultats"></ol>
 <p><button id="suite" hidden>Montrer la suite</button></p>

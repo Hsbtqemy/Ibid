@@ -129,6 +129,9 @@ npm run classer -- --promouvoir "mimèsis" --sous "rhétorique"
 npm run ranger -- --dans "chapitre II" --trouve "…"    # un usage dans une collection
 npm run ranger -- --usages --trouve "…"                # où elle est déjà citée
 npm run ranger -- --retirer IDENTIFIANT --ecrire       # défaire un rangement
+npm run dossiers -- --creer "République" --sous "Platon"   # un dossier, emboîté
+npm run dossiers -- --ranger "Platon > République" --trouve "…"   # y ranger une citation
+npm run dossiers -- --liste                            # l'arbre, avec ses comptes
 npm run versionner -- --trouve "…" --langue fr --texte "…" --traducteur "Émile Chambry"
 npm run supprimer -- --trouve "…"                      # annonce
 npm run supprimer -- --trouve "…" --ecrire             # et fait

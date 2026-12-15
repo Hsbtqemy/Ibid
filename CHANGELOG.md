@@ -11,7 +11,23 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
-Rien pour l'instant.
+### Les dossiers
+
+Un troisième contenant, à côté de la base et des travaux : le **dossier**, un corpus qui
+range des citations comme une bibliothèque range des livres. Une citation peut être dans
+plusieurs dossiers, et les dossiers s'emboîtent (« Platon › République › Livre VII »).
+Supprimer un dossier ne supprime aucune citation.
+
+- **À l'écran**, au-dessus de la recherche : l'arbre des dossiers avec leurs comptes,
+  « Toute la base » et « Non classées ». Un clic sur un dossier liste ce qu'il contient, sous-dossiers
+  compris tant que la case « avec les sous-dossiers » est cochée. On y crée, renomme,
+  déplace et supprime un dossier (en deux temps : l'annonce, puis la confirmation). Sous
+  chaque citation, ses dossiers en pastilles, et le geste pour l'y ranger ou l'en sortir.
+- **Au terminal** : `npm run dossiers` (`--liste`, `--creer`, `--ranger`, `--sortir`,
+  `--renommer`, `--deplacer`, `--supprimer`, `--citations`).
+- **Dans le schéma** : migration 026, tables `folder` et `folder_passage`. La sauvegarde
+  les emporte, et remet désormais chaque dossier, et chaque nœud du thésaurus, après son
+  parent : un dossier déplacé sous un dossier plus jeune faisait échouer la restauration.
 
 ## 1.0.0 — 14 décembre 2026
 

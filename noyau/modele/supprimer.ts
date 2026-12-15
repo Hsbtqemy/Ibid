@@ -61,6 +61,9 @@ export type Consequence = {
   lecture: boolean;
   /** Les tags que le passage perdrait en partant. Zéro tant que le passage reste. */
   concepts: number;
+  /** Les dossiers dont le passage sortirait en partant. Zéro tant que le passage reste :
+   *  un dossier range le passage, pas la version. */
+  dossiers: number;
   /** La clé de l'annotation Zotero d'où elle vient, s'il y en a une. */
   origine: string | null;
   /** Le surlignage de liseuse d'où elle vient : l'appareil (la portée) et la clé. */
@@ -135,6 +138,7 @@ export function supprimer(
     cartes,
     lecture: un(db, "SELECT count(*) AS n FROM ocr_reading WHERE version_id = ?", version) > 0,
     concepts: videLePassage ? un(db, "SELECT count(*) AS n FROM passage_concept WHERE passage_id = ?", passage) : 0,
+    dossiers: videLePassage ? un(db, "SELECT count(*) AS n FROM folder_passage WHERE passage_id = ?", passage) : 0,
     origine: l.origin === "zotero_annotation" && l.origin_key ? String(l.origin_key) : null,
     // Toute version recueillie d'une liseuse porte `file_import` ET une ligne de
     // `reader_highlight` : la seconde condition écarte les autres imports de fichier
@@ -295,6 +299,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // que celle qu'on va faire.
   const adresses = c.loci === 1 ? "son adresse" : `ses ${c.loci} adresses`;
   const tags = c.concepts === 1 ? "son tag" : `ses ${c.concepts} tags`;
+  const dossiers = c.dossiers === 1 ? "sa place dans un dossier" : `sa place dans ${c.dossiers} dossiers`;
   console.log([
     `${c.texte.slice(0, 200)}${c.texte.length > 200 ? "…" : ""}`,
     `  — ${c.source ?? "source non identifiée"}${c.locator ? ` · ${c.locator}` : ""}`,
@@ -307,7 +312,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     ...(c.cartes ? [`  ${c.cartes === 1 ? "sa carte de révision" : `ses ${c.cartes} cartes de révision`}` +
                     " — leur journal de réponses reste"] : []),
     ...(c.passage ? [`  son passage${c.loci ? `, et ${adresses}` : ""}` +
-                     `${c.concepts ? `, et ${tags}` : ""} — elle en était la seule version`] : []),
+                     `${c.concepts ? `, et ${tags}` : ""}${c.dossiers ? `, et ${dossiers}` : ""}` +
+                     " — elle en était la seule version"] : []),
     ...(c.sansBase ? ["  son passage garderait ses autres versions, mais plus de texte de base"] : []),
     // Une liseuse nomme son édition d'après le titre du livre : elle ne vient pas de
     // Zotero, et la phrase de Zotero décrivait une autre édition que celle qui reste.

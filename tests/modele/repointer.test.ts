@@ -30,6 +30,7 @@ import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 import { creer, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { creerConfrontation } from "../../noyau/memo/cartes.ts";
+import { creer as creerDossier, ranger, passages as dossierPassages } from "../../noyau/modele/dossiers.ts";
 
 const neuve = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -58,6 +59,7 @@ function apparat(db: DatabaseSync, texte: string, mot: string, systeme = "book-l
     .run(autre, plier(traduit), REGLE_VERSION);
   const t = creer(db, `tag ${mot}`);
   affecter(db, passage, t.id);
+  ranger(db, passage, creerDossier(db, `dossier ${mot}`).id);
   const col = creerCollection(db, `collection ${mot}`);
   const u = citer(db, { collection: col.id, passage, claim: `ce que ${mot} établit`,
                         versions: [version, autre] });
@@ -126,6 +128,10 @@ function preparer(db: DatabaseSync, absorbe: string, survivant: string): void {
   db.prepare(`DELETE FROM passage_concept WHERE passage_id = ? AND concept_id IN
                 (SELECT concept_id FROM passage_concept WHERE passage_id = ?)`)
     .run(absorbe, survivant);
+  // Le dossier, comme le tag : rangés des deux côtés, ils ne le sont qu'une fois après.
+  db.prepare(`DELETE FROM folder_passage WHERE passage_id = ? AND folder_id IN
+                (SELECT folder_id FROM folder_passage WHERE passage_id = ?)`)
+    .run(absorbe, survivant);
 }
 
 /** Les tables qui portent une colonne `passage_id` — DÉCOUVERTES, et c'est le point.
@@ -166,6 +172,7 @@ describe("un passage se repointe, et rien ne garde son identifiant", () => {
     // L'alarme. Ajouter demain un « un seul X par passage » change ce qu'une fusion doit
     // faire ; l'essai le dit ici plutôt qu'au premier vrai doublon.
     assert.deepEqual(unicitesSurPassage(neuve(ctx)), [
+      "folder_passage(folder_id,passage_id)",  // un dossier une fois — union à la fusion
       "locus(passage_id) partiel",             // une seule adresse préférée
       "locus(passage_id,system_id)",           // une adresse par système — un ARBITRAGE
       "passage_concept(passage_id,concept_id)", // un tag une fois — union à la fusion
@@ -257,6 +264,23 @@ describe("un passage se repointe, et rien ne garde son identifiant", () => {
       Number((db.prepare("SELECT count(*) AS n FROM passage_concept WHERE passage_id = ?")
         .get(b.passage) as { n: number }).n), 3);
     assert.deepEqual(toutLeTexte(db).filter((x) => x.valeur.includes(a.passage)), []);
+  });
+
+  test("un dossier où les deux étaient rangés ne les compte plus qu'une fois", (ctx) => {
+    const db = neuve(ctx);
+    const a = apparat(db, "μῆνιν ἄειδε θεά", "alpha");
+    const b = apparat(db, "ἄνδρα μοι ἔννεπε", "beta", "stephanus");
+    const commun = creerDossier(db, "le commun");
+    ranger(db, a.passage, commun.id);
+    ranger(db, b.passage, commun.id);
+
+    fusionner(db, a.passage, b.passage);
+
+    assert.deepEqual(dossierPassages(db, commun.id), [b.passage]);
+    // Et les deux dossiers propres ont suivi : l'union, pas l'intersection.
+    assert.equal(
+      Number((db.prepare("SELECT count(*) AS n FROM folder_passage WHERE passage_id = ?")
+        .get(b.passage) as { n: number }).n), 3);
   });
 
   test("deux adresses dans le même système : la base refuse, et c'est à MOD-3 de trancher", (ctx) => {
