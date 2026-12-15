@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -379,5 +379,18 @@ describe("la page des tags, en phrases", () => {
     assert.ok(!tagCorrespond("caverne", "muse"));
     assert.equal(phraseDuTag({ citations: 14, directes: 10 }), "14 citations, dont 4 par ses sous-tags");
     assert.equal(phraseDuTag({ citations: 0, directes: 0 }), "aucune citation");
+  });
+});
+
+describe("la page d'une œuvre, en phrases", () => {
+  test("le compte, la frise, l'étendue d'un groupe", () => {
+    assert.equal(phraseDeLOeuvre({ citations: 115, placees: 96, travaux: [1, 2] }),
+                 "115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux");
+    assert.equal(phraseDeLOeuvre({ citations: 3, placees: 3, travaux: [] }), "3 citations · toutes placées dans le texte");
+    assert.equal(phraseDeLOeuvre({ citations: 0, placees: 0 }), "0 citation");
+    assert.equal(phraseDeLaFrise({ divisions: [1, 2], systeme: { libelle: "Stephanus" }, frise: { marques: [1, 2, 3] } }),
+                 "Où tombent mes citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
+    assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 541b" }), "Rép. 514a–Rép. 541b");
+    assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 514a" }), "Rép. 514a");
   });
 });

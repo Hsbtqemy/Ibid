@@ -167,3 +167,6 @@ export function ligneDeLaPaire(p: { a: { label: string; citations: number }; b: 
 export function phraseDesLibres(n: number): string;
 export function tagCorrespond(label: string, requete: string): boolean;
 export function phraseDuTag(t: { citations: number; directes: number }): string;
+export function phraseDeLOeuvre(f: { citations: number; placees: number; travaux?: readonly unknown[] }): string;
+export function phraseDeLaFrise(f: { divisions: readonly unknown[]; systeme: { libelle: string } | null; frise: { marques: readonly unknown[] } }): string;
+export function etendueDuGroupe(g: { premiere: string | null; derniere: string | null }): string;

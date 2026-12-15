@@ -485,3 +485,27 @@ body.coque {
   .tags-et-panneau { grid-template-columns: 1fr; }
   .panneau-tag { position: static; }
 }
+/* ─── la page d'une œuvre (§15) ─── */
+.en-oeuvre .ariane strong { font-family: var(--serif); font-style: italic; font-weight: 500; }
+.auteur-de-l-oeuvre { margin: 0; color: var(--texte-2); font-size: 13px; }
+.auteur-de-l-oeuvre:empty { display: none; }
+.frise { position: relative; margin: .2rem 0 1.4rem; }
+.frise .sous-titre { margin: 0 0 .2rem; }
+.frise svg { display: block; width: 100%; height: 46px; }
+.frise .fond { fill: var(--teinte); }
+.frise .livre.impair { fill: #E3E8F0; }
+.frise .livre.pair { fill: #D2DBE8; }
+.frise .marque { fill: var(--encre); }
+.frise .libelles { position: relative; height: 1.2rem; font-size: 12px; }
+.coque .frise .libelles button.lien { position: absolute; transform: translateX(-50%); font-family: var(--serif); }
+.groupe { margin: 0 0 .8rem; }
+.groupe > summary { cursor: pointer; padding: .3rem 0; font-size: 14px; }
+.groupe > summary strong { font-weight: 600; }
+.groupe.sans-adresse > summary strong { color: var(--ambre); }
+.groupe.sans-adresse .table { border-color: var(--ambre-fond); }
+/* En regard : original à gauche, traduction à droite, même corps. */
+.col-texte .manque { display: none; }
+.lignes-en-regard .col-texte { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.lignes-en-regard .col-texte .traduction { font-size: 15.5px; color: var(--texte-1); margin-top: 0; }
+.lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
+.lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; }
