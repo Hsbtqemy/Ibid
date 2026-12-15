@@ -36,7 +36,7 @@
 // une page bornée — d'où la forme de ce module.
 
 import type { DatabaseSync } from "node:sqlite";
-import { REGLE_VERSION, plierAccents } from "../typo/regles.ts";
+import { REGLE_VERSION, plierAccents, plier } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
 import { descendants } from "../modele/concepts.ts";
 import { descendants as sousDossiers } from "../modele/dossiers.ts";
@@ -172,6 +172,52 @@ function fonctionAccents(db: DatabaseSync): void {
   db.function("ibid_plier_accents", { deterministic: true },
     (t) => (typeof t === "string" ? plierAccents(t) : null));
   AVEC_ACCENTS.add(db);
+}
+
+/** Le titre d'œuvre, replié, pour ranger les œuvres entre elles dans la requête même :
+ *  la page se découpe en SQL, donc l'ordre doit y vivre aussi. Ce n'est pas la collation
+ *  de `trier()` — celle-là ne s'enregistre pas dans SQLite —, c'est la clé de repli :
+ *  sans casse ni accents, ce qui suffit à ranger « Éthique » parmi les E. */
+const AVEC_PLI = new WeakSet<DatabaseSync>();
+function fonctionPli(db: DatabaseSync): void {
+  if (AVEC_PLI.has(db)) return;
+  db.function("ibid_plier", { deterministic: true },
+    (t) => (typeof t === "string" ? plier(t) : null));
+  AVEC_PLI.add(db);
+}
+
+/** Comment ranger une liste qui n'a pas d'adresse pour la ranger d'elle-même.
+ *
+ *  - `texte` : l'ordre du texte, œuvre par œuvre — le titre replié, puis la clé de tri
+ *    de l'adresse préférée (invariant 6). Un passage sans œuvre, ou sans adresse, vient
+ *    après ceux qui en ont : il n'a pas de place dans l'ordre, et le mettre devant le
+ *    donnerait pour le premier.
+ *  - `recent` : l'ajout le plus récent d'abord, par la date du passage.
+ *
+ *  Sans ordre demandé, la liste garde le sien : celui de l'adresse quand il y en a une,
+ *  celui des identifiants sinon. */
+export type Ordre = "texte" | "recent";
+export const ORDRES: readonly Ordre[] = ["texte", "recent"];
+export class OrdreInconnu extends Refusable {}
+
+type Cle = { sql: string; valeurs: unknown[]; sens?: "DESC" };
+
+function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, adresse: Cle | null): Cle[] {
+  if (ordre !== undefined && !ORDRES.includes(ordre))
+    throw new OrdreInconnu(`ordre inconnu : « ${ordre} ». Ceux qui existent : ${ORDRES.join(", ")}.`);
+  if (ordre === "recent")
+    return [{ sql: "(SELECT created_at FROM passage WHERE id = v.passage_id)", valeurs: [], sens: "DESC" }];
+  if (ordre !== "texte") return adresse ? [adresse] : [];
+  fonctionPli(db);
+  return [
+    // L'adresse demandée d'abord : elle ordonne dans SON système, ce qui est plus sûr que
+    // l'adresse préférée de chaque passage.
+    ...(adresse ? [adresse] : []),
+    { sql: `(SELECT ibid_plier(w.sort_title) FROM passage pp JOIN work w ON w.id = pp.work_id
+              WHERE pp.id = v.passage_id)`, valeurs: [] },
+    { sql: `(SELECT sort_start FROM locus WHERE passage_id = v.passage_id
+              ORDER BY is_preferred DESC, sort_start LIMIT 1)`, valeurs: [] },
+  ];
 }
 
 /** La clause commune aux deux requêtes — le compte et la page —, pour qu'elles ne
@@ -348,7 +394,9 @@ function clause(db: DatabaseSync, p: Predicat):
     };
   }
 
-  return { sql: ou.join("\n       AND "), valeurs, fold, ordre };
+  // « Toute la base » n'a aucune condition : la clause est alors vraie, et c'est la
+  // seule façon d'y arriver — `vide()` a refusé plus haut le prédicat qui n'a rien.
+  return { sql: ou.length ? ou.join("\n       AND ") : "1", valeurs, fold, ordre };
 }
 
 const DE = (fold: boolean) =>
@@ -356,13 +404,14 @@ const DE = (fold: boolean) =>
 
 /** Exécute un prédicat. `page` borne les lignes rendues, jamais le total. */
 export function chercher(
-  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number } = {},
+  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number; ordre?: Ordre } = {},
 ): Reponse {
   // Une recherche sans critère rendrait la base entière sous couleur de résultat. Ce
   // n'est pas une recherche, et la refuser vaut mieux que de sortir dix mille lignes.
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
   const { sql, valeurs, fold, ordre } = clause(db, p);
+  const cles = clesDOrdre(db, o.ordre, ordre);
   // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
   // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
   // message de moteur de base de données.
@@ -379,11 +428,15 @@ export function chercher(
   // de tailles variables, un passage bilingue mangeant deux places.
   // Dans l'ordre du texte quand une adresse est demandée, sinon dans celui des
   // identifiants — stable d'un appel à l'autre, ce que la pagination exige.
+  // Chaque clé est une colonne nommée du SELECT, rangée sans valeur après celles qui en
+  // ont : un passage sans adresse n'a pas de place dans l'ordre du texte, il vient après.
   const passages = db.prepare(
-    `SELECT DISTINCT v.passage_id AS p${ordre ? `, ${ordre.sql} AS o` : ""} ${DE(fold)} WHERE ${sql}
-      ORDER BY ${ordre ? "o, " : ""}v.passage_id LIMIT ? OFFSET ?`)
-    // Le paramètre de l'ordre vit dans le SELECT, donc il précède ceux du WHERE.
-    .all(...(ordre?.valeurs ?? []) as never[], ...valeurs as never[], taille, depuis)
+    `SELECT DISTINCT v.passage_id AS p${cles.map((c, i) => `, ${c.sql} AS o${i}`).join("")}
+       ${DE(fold)} WHERE ${sql}
+      ORDER BY ${cles.map((c, i) => `o${i} ${c.sens ?? "ASC"} NULLS LAST, `).join("")}v.passage_id
+      LIMIT ? OFFSET ?`)
+    // Les paramètres de l'ordre vivent dans le SELECT, donc ils précèdent ceux du WHERE.
+    .all(...cles.flatMap((c) => c.valeurs) as never[], ...valeurs as never[], taille, depuis)
     .map((l) => String((l as { p: unknown }).p));
 
   // Pour chaque passage, LA version qui a répondu. Le texte de base d'abord : c'est

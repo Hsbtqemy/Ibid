@@ -13,7 +13,9 @@
 // qu'on ne retrouve plus.
 
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
+import { apercus } from "../../noyau/recherche/apercu.ts";
+import { voir } from "../../noyau/modele/voir.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
@@ -170,6 +172,8 @@ function predicat(p: URLSearchParams): Predicat {
     dossiers: p.getAll("dossier"),
     dossiersStricts: p.get("sous-dossiers") === "0",
     nonClasses: p.get("non-classees") === "1",
+    // « Toute la base », demandée en toutes lettres : la Bibliothèque s'ouvre dessus.
+    tout: p.get("tout") === "1",
     langues: p.getAll("langue"),
     editions: p.getAll("edition"),
     oeuvres: p.getAll("oeuvre"),
@@ -284,6 +288,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         reponse = chercher(db, predicat(p), {
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
+          // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
+          ...(p.get("ordre") ? { ordre: p.get("ordre") as Ordre } : {}),
         });
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
@@ -295,6 +301,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // qui regarde les caractères. La couture la transporte, c'est tout.
       // Les notes de lecture en une requête, et non une par ligne.
       const notes = notesDeLecture(db, reponse.trouvailles.map((t) => t.version));
+      // Ce que les colonnes de la Bibliothèque montrent d'un passage — langues, tags,
+      // œuvre, la traduction sous l'original —, pour toute la page en une fois.
+      const vus = apercus(db, reponse.trouvailles.map((t) => t.passage));
       return {
         statut: 200,
         corps: {
@@ -312,9 +321,63 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             // et ne part jamais dans un rendu : on colle la citation et sa référence,
             // pas ce qu'on avait griffonné.
             note: notes.get(t.version) ?? null,
+            ...(() => {
+              const a = vus.get(t.passage)!;
+              // Quand c'est une traduction qui a répondu, elle EST la traduction de la
+              // ligne, et l'original est `base`. Sinon, la première traduction du passage.
+              const traduction = t.base ? null : a.traduction;
+              return {
+                oeuvre: a.oeuvre, auteurs: a.auteurs, langues: a.langues, tags: a.tags,
+                traduction: traduction
+                  ? { ...traduction, sens: estDroiteAGauche(traduction.langue) ? "rtl" : "ltr" }
+                  : null,
+              };
+            })(),
           })),
         },
       };
+    }
+
+    // LA FICHE : une citation, toutes ses versions avec CHACUNE son livre et sa page
+    // (invariant 3 : la page appartient à la version), ses dossiers, ses tags, ses usages
+    // et la note du lecteur. Tout vient de `voir`, la lecture qui dit « tout ce qui pend
+    // d'une citation » ; la couture n'ajoute que le sens d'écriture et l'annonce du
+    // locator, que le noyau sait dire.
+    if (r.methode === "GET" && chemin === "/api/fiche") {
+      try {
+        const d = designer(db, { version: p.get("version") ?? "" });
+        const v = voir(db, d.version);
+        const sens = (langue: string) => (estDroiteAGauche(langue) ? "rtl" : "ltr");
+        return {
+          statut: 200,
+          corps: {
+            version: d.version,
+            passage: v.passage.id,
+            oeuvre: v.passage.oeuvre,
+            auteurs: v.passage.auteurs,
+            adresse: v.citation.adresse,
+            adresses: v.passage.adresses,
+            versions: v.passage.versions.map((x) => {
+              const t = parVersion(db, x.id)!;
+              return {
+                version: x.id, role: x.role, base: x.base, langue: x.langue, sens: sens(x.langue),
+                texte: x.texte, traducteurs: x.traducteurs, source: t.source,
+                annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
+                aVerifier: t.aVerifier,
+              };
+            }),
+            dossiers: dossiersDe(db, v.passage.id),
+            tags: v.tags,
+            usages: v.usages,
+            note: v.note,
+            origine: v.origine.de,
+            lien: v.origine.annotation?.lien ?? null,
+          },
+        };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
     }
 
     if (r.methode === "GET" && chemin === "/api/concepts") {
