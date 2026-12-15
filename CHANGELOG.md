@@ -11,6 +11,27 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La Bibliothèque
+
+La page d'accueil devient la Bibliothèque. À gauche, une barre latérale : Toute la base,
+Non classées, les dossiers, Parcourir (auteurs, œuvres, tags), les Travaux et les Vues
+(À vérifier, les recherches sauvegardées). Au centre, ce que contient le lieu choisi, dans
+une table : le lieu dans l'œuvre, le texte avec sa traduction dessous, les langues, les
+tags. La ligne de compte dit si la liste est entière (« 37 citations — toutes, dans
+l'ordre du texte »), et « Montrer les 7 dernières » dit combien il en reste.
+
+- **Trier** : dans l'ordre du texte (œuvre par œuvre, puis l'adresse) ou par ajout récent.
+- **Texte entier** : par défaut, l'original est coupé à deux lignes et la traduction à
+  une ; la bascule montre tout. La coupe n'est que visuelle.
+- **Traductions** sous l'original, masquées, ou seules. **Colonnes** au choix.
+- **La fiche**, à droite, d'un clic sur une ligne : chaque version avec son livre et sa
+  page, « en regard » pour mettre l'original et la traduction côte à côte, les dossiers,
+  les tags, les travaux où elle est citée, la note. « Copier pour citer » copie
+  l'original, la traduction ou les deux.
+
+Ces réglages tiennent le temps de la session. Les gestes qui étaient sous chaque citation
+(ranger, classer, ajouter une version, retirer un usage) sont maintenant dans la fiche.
+
 ### Changer de base depuis le bandeau
 
 Chaque écran porte en haut à droite le nom de la base ouverte. Le menu liste les bases
