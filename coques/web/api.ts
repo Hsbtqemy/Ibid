@@ -17,6 +17,10 @@ import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noy
 import { apercus } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
 import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
+import {
+  etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot,
+  type Cochee,
+} from "../../noyau/modele/lot.ts";
 import { defautsDeCopie, reparer, langueProposee, GENRES, type Genre } from "../../noyau/typo/defauts.ts";
 import { doublonsProbables } from "../../noyau/recherche/approchant.ts";
 import { base } from "../../noyau/typo/langue.ts";
@@ -405,6 +409,44 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const d = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
         const change = marquerAVerifier(db, d.version, oui(dit, "oui"));
         return { statut: 200, corps: { version: d.version, change, aVerifier: parVersion(db, d.version)!.aVerifier } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // AGIR SUR PLUSIEURS CITATIONS (§12). Une route par geste, une transaction par
+    // appel : tout ou rien. Les citations se désignent par la version de leur ligne.
+    if (r.methode === "POST" && chemin.startsWith("/api/lot/")) {
+      const geste = chemin.slice("/api/lot/".length);
+      const champs: Record<string, string[]> = {
+        etat: [], classer: ["tag"], declasser: ["tag"], ranger: ["dossier"], sortir: ["dossier"],
+        travail: ["travail", "claim"], "a-verifier": ["oui"], supprimer: ["ecrire"],
+      };
+      if (!(geste in champs)) return { statut: 404, corps: { erreur: `aucun geste en lot « ${geste} »` } };
+      const dit = seulement(r.corps, ["versions", ...champs[geste]!]);
+      const ids = dit.versions;
+      if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string"))
+        throw new Refus("« versions » est la liste des citations cochées.");
+      const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string).trim() : "");
+      try {
+        const cochees: Cochee[] = (ids as string[]).map((v) => {
+          const d = designer(db, { version: v });
+          return { passage: d.passage, version: d.version };
+        });
+        const exiger = (n: string) => { if (!mot(n)) throw new Refus(`il faut « ${n} » pour ce geste`); return mot(n); };
+        let corps: unknown;
+        switch (geste) {
+          case "etat": corps = etatDuLot(db, cochees, p.get("langue") || "fr"); break;
+          case "classer": corps = { changees: classerLot(db, cochees, exiger("tag")) }; break;
+          case "declasser": corps = { changees: declasserLot(db, cochees, exiger("tag")) }; break;
+          case "ranger": corps = { changees: rangerLot(db, cochees, exiger("dossier")) }; break;
+          case "sortir": corps = { changees: sortirLot(db, cochees, exiger("dossier")) }; break;
+          case "travail": corps = travailLot(db, cochees, exiger("travail"), mot("claim") || undefined); break;
+          case "a-verifier": corps = { changees: aVerifierLot(db, cochees, oui(dit, "oui")) }; break;
+          case "supprimer": corps = supprimerLot(db, cochees, { ecrire: oui(dit, "ecrire") }); break;
+        }
+        return { statut: 200, corps };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;

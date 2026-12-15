@@ -62,8 +62,11 @@ export function lecture(db: DatabaseSync, version: string): Lecture | null {
  *
  *  La question que toutes les sorties doivent savoir poser : un texte non vérifié ne se
  *  colle pas dans un travail sans que la marque soit dite. */
+// `?1` et non `?` : le fragment nomme la version DEUX fois, et un `?` nu en ferait deux
+// paramètres, dont le second, jamais lié, vaudrait NULL — la marque posée à la main
+// (migration 027) passait alors inaperçue ici.
 export const aVerifier = (db: DatabaseSync, version: string): boolean =>
-  (db.prepare(`SELECT ${sqlAVerifier("?")} AS a`).get(version) as { a: unknown }).a === 1;
+  (db.prepare(`SELECT ${sqlAVerifier("?1")} AS a`).get(version) as { a: unknown }).a === 1;
 
 /** Poser ou lever « à vérifier » À LA MAIN sur une version (migration 027).
  *
