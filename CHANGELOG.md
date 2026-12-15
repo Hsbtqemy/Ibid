@@ -11,6 +11,22 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Modifier une citation
+
+- **« Modifier… »** dans la fiche ouvre un écran où chaque version a sa section : le
+  texte, la langue, le rôle, « à vérifier » et « garder la typographie telle quelle ».
+  Corriger une version ne touche pas aux autres.
+- **Ce que Zotero avait donné** : quand le texte corrigé diffère de l'annotation
+  importée (ou du surlignage de liseuse), la différence s'affiche mot à mot, avec
+  « revenir à ce texte ».
+- **Les cartes de révision** dont le masque deviendrait faux sont annoncées avant la
+  correction.
+- **La page de chaque livre**, les tags, les dossiers et la note se modifient sur le même
+  écran. La barre du bas dit ce qui va changer (« 3 changements : le texte grec ancien,
+  un tag, ma note »), et tout s'enregistre ensemble ou pas du tout.
+- **La Bibliothèque retient le lieu où l'on était** pendant la session : on y revient en
+  quittant l'écran de modification.
+
 ### Agir sur plusieurs citations à la fois
 
 - **Des cases dans la Bibliothèque** : une par ligne, une en tête pour les lignes
