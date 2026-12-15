@@ -10,6 +10,7 @@ import {
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, suivante, nomDOrigine, precisionDuDossier,
+  phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -224,6 +225,8 @@ function choisir(nouveau) {
   // la fiche, lui, la laisse ouverte même si la citation sort de la liste — on vient
   // de la ranger ailleurs, on veut voir que c'est fait.
   fermerLaFiche();
+  // Et la sélection d'avant non plus : on n'agit pas sur des lignes qu'on ne voit plus.
+  cochees.clear();
   void chercher();
 }
 
@@ -389,6 +392,7 @@ async function chercher(suite = false) {
     if (apres !== null) { depuis = apres; $("suite").textContent = libelleDeLaSuite(total, montrees, PAGE); }
     poserLesLangues(r.trouvailles);
     marquerLaChoisie();
+    majSelection();
   } catch (e) {
     if (moi !== numero) return;
     $("compte").textContent = "";
@@ -437,7 +441,11 @@ function ligne(t) {
     }),
     reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: t.tags.slice(2).join(", ") }) : null);
 
+  const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
+    checked: cochees.has(t.version) ? true : null });
+  caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
   tr.append(
+    element("td", { classe: "col-case", onclick: (ev) => ev.stopPropagation() }, caseDeLigne),
     element("td", { classe: "col-lieu loc", texte: t.adresse ?? "" }),
     texte,
     element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
@@ -445,7 +453,12 @@ function ligne(t) {
     element("td", { classe: "col-oeuvre", texte: [t.auteurs?.join(", "), t.oeuvre].filter(Boolean).join(", ") }),
     element("td", { classe: "col-livre", texte: [t.source, t.annonce].filter(Boolean).join(" · ") }),
   );
-  const ouvrir = () => void ouvrirLaFiche(t.version);
+  // Tant que des lignes sont cochées, un clic sur une ligne la coche ou la décoche : le
+  // panneau du lot tient la place de la fiche, et l'ouvrir le ferait disparaître.
+  const ouvrir = () => {
+    if (cochees.size) { caseDeLigne.checked = !caseDeLigne.checked; cocher(t.version, caseDeLigne.checked, false); }
+    else void ouvrirLaFiche(t.version);
+  };
   tr.addEventListener("click", ouvrir);
   tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ouvrir(); } });
   return tr;
@@ -497,9 +510,12 @@ function fermerLaFiche() {
   choisie = null;
   $("fiche").hidden = true;
   $("fiche").replaceChildren();
-  $("bibliotheque").classList.remove("avec-fiche");
+  cote();
   marquerLaChoisie();
 }
+
+/** La colonne de droite existe si la fiche ou le panneau du lot est ouvert. */
+const cote = () => $("bibliotheque").classList.toggle("avec-fiche", !$("fiche").hidden || !$("lot").hidden);
 
 async function ouvrirLaFiche(version) {
   choisie = version;
@@ -757,11 +773,238 @@ function gesteVersion(f) {
   } }, texte, element("div", { classe: "en-ligne" }, langue, page, traducteur, element("button", { texte: "Ajouter" })));
 }
 
+// ─── agir sur plusieurs citations (§12) ───────────────────────────────────────
+//
+// On coche des lignes ; chaque geste du panneau part en UNE requête, qui est une
+// transaction côté noyau : tout ou rien. Une ligne se désigne par sa version, comme la
+// fiche ; le noyau en tire le passage.
+
+/** Les versions des lignes cochées. Une ligne cochée qui sort de la liste — on vient de
+ *  la sortir du dossier — est décochée après le geste, par `elaguer`. */
+const cochees = new Set();
+/** La dernière case touchée, d'où part une plage au Maj-clic. */
+let derniereCase = null;
+/** Ce que le dernier geste a fait : le panneau se redessine, la phrase reste. */
+let dernierMot = "";
+
+const lignesAffichees = () => [...$("lignes").children];
+
+function cocher(version, oui, plage) {
+  const lignes = lignesAffichees().map((tr) => tr.dataset.version);
+  const ici = lignes.indexOf(version);
+  const la = plage && derniereCase !== null ? lignes.indexOf(derniereCase) : -1;
+  const touchees = la < 0 ? [version] : lignes.slice(Math.min(ici, la), Math.max(ici, la) + 1);
+  for (const v of touchees) oui ? cochees.add(v) : cochees.delete(v);
+  derniereCase = version;
+  dernierMot = "";
+  majSelection();
+}
+
+/** Toutes les versions de la liste, dans l'ordre demandé — pour « cocher les 160 » et
+ *  pour copier dans l'ordre du texte. La page s'étend au total : le noyau le permet. */
+async function idsDeLaListe(ordre = reglages.ordre) {
+  const q = parametres();
+  q.set("ordre", ordre);
+  q.set("depuis", "0");
+  q.set("page", String(Math.max(total, 1)));
+  return (await appeler(`/api/chercher?${q}`)).trouvailles.map((t) => t.version);
+}
+
+/** Après un geste : ce qui n'est plus dans la liste n'est plus coché. */
+async function elaguer() {
+  if (!cochees.size) return;
+  const presentes = new Set(await idsDeLaListe());
+  for (const v of [...cochees]) if (!presentes.has(v)) cochees.delete(v);
+}
+
+/** Les cases, la barre bleue et le panneau, d'après `cochees`. */
+function majSelection() {
+  const lignes = lignesAffichees();
+  let n = 0;
+  for (const tr of lignes) {
+    const oui = cochees.has(tr.dataset.version);
+    if (oui) n++;
+    tr.classList.toggle("cochee", oui);
+    const c = tr.querySelector(".col-case input");
+    if (c) c.checked = oui;
+  }
+  // La case d'en-tête a trois états : rien, partiel, tout. Partiel est `indeterminate`,
+  // que le navigateur annonce « mixed ».
+  const tete = $("cocher-page");
+  tete.checked = lignes.length > 0 && n === lignes.length;
+  tete.indeterminate = n > 0 && n < lignes.length;
+  tete.setAttribute("aria-label", tete.checked ? "décocher les lignes affichées" : "cocher les lignes affichées");
+
+  $("selection").hidden = cochees.size === 0;
+  $("selection-compte").textContent = phraseDeLaSelection(cochees.size, total);
+  $("cocher-tout").textContent = `cocher les ${total}`;
+  $("cocher-tout").hidden = cochees.size >= total;
+  $("cocher-tout").previousElementSibling.hidden = cochees.size >= total;
+
+  if (cochees.size) { if (!$("fiche").hidden) fermerLaFiche(); void dessinerLeLot(); }
+  else fermerLeLot();
+}
+
+function fermerLeLot() {
+  $("lot").hidden = true;
+  $("lot").replaceChildren();
+  dernierMot = "";
+  cote();
+}
+
+$("cocher-page").addEventListener("change", () => {
+  const oui = $("cocher-page").checked;
+  for (const tr of lignesAffichees()) oui ? cochees.add(tr.dataset.version) : cochees.delete(tr.dataset.version);
+  derniereCase = null;
+  majSelection();
+});
+$("cocher-tout").addEventListener("click", async () => {
+  try { for (const v of await idsDeLaListe()) cochees.add(v); majSelection(); }
+  catch (e) { dire("alerte", e.message); }
+});
+$("decocher-tout").addEventListener("click", () => { cochees.clear(); majSelection(); });
+
+/** Un geste en lot, puis tout ce qu'il a pu changer : l'arbre, les listes, la liste. */
+async function enLot(geste, corps = {}) {
+  return appeler(`/api/lot/${geste}`, {}, { versions: [...cochees], ...corps });
+}
+async function apresLeGeste(mot) {
+  dernierMot = mot;
+  await Promise.all([poserLesDossiers(), poserLesFacettes()]);
+  await chercher();
+  await elaguer();
+  majSelection();
+}
+
+let numeroDuLot = 0;
+async function dessinerLeLot() {
+  const moi = ++numeroDuLot;
+  let etat;
+  try { etat = await enLot("etat"); }
+  catch (e) { dire("alerte", e.message); return; }
+  if (moi !== numeroDuLot || !cochees.size) return;
+  const N = etat.citations;
+  const aside = $("lot");
+
+  const tete = element("header", { classe: "tete" },
+    element("h2", { texte: titreDuLot(N) }),
+    element("button", { type: "button", classe: "lien", texte: "décocher",
+      onclick: () => { cochees.clear(); majSelection(); } }));
+
+  const faire = async (geste, corps, mot) => {
+    try { const r = await enLot(geste, corps); await apresLeGeste(mot(r)); }
+    catch (e) { dire("alerte", e.message); }
+  };
+
+  // Les tags présents sur la sélection, avec leur part, et le moyen d'en poser un.
+  const tags = element("ul", { classe: "parts" }, ...etat.tags.map((t) => element("li", {},
+    element("span", { classe: "pastille", texte: t.label }),
+    element("span", { classe: "part", texte: partDuLot(t.n, N) }),
+    element("button", { type: "button", classe: "lien", texte: t.n > 1 ? `retirer des ${t.n}` : "retirer",
+      onclick: () => void faire("declasser", { tag: t.id }, (r) => phraseDuGesteEnLot("declasser", r.changees)) }))));
+  const champTag = element("input", { list: "tags-connus-lot", size: "14", placeholder: N > 1 ? `ajouter un tag aux ${N}…` : "ajouter un tag…",
+    "aria-label": "ajouter un tag aux citations cochées" });
+  const formTag = element("form", { classe: "en-ligne", onsubmit: (ev) => {
+    ev.preventDefault();
+    const tag = champTag.value.trim();
+    if (tag) void faire("classer", { tag }, (r) => phraseDuGesteEnLot("classer", r.changees));
+  } }, champTag,
+    element("datalist", { id: "tags-connus-lot" }, ...listes.tags.map((t) => new Option(t.libelle))),
+    element("button", { texte: "Ajouter" }));
+
+  const dossiers = element("ul", { classe: "parts" }, ...etat.dossiers.map((d) => element("li", {},
+    element("span", { texte: d.chemin.join(SEPARATEUR) }),
+    element("span", { classe: "part", texte: partDuLot(d.n, N) }),
+    element("button", { type: "button", classe: "lien", texte: d.n > 1 ? `sortir les ${d.n}` : "l'en sortir",
+      onclick: () => void faire("sortir", { dossier: d.id }, (r) => phraseDuGesteEnLot("sortir", r.changees)) }))));
+  const choixDossier = element("select", { "aria-label": "ranger les citations cochées dans un dossier" });
+  remplirLesDossiers(choixDossier, "+ un dossier…");
+  choixDossier.addEventListener("change", () => {
+    if (choixDossier.value) void faire("ranger", { dossier: choixDossier.value }, (r) => phraseDuGesteEnLot("ranger", r.changees));
+  });
+
+  // Ranger dans un travail : un usage par citation, le travail naît s'il n'existe pas.
+  const travail = element("input", { list: "travaux-connus-lot", size: "16", placeholder: "Chapitre II", "aria-label": "travail" });
+  const claim = element("input", { size: "20", placeholder: "ce qu'elles établissent", "aria-label": "claim" });
+  const gesteTravailLot = element("details", { classe: "geste-fiche" },
+    element("summary", { texte: "Ranger dans un travail" }),
+    element("form", { classe: "en-ligne", onsubmit: (ev) => {
+      ev.preventDefault();
+      if (!travail.value.trim()) return;
+      void faire("travail", { travail: travail.value.trim(), ...(claim.value.trim() ? { claim: claim.value.trim() } : {}) },
+        (r) => `Rangées dans « ${r.collection} » : ${r.usages} usage${r.usages > 1 ? "s" : ""}.`);
+    } }, travail, element("datalist", { id: "travaux-connus-lot" }, ...listes.travaux.map((t) => new Option(t.libelle))),
+      claim, element("button", { texte: "Ranger" })));
+
+  // « À vérifier » : posé sur toutes, ou levé si toutes le portent déjà. Ne lève que la
+  // marque posée à la main ; une lecture de machine non relue reste à vérifier.
+  const toutesAVerifier = etat.aVerifier === N;
+  const marque = element("button", { type: "button",
+    texte: toutesAVerifier ? "Lever « à vérifier »" : "Marquer « à vérifier »",
+    onclick: () => void faire("a-verifier", { oui: !toutesAVerifier },
+      (r) => phraseDuGesteEnLot(toutesAVerifier ? "lever" : "marquer", r.changees)) });
+
+  // Copier : dans l'ordre du texte, une citation par paragraphe, quel que soit l'ordre
+  // de la liste à l'écran.
+  const ditCopie = element("span", { classe: "fait", role: "status" });
+  const copier = element("button", { type: "button", classe: "plein", texte: N > 1 ? `Copier les ${N} pour citer` : "Copier pour citer",
+    onclick: async () => {
+      try {
+        const ordre = (await idsDeLaListe("texte")).filter((v) => cochees.has(v));
+        for (const v of cochees) if (!ordre.includes(v)) ordre.push(v);
+        await copierCitation(ordre, ditCopie);
+      } catch (e) { dire("alerte", e.message); }
+    } });
+
+  // Supprimer : le premier clic ANNONCE, le second confirme, l'annonce sous les yeux.
+  // Une seule citation employée dans un travail bloque tout le lot.
+  const annonce = element("p", { classe: "annonce", role: "status" });
+  let annoncee = false;
+  const supprimer = element("button", { type: "button", classe: "lien danger", texte: N > 1 ? `Supprimer les ${N}…` : "Supprimer…" });
+  supprimer.addEventListener("click", async () => {
+    try {
+      const r = await enLot("supprimer", annoncee ? { ecrire: true } : {});
+      annonce.textContent = phraseDeLaSuppressionEnLot(r);
+      if (r.ecrit) {
+        // Le panneau se ferme avec la sélection : la phrase va sous le compte.
+        cochees.clear();
+        await apresLeGeste("");
+        $("compte").textContent += ` — ${phraseDeLaSuppressionEnLot(r)}`;
+        return;
+      }
+      if (r.bloquees) { supprimer.disabled = true; return; }
+      annoncee = true;
+      supprimer.textContent = "confirmer la suppression";
+    } catch (e) { dire("alerte", e.message); }
+  });
+
+  aside.replaceChildren(...[
+    tete,
+    element("h3", { texte: "Tags" }),
+    etat.tags.length ? tags : element("p", { classe: "discret", texte: "aucun tag sur ces citations" }),
+    formTag,
+    element("h3", { texte: "Dossiers" }),
+    etat.dossiers.length ? dossiers : element("p", { classe: "discret", texte: "dans aucun dossier" }),
+    arbre.dossiers.length ? choixDossier : null,
+    element("h3", { texte: "Actions" }),
+    element("div", { classe: "actions" }, gesteTravailLot, marque,
+      element("div", { classe: "copie" }, copier, " ", ditCopie)),
+    element("p", { classe: "fait", role: "status", texte: dernierMot }),
+    element("div", { classe: "actions" }, supprimer, annonce),
+  ].filter(Boolean));
+  aside.hidden = false;
+  cote();
+}
+
 // ─── mise en marche ───────────────────────────────────────────────────────────
 
 $("recherche").addEventListener("submit", (ev) => { ev.preventDefault(); void chercher(); });
 $("suite").addEventListener("click", () => void chercher(true));
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && choisie) fermerLaFiche(); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  if (cochees.size) { cochees.clear(); majSelection(); }
+  else if (choisie) fermerLaFiche();
+});
 
 appliquerLesReglages();
 

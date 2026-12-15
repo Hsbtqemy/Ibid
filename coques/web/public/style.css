@@ -333,7 +333,10 @@ body.coque {
 }
 @media (max-width: 900px) {
   .bibliotheque.avec-fiche { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-  .bibliotheque.avec-fiche .centre { overflow: visible; }
+  /* Les rangées à la taille de leur contenu : étirées, elles se partageaient la hauteur
+     et la liste passait sous la fiche. */
+  .bibliotheque.avec-fiche { grid-template-rows: auto 1fr; }
+  .bibliotheque.avec-fiche .centre { overflow: visible; min-height: auto; }
   .fiche, .fiche.en-regard { width: 100%; border-left: 0; border-top: 1px solid var(--filet); overflow: visible; }
 }
 @media (max-width: 640px) {
@@ -414,3 +417,22 @@ body.coque {
 .approchant .citation { font-size: 15px; }
 .approchant .discret { margin: .2rem 0; }
 .actions-doublon { margin: 0; font-size: 13px; }
+/* ─── agir sur plusieurs citations (§12) ─── */
+.col-case { width: 1.6rem; padding-right: 0 !important; }
+.col-case input { margin: .15rem 0 0; cursor: pointer; }
+.table tbody tr.cochee { background: var(--selection); }
+/* La barre bleue : ce qu'on a coché, et les deux gestes qui changent la sélection entière. */
+.selection { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .3rem; margin: 0 0 .6rem;
+  padding: .45rem .8rem; border-radius: 8px; background: var(--encre); color: #fff; font-size: 13px; }
+.selection .sep { color: rgb(255 255 255 / .6); }
+.coque .selection button.lien { color: #fff; text-decoration: underline; }
+.lot h2 { margin: 0; font-size: 19px; font-weight: 600; }
+.lot h3 { margin: 1rem 0 .4rem; font-size: 13px; font-weight: 600; color: var(--texte-2); }
+.lot .parts { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; font-size: 13px; }
+.lot .parts li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; }
+.lot .parts .pastille { margin: 0; }
+.lot .parts .part { color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.lot .parts button { margin-left: auto; }
+.lot .actions { display: grid; gap: .45rem; margin: 1rem 0; justify-items: start; }
+.coque .lot button.danger { color: var(--erreur); }
+.lot .annonce { font-size: 13px; color: var(--texte-2); margin: .3rem 0; }

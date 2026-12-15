@@ -480,3 +480,54 @@ export function ligneDuDoublon(d) {
   const quand = new Date(d.creeeLe).toLocaleDateString("fr", { day: "numeric", month: "short", year: "numeric" });
   return `Déjà là${ou ? ` (${ou})` : ""} — ${nomDOrigine(d.origine)}, entrée le ${quand} : ${d.raison}.`;
 }
+
+// ─── agir sur plusieurs citations (§12) ───────────────────────────────────────
+
+/** « 4 cochées sur 160 », dans la barre au-dessus de la table. */
+export function phraseDeLaSelection(n, total) {
+  return `${n} ${n > 1 ? "cochées" : "cochée"} sur ${total}`;
+}
+
+/** Le titre du panneau qui remplace la fiche. */
+export function titreDuLot(n) {
+  return n > 1 ? `${n} citations cochées` : "1 citation cochée";
+}
+
+/** La part d'un tag ou d'un dossier dans la sélection : « 2 sur 4 », « toutes » si 4 sur 4. */
+export function partDuLot(n, citations) {
+  if (citations > 1 && n === citations) return citations === 2 ? "les deux" : `toutes les ${citations}`;
+  return `${n} sur ${citations}`;
+}
+
+/** Ce que supprimer les citations cochées emporterait, ou a emporté. Le blocage d'abord :
+ *  quand une seule citation est employée, rien ne part, et c'est ce qu'il faut lire. */
+export function phraseDeLaSuppressionEnLot(r) {
+  const c = r.citations > 1 ? `${r.citations} citations` : "la citation";
+  if (r.ecrit) return r.citations > 1 ? `${r.citations} citations supprimées.` : "Citation supprimée.";
+  if (r.bloquees)
+    return `${r.bloquees > 1 ? `${r.bloquees} d'entre elles sont employées` : r.citations > 1 ? "Une d'entre elles est employée" : "Elle est employée"}` +
+      " dans un travail : rien ne sera supprimé. Retirer d'abord ces usages, ou les décocher.";
+  const avec = [
+    `${r.versions} ${r.versions > 1 ? "versions" : "version"}`,
+    ...(r.cartes ? [`${r.cartes} ${r.cartes > 1 ? "cartes" : "carte"} de révision`] : []),
+  ].join(" et ");
+  return `Supprimer ${c} emporterait ${avec}. Les livres et les œuvres restent.`;
+}
+
+/** Ce qu'un geste en lot a fait, dit sous le panneau. `n` : combien de citations ont
+ *  CHANGÉ — celles qui l'avaient déjà ne comptent pas, et la phrase le dit quand c'est
+ *  toutes. */
+export function phraseDuGesteEnLot(geste, n) {
+  const cit = n > 1 ? `${n} citations` : "1 citation";
+  const Cit = n > 1 ? `${n} citations` : "Une citation";
+  const e = n > 1 ? "es" : "e";
+  switch (geste) {
+    case "classer": return n ? `Tag posé sur ${cit}.` : "Toutes avaient déjà ce tag.";
+    case "declasser": return `Tag retiré de ${cit}.`;
+    case "ranger": return n ? `${Cit} rangé${e} dans le dossier.` : "Toutes y étaient déjà.";
+    case "sortir": return `${Cit} sorti${e} du dossier.`;
+    case "marquer": return n ? `${Cit} marqué${e} « à vérifier ».` : "Toutes l'étaient déjà.";
+    case "lever": return n ? `Marque « à vérifier » levée sur ${cit}.` : "Aucune marque posée à la main à lever.";
+    default: return "";
+  }
+}
