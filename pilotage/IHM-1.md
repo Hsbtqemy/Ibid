@@ -5,7 +5,16 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — modifier une citation, commits `606405c` et `a47f389`, 15 décembre :
+**Arrêté sur** — la page des tags, commits `20499bc` et `8ad3de1`, 15 décembre :
+l'écran 11 de la spécification (`tags.html`). Fusionner deux tags est une transaction
+qui ne perd rien : affectations, sous-nœuds, couleur Zotero et recherches sauvegardées
+passent sur le tag gardé. Les paires qui se ressemblent (même forme pliée, ou l'une
+contenue mot pour mot dans l'autre) sont approchantes et s'affichent à part ; « ce sont
+deux tags » se garde (migration 028, `concept_distinct`, sauvegardée). Glisser un tag
+libre dans l'arbre le range ; un nœud redevient libre s'il ne porte rien. Conduit dans
+Chromium : distincts, fusion, glisser, rendre libre, filtre, retrait annoncé, « voir la
+citation » qui ouvre la Bibliothèque sur le tag. La page d'une œuvre suit dans sa propre
+PR. Avant elle, modifier une citation, commits `606405c` et `a47f389`, 15 décembre :
 l'écran 10 de la spécification (`modifier.html`). Une section par version, celle qu'on
 corrige ouverte : texte, langue, rôle, « à vérifier », gel typographique. L'encadré « Ce
 que Zotero avait donné » (ou la liseuse) montre la différence mot à mot quand le texte
@@ -199,7 +208,9 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Où ça se trouve » les montre sans les modifier
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
-- [ ] La page des tags et la page d'une œuvre
+- [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
+- [ ] Tags : le glisser au clavier — le menu « rangé sous » le remplace, l'arbre n'a pas encore les flèches
+- [ ] La page d'une œuvre
 - [ ] La barre d'onglets sur téléphone
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [ ] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie`

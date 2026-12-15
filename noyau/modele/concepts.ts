@@ -12,6 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier, avertirEtiquette, avertirArticle } from "../typo/collation.ts";
 import { Refusable } from "../refus.ts";
+import { commencer } from "./transaction.ts";
 
 export type Nature = "free" | "thesaurus";
 
@@ -242,6 +243,72 @@ export function supprimer(db: DatabaseSync, id: string): number {
     "SELECT count(*) AS n FROM passage_concept WHERE concept_id = ?").get(id) as { n: number }).n);
   db.prepare("DELETE FROM concept WHERE id = ?").run(id);
   return perdues;
+}
+
+export class FusionRefusee extends Refusable {}
+
+/** Rend un nœud de thésaurus libre : il quitte l'arbre, ses affectations restent. Un
+ *  nœud dont d'autres pendent est refusé — l'arbre se déferait sous eux. */
+export function liberer(db: DatabaseSync, id: string): Concept {
+  const c = concept(db, id);
+  const enfants = Number((db.prepare("SELECT count(*) AS n FROM concept WHERE parent_id = ?").get(id) as { n: number }).n);
+  if (enfants)
+    throw new NoeudPorteur(`${enfants} nœud(s) pendent de « ${c.label} » : les déplacer d'abord`);
+  db.prepare("UPDATE concept SET nature = 'free', parent_id = NULL WHERE id = ?").run(id);
+  return concept(db, id);
+}
+
+/** Fusionne `absorbe` dans `garde`, en UNE transaction, et rend combien de citations ont
+ *  reçu `garde` par la fusion.
+ *
+ *  Rien ne se perd. Les affectations passent sur `garde` (une affectation posée à la main
+ *  le reste) ; les nœuds qui pendaient d'`absorbe` pendent de `garde`, qui entre au
+ *  thésaurus s'il n'y était pas ; la couleur Zotero qui menait à `absorbe` mène à
+ *  `garde` ; les recherches sauvegardées qui le nommaient nomment `garde` — sans quoi
+ *  elles répondraient, après la fusion, à une question amputée. Puis `absorbe` disparaît. */
+export function fusionner(db: DatabaseSync, garde: string, absorbe: string): { citations: number; label: string } {
+  const g = concept(db, garde);
+  const a = concept(db, absorbe);
+  if (g.id === a.id) throw new FusionRefusee("un tag ne se fusionne pas avec lui-même");
+  if (descendants(db, a.id).includes(g.id))
+    throw new FusionRefusee(`« ${g.label} » pend de « ${a.label} » : fusionner fermerait une boucle`);
+  const t = commencer(db);
+  try {
+    const avant = Number((db.prepare("SELECT count(*) AS n FROM passage_concept WHERE concept_id = ?").get(g.id) as { n: number }).n);
+    db.prepare(`INSERT INTO passage_concept (passage_id, concept_id, origine, created_at)
+                SELECT passage_id, ?, origine, created_at FROM passage_concept WHERE concept_id = ?
+                ON CONFLICT (passage_id, concept_id) DO UPDATE
+                  SET origine = CASE WHEN excluded.origine = 'manual' THEN 'manual' ELSE passage_concept.origine END`)
+      .run(g.id, a.id);
+    const apres = Number((db.prepare("SELECT count(*) AS n FROM passage_concept WHERE concept_id = ?").get(g.id) as { n: number }).n);
+    const enfants = Number((db.prepare("SELECT count(*) AS n FROM concept WHERE parent_id = ?").get(a.id) as { n: number }).n);
+    if (enfants) {
+      if (g.nature !== "thesaurus") db.prepare("UPDATE concept SET nature = 'thesaurus' WHERE id = ?").run(g.id);
+      db.prepare("UPDATE concept SET parent_id = ? WHERE parent_id = ?").run(g.id, a.id);
+    }
+    db.prepare("UPDATE OR IGNORE zotero_couleur SET concept_id = ? WHERE concept_id = ?").run(g.id, a.id);
+    for (const r of db.prepare("SELECT id, predicate FROM saved_search").all() as Array<{ id: string; predicate: string }>) {
+      const p = JSON.parse(r.predicate) as { concepts?: string[] };
+      if (!p.concepts?.includes(a.id)) continue;
+      p.concepts = [...new Set(p.concepts.map((c) => (c === a.id ? g.id : c)))];
+      db.prepare("UPDATE saved_search SET predicate = ? WHERE id = ?").run(JSON.stringify(p), r.id);
+    }
+    db.prepare("DELETE FROM concept WHERE id = ?").run(a.id);
+    t.valider();
+    return { citations: apres - avant, label: g.label };
+  } catch (e) {
+    t.annuler();
+    throw e;
+  }
+}
+
+/** « Ce sont deux tags » : la paire ne sera plus proposée. Idempotent. */
+export function declarerDistincts(db: DatabaseSync, x: string, y: string): void {
+  concept(db, x);
+  concept(db, y);
+  if (x === y) throw new FusionRefusee("un tag n'est pas distinct de lui-même");
+  const [a, b] = x < y ? [x, y] : [y, x];
+  db.prepare("INSERT OR IGNORE INTO concept_distinct (a_id, b_id) VALUES (?, ?)").run(a, b);
 }
 
 /** L'origine d'une affectation, ou rien si elle n'existe pas. */

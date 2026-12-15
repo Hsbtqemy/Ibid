@@ -11,6 +11,20 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La page des tags
+
+- **« ranger et fusionner les tags… »**, sous Parcourir › Tags, ouvre une page qui
+  montre le thésaurus en arbre et les tags libres en pastilles, chacun avec son nombre de
+  citations.
+- **Les paires qui se ressemblent** (« éducation » et « education », « caverne » et
+  « allégorie de la caverne ») s'affichent à part, avec « fusionner » et « ce sont deux
+  tags ». Une paire écartée ne revient pas (migration 028).
+- **Fusionner ne perd rien** : les citations, les sous-tags, la couleur Zotero et les
+  recherches sauvegardées passent sur le tag gardé.
+- **Ranger** : glisser un tag libre dans l'arbre, ou choisir où il est rangé. Un nœud peut
+  aussi redevenir libre. Aucune citation ne bouge.
+- **Retirer un tag** de toutes ses citations s'annonce avant de se faire.
+
 ### Modifier une citation
 
 - **« Modifier… »** dans la fiche ouvre un écran où chaque version a sa section : le

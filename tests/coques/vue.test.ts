@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -365,5 +365,19 @@ describe("modifier une citation, en phrases", () => {
     assert.deepEqual(dits, ["le texte grec ancien", "2 tags", "ma note"]);
     assert.equal(phraseDesChangements(dits), "3 changements : le texte grec ancien, 2 tags, ma note");
     assert.equal(phraseDesChangements([]), "aucun changement");
+  });
+});
+
+describe("la page des tags, en phrases", () => {
+  test("les paires, les libres, le filtre, le tag choisi", () => {
+    assert.equal(phraseDesPaires(1), "1 paire se ressemble");
+    assert.equal(phraseDesPaires(3), "3 paires se ressemblent");
+    assert.equal(ligneDeLaPaire({ a: { label: "éducation", citations: 41 }, b: { label: "education", citations: 3 }, raison: "à l'accent ou à la casse près" }),
+                 "« éducation » · 41 et « education » · 3 — à l'accent ou à la casse près");
+    assert.equal(phraseDesLibres(27), "27 à ranger");
+    assert.ok(tagCorrespond("Éducation", "educ"));
+    assert.ok(!tagCorrespond("caverne", "muse"));
+    assert.equal(phraseDuTag({ citations: 14, directes: 10 }), "14 citations, dont 4 par ses sous-tags");
+    assert.equal(phraseDuTag({ citations: 0, directes: 0 }), "aucune citation");
   });
 });

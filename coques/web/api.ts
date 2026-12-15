@@ -23,11 +23,14 @@ import {
 } from "../../noyau/modele/lot.ts";
 import { aModifier, modifier, type ModifVersion } from "../../noyau/modele/modifier.ts";
 import { defautsDeCopie, reparer, langueProposee, GENRES, type Genre } from "../../noyau/typo/defauts.ts";
-import { doublonsProbables } from "../../noyau/recherche/approchant.ts";
+import { doublonsProbables, tagsQuiSeRessemblent } from "../../noyau/recherche/approchant.ts";
 import { base } from "../../noyau/typo/langue.ts";
 import { recherches, recherche as rechercheSauvee } from "../../noyau/recherche/sauvegardees.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
-import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
+import {
+  tous as tousLesConcepts, passages, ancetres as ancetresDuConcept, concept as leConcept, fusionner, declarerDistincts,
+  liberer, promouvoir as rangerLeConcept, renommer as renommerConcept, supprimer as supprimerConcept,
+} from "../../noyau/modele/concepts.ts";
 import {
   collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
   collection as collectionDe,
@@ -545,6 +548,59 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             lien: v.origine.annotation?.lien ?? null,
           },
         };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // LA PAGE DES TAGS (§14). Le thésaurus et les tags libres, chacun avec son compte —
+    // hérité pour un nœud, comme la recherche le rend —, et à part, APPROCHANT, les
+    // paires qui se ressemblent (invariant 7).
+    if (r.methode === "GET" && chemin === "/api/tags") {
+      const langue = p.get("langue") || "fr";
+      const directes = new Map((db.prepare("SELECT concept_id AS c, count(*) AS n FROM passage_concept GROUP BY concept_id")
+        .all() as Array<{ c: string; n: number }>).map((l) => [String(l.c), Number(l.n)]));
+      return {
+        statut: 200,
+        corps: {
+          tags: tousLesConcepts(db, langue).map((c) => ({
+            id: c.id, label: c.label, nature: c.nature, parent: c.parent,
+            citations: passages(db, c.id).length, directes: directes.get(c.id) ?? 0,
+            ancetres: ancetresDuConcept(db, c.id).map((a) => leConcept(db, a).label),
+          })),
+          approchant: { paires: tagsQuiSeRessemblent(db) },
+        },
+      };
+    }
+    if (r.methode === "POST" && chemin.startsWith("/api/tags/")) {
+      const geste = chemin.slice("/api/tags/".length);
+      const champs: Record<string, string[]> = {
+        fusionner: ["garde", "absorbe"], distincts: ["a", "b"], renommer: ["tag", "nom"],
+        ranger: ["tag", "parent"], liberer: ["tag"], supprimer: ["tag", "ecrire"], creer: ["nom", "parent"],
+      };
+      if (!(geste in champs)) return { statut: 404, corps: { erreur: `aucun geste sur les tags « ${geste} »` } };
+      const dit = seulement(r.corps, champs[geste]!);
+      const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string).trim() : "");
+      const exiger = (n: string) => { if (!mot(n)) throw new Refus(`il faut « ${n} » pour ce geste`); return mot(n); };
+      try {
+        let corps: unknown;
+        switch (geste) {
+          case "fusionner": corps = fusionner(db, exiger("garde"), exiger("absorbe")); break;
+          case "distincts": declarerDistincts(db, exiger("a"), exiger("b")); corps = { fait: true }; break;
+          case "renommer": corps = renommerConcept(db, exiger("tag"), exiger("nom")); break;
+          case "ranger": corps = rangerLeConcept(db, exiger("tag"), mot("parent") || null); break;
+          case "liberer": corps = liberer(db, exiger("tag")); break;
+          case "creer": corps = creerConcept(db, exiger("nom"), { nature: "thesaurus", parent: mot("parent") || null }); break;
+          case "supprimer": {
+            const id = exiger("tag");
+            const n = Number((db.prepare("SELECT count(*) AS n FROM passage_concept WHERE concept_id = ?").get(id) as { n: number }).n);
+            leConcept(db, id);
+            corps = oui(dit, "ecrire") ? { citations: supprimerConcept(db, id), ecrit: true } : { citations: n, ecrit: false };
+            break;
+          }
+        }
+        return { statut: 200, corps };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;

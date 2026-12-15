@@ -44,6 +44,9 @@ export const TABLES = [
   "folder_passage",
   "concept",
   "passage_concept",
+  // Les paires de tags déclarées distinctes : sans elles, la page des tags reposerait
+  // après restauration toutes les questions auxquelles on avait déjà répondu.
+  "concept_distinct",
   "locus",
   "text_version",
   "text_version_fold",

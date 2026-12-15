@@ -459,3 +459,29 @@ body.coque {
 .suppression .annonce { margin-left: .6rem; color: var(--texte-2); }
 .saisie .usages { list-style: none; padding: 0; margin: 0 0 .6rem; font-size: 13px; }
 .titre-saisie h1 strong.absent { color: var(--texte-3); font-family: inherit; font-weight: 500; }
+/* ─── la page des tags (§14) ─── */
+.laterale .gerer { margin: .2rem 0 .4rem; padding-left: 1.6rem; font-size: 12.5px; }
+.laterale .gerer a { color: var(--encre); }
+.page-tags .titre-saisie input[type=search] { margin-left: auto; min-width: 16rem; }
+.tags-et-panneau { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
+.intitule-cadre { font-size: 15px; font-weight: 600; margin: 0 0 .5rem; }
+.arbre-tags, .arbre-tags ul { list-style: none; margin: 0; padding: 0; }
+.arbre-tags ul { padding-left: 1.1rem; border-left: 1px solid var(--filet); margin-left: .5rem; }
+.arbre-tags li { margin: .15rem 0; }
+.coque .arbre-tags button.noeud { border: 0; background: none; padding: .15rem .4rem; border-radius: 6px; font-size: 13.5px; }
+.coque .arbre-tags button.noeud[aria-pressed="true"], .coque .libres button.pastille[aria-pressed="true"] {
+  background: var(--choisi); color: var(--encre); }
+.arbre-tags .nombre, .libres .nombre { color: var(--texte-3); font-variant-numeric: tabular-nums; font-size: 12px; }
+.arbre-tags.survol, .arbre-tags .survol { outline: 2px dashed var(--encre); outline-offset: 2px; }
+.libres { display: flex; flex-wrap: wrap; gap: .1rem; }
+.coque .libres button.pastille { cursor: grab; }
+.panneau-tag { position: sticky; top: 1rem; margin-top: 1rem; }
+.panneau-tag h2 { font-size: 19px; margin: 0 0 .3rem; }
+.panneau-tag select { max-width: 100%; }
+.panneau-tag .en-ligne { display: flex; flex-wrap: wrap; gap: .35rem; }
+.panneau-tag .en-ligne input { flex: 1 1 8rem; }
+.page-tags .approchant p { margin: .2rem 0; }
+@media (max-width: 900px) {
+  .tags-et-panneau { grid-template-columns: 1fr; }
+  .panneau-tag { position: static; }
+}
