@@ -93,6 +93,9 @@ blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }
    par un fond, le compte en retrait de couleur. Rien ici ne touche au texte cité. */
 .dossiers { border: 1px solid; border-radius: .3rem; padding: .4rem .8rem; margin: 1rem 0; }
 .dossiers summary { cursor: pointer; font-weight: 600; }
+/* `hidden` ne tient pas contre un `display` de la feuille : sans cette règle, les gestes
+   sur le dossier choisi restaient affichés, vides, quand aucun dossier ne l'était. */
+.dossiers [hidden] { display: none; }
 .arbre { list-style: none; padding: 0; margin: .4rem 0; }
 .arbre li { margin: 0; }
 .arbre button { background: none; border: 0; padding: .1rem .4rem; cursor: pointer; color: inherit;
