@@ -84,7 +84,8 @@ const reglages = {
 /** Ce que la couture a rendu de l'arbre : `{ total, nonClasses, dossiers }`. */
 let arbre = { total: 0, nonClasses: 0, dossiers: [] };
 /** Le lieu choisi — voir `Lieu` dans `vue.d.ts`. */
-let lieu = { type: "tout" };
+// Le lieu se retient pour la session : on revient de « Modifier » là où l'on était.
+let lieu = retenu("lieu", { type: "tout" });
 /** Les listes de la barre latérale, gardées pour retrouver un libellé. */
 const listes = { auteurs: [], oeuvres: [], tags: [], travaux: [], vues: [] };
 
@@ -216,6 +217,7 @@ async function poserLesDossiers() {
 
 function choisir(nouveau) {
   lieu = nouveau;
+  retenir("lieu", nouveau);
   annonceDeSuppression = false;
   dire("dossier-dit", null);
   dessinerLArbre();
@@ -583,6 +585,9 @@ function dessinerLaFiche(f) {
     copie(f),
     gesteTravail(f),
     f.lien ? element("p", {}, element("a", { href: f.lien, texte: "Ouvrir dans Zotero, à la page" })) : null,
+    element("p", {}, element("a", { classe: "bouton",
+      href: `/modifier.html?version=${encodeURIComponent(f.version)}&depuis=${encodeURIComponent(arianeDuLieu(lieu).at(-1))}`,
+      texte: "Modifier…" })),
     element("p", { classe: "fait", id: "fiche-dit", role: "status" }),
   ].filter(Boolean));
 }
@@ -1013,4 +1018,10 @@ appliquerLesReglages();
 if (demande("mots")) $("mots").value = demande("mots");
 
 poserLesFacettes().then(poserLesStyles).catch((e) => dire("alerte", e.message));
-poserLesDossiers().then(() => chercher()).catch((e) => dire("alerte", e.message));
+poserLesDossiers().then(() => {
+  // Un dossier retenu qui n'existe plus : on repart de toute la base plutôt que d'un refus.
+  if (lieu.type === "dossier" && !noeud(lieu.id)) lieu = { type: "tout" };
+  dessinerLArbre();
+  dessinerLesListes();
+  return chercher();
+}).catch((e) => dire("alerte", e.message));

@@ -21,6 +21,7 @@ import {
   etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot,
   type Cochee,
 } from "../../noyau/modele/lot.ts";
+import { aModifier, modifier, type ModifVersion } from "../../noyau/modele/modifier.ts";
 import { defautsDeCopie, reparer, langueProposee, GENRES, type Genre } from "../../noyau/typo/defauts.ts";
 import { doublonsProbables } from "../../noyau/recherche/approchant.ts";
 import { base } from "../../noyau/typo/langue.ts";
@@ -447,6 +448,65 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           case "supprimer": corps = supprimerLot(db, cochees, { ecrire: oui(dit, "ecrire") }); break;
         }
         return { statut: 200, corps };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // MODIFIER UNE CITATION (§13). La lecture dit ce qu'une correction toucherait — ce
+    // que Zotero avait donné, les cartes dont le masque deviendrait faux ; l'écriture
+    // est une transaction.
+    if (r.methode === "GET" && chemin === "/api/modifier") {
+      try {
+        const c = aModifier(db, designer(db, { version: p.get("version") ?? "" }).version, p.get("langue") || "fr");
+        return { statut: 200, corps: {
+          ...c, origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
+        } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+    if (r.methode === "POST" && chemin === "/api/modifier") {
+      const dit = seulement(r.corps, ["version", "versions", "tags-ajoutes", "tags-retires",
+        "dossiers-ajoutes", "dossiers-retires", "note"]);
+      const liste = (n: string): string[] | undefined => {
+        if (dit[n] === undefined) return undefined;
+        if (!Array.isArray(dit[n]) || (dit[n] as unknown[]).some((x) => typeof x !== "string"))
+          throw new Refus(`« ${n} » est une liste de mots`);
+        return dit[n] as string[];
+      };
+      if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
+      const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
+        const v = seulement(x, ["version", "texte", "langue", "role", "page", "a-verifier", "fige"]);
+        if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
+        const mot = (n: string) => {
+          if (v[n] === undefined) return undefined;
+          if (typeof v[n] !== "string") throw new Refus(`« ${n} » est un texte`);
+          return v[n] as string;
+        };
+        const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page");
+        return {
+          version: v.version,
+          ...(texte !== undefined ? { texte } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
+          ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
+          ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
+          ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
+        };
+      });
+      if (dit.note !== undefined && dit.note !== null && typeof dit.note !== "string") throw new Refus("« note » est un texte");
+      try {
+        const d = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
+        const tagsAjoutes = liste("tags-ajoutes"), tagsRetires = liste("tags-retires");
+        const dossiersAjoutes = liste("dossiers-ajoutes"), dossiersRetires = liste("dossiers-retires");
+        const fait = modifier(db, d.version, {
+          versions,
+          ...(tagsAjoutes ? { tagsAjoutes } : {}), ...(tagsRetires ? { tagsRetires } : {}),
+          ...(dossiersAjoutes ? { dossiersAjoutes } : {}), ...(dossiersRetires ? { dossiersRetires } : {}),
+          ...(dit.note !== undefined ? { note: dit.note as string | null } : {}),
+        });
+        return { statut: 200, corps: fait };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;

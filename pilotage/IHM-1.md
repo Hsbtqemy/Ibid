@@ -5,7 +5,18 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — agir sur plusieurs citations, commits `c73d940` et `ba32280`, 15 décembre :
+**Arrêté sur** — modifier une citation, commits `606405c` et `a47f389`, 15 décembre :
+l'écran 10 de la spécification (`modifier.html`). Une section par version, celle qu'on
+corrige ouverte : texte, langue, rôle, « à vérifier », gel typographique. L'encadré « Ce
+que Zotero avait donné » (ou la liseuse) montre la différence mot à mot quand le texte
+en diffère, avec « revenir à ce texte ». Le bandeau ambre annonce les cartes à trous dont
+le masque tient sur le texte d'aujourd'hui. La page se modifie par livre, dans « Où ça
+se trouve » (invariant 3) ; une position EPUB ne se retape pas en page. Le décompte de la
+barre du bas compare l'état chargé à l'état courant (`changementsDeLaModif`), et
+l'enregistrement est une transaction (`noyau/modele/modifier.ts`, `/api/modifier`). La
+Bibliothèque retient son lieu pour la session, pour que « ‹ Platon » ramène dans Platon.
+Conduit dans Chromium : correction sous une carte, page, tag, note, retour, encadré
+Zotero, suppression annoncée. Avant lui, agir sur plusieurs citations, commits `c73d940` et `ba32280`, 15 décembre :
 l'écran 9 de la spécification. Cases dans la table, case d'en-tête à trois états,
 Maj-clic, barre bleue « N cochées sur T », et le panneau du lot à la place de la fiche.
 Chaque geste est une route `/api/lot/*` et une transaction (`noyau/modele/lot.ts`) :
@@ -184,7 +195,10 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Lot : « Rattacher à un livre de Zotero… » — attend la recherche de notice Zotero
 - [ ] Lot : « Apprendre les N » — attend MEM
 - [ ] Lot : suggestions de tags sous « ajouter un tag » — aujourd'hui la liste de tous les tags, sans choix
-- [ ] Modifier une citation, version par version
+- [x] Modifier une citation, version par version — l'écran 10 ; ce qui manque est ci-dessous
+- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Où ça se trouve » les montre sans les modifier
+- [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
+- [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [ ] La page des tags et la page d'une œuvre
 - [ ] La barre d'onglets sur téléphone
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
