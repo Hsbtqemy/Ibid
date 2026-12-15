@@ -11,6 +11,21 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Agir sur plusieurs citations à la fois
+
+- **Des cases dans la Bibliothèque** : une par ligne, une en tête pour les lignes
+  affichées, et Maj-clic pour cocher une plage. « cocher les 160 » prend toute la liste,
+  même ce qui n'est pas encore affiché.
+- **Le panneau « N citations cochées »** remplace la fiche : les tags et les dossiers de
+  la sélection avec leur part (« 2 sur 4 »), pour en retirer ou en ajouter ; ranger dans
+  un travail ; marquer « à vérifier » ; copier pour citer, dans l'ordre du texte, une
+  citation par paragraphe.
+- **Tout ou rien** : chaque geste s'applique à toutes les citations cochées ou à aucune.
+- **Supprimer les N…** annonce d'abord ce qui partirait. Si une seule des citations est
+  employée dans un travail, rien n'est supprimé.
+- **Corrigé** : une marque « à vérifier » posée à la main n'était pas vue par toutes les
+  vérifications ; et sous 900 px de large, la liste ne passe plus sous la fiche.
+
 ### Ce que la saisie propose, sans jamais l'appliquer
 
 - **Un texte collé d'un PDF** : un bandeau sous le texte signale les mots coupés en fin de

@@ -145,3 +145,10 @@ export function phraseDesDefauts(defauts: ReadonlyArray<{ genre: string; nombre:
 export function ligneDuDoublon(d: {
   adresse: string | null; oeuvre: string | null; source: string | null; origine: string; creeeLe: string; raison: string;
 }): string;
+export function phraseDeLaSelection(n: number, total: number): string;
+export function titreDuLot(n: number): string;
+export function partDuLot(n: number, citations: number): string;
+export function phraseDeLaSuppressionEnLot(r: {
+  citations: number; versions: number; usages: number; cartes: number; bloquees: number; ecrit: boolean;
+}): string;
+export function phraseDuGesteEnLot(geste: "classer" | "declasser" | "ranger" | "sortir" | "marquer" | "lever", n: number): string;

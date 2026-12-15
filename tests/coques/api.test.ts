@@ -1302,3 +1302,52 @@ describe("ce que la saisie propose sans l'appliquer", () => {
     assert.equal((await poste(db, "/api/saisie/reparer", { texte: "x", genres: "espaces" })).statut, 400);
   });
 });
+
+describe("agir sur plusieurs citations, par la couture", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const lot = (db: ReturnType<typeof ouvrir>, geste: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: `/api/lot/${geste}`, parametres: new URLSearchParams(), corps });
+  const trois = (db: ReturnType<typeof ouvrir>) =>
+    ["la caverne", "le soleil", "la ligne"].map((texte) => saisir(db, { texte, langue: "fr" }).version);
+
+  test("classer, puis l'état dit la part du tag", async (ctx) => {
+    const db = neuve(ctx);
+    const versions = trois(db);
+    assert.equal(lu(await lot(db, "classer", { versions: versions.slice(0, 2), tag: "mythe" })).changees, 2);
+    const e = lu(await lot(db, "etat", { versions }));
+    assert.equal(e.citations, 3);
+    assert.deepEqual(e.tags.map((t: any) => [t.label, t.n]), [["mythe", 2]]);
+    assert.equal(lu(await lot(db, "declasser", { versions, tag: e.tags[0].id })).changees, 2);
+  });
+
+  test("ce qui manque ou ne se connaît pas est refusé, et rien n'est écrit", async (ctx) => {
+    const db = neuve(ctx);
+    const versions = trois(db);
+    assert.equal((await lot(db, "classer", { versions })).statut, 400, "pas de tag");
+    assert.equal((await lot(db, "classer", { versions, tag: "x", autre: 1 })).statut, 400, "champ inconnu");
+    assert.equal((await lot(db, "classer", { versions: [], tag: "x" })).statut, 400, "lot vide");
+    assert.equal((await lot(db, "classer", { versions: [...versions, "inconnue"], tag: "x" })).statut, 400);
+    assert.equal((db.prepare("SELECT count(*) AS n FROM passage_concept").get() as { n: number }).n, 0);
+    assert.equal((await lot(db, "effacer-tout", { versions })).statut, 404);
+  });
+
+  test("supprimer s'annonce, puis s'écrit sur demande", async (ctx) => {
+    const db = neuve(ctx);
+    const versions = trois(db);
+    const a = lu(await lot(db, "supprimer", { versions }));
+    assert.equal(a.ecrit, false);
+    assert.equal(a.citations, 3);
+    assert.equal(lu(await lot(db, "supprimer", { versions, ecrire: true })).ecrit, true);
+    assert.equal((db.prepare("SELECT count(*) AS n FROM passage").get() as { n: number }).n, 0);
+  });
+
+  test("à vérifier et travail, en lot", async (ctx) => {
+    const db = neuve(ctx);
+    const versions = trois(db);
+    assert.equal(lu(await lot(db, "a-verifier", { versions, oui: true })).changees, 3);
+    assert.equal(lu(await lot(db, "etat", { versions })).aVerifier, 3);
+    assert.deepEqual(lu(await lot(db, "travail", { versions, travail: "Mémoire" })), { collection: "Mémoire", usages: 3 });
+    assert.equal(lu(await lot(db, "supprimer", { versions })).bloquees, 3);
+    assert.equal((await lot(db, "supprimer", { versions, ecrire: true })).statut, 400);
+  });
+});

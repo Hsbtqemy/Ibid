@@ -130,9 +130,16 @@
       </details>
     </div>
 
+    <p class="selection" id="selection" role="status" hidden>
+      <strong id="selection-compte"></strong>
+      <span class="sep" aria-hidden="true"> · </span><button type="button" class="lien" id="cocher-tout"></button>
+      <span class="sep" aria-hidden="true"> · </span><button type="button" class="lien" id="decocher-tout">tout décocher</button>
+    </p>
+
     <div class="defile">
     <table class="table" id="table">
       <thead><tr>
+        <th class="col-case" scope="col"><input type="checkbox" id="cocher-page" aria-label="cocher les lignes affichées"></th>
         <th class="col-lieu" scope="col">lieu</th>
         <th class="col-texte" scope="col">texte</th>
         <th class="col-langues" scope="col">langues</th>
@@ -147,6 +154,7 @@
   </section>
 
   <aside class="fiche" id="fiche" aria-label="fiche de la citation" hidden></aside>
+  <aside class="fiche lot" id="lot" aria-label="citations cochées" hidden></aside>
 </main>
 
 <script type="module" src="/bandeau.js"></script>

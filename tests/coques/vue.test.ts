@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, ligneDuDoublon,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -309,5 +309,33 @@ describe("ce que la saisie propose, en phrases", () => {
     assert.match(ligneDuDoublon({ adresse: "Il. I, 1", oeuvre: "Iliade", source: null, origine: "manual",
                                   creeeLe: "2026-12-03T10:00:00.000Z", raison: "mêmes premiers mots" }),
                  /^Déjà là \(Il\. I, 1, Iliade\) — saisie à la main, entrée le 3 déc\.? 2026 : mêmes premiers mots\.$/);
+  });
+});
+
+describe("agir sur plusieurs citations, en phrases", () => {
+  test("la barre, le titre et la part", () => {
+    assert.equal(phraseDeLaSelection(1, 160), "1 cochée sur 160");
+    assert.equal(phraseDeLaSelection(4, 160), "4 cochées sur 160");
+    assert.equal(titreDuLot(1), "1 citation cochée");
+    assert.equal(titreDuLot(4), "4 citations cochées");
+    assert.equal(partDuLot(2, 4), "2 sur 4");
+    assert.equal(partDuLot(4, 4), "toutes les 4");
+    assert.equal(partDuLot(2, 2), "les deux");
+    assert.equal(partDuLot(1, 1), "1 sur 1");
+  });
+
+  test("supprimer en lot : l'annonce, le blocage, le fait", () => {
+    const r = { citations: 3, versions: 4, usages: 0, cartes: 2, bloquees: 0, ecrit: false };
+    assert.equal(phraseDeLaSuppressionEnLot(r),
+                 "Supprimer 3 citations emporterait 4 versions et 2 cartes de révision. Les livres et les œuvres restent.");
+    assert.match(phraseDeLaSuppressionEnLot({ ...r, usages: 1, bloquees: 1 }), /^Une d'entre elles est employée .*rien ne sera supprimé/);
+    assert.equal(phraseDeLaSuppressionEnLot({ ...r, ecrit: true }), "3 citations supprimées.");
+  });
+
+  test("ce qu'un geste en lot a fait", () => {
+    assert.equal(phraseDuGesteEnLot("classer", 3), "Tag posé sur 3 citations.");
+    assert.equal(phraseDuGesteEnLot("classer", 0), "Toutes avaient déjà ce tag.");
+    assert.equal(phraseDuGesteEnLot("ranger", 1), "Une citation rangée dans le dossier.");
+    assert.equal(phraseDuGesteEnLot("marquer", 2), "2 citations marquées « à vérifier ».");
   });
 });

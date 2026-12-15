@@ -5,8 +5,16 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — ce que la saisie propose sans l'appliquer, commits `c63ae32` et `2d37d69`,
-15 décembre : les défauts d'un copier-coller depuis un PDF (césure, retours dans une
+**Arrêté sur** — agir sur plusieurs citations, commits `c73d940` et `ba32280`, 15 décembre :
+l'écran 9 de la spécification. Cases dans la table, case d'en-tête à trois états,
+Maj-clic, barre bleue « N cochées sur T », et le panneau du lot à la place de la fiche.
+Chaque geste est une route `/api/lot/*` et une transaction (`noyau/modele/lot.ts`) :
+tags et dossiers avec leur part, travail, « à vérifier », copie dans l'ordre du texte,
+suppression annoncée et bloquée en entier par un seul usage. Tant que des lignes sont
+cochées, un clic sur une ligne la coche au lieu d'ouvrir la fiche. Conduit dans Chromium,
+à 1440 et 800 px. Au passage : `aVerifier()` ne voyait pas la marque posée à la main
+(un `?` pour deux paramètres). Avant lui, ce que la saisie propose sans l'appliquer,
+commits `c63ae32` et `2d37d69`, 15 décembre : les défauts d'un copier-coller depuis un PDF (césure, retours dans une
 phrase de prose, espaces doubles, ligatures), réparés seulement sur demande ; la langue
 proposée par l'écriture ou les mots ; le doublon probable sur la clé de repli, sous un
 filet pointillé, hors de tout compte. Les retours ne se proposent que si la ligne médiane
@@ -172,7 +180,10 @@ depuis l'écran — qui attend IMP-1.
 - [x] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
 - [ ] Doublon dans une autre langue, sur la même œuvre et la même adresse : « c'en est la traduction », vers l'écran Réunir
 - [ ] « Voir où » montre des extraits des défauts ; les souligner dans le texte même demanderait un autre champ que `textarea`
-- [ ] Agir sur plusieurs citations, en une transaction
+- [x] Agir sur plusieurs citations, en une transaction — cases, barre, panneau du lot ; ce qui manque est ci-dessous
+- [ ] Lot : « Rattacher à un livre de Zotero… » — attend la recherche de notice Zotero
+- [ ] Lot : « Apprendre les N » — attend MEM
+- [ ] Lot : suggestions de tags sous « ajouter un tag » — aujourd'hui la liste de tous les tags, sans choix
 - [ ] Modifier une citation, version par version
 - [ ] La page des tags et la page d'une œuvre
 - [ ] La barre d'onglets sur téléphone
