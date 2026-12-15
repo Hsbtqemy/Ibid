@@ -5,7 +5,13 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la saisie refaite, commits `5a97a23` et `8d6bf3a`, 15 décembre :
+**Arrêté sur** — ce que la saisie propose sans l'appliquer, commits `c63ae32` et `2d37d69`,
+15 décembre : les défauts d'un copier-coller depuis un PDF (césure, retours dans une
+phrase de prose, espaces doubles, ligatures), réparés seulement sur demande ; la langue
+proposée par l'écriture ou les mots ; le doublon probable sur la clé de repli, sous un
+filet pointillé, hors de tout compte. Les retours ne se proposent que si la ligne médiane
+fait au moins 55 signes, pour ne jamais joindre des vers. Conduit dans Chromium. Avant
+eux, la saisie refaite, commits `5a97a23` et `8d6bf3a`, 15 décembre :
 l'écran 3 de la spécification, en mode « je tape le texte ». Texte pleine largeur qui
 grandit, traduction tout de suite, « Où ça se trouve », « Classer », aperçu pour citer,
 barre collée en bas. Tout part en une transaction : `/api/citer` pose aussi la traduction,
@@ -163,7 +169,9 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Saisie, mode « je photographie la page » dans le même écran — il renvoie aujourd'hui à l'écran d'océrisation
 - [ ] Saisie, le livre en liste de choix à trois groupes (déjà dans Ibid, dans Zotero, à la main) — attend la route de recherche Zotero
 - [ ] Saisie, l'encadré « s'affichera Il. I, 1–7 · ordre du texte : 1.1 → 1.7 » avant d'enregistrer, et « déjà sur cette œuvre » sous les tags
-- [ ] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
+- [x] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
+- [ ] Doublon dans une autre langue, sur la même œuvre et la même adresse : « c'en est la traduction », vers l'écran Réunir
+- [ ] « Voir où » montre des extraits des défauts ; les souligner dans le texte même demanderait un autre champ que `textarea`
 - [ ] Agir sur plusieurs citations, en une transaction
 - [ ] Modifier une citation, version par version
 - [ ] La page des tags et la page d'une œuvre

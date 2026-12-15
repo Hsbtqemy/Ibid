@@ -17,6 +17,9 @@ import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noy
 import { apercus } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
 import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
+import { defautsDeCopie, reparer, langueProposee, GENRES, type Genre } from "../../noyau/typo/defauts.ts";
+import { doublonsProbables } from "../../noyau/recherche/approchant.ts";
+import { base } from "../../noyau/typo/langue.ts";
 import { recherches, recherche as rechercheSauvee } from "../../noyau/recherche/sauvegardees.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
@@ -747,6 +750,38 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     // ─── saisir une citation depuis l'écran ──────────────────────────────────
+
+    // CE QUE LA SAISIE PROPOSE SANS L'APPLIQUER : les défauts d'un copier-coller depuis un
+    // PDF, la langue que l'écriture ou les mots désignent, et le doublon probable. Rien
+    // n'est écrit ; le doublon est APPROCHANT et se dit tel (invariant 7).
+    if (r.methode === "POST" && chemin === "/api/saisie/proposer") {
+      const dit = seulement(r.corps, ["texte", "langue"]);
+      const texte = typeof dit.texte === "string" ? dit.texte : "";
+      const langue = typeof dit.langue === "string" ? dit.langue.trim() : "";
+      const proposee = langueProposee(texte);
+      return {
+        statut: 200,
+        corps: {
+          defauts: defautsDeCopie(texte),
+          // Proposée seulement quand elle diffère de celle qu'on a choisie : une
+          // proposition qui répète le champ n'apprend rien.
+          langue: proposee && base(proposee.etiquette) !== base(langue) ? proposee : null,
+          approchant: { doublons: doublonsProbables(db, texte).map((d) => ({
+            ...d, sens: estDroiteAGauche(d.langue) ? "rtl" : "ltr",
+          })) },
+        },
+      };
+    }
+
+    // Réparer ce qu'on a demandé, et seulement ça, AVANT l'enregistrement.
+    if (r.methode === "POST" && chemin === "/api/saisie/reparer") {
+      const dit = seulement(r.corps, ["texte", "genres"]);
+      if (typeof dit.texte !== "string") throw new Refus("aucun texte à réparer");
+      const genres = dit.genres;
+      if (!Array.isArray(genres) || genres.some((g) => !GENRES.includes(g as Genre)))
+        throw new Refus(`« genres » est une liste prise dans : ${GENRES.join(", ")}.`);
+      return { statut: 200, corps: { texte: reparer(dit.texte, genres as Genre[]) } };
+    }
 
     if (r.methode === "GET" && chemin === "/api/saisie") {
       // CE QUI A DÉJÀ ÉTÉ RAPATRIÉ, et ce que nous avons nommé nous-mêmes — rien

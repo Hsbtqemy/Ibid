@@ -402,3 +402,15 @@ body.coque {
 }
 .coque a.bouton.plein { background: var(--encre); border-color: var(--encre); color: #fff; font-size: 14px; }
 .coque a.bouton.plein:hover { background: var(--encre-survol); }
+/* Ce que la saisie propose : les défauts en ambre, le doublon APPROCHANT sous un filet
+   pointillé et jamais sur un fond plein (§16). */
+.defauts { background: var(--ambre-fond); color: var(--ambre); border-radius: 8px; padding: .45rem .8rem;
+  margin: .5rem 0 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; }
+.coque .defauts button.lien { color: var(--ambre); font-weight: 600; }
+.defauts .exemples { flex-basis: 100%; margin: .2rem 0 0; padding-left: 1.2rem; font-family: var(--serif); }
+.langue-proposee { color: var(--texte-2); font-size: 12.5px; }
+.approchant { border: 1.5px dashed #A9A59B; border-radius: 10px; padding: .6rem .9rem; margin: .8rem 0 0; }
+.approchant .doublon + .doublon { border-top: 1px dashed #A9A59B; margin-top: .5rem; padding-top: .5rem; }
+.approchant .citation { font-size: 15px; }
+.approchant .discret { margin: .2rem 0; }
+.actions-doublon { margin: 0; font-size: 13px; }

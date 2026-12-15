@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, ligneDuDoublon,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -298,5 +298,16 @@ describe("la saisie, en phrases", () => {
     assert.equal(compteDuTexte(""), "");
     assert.equal(compteDuTexte("un"), "1 ligne · 1 mot");
     assert.equal(compteDuTexte("μῆνιν ἄειδε θεὰ\nΠηληϊάδεω Ἀχιλῆος\n"), "2 lignes · 5 mots");
+  });
+});
+
+describe("ce que la saisie propose, en phrases", () => {
+  test("le bandeau des défauts et la ligne du doublon", () => {
+    assert.equal(phraseDesDefauts([]), "");
+    assert.equal(phraseDesDefauts([{ genre: "cesure", nombre: 1 }, { genre: "espaces", nombre: 2 }]),
+                 "Copié d'un PDF ? 1 mot coupé en fin de ligne · 2 espaces en double");
+    assert.match(ligneDuDoublon({ adresse: "Il. I, 1", oeuvre: "Iliade", source: null, origine: "manual",
+                                  creeeLe: "2026-12-03T10:00:00.000Z", raison: "mêmes premiers mots" }),
+                 /^Déjà là \(Il\. I, 1, Iliade\) — saisie à la main, entrée le 3 déc\.? 2026 : mêmes premiers mots\.$/);
   });
 });

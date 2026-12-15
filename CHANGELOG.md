@@ -11,6 +11,17 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Ce que la saisie propose, sans jamais l'appliquer
+
+- **Un texte collé d'un PDF** : un bandeau sous le texte signale les mots coupés en fin de
+  ligne, les retours à la ligne au milieu d'une phrase, les espaces en double et les
+  ligatures (ﬁ, ﬂ). « Réparer » les corrige avant l'enregistrement ; « laisser tel quel »
+  garde le texte. Des vers ne sont jamais proposés à la jonction.
+- **La langue** : « reconnue : grec ancien, polytonique », avec « l'appliquer ».
+- **Le doublon probable** : quand une citation qui commence pareil est déjà dans la base,
+  elle s'affiche à part, sous un filet pointillé, avec « c'est la même » et « c'est une
+  autre ». C'est une ressemblance, pas un résultat de recherche.
+
 ### La saisie refaite
 
 L'écran « Nouvelle citation » prend toute la largeur. Le texte d'abord, dans une zone qui
