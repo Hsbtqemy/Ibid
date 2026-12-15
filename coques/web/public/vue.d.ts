@@ -141,3 +141,7 @@ export function arianeDuLieu(lieu: Lieu | null): string[];
 export function phraseDuLieuVide(lieu: Lieu | null): string;
 export function nomDOrigine(origine: string): string;
 export function compteDuTexte(texte: string): string;
+export function phraseDesDefauts(defauts: ReadonlyArray<{ genre: string; nombre: number }> | undefined): string;
+export function ligneDuDoublon(d: {
+  adresse: string | null; oeuvre: string | null; source: string | null; origine: string; creeeLe: string; raison: string;
+}): string;

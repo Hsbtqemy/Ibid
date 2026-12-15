@@ -16,8 +16,10 @@
 // comprise — la seule chose qui distingue une adresse qui s'ordonnera comme on l'espère
 // d'une qui s'ordonnera après tout le reste.
 
-import { lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR }
-  from "/vue.js";
+import {
+  lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
+  phraseDesDefauts, ligneDuDoublon,
+} from "/vue.js";
 import { appeler, demande } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
@@ -100,8 +102,121 @@ $("joindre").addEventListener("click", async () => {
     $("texte").value = prose;
     compter();
     planifierLApercu();
+    planifierLesPropositions();
   } catch (e) { dire("alerte", e.message); }
 });
+
+// ─── ce que la saisie propose sans l'appliquer ────────────────────────────────
+//
+// Trois propositions, demandées au noyau pendant qu'on tape : les défauts d'un
+// copier-coller depuis un PDF, la langue, le doublon probable. Aucune ne s'applique
+// seule. « Laisser tel quel » et « c'est une autre » valent pour CE texte : s'il change,
+// la question peut revenir.
+
+let propositions = { defauts: [], langue: null, approchant: { doublons: [] } };
+let laisses = "";
+let ecartes = new Set();
+let minuterieP = null;
+let tourP = 0;
+
+function planifierLesPropositions() {
+  clearTimeout(minuterieP);
+  minuterieP = setTimeout(() => void proposer(), 500);
+}
+
+async function proposer() {
+  const moi = ++tourP;
+  const texte = $("texte").value;
+  if (!texte.trim()) { propositions = { defauts: [], langue: null, approchant: { doublons: [] } }; dessinerLesPropositions(); return; }
+  try {
+    const r = await appeler("/api/saisie/proposer", {}, { texte, langue: $("langue").value });
+    if (moi !== tourP) return;
+    propositions = r;
+    dessinerLesPropositions();
+  } catch { /* une proposition qui échoue ne bloque pas la saisie */ }
+}
+
+function dessinerLesPropositions() {
+  const texte = $("texte").value;
+  const d = propositions.defauts;
+  $("defauts").hidden = !d.length || laisses === texte;
+  $("defauts-phrase").textContent = phraseDesDefauts(d);
+  $("defauts-exemples").replaceChildren(...d.flatMap((x) => x.exemples.map((e) => {
+    const li = document.createElement("li");
+    li.textContent = e;
+    return li;
+  })));
+
+  const l = propositions.langue;
+  $("langue-proposee").hidden = !l;
+  if (l) $("langue-proposee-nom").textContent = l.libelle;
+
+  // Le doublon est APPROCHANT : à part, sous un filet pointillé, jamais mêlé au reste.
+  const boite = $("doublons");
+  const doublons = propositions.approchant.doublons.filter((x) => !ecartes.has(x.version));
+  boite.hidden = !doublons.length;
+  boite.replaceChildren(...doublons.map((x) => {
+    const div = document.createElement("div");
+    div.className = "doublon";
+    const extrait = document.createElement("p");
+    extrait.className = "citation";
+    extrait.lang = x.langue;
+    extrait.dir = x.sens;
+    extrait.textContent = x.texte.length > 160 ? `${x.texte.slice(0, 160)}…` : x.texte;
+    const ligne = document.createElement("p");
+    ligne.className = "discret";
+    ligne.textContent = `Approchant — ${ligneDuDoublon(x)}`;
+    const voir = document.createElement("a");
+    voir.href = `/?mots=${encodeURIComponent(x.texte.split(/\s+/).slice(0, 6).join(" "))}`;
+    voir.target = "_blank";
+    voir.textContent = "voir";
+    const meme = document.createElement("button");
+    meme.type = "button";
+    meme.className = "lien";
+    meme.textContent = "c'est la même";
+    // La même : on n'entre pas une seconde copie. Le texte s'efface, le reste demeure.
+    meme.addEventListener("click", () => {
+      vider(true);
+      dire("alerte", "Pas de seconde copie : la citation était déjà là.");
+    });
+    const autre = document.createElement("button");
+    autre.type = "button";
+    autre.className = "lien";
+    autre.textContent = "c'est une autre";
+    autre.addEventListener("click", () => { ecartes.add(x.version); dessinerLesPropositions(); });
+    const actions = document.createElement("p");
+    actions.className = "actions-doublon";
+    actions.append(voir, " · ", meme, " · ", autre);
+    div.append(extrait, ligne, actions);
+    return div;
+  }));
+}
+
+$("defauts-reparer").addEventListener("click", async () => {
+  try {
+    const { texte } = await appeler("/api/saisie/reparer", {},
+      { texte: $("texte").value, genres: propositions.defauts.map((d) => d.genre) });
+    $("texte").value = texte;
+    compter();
+    planifierLApercu();
+    await proposer();
+  } catch (e) { dire("alerte", e.message); }
+});
+$("defauts-voir").addEventListener("click", () => {
+  const ul = $("defauts-exemples");
+  ul.hidden = !ul.hidden;
+  $("defauts-voir").setAttribute("aria-expanded", String(!ul.hidden));
+});
+$("defauts-laisser").addEventListener("click", () => { laisses = $("texte").value; dessinerLesPropositions(); });
+$("langue-appliquer").addEventListener("click", () => {
+  if (!propositions.langue) return;
+  $("langue").value = propositions.langue.etiquette;
+  propositions.langue = null;
+  dessinerLesPropositions();
+  planifierLApercu();
+});
+$("texte").addEventListener("input", planifierLesPropositions);
+$("langue").addEventListener("change", planifierLesPropositions);
 
 // ─── classer : tags et dossiers en pastilles ──────────────────────────────────
 
@@ -275,6 +390,10 @@ function vider(continuer) {
   }
   compter();
   $("apercu").replaceChildren();
+  propositions = { defauts: [], langue: null, approchant: { doublons: [] } };
+  ecartes = new Set();
+  laisses = "";
+  dessinerLesPropositions();
   $("texte").focus();
 }
 

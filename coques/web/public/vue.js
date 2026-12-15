@@ -459,3 +459,24 @@ export function compteDuTexte(texte) {
   const mots = t.split(/\s+/).filter(Boolean).length;
   return `${lignes} ligne${lignes > 1 ? "s" : ""} · ${mots} mot${mots > 1 ? "s" : ""}`;
 }
+
+const DEFAUTS = {
+  cesure: (n) => `${n} mot${n > 1 ? "s" : ""} coupé${n > 1 ? "s" : ""} en fin de ligne`,
+  retour: (n) => `${n} retour${n > 1 ? "s" : ""} à la ligne dans une phrase`,
+  espaces: (n) => `${n} espace${n > 1 ? "s" : ""} en double`,
+  ligature: (n) => `${n} ligature${n > 1 ? "s" : ""} (ﬁ, ﬂ…)`,
+};
+
+/** Le bandeau sous le texte : « Copié d'un PDF ? 1 mot coupé en fin de ligne · 2 espaces
+ *  en double ». Vide quand il n'y a rien. */
+export function phraseDesDefauts(defauts) {
+  if (!defauts?.length) return "";
+  return `Copié d'un PDF ? ${defauts.map((d) => DEFAUTS[d.genre]?.(d.nombre) ?? d.genre).join(" · ")}`;
+}
+
+/** Un doublon probable, en une ligne : où il est, d'où il vient, quand il est entré. */
+export function ligneDuDoublon(d) {
+  const ou = [d.adresse, d.oeuvre, d.source].filter(Boolean).join(", ");
+  const quand = new Date(d.creeeLe).toLocaleDateString("fr", { day: "numeric", month: "short", year: "numeric" });
+  return `Déjà là${ou ? ` (${ou})` : ""} — ${nomDOrigine(d.origine)}, entrée le ${quand} : ${d.raison}.`;
+}
