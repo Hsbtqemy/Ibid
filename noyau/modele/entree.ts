@@ -365,51 +365,82 @@ export const MOT_DE_PASSAGE = "--malgre-la-synchro";
  *  aurait redivergé au prochain mot. */
 export const OPTIONS_DE_LA_PORTE = ["base", MOT_DE_PASSAGE.replace(/^--/, "")] as const;
 
-export function baseOuSortir(
-  chemin: string,
-  o: { malgreLaSynchro?: boolean; pourRestaurer?: boolean } = {},
-): DatabaseSync {
-  const service = o.malgreLaSynchro || process.argv.includes(MOT_DE_PASSAGE)
-    ? null : serviceDeSynchro(chemin);
-  if (service) {
-    console.error(
+export class BaseOccupee extends Refusable {}
+
+/** Ouvrir une base, ou REFUSER en disant pourquoi — sans sortir du processus.
+ *
+ *  La porte des commandes, `baseOuSortir`, sort sur un refus : c'est ce qu'il faut à un
+ *  terminal. Le service, lui, change de base depuis l'écran et ne peut pas mourir parce
+ *  que la base demandée est dans un Dropbox. Les trois refus vivent donc ICI, une seule
+ *  fois, et les deux portes les héritent : une règle qui dépend de la porte empruntée
+ *  n'est pas une règle.
+ *
+ *  Rend aussi si la base vient d'être créée : c'est à l'appelant de le dire, dans sa
+ *  langue — une phrase pour le terminal, une autre pour l'écran. */
+export function ouvrirLaBase(
+  chemin: string, o: { malgreLaSynchro?: boolean } = {},
+): { db: DatabaseSync; neuve: boolean } {
+  const service = o.malgreLaSynchro ? null : serviceDeSynchro(chemin);
+  if (service)
+    throw new BaseSynchronisee(
       `cette base est dans un dossier synchronisé par ${service}.\n` +
       `  ${resolve(chemin)}\n\n` +
       "Ces services copient des fichiers ENTIERS et ne connaissent pas le journal de\n" +
       "SQLite. Une base ouverte ici, ou ouverte sur deux machines à tour de rôle, se\n" +
       "corrompt ou perd en silence le travail de l'autre poste — sans erreur, sans\n" +
-      "message, et sans retour. Le verrou n'y voit rien : il est dans le même dossier.\n\n" +
-      "Deux issues :\n" +
-      "  · déplacer la base hors du dossier synchronisé. La sauvegarde fonctionne D'ICI,\n" +
-      "    elle est la sortie :\n" +
-      `      npm run sauvegarder -- --base ${chemin} --vers ailleurs.json\n` +
-      "    puis, dans un dossier non synchronisé :\n" +
-      "      npm run sauvegarder -- --depuis ailleurs.json\n" +
-      `  · si ce dossier n'est PAS synchronisé, le dire :  ${MOT_DE_PASSAGE}`);
-    process.exit(2);
-  }
-
+      "message, et sans retour. Le verrou n'y voit rien : il est dans le même dossier.");
   const neuve = chemin !== ":memory:" && chemin !== "" && !existsSync(chemin);
-  let db: DatabaseSync;
-  try {
-    db = ouvrir(chemin);
-  } catch (e) {
-    if (!(e instanceof BaseIllisible)) throw e;
-    console.error((e as Error).message);
-    process.exit(1);
-  }
+  const db = ouvrir(chemin);
   // Une base qu'un autre programme tient en verrouillage exclusif — le greffon Zotero,
   // dans sa première version, la gardait ainsi jusqu'à la fermeture de Zotero. Sans cette
-  // sonde, la première requête de la commande jetait « database is locked » sous une pile
-  // d'appels. Trouvé sur la machine de l'auteur.
+  // sonde, la première requête jetait « database is locked » sous une pile d'appels.
+  // Trouvé sur la machine de l'auteur.
   try {
     db.prepare("SELECT count(*) FROM sqlite_master").get();
   } catch (e) {
-    if (!/database is locked|SQLITE_BUSY/i.test((e as Error).message)) throw e;
+    const message = (e as Error).message;
     db.close();
-    console.error(baseTenue(chemin));
-    process.exit(1);
+    // UN FICHIER QUI N'EST PAS UNE BASE s'ouvre sans erreur : SQLite ne lit l'en-tête
+    // qu'à la première requête. Il sortait donc ici en « file is not a database » sous
+    // une pile d'appels — et depuis l'écran, en panne du service. Trouvé en ouvrant un
+    // `notes.db` qui n'en était pas une.
+    if (/file is not a database|SQLITE_NOTADB/i.test(message))
+      throw new BaseIllisible(
+        `${chemin} n'est pas une base SQLite : rien n'a été ouvert, et le fichier n'a pas été touché.`);
+    if (!/database is locked|SQLITE_BUSY/i.test(message)) throw e;
+    throw new BaseOccupee(baseTenue(chemin));
   }
+  return { db, neuve };
+}
+
+export function baseOuSortir(
+  chemin: string,
+  o: { malgreLaSynchro?: boolean; pourRestaurer?: boolean } = {},
+): DatabaseSync {
+  let ouverte: { db: DatabaseSync; neuve: boolean };
+  try {
+    ouverte = ouvrirLaBase(chemin,
+      { malgreLaSynchro: o.malgreLaSynchro || process.argv.includes(MOT_DE_PASSAGE) });
+  } catch (e) {
+    if (e instanceof BaseSynchronisee) {
+      console.error(
+        `${e.message}\n\n` +
+        "Deux issues :\n" +
+        "  · déplacer la base hors du dossier synchronisé. La sauvegarde fonctionne D'ICI,\n" +
+        "    elle est la sortie :\n" +
+        `      npm run sauvegarder -- --base ${chemin} --vers ailleurs.json\n` +
+        "    puis, dans un dossier non synchronisé :\n" +
+        "      npm run sauvegarder -- --depuis ailleurs.json\n" +
+        `  · si ce dossier n'est PAS synchronisé, le dire :  ${MOT_DE_PASSAGE}`);
+      process.exit(2);
+    }
+    if (e instanceof BaseIllisible || e instanceof BaseOccupee) {
+      console.error((e as Error).message);
+      process.exit(1);
+    }
+    throw e;
+  }
+  const { db, neuve } = ouverte;
   // Une restauration VEUT une base neuve : c'est même la seule qu'elle accepte. Lui dire
   // « si vous attendiez des citations, la vôtre est ailleurs » au moment où elle va en
   // recevoir décrivait le contraire de ce qui se passait.

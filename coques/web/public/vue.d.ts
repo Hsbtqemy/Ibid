@@ -126,3 +126,6 @@ export function phraseDuLieu(lieu: Lieu): string;
 export function phraseDuDossierVide(label: string): string;
 export function phraseDeLaSuppression(s: SuppressionDeDossier): string;
 export function phraseDesDossiers(dossiers: readonly unknown[]): string;
+
+export function libelleDeLaBase(ouverte: { nom: string }): [string, string];
+export function ligneDeBaseRecente(b: { nom: string; existe: boolean }): string;

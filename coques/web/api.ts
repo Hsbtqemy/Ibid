@@ -89,6 +89,14 @@ export type Contexte = {
   executant?: Executant | null; attente?: Attente;
   /** Le dossier `Documents` d'Apple Books. Absent : celui du Mac où tourne le service. */
   appleBooks?: string;
+  /** La base tenue, les récentes, et le changement sur place. Absent : un appel sans
+   *  service — un essai, une commande —, qui ne sait pas changer de base. */
+  bases?: {
+    ouverte(): { chemin: string; nom: string };
+    recentes(): Array<{ chemin: string; nom: string; ouverteLe: string; existe: boolean }>;
+    changer(chemin: string, creer: boolean): void;
+    oublier(chemin: string): void;
+  };
 };
 
 
@@ -493,6 +501,42 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
+    }
+
+    // ─── la base, depuis le bandeau ──────────────────────────────────────────
+    //
+    // Tranché le 15 décembre : le service change de base sur place. La couture ne fait
+    // que transmettre ; le verrou, l'ouverture et la migration se font dans le service,
+    // qui seul sait quelle base il tient.
+
+    if (chemin === "/api/bases" || chemin.startsWith("/api/bases/")) {
+      const b = ctx.bases;
+      if (!b) throw new Refus("ce service ne sait pas changer de base");
+      if (r.methode === "GET" && chemin === "/api/bases") {
+        const ouverte = b.ouverte();
+        return {
+          statut: 200,
+          corps: {
+            ouverte,
+            // La base ouverte n'est pas répétée dans la liste : elle est en tête du menu,
+            // à part.
+            recentes: b.recentes().filter((x) => x.chemin !== ouverte.chemin),
+          },
+        };
+      }
+      if (r.methode === "POST" && ["/api/bases/ouvrir", "/api/bases/creer", "/api/bases/oublier"].includes(chemin)) {
+        const dit = seulement(r.corps, ["chemin"]);
+        const demande = typeof dit.chemin === "string" ? dit.chemin : "";
+        try {
+          if (chemin === "/api/bases/oublier") b.oublier(demande);
+          else b.changer(demande, chemin === "/api/bases/creer");
+          return { statut: 200, corps: { ouverte: b.ouverte() } };
+        } catch (e) {
+          if (estUnRefus(e)) throw new Refus((e as Error).message);
+          throw e;
+        }
+      }
+      return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }
 
     // ─── mémoriser ───────────────────────────────────────────────────────────

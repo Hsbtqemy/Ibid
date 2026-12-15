@@ -11,6 +11,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Changer de base depuis le bandeau
+
+Chaque écran porte en haut à droite le nom de la base ouverte. Le menu liste les bases
+récentes, ouvre une autre base par son chemin, ou en crée une neuve. Le service change de
+base **sur place** : même adresse, et le verrou passe d'une base à l'autre. Une base déjà
+ouverte ailleurs est refusée, avec l'adresse de l'autre fenêtre. Ouvrir un chemin mal tapé
+ne crée rien. La liste des bases récentes est gardée hors des bases, dans
+`~/.config/ibid/bases-recentes.json` (`%APPDATA%\ibid` sous Windows).
+
+Au passage, un fichier qui n'est pas une base SQLite se refuse désormais en une phrase,
+au terminal comme à l'écran, au lieu de sortir sur une pile d'appels.
+
 ### Les dossiers
 
 Un troisième contenant, à côté de la base et des travaux : le **dossier**, un corpus qui
