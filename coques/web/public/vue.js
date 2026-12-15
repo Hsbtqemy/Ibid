@@ -607,3 +607,34 @@ export function phraseDesChangements(dits) {
   if (!dits.length) return "aucun changement";
   return `${dits.length > 1 ? `${dits.length} changements` : "1 changement"} : ${dits.join(", ")}`;
 }
+
+// ─── la page des tags (§14) ───────────────────────────────────────────────────
+
+/** « 3 paires se ressemblent », en tête de l'encadré approchant. */
+export function phraseDesPaires(n) {
+  return n > 1 ? `${n} paires se ressemblent` : "1 paire se ressemble";
+}
+
+/** Une paire, telle que l'encadré la montre. */
+export function ligneDeLaPaire(p) {
+  return `« ${p.a.label} » · ${p.a.citations} et « ${p.b.label} » · ${p.b.citations} — ${p.raison}`;
+}
+
+/** Le compte des tags libres, qui attendent d'être rangés au thésaurus. */
+export function phraseDesLibres(n) {
+  if (!n) return "aucun tag libre";
+  return n > 1 ? `${n} à ranger` : "1 à ranger";
+}
+
+/** Le filtre « Chercher un tag » : sans accents ni casse, n'importe où dans le libellé. */
+export function tagCorrespond(label, requete) {
+  const plier = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return plier(label).includes(plier(requete.trim()));
+}
+
+/** Ce que le panneau dit du tag choisi : son compte, et ce qui le compte aussi. */
+export function phraseDuTag(t) {
+  const c = t.citations > 1 ? `${t.citations} citations` : t.citations ? "1 citation" : "aucune citation";
+  const heritees = t.citations - t.directes;
+  return heritees > 0 ? `${c}, dont ${heritees} par ses sous-tags` : c;
+}

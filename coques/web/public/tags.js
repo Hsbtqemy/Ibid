@@ -1,0 +1,247 @@
+// IHM-1 — la page des tags (spécification des écrans, §14).
+//
+// Tenir ses tags propres sans perdre de citations. Chaque geste est un appel au noyau,
+// qui ne perd rien : fusionner repointe les citations avant de retirer l'autre tag,
+// ranger et rendre libre ne bougent aucune affectation. Les paires qui se ressemblent
+// sont APPROCHANTES (invariant 7) : elles s'affichent à part, et « ce sont deux tags »
+// se garde.
+
+import {
+  phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag,
+} from "/vue.js";
+import { appeler } from "/appel.js";
+
+const $ = (id) => document.getElementById(id);
+const dire = (id, texte) => { const n = $(id); n.textContent = texte ?? ""; n.hidden = !texte; };
+
+function element(nom, attributs = {}, ...enfants) {
+  const e = document.createElement(nom);
+  for (const [k, v] of Object.entries(attributs)) {
+    if (v === null || v === undefined) continue;
+    if (k === "texte") e.textContent = v;
+    else if (k === "classe") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else e.setAttribute(k, v);
+  }
+  for (const x of enfants) if (x !== null && x !== undefined && x !== false) e.append(x);
+  return e;
+}
+
+/** Combien de tags libres se montrent avant « les N autres ». */
+const LIBRES_MONTRES = 40;
+
+let tags = [];
+let paires = [];
+let choisi = null;
+let tousLesLibres = false;
+/** Ce que le dernier geste a fait, dit dans le panneau. */
+let dernierMot = "";
+
+const tag = (id) => tags.find((t) => t.id === id) ?? null;
+
+async function geste(nom, corps, mot) {
+  dire("alerte", null);
+  try {
+    const r = await appeler(`/api/tags/${nom}`, {}, corps);
+    dernierMot = mot(r);
+    await charger();
+  } catch (e) { dire("alerte", e.message); }
+}
+
+// ─── les paires qui se ressemblent ────────────────────────────────────────────
+
+function dessinerLesPaires() {
+  const s = $("paires");
+  s.hidden = paires.length === 0;
+  s.replaceChildren(
+    element("p", { classe: "sous-titre", texte: `${phraseDesPaires(paires.length)} — approchant, à vérifier` }),
+    ...paires.map((p) => element("div", { classe: "doublon" },
+      element("p", { texte: ligneDeLaPaire(p) }),
+      element("p", { classe: "actions-doublon" },
+        element("button", { type: "button", classe: "lien", texte: `fusionner dans « ${p.a.label} »`,
+          onclick: () => void geste("fusionner", { garde: p.a.id, absorbe: p.b.id },
+            (r) => `« ${p.b.label} » fusionné dans « ${r.label} » : ${r.citations} citation(s) l'ont reçu.`) }),
+        " · ",
+        element("button", { type: "button", classe: "lien", texte: "ce sont deux tags",
+          onclick: () => void geste("distincts", { a: p.a.id, b: p.b.id }, () => "La paire ne sera plus proposée.") })))));
+}
+
+// ─── le thésaurus et les tags libres ──────────────────────────────────────────
+
+/** Un tag qu'on glisse, et l'endroit où il tombe : ranger sans toucher aux citations. */
+function glissable(e, t) {
+  e.draggable = true;
+  e.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/plain", t.id); });
+  return e;
+}
+function cible(e, parent) {
+  e.addEventListener("dragover", (ev) => { ev.preventDefault(); e.classList.add("survol"); });
+  e.addEventListener("dragleave", () => e.classList.remove("survol"));
+  e.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    // Le nœud reçoit le tag ; l'arbre, qui l'entoure, ne doit pas le reprendre à la racine.
+    ev.stopPropagation();
+    e.classList.remove("survol");
+    const id = ev.dataTransfer.getData("text/plain");
+    if (!id || id === parent) return;
+    void geste("ranger", { tag: id, ...(parent ? { parent } : {}) },
+      (r) => `« ${r.label} » rangé ${parent ? `sous « ${tag(parent)?.label} »` : "à la racine du thésaurus"}.`);
+  });
+  return e;
+}
+
+function boutonDeTag(t, classe) {
+  return glissable(element("button", { type: "button", classe, "aria-pressed": String(choisi === t.id),
+    onclick: () => { choisi = t.id; dernierMot = ""; dessiner(); } },
+    element("span", { classe: "libelle", texte: t.label }), " ",
+    element("span", { classe: "nombre", texte: String(t.citations) })), t);
+}
+
+function dessinerLArbre(requete) {
+  const noeuds = tags.filter((t) => t.nature === "thesaurus");
+  // Un nœud se montre s'il correspond, ou si l'un de ses descendants correspond : sans
+  // quoi chercher « métaphore » cacherait le chemin qui y mène.
+  const montre = new Set();
+  for (const t of noeuds) if (!requete || tagCorrespond(t.label, requete)) {
+    for (let x = t; x; x = x.parent ? tag(x.parent) : null) montre.add(x.id);
+  }
+  const branche = (parent) => noeuds.filter((t) => t.parent === parent && montre.has(t.id)).map((t) => {
+    const enfants = branche(t.id);
+    return element("li", { role: "treeitem", "aria-expanded": enfants.length ? "true" : null },
+      cible(boutonDeTag(t, "noeud"), t.id),
+      enfants.length ? element("ul", { role: "group" }, ...enfants) : null);
+  });
+  const racines = branche(null);
+  $("arbre").replaceChildren(...(racines.length ? racines
+    : [element("li", { classe: "discret", texte: noeuds.length ? "aucun nœud ne correspond" : "le thésaurus est vide" })]));
+  cible($("arbre"), null);
+  // Où poser un nouveau nœud.
+  const s = $("noeud-parent");
+  const garde = s.value;
+  s.replaceChildren(new Option("à la racine", ""), ...noeuds.map((t) => new Option(`sous ${t.label}`, t.id)));
+  s.value = noeuds.some((t) => t.id === garde) ? garde : "";
+}
+
+function dessinerLesLibres(requete) {
+  const libres = tags.filter((t) => t.nature === "free");
+  const filtres = libres.filter((t) => !requete || tagCorrespond(t.label, requete))
+    .sort((a, b) => b.citations - a.citations);
+  const montres = tousLesLibres || requete ? filtres : filtres.slice(0, LIBRES_MONTRES);
+  $("libres-compte").textContent = `· ${phraseDesLibres(libres.length)}`;
+  $("libres").replaceChildren(...montres.map((t) => boutonDeTag(t, "pastille")));
+  const reste = filtres.length - montres.length;
+  $("libres-autres").hidden = reste <= 0;
+  $("libres-autres").textContent = `les ${reste} autres`;
+}
+
+$("libres-autres").addEventListener("click", () => { tousLesLibres = true; dessiner(); });
+
+// ─── le panneau du tag choisi ─────────────────────────────────────────────────
+
+function dessinerLePanneau() {
+  const t = choisi ? tag(choisi) : null;
+  const p = $("panneau");
+  if (!t) {
+    p.replaceChildren(...[element("p", { classe: "discret", texte: "Choisir un tag pour le renommer, le ranger, le fusionner." }),
+      dernierMot ? element("p", { classe: "fait", role: "status", texte: dernierMot }) : null].filter(Boolean));
+    return;
+  }
+  // « voir les citations » : la Bibliothèque retient son lieu pour la session.
+  const voir = element("a", { href: "/", texte: t.citations > 1 ? `voir ${phraseDuTag(t).replace(/^(\d+) /, "les $1 ")}` : `voir ${phraseDuTag(t).replace(/^1 /, "la ")}`,
+    onclick: () => { try { sessionStorage.setItem("ibid.lieu", JSON.stringify({ type: "tag", id: t.id, libelle: t.label })); } catch { /* rien */ } } });
+
+  const nom = element("input", { value: t.label, "aria-label": "nom du tag" });
+  const renommer = element("form", { classe: "en-ligne", onsubmit: (ev) => {
+    ev.preventDefault();
+    if (nom.value.trim() && nom.value.trim() !== t.label)
+      void geste("renommer", { tag: t.id, nom: nom.value.trim() }, (r) => `Renommé « ${r.label} ».`);
+  } }, nom, element("button", { texte: "Renommer" }));
+
+  // Rangé sous : le thésaurus, sauf le tag lui-même et ce qui en descend — le noyau
+  // refuserait la boucle, autant ne pas la proposer.
+  const enDessous = new Set([t.id]);
+  for (let change = true; change;) {
+    change = false;
+    for (const x of tags) if (x.parent && enDessous.has(x.parent) && !enDessous.has(x.id)) { enDessous.add(x.id); change = true; }
+  }
+  const sous = element("select", { "aria-label": "rangé sous" },
+    new Option(t.nature === "free" ? "— tag libre, hors de l'arbre —" : "à la racine du thésaurus", "", false, !t.parent),
+    ...(t.nature === "free" ? [new Option("à la racine du thésaurus", "@racine")] : []),
+    ...tags.filter((x) => x.nature === "thesaurus" && !enDessous.has(x.id))
+      .map((x) => new Option(x.label, x.id, false, x.id === t.parent)));
+  sous.addEventListener("change", () => {
+    if (sous.value === "" && t.nature === "free") return;
+    const parent = sous.value === "@racine" ? "" : sous.value;
+    void geste("ranger", { tag: t.id, ...(parent ? { parent } : {}) },
+      () => `« ${t.label} » rangé ${parent ? `sous « ${tag(parent)?.label} »` : "à la racine du thésaurus"}.`);
+  });
+
+  const autre = element("input", { list: "tous-les-tags", placeholder: "un autre tag", "aria-label": "tag à fusionner ici" });
+  const fusion = element("form", { classe: "en-ligne", onsubmit: (ev) => {
+    ev.preventDefault();
+    const x = tags.find((y) => y.label === autre.value.trim());
+    if (!x) { dire("alerte", `aucun tag ne s'appelle « ${autre.value.trim()} »`); return; }
+    void geste("fusionner", { garde: t.id, absorbe: x.id },
+      (r) => `« ${x.label} » fusionné ici : ${r.citations} citation(s) ont reçu « ${r.label} ».`);
+  } }, autre, element("datalist", { id: "tous-les-tags" }, ...tags.filter((x) => x.id !== t.id).map((x) => new Option(x.label))),
+    element("button", { texte: "Fusionner ici" }));
+
+  // Retirer le tag : annoncé, puis confirmé. Aucune citation ne bouge.
+  const annonce = element("span", { classe: "annonce", role: "status" });
+  let annoncee = false;
+  const retirer = element("button", { type: "button", classe: "lien danger",
+    texte: t.directes > 1 ? `retirer ce tag des ${t.directes} citations…` : t.directes ? "retirer ce tag de la citation…" : "supprimer ce tag…" });
+  retirer.addEventListener("click", async () => {
+    try {
+      const r = await appeler("/api/tags/supprimer", {}, { tag: t.id, ...(annoncee ? { ecrire: true } : {}) });
+      if (r.ecrit) { choisi = null; dernierMot = `« ${t.label} » supprimé ; ${r.citations} citation(s) ne le portent plus, aucune n'a bougé.`; await charger(); return; }
+      annonce.textContent = ` Le tag disparaîtra de ${r.citations} citation(s) ; les citations restent.`;
+      annoncee = true;
+      retirer.textContent = "confirmer";
+    } catch (e) { dire("alerte", e.message); }
+  });
+
+  p.replaceChildren(...[
+    element("h2", { texte: t.label }),
+    t.citations ? element("p", {}, voir) : element("p", { classe: "discret", texte: "aucune citation ne le porte" }),
+    t.ancetres.length ? element("p", { classe: "discret", texte: `compté aussi dans ${t.ancetres.map((a) => `« ${a} »`).join(", ")}` }) : null,
+    element("p", { classe: "sous-titre", texte: "nom" }), renommer,
+    element("p", { classe: "sous-titre", texte: "rangé sous" }), sous,
+    element("p", { classe: "sous-titre", texte: "fusionner avec un autre tag" }), fusion,
+    t.nature === "thesaurus" ? element("p", {}, element("button", { type: "button", classe: "lien", texte: "le rendre libre",
+      onclick: () => void geste("liberer", { tag: t.id }, () => `« ${t.label} » est redevenu un tag libre.`) })) : null,
+    element("p", {}, retirer, annonce),
+    dernierMot ? element("p", { classe: "fait", role: "status", texte: dernierMot }) : null,
+  ].filter(Boolean));
+}
+
+// ─── ensemble ─────────────────────────────────────────────────────────────────
+
+function dessiner() {
+  const q = $("chercher").value;
+  dessinerLesPaires();
+  dessinerLArbre(q);
+  dessinerLesLibres(q);
+  dessinerLePanneau();
+}
+
+async function charger() {
+  const r = await appeler("/api/tags");
+  tags = r.tags;
+  paires = r.approchant.paires;
+  if (choisi && !tag(choisi)) choisi = null;
+  dessiner();
+}
+
+$("chercher").addEventListener("input", dessiner);
+$("nouveau-noeud").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const nom = $("noeud-nom").value.trim();
+  if (!nom) return;
+  const parent = $("noeud-parent").value;
+  $("noeud-nom").value = "";
+  void geste("creer", { nom, ...(parent ? { parent } : {}) }, (r) => { choisi = r.id; return `« ${r.label} » ajouté au thésaurus.`; });
+});
+
+charger().catch((e) => dire("alerte", e.message));

@@ -162,3 +162,8 @@ export type EtatDeModif = {
 };
 export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
 export function phraseDesChangements(dits: readonly string[]): string;
+export function phraseDesPaires(n: number): string;
+export function ligneDeLaPaire(p: { a: { label: string; citations: number }; b: { label: string; citations: number }; raison: string }): string;
+export function phraseDesLibres(n: number): string;
+export function tagCorrespond(label: string, requete: string): boolean;
+export function phraseDuTag(t: { citations: number; directes: number }): string;
