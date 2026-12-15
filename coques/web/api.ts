@@ -16,6 +16,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
 import { apercus } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
+import { recherches, recherche as rechercheSauvee } from "../../noyau/recherche/sauvegardees.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
 import {
@@ -285,7 +286,11 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     if (r.methode === "GET" && chemin === "/api/chercher") {
       let reponse;
       try {
-        reponse = chercher(db, predicat(p), {
+        // Une recherche sauvegardée se REJOUE : son prédicat, tel qu'enregistré, et rien
+        // d'autre — y mêler les champs de l'écran en ferait une autre recherche sous le
+        // même nom. Seuls l'ordre et la page s'y ajoutent, qui ne changent pas la liste.
+        const sauvee = p.get("recherche");
+        reponse = chercher(db, sauvee ? rechercheSauvee(db, sauvee).predicat : predicat(p), {
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
           // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
@@ -428,7 +433,19 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         statut: 200,
         corps: collections(db, p.get("langue") || "fr").map((c) => ({
           ...c, usages: contenu(db, c.id).length,
+          // Le compte qu'un clic dans la barre latérale rend : des citations, pas des
+          // usages — une citation employée deux fois dans le chapitre y est une ligne.
+          citations: chercher(db, { collections: [c.id] }, { page: 1 }).total,
         })),
+      };
+    }
+
+    // Les recherches sauvegardées, pour la rubrique « Vues » : le libellé et l'identifiant,
+    // le prédicat reste au noyau, qui le rejoue.
+    if (r.methode === "GET" && chemin === "/api/recherches") {
+      return {
+        statut: 200,
+        corps: recherches(db, p.get("langue") || "fr").map((x) => ({ id: x.id, label: x.label, note: x.note })),
       };
     }
 

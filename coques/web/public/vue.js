@@ -316,20 +316,11 @@ export function compteDuDossier(n, avecSousDossiers) {
   return avecSousDossiers ? n.avecSousDossiers : n.citations;
 }
 
-/** Le lieu choisi, en fil d'Ariane — ce que la liste en dessous contient. */
-export function phraseDuLieu(lieu) {
-  if (!lieu) return "Toute la base";
-  if (lieu.nonClassees) return "Non classées — les citations rangées dans aucun dossier";
-  const chemin = lieu.chemin.join(SEPARATEUR);
-  return lieu.avecSousDossiers || !lieu.aDesSousDossiers ? chemin : `${chemin} — ici seulement, sans les sous-dossiers`;
-}
-
-/** Ce qu'on dit d'un dossier vide, à la place de « Aucune citation ». Un dossier vide
- *  n'est pas une recherche sans résultat : c'est un dossier qu'on vient de créer, et la
- *  phrase dit comment le remplir. */
-export function phraseDuDossierVide(label) {
-  return `« ${label} » est vide. Range-y des citations depuis la liste : le geste est ` +
-    "sous chacune, dans « Ranger, classer, ajouter une version ».";
+/** Ce que le fil d'Ariane ajoute quand la case « avec les sous-dossiers » est décochée
+ *  sur un dossier qui en a : la liste ne contient alors que ce qui est rangé ICI. Sans
+ *  sous-dossier, la case ne change rien, et la phrase n'a pas à le dire. */
+export function precisionDuDossier(avecSousDossiers, aDesSousDossiers) {
+  return avecSousDossiers || !aDesSousDossiers ? null : "ici seulement, sans les sous-dossiers";
 }
 
 /** Ce qu'une suppression de dossier emporte, ou a emporté, à lire AVANT de confirmer.
@@ -360,4 +351,99 @@ export function libelleDeLaBase(ouverte) {
 /** Une base récente, telle que le menu la montre : son nom, et ce qui empêche de l'ouvrir. */
 export function ligneDeBaseRecente(b) {
   return b.existe ? b.nom : `${b.nom} — introuvable à cet endroit`;
+}
+
+// ─── la Bibliothèque ──────────────────────────────────────────────────────────
+
+const ORDRES = { texte: "dans l'ordre du texte", recent: "les plus récentes d'abord" };
+
+/** La ligne de compte : « 37 citations — toutes, dans l'ordre du texte ». Le mot
+ *  « toutes » dit que la liste est exhaustive (invariant 7) ; une liste partielle dit
+ *  combien elle en montre. */
+export function phraseDuCompteDuLieu(total, montrees, ordre) {
+  if (total === 0) return "Aucune citation.";
+  const combien = `${total} citation${total > 1 ? "s" : ""}`;
+  const rang = ORDRES[ordre] ?? "";
+  if (montrees >= total) return `${combien} — ${total > 1 ? "toutes" : "la seule"}${rang ? `, ${rang}` : ""}`;
+  return `${combien} — les ${montrees} premières${rang ? `, ${rang}` : ""}`;
+}
+
+/** Le libellé du bouton de suite : jamais de défilement infini sans total. */
+export function libelleDeLaSuite(total, montrees, page) {
+  const reste = Math.max(0, total - montrees);
+  const n = Math.min(reste, page);
+  return n === reste
+    ? `Montrer ${n > 1 ? `les ${n} dernières` : "la dernière"}`
+    : `Montrer les ${n} suivantes (sur ${reste})`;
+}
+
+/** Les langues d'une ligne : « grc · fr ». */
+export function lesLangues(langues) {
+  return (langues ?? []).join(" · ");
+}
+
+/** Les tags d'une ligne : deux pastilles, puis « +n ». */
+export function tagsDeLaLigne(tags, place = 2) {
+  const t = tags ?? [];
+  return { montres: t.slice(0, place), reste: Math.max(0, t.length - place) };
+}
+
+/** Le nom d'une langue en français, d'après son étiquette ; l'étiquette elle-même quand
+ *  le navigateur ne la connaît pas — mieux vaut « grc » qu'une langue inventée. */
+export function nomDeLangue(etiquette) {
+  // Les langues anciennes que les navigateurs ne nomment pas toujours, et qui sont le
+  // cœur de cette base.
+  const anciennes = { grc: "grec ancien", la: "latin", hbo: "hébreu biblique", san: "sanskrit", arc: "araméen" };
+  if (anciennes[etiquette]) return anciennes[etiquette];
+  try {
+    const nom = new Intl.DisplayNames(["fr"], { type: "language", fallback: "none" }).of(etiquette);
+    return nom ?? etiquette;
+  } catch {
+    return etiquette;
+  }
+}
+
+const ROLES = {
+  original: "original", translation: "traduction", transliteration: "translittération",
+  modernized: "modernisation",
+};
+
+/** L'en-tête d'une version dans la fiche, en deux morceaux : ce qu'elle est à gauche,
+ *  où elle se trouve à droite — SON livre et SA page (invariant 3). */
+export function enteteDeVersion(v) {
+  const gauche = [
+    nomDeLangue(v.langue),
+    [ROLES[v.role] ?? v.role, v.base ? "texte de base" : null,
+     v.traducteurs?.length ? `trad. ${v.traducteurs.join(", ")}` : null].filter(Boolean).join(", "),
+  ].join(" · ");
+  const droite = [v.source ?? "source non identifiée", v.annonce].filter(Boolean).join(" · ");
+  return { gauche, droite };
+}
+
+/** Le fil d'Ariane du lieu choisi, en segments. */
+export function arianeDuLieu(lieu) {
+  if (!lieu || lieu.type === "tout") return ["Toute la base"];
+  if (lieu.type === "nonClassees") return ["Non classées"];
+  if (lieu.type === "dossier") return [...lieu.chemin];
+  const rubrique = {
+    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Vues", aVerifier: "Vues",
+  }[lieu.type];
+  return [rubrique, lieu.libelle].filter(Boolean);
+}
+
+/** Ce qu'on dit d'un lieu vide, à la place de « Aucune citation ». */
+export function phraseDuLieuVide(lieu) {
+  if (lieu?.type === "dossier")
+    return `« ${lieu.chemin.at(-1)} » est vide. Range-y des citations depuis leur fiche, ` +
+      "par « Ranger dans un dossier ».";
+  if (lieu?.type === "nonClassees") return "Toutes les citations sont rangées dans un dossier.";
+  if (lieu?.type === "aVerifier") return "Rien à vérifier : tout ce qu'une machine a lu a été relu.";
+  if (!lieu || lieu.type === "tout") return "La base est vide. « + Nouvelle citation » en ajoute une.";
+  return "Aucune citation.";
+}
+
+/** D'où le texte est venu, en mots : la colonne `origin` du schéma. */
+export function nomDOrigine(origine) {
+  return { manual: "saisie à la main", zotero_annotation: "annotation Zotero", file_import: "import de fichier" }[origine]
+    ?? origine;
 }
