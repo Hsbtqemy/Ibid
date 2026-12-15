@@ -3,86 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ibid</title>
+<title>ibid — Bibliothèque</title>
 <link rel="stylesheet" href="/style.css">
 <!-- En clair dans la page, et non un fichier : un navigateur demande `/favicon.ico` tout
      seul, et l'absence de réponse laissait un 404 dans la console à chaque ouverture. Un
      bruit qu'on apprend à ignorer finit par cacher celui qui compte. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<body>
+<!-- LA BIBLIOTHÈQUE (spécification des écrans, §3 et §4). Une grille de la hauteur de la
+     fenêtre : le bandeau en haut, la barre latérale et le contenu qui défilent chacun de
+     leur côté, la fiche à droite quand une citation est choisie. -->
+<body class="coque">
 
-<header>
-  <h1>ibid</h1>
-  <nav><strong>citer</strong> · <a href="/saisir.html">saisir</a> · <a href="/oceriser.html">océriser</a> · <a href="/importer.html">importer</a> · <a href="/reviser.html">réviser</a></nav>
-  <p id="etat" class="discret">…</p>
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
   <!-- Le choix de la base : le même bandeau sur chaque écran, rempli par `bandeau.js`. -->
   <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/" aria-current="page">Bibliothèque</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html">Océriser</a>
+    <a href="/reviser.html">Réviser</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
 </header>
 
-<p class="alerte" id="index" hidden></p>
-<p class="alerte" id="muettes" hidden></p>
+<nav class="laterale" id="laterale" aria-label="Bibliothèque">
+  <ul class="entrees" id="fixes"></ul>
 
-<!-- LES DOSSIERS. La barre latérale de la maquette viendra avec la Bibliothèque ; les
-     dossiers, eux, sont là dès maintenant, au-dessus de la recherche, parce que c'est par
-     eux qu'on choisit OÙ chercher. -->
-<details id="dossiers" class="dossiers" open>
-  <summary>Dossiers</summary>
-  <ul id="arbre" class="arbre"></ul>
-  <p class="facettes">
-    <label><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
-  </p>
-  <div id="geste-dossier" class="geste" hidden>
-    <input id="dossier-nom" size="18" aria-label="nouveau libellé">
-    <button type="button" id="dossier-renommer">Renommer</button>
-    <select id="dossier-parent-nouveau" aria-label="déplacer sous"></select>
-    <button type="button" id="dossier-deplacer">Déplacer</button>
-    <button type="button" id="dossier-supprimer">Supprimer…</button>
-    <span class="fait" id="dossier-dit"></span>
-  </div>
-  <form id="nouveau-dossier" class="geste">
-    <input id="nouveau-nom" size="18" placeholder="+ Nouveau dossier" aria-label="libellé du nouveau dossier">
-    <select id="nouveau-parent" aria-label="où le ranger"></select>
-    <button>Créer</button>
-  </form>
-</details>
+  <details id="dossiers" class="rubrique" open>
+    <summary>Dossiers</summary>
+    <ul id="arbre" class="entrees"></ul>
+    <div id="geste-dossier" class="geste-dossier" hidden>
+      <input id="dossier-nom" aria-label="nouveau libellé">
+      <button type="button" id="dossier-renommer">Renommer</button>
+      <select id="dossier-parent-nouveau" aria-label="déplacer sous"></select>
+      <button type="button" id="dossier-deplacer">Déplacer</button>
+      <button type="button" id="dossier-supprimer">Supprimer…</button>
+      <p class="fait" id="dossier-dit" role="status"></p>
+    </div>
+    <form id="nouveau-dossier" class="nouveau-dossier">
+      <input id="nouveau-nom" placeholder="+ Nouveau dossier" aria-label="libellé du nouveau dossier">
+      <select id="nouveau-parent" aria-label="où le ranger"></select>
+      <button>Créer</button>
+    </form>
+  </details>
 
-<form id="recherche">
-  <input type="search" id="mots" placeholder="des mots — une expression entière cherche la locution" autofocus>
-  <div class="facettes">
-    <label>tag <select id="tags"><option value="">tous</option></select></label>
-    <label>collection <select id="collections"><option value="">toutes</option></select></label>
-    <label>auteur <select id="auteurs"><option value="">tous</option></select></label>
-    <label>œuvre <select id="oeuvres"><option value="">toutes</option></select></label>
-    <label>traduction de <select id="traducteurs"><option value="">toutes</option></select></label>
-    <label>langue <select id="langues"><option value="">toutes</option></select></label>
-  </div>
-  <div class="facettes">
-    <label>lieu <select id="systeme"><option value="">tout l'ouvrage</option></select></label>
-    <label>de <input id="composantes" size="8" placeholder="514 a"></label>
-    <label>à <input id="jusqu-a" size="8" placeholder="517 a"></label>
-    <label>cote <input id="libelle" size="10" placeholder="P.Oxy. 1234"></label>
-    <label>claim <input id="claim" size="14" placeholder="ce qu'elle établit"></label>
-    <label>rôle <select id="role"><option value="">tous</option></select></label>
-    <label>autorité <select id="autorite"><option value="">toutes</option></select></label>
-    <label><input type="checkbox" id="a-verifier"> à vérifier</label>
-    <label title="ἤ ne rend plus ἥ : le texte cherché garde ses accents et ses esprits"><input type="checkbox" id="accents"> accents exacts</label>
-    <button>Chercher</button>
-  </div>
-</form>
+  <details class="rubrique" id="parcourir">
+    <summary>Parcourir</summary>
+    <details class="sous-rubrique"><summary>Auteurs</summary><ul id="liste-auteurs" class="entrees"></ul></details>
+    <details class="sous-rubrique"><summary>Œuvres</summary><ul id="liste-oeuvres" class="entrees"></ul></details>
+    <details class="sous-rubrique"><summary>Tags</summary><ul id="liste-tags" class="entrees"></ul></details>
+  </details>
 
-<fieldset id="citer">
-  <legend>Pour citer</legend>
-  <label>style <select id="styles"><option value="">forme minimale</option></select></label>
-  <label>profil <select id="profils"></select></label>
-  <p class="discret" id="styles-absents" hidden></p>
-</fieldset>
+  <details class="rubrique" id="rubrique-travaux" open>
+    <summary>Travaux</summary>
+    <ul id="liste-travaux" class="entrees"></ul>
+  </details>
 
-<p class="alerte" id="alerte" hidden></p>
-<p id="lieu" class="lieu"></p>
-<p id="compte" class="compte"></p>
-<ol id="resultats"></ol>
-<p><button id="suite" hidden>Montrer la suite</button></p>
+  <details class="rubrique" id="rubrique-vues" open>
+    <summary>Vues</summary>
+    <ul id="liste-vues" class="entrees"></ul>
+  </details>
+
+  <p id="etat" class="etat"></p>
+</nav>
+
+<main class="bibliotheque" id="bibliotheque">
+  <section class="centre">
+    <button type="button" class="ouvrir-laterale" id="ouvrir-laterale" aria-controls="laterale" aria-expanded="false">Dossiers</button>
+    <p class="ariane" id="ariane"></p>
+
+    <form id="recherche" class="recherche" role="search">
+      <input type="search" id="mots" aria-label="chercher dans ce lieu"
+             placeholder="des mots, du grec sans accents, une locution entière…">
+      <button type="button" id="ouvrir-filtres" aria-expanded="false" aria-controls="filtres">Filtres</button>
+      <button>Chercher</button>
+    </form>
+
+    <div id="filtres" class="filtres" hidden>
+      <label>tag <select id="tags"><option value="">tous</option></select></label>
+      <label>auteur <select id="auteurs"><option value="">tous</option></select></label>
+      <label>œuvre <select id="oeuvres"><option value="">toutes</option></select></label>
+      <label>traduction de <select id="traducteurs"><option value="">toutes</option></select></label>
+      <label>langue <select id="langues"><option value="">toutes</option></select></label>
+      <label>lieu <select id="systeme"><option value="">tout l'ouvrage</option></select></label>
+      <label>de <input id="composantes" size="7" placeholder="514 a"></label>
+      <label>à <input id="jusqu-a" size="7" placeholder="517 a"></label>
+      <label>cote <input id="libelle" size="9" placeholder="P.Oxy. 1234"></label>
+      <label>claim <input id="claim" size="14" placeholder="ce qu'elle établit"></label>
+      <label>rôle <select id="role"><option value="">tous</option></select></label>
+      <label>autorité <select id="autorite"><option value="">toutes</option></select></label>
+      <label><input type="checkbox" id="a-verifier"> à vérifier</label>
+      <label title="ἤ ne rend plus ἥ : le texte cherché garde ses accents et ses esprits"><input type="checkbox" id="accents"> accents exacts</label>
+    </div>
+
+    <p class="alerte" id="index" hidden></p>
+    <p class="alerte" id="muettes" hidden></p>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <p class="compte" id="compte" role="status"></p>
+
+    <div class="outils">
+      <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
+      <span class="choix" role="radiogroup" aria-label="traductions">
+        <span class="intitule">traductions</span>
+        <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
+        <label><input type="radio" name="traductions" value="masquees"> masquées</label>
+        <label><input type="radio" name="traductions" value="seules"> seules</label>
+      </span>
+      <span class="choix" role="radiogroup" aria-label="trier">
+        <span class="intitule">trier</span>
+        <label><input type="radio" name="ordre" value="texte" checked> ordre du texte</label>
+        <label><input type="radio" name="ordre" value="recent"> ajout récent</label>
+      </span>
+      <button type="button" class="bascule" id="texte-entier" aria-pressed="false">texte entier</button>
+      <details class="colonnes" id="colonnes">
+        <summary>colonnes</summary>
+        <div class="menu">
+          <label><input type="checkbox" value="lieu" checked> lieu</label>
+          <label><input type="checkbox" value="langues" checked> langues</label>
+          <label><input type="checkbox" value="tags" checked> tags</label>
+          <label><input type="checkbox" value="oeuvre"> auteur et œuvre</label>
+          <label><input type="checkbox" value="livre"> livre</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="defile">
+    <table class="table" id="table">
+      <thead><tr>
+        <th class="col-lieu" scope="col">lieu</th>
+        <th class="col-texte" scope="col">texte</th>
+        <th class="col-langues" scope="col">langues</th>
+        <th class="col-tags" scope="col">tags</th>
+        <th class="col-oeuvre" scope="col">auteur et œuvre</th>
+        <th class="col-livre" scope="col">livre</th>
+      </tr></thead>
+      <tbody id="lignes"></tbody>
+    </table>
+    </div>
+    <p><button type="button" id="suite" class="suite" hidden></button></p>
+  </section>
+
+  <aside class="fiche" id="fiche" aria-label="fiche de la citation" hidden></aside>
+</main>
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/app.js"></script>

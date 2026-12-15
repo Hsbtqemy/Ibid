@@ -74,6 +74,11 @@ export type Predicat = {
    *  avec `dossiers` — la question n'aurait aucune réponse, et une liste vide passerait
    *  pour un fait. */
   nonClasses?: boolean;
+  /** Toute la base, DEMANDÉE. Le seul critère qui n'en est pas un, et qui se dit en
+   *  toutes lettres : la Bibliothèque ouvre sur « Toute la base » et la liste par pages,
+   *  avec son total. Un prédicat qui n'a RIEN reste refusé — c'est l'oubli d'un critère,
+   *  pas la demande de tout, et les deux ne doivent pas s'écrire pareil. */
+  tout?: boolean;
   /** Étiquettes de langue, comparées sur leur base : `fr` rend aussi `fr-CA`. */
   langues?: readonly string[];
   /** Identifiants d'éditions. */
@@ -142,7 +147,7 @@ export function cleDeTexte(texte: string): string {
 /** Un prédicat sans aucun critère rendrait la base entière sous couleur de recherche.
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
 export function vide(p: Predicat): boolean {
-  return !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
+  return !p.tout && !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
       && !p.dossiers?.length && !p.nonClasses
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
       && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
@@ -204,6 +209,9 @@ export function normaliser(p: Predicat): Predicat {
   if (roles) n.roles = roles;
   const autorites = liste(p.autorites);
   if (autorites) n.autorites = autorites;
+  // « Tout » ne se garde que seul : à côté d'un autre critère, il ne restreint rien, et
+  // le garder ferait deux écritures d'un même prédicat.
+  if (p.tout && vide(n)) n.tout = true;
   return n;
 }
 
@@ -232,7 +240,7 @@ export function lire(json: string): Predicat {
     throw new TypeError("conceptsStricts : un booléen");
   if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
     throw new TypeError("aVerifier : un booléen");
-  for (const nom of ["dossiersStricts", "nonClasses"] as const)
+  for (const nom of ["dossiersStricts", "nonClasses", "tout"] as const)
     if (o[nom] !== undefined && typeof o[nom] !== "boolean") throw new TypeError(`${nom} : un booléen`);
   for (const nom of ["moteur", "claim"] as const)
     if (o[nom] !== undefined && typeof o[nom] !== "string") throw new TypeError(`${nom} : une chaîne`);
@@ -267,6 +275,7 @@ export function lire(json: string): Predicat {
     dossiers: chaines(o.dossiers, "dossiers"),
     dossiersStricts: o.dossiersStricts as boolean | undefined,
     nonClasses: o.nonClasses as boolean | undefined,
+    tout: o.tout as boolean | undefined,
     langues: chaines(o.langues, "langues"),
     editions: chaines(o.editions, "editions"),
     oeuvres: chaines(o.oeuvres, "oeuvres"),

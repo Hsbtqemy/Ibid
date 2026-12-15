@@ -114,18 +114,29 @@ export function lignesDuRecueil(r: Recueil): Array<[string, string]>;
 export function avisDuRecueil(r: Recueil): string[];
 
 export type NoeudDeDossier = { citations: number; avecSousDossiers: number };
-export type Lieu =
-  | null
-  | { nonClassees: true }
-  | { nonClassees?: false; chemin: readonly string[]; avecSousDossiers: boolean; aDesSousDossiers: boolean };
 export type SuppressionDeDossier = { label: string; citations: number; sousDossiers: number; ecrit: boolean };
 
 export const SEPARATEUR: string;
 export function compteDuDossier(n: NoeudDeDossier, avecSousDossiers: boolean): number;
-export function phraseDuLieu(lieu: Lieu): string;
-export function phraseDuDossierVide(label: string): string;
+export function precisionDuDossier(avecSousDossiers: boolean, aDesSousDossiers: boolean): string | null;
 export function phraseDeLaSuppression(s: SuppressionDeDossier): string;
 export function phraseDesDossiers(dossiers: readonly unknown[]): string;
 
 export function libelleDeLaBase(ouverte: { nom: string }): [string, string];
 export function ligneDeBaseRecente(b: { nom: string; existe: boolean }): string;
+
+export type Lieu =
+  | { type: "tout" } | { type: "nonClassees" } | { type: "aVerifier"; libelle?: string }
+  | { type: "dossier"; id: string; chemin: string[] }
+  | { type: "travail" | "tag" | "auteur" | "oeuvre" | "recherche"; id: string; libelle: string };
+export function phraseDuCompteDuLieu(total: number, montrees: number, ordre?: string): string;
+export function libelleDeLaSuite(total: number, montrees: number, page: number): string;
+export function lesLangues(langues: readonly string[] | undefined): string;
+export function tagsDeLaLigne(tags: readonly string[] | undefined, place?: number): { montres: string[]; reste: number };
+export function nomDeLangue(etiquette: string): string;
+export function enteteDeVersion(v: {
+  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; annonce: string | null;
+}): { gauche: string; droite: string };
+export function arianeDuLieu(lieu: Lieu | null): string[];
+export function phraseDuLieuVide(lieu: Lieu | null): string;
+export function nomDOrigine(origine: string): string;

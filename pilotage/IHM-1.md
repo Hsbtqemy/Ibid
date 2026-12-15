@@ -5,8 +5,17 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le changement de base depuis le bandeau, commit `2935577`, 15 décembre :
-le service change de base sur place, même adresse et même jeton, et le verrou passe d'une
+**Arrêté sur** — la Bibliothèque, commits `0af7e7c` et `bc10164`, 15 décembre : la page
+d'accueil devient l'écran 1 de la spécification. Bandeau, barre latérale (Toute la base,
+Non classées, dossiers, Parcourir, Travaux, Vues), table avec lieu, texte, langues et tags,
+fiche à droite. Le noyau liste maintenant toute la base quand on la demande en toutes
+lettres (`tout`), et range la liste dans l'ordre du texte ou par ajout récent. La fiche
+montre chaque version avec son livre et sa page. Les bascules « texte entier » et « en
+regard » se retiennent pour la session. Conduit dans Chromium : listes, tri, fiche, en
+regard, copie, ranger, tag, version, travail. Les intitulés de la barre latérale restent
+sans petites capitales : `style.test.ts` interdit à la feuille de toucher à la casse, et
+cette règle passe avant la maquette. Avant elle, le changement de base depuis le bandeau,
+commit `2935577`, 15 décembre : le service change de base sur place, même adresse et même jeton, et le verrou passe d'une
 base à l'autre. Bases récentes hors des bases, chemin écrit ou collé pour en ouvrir une
 autre — un navigateur ne donne pas le chemin d'un fichier choisi. Conduit dans Chromium,
 refus d'une base tenue ailleurs compris. Hugo a retenu cette option le 15 décembre ; elle tranche aussi la case « base ailleurs
@@ -134,10 +143,14 @@ depuis l'écran — qui attend IMP-1.
 
 ### La refonte des écrans, d'après la maquette validée le 14 décembre
 - [x] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2, schéma validé ; Hugo les veut en premier
-- [ ] « Toute la base » se liste à l'écran : le noyau refuse une recherche sans critère, l'écran n'en montre que le total
+- [x] « Toute la base » se liste à l'écran — le noyau la rend quand on la demande en toutes lettres (`tout`), et refuse toujours un prédicat vide
 - [ ] Glisser une citation sur un dossier — le geste existe sous chaque citation, pas encore au glisser
 - [x] Le changement de base depuis le bandeau, après les dossiers — sur place, tranché par Hugo le 15 décembre
-- [ ] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard »
+- [x] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard » — premier tour, ce qui manque est ci-dessous
+- [ ] Bibliothèque, Parcourir : « Livres et éditions » groupés par œuvre, et « Provenance »
+- [ ] Bibliothèque, Vues : Sans source, À réunir, Entrées cette semaine
+- [ ] Bibliothèque, fiche : « et la ranger dans le travail en cours » et « Apprendre » — le travail en cours est à écrire, Apprendre attend MEM
+- [ ] Les intitulés de la barre latérale en petites capitales, comme la maquette — trancher contre `style.test.ts`, qui interdit à la feuille de toucher à la casse
 - [ ] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main
 - [ ] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
 - [ ] Agir sur plusieurs citations, en une transaction

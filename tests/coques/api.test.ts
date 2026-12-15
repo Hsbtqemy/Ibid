@@ -1155,3 +1155,50 @@ describe("les dossiers, depuis l'écran", () => {
     assert.ok(db.prepare("SELECT 1 FROM folder WHERE id = ?").get(x.id), "le refus n'a rien supprimé");
   });
 });
+
+describe("la Bibliothèque, depuis l'écran", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+
+  test("toute la base, dans l'ordre demandé, avec ce que les colonnes montrent", async (ctx) => {
+    const db = neuve(ctx);
+    const a = saisir(db, { texte: "ἀρχὴ", langue: "grc" });
+    saisir(db, { texte: "le soleil", langue: "fr" });
+    await traiter(db, { methode: "POST", chemin: "/api/versionner", parametres: new URLSearchParams(),
+      corps: { version: a.version, texte: "le commencement", langue: "fr" } });
+    affecter(db, a.passage, creer(db, "principe").id);
+    indexer(db);
+
+    assert.equal((await traiter(db, q("/api/chercher"))).statut, 400, "rien n'est pas tout");
+    const r = lu(await traiter(db, q("/api/chercher", "tout=1&ordre=recent")));
+    assert.equal(r.total, 2);
+    const ligne = r.trouvailles.find((t: any) => t.passage === a.passage);
+    assert.deepEqual(ligne.langues, ["grc", "fr"]);
+    assert.deepEqual(ligne.tags, ["principe"]);
+    assert.equal(ligne.traduction.texte, "le commencement");
+    assert.equal(ligne.traduction.sens, "ltr");
+    assert.equal((await traiter(db, q("/api/chercher", "tout=1&ordre=alpha"))).statut, 400);
+
+    // Quand c'est la traduction qui répond, elle est la ligne, et l'original est sous `base`.
+    const fr = lu(await traiter(db, q("/api/chercher", "texte=commencement"))).trouvailles[0];
+    assert.equal(fr.base.texte, "ἀρχὴ");
+    assert.equal(fr.traduction, null);
+  });
+
+  test("la fiche : chaque version avec son livre et sa page, les dossiers, les tags", async (ctx) => {
+    const db = neuve(ctx);
+    const a = saisir(db, { texte: "ἀρχὴ", langue: "grc", locator: "12", typeLocator: "page" });
+    await traiter(db, { methode: "POST", chemin: "/api/versionner", parametres: new URLSearchParams(),
+      corps: { version: a.version, texte: "le commencement", langue: "fr", page: "7" } });
+    const x = lu(await traiter(db, { methode: "POST", chemin: "/api/dossiers/creer",
+      parametres: new URLSearchParams(), corps: { label: "Principes" } })).dossier;
+    await traiter(db, { methode: "POST", chemin: "/api/dossiers/ranger", parametres: new URLSearchParams(),
+      corps: { version: a.version, dossier: x.id } });
+
+    const f = lu(await traiter(db, q("/api/fiche", `version=${a.version}`)));
+    assert.equal(f.passage, a.passage);
+    assert.deepEqual(f.versions.map((v: any) => [v.langue, v.base, v.annonce]),
+      [["grc", true, "p. 12"], ["fr", false, "p. 7"]]);
+    assert.deepEqual(f.dossiers.map((d: any) => d.label), ["Principes"]);
+    assert.equal((await traiter(db, q("/api/fiche", "version=PAS_UNE"))).statut, 400);
+  });
+});

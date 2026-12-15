@@ -7,7 +7,9 @@ import {
   phraseDuCompte, suivante, margeDe, presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes,
   libelleSansSource,
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
-  compteDuDossier, phraseDuLieu, phraseDeLaSuppression, phraseDuDossierVide, phraseDesDossiers,
+  compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
+  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -237,14 +239,10 @@ describe("ce que l'écran dit des dossiers", () => {
   });
 
   test("le fil d'Ariane dit le lieu, et dit quand les sous-dossiers sont laissés dehors", () => {
-    assert.equal(phraseDuLieu(null), "Toute la base");
-    assert.match(phraseDuLieu({ nonClassees: true }), /^Non classées/);
-    const lieu = { chemin: ["Platon", "République"], avecSousDossiers: true, aDesSousDossiers: true };
-    assert.equal(phraseDuLieu(lieu), "Platon › République");
-    assert.match(phraseDuLieu({ ...lieu, avecSousDossiers: false }), /ici seulement/);
+    assert.equal(precisionDuDossier(true, true), null);
+    assert.match(precisionDuDossier(false, true) ?? "", /ici seulement/);
     // Sans sous-dossier, la case ne change rien : la phrase n'a pas à le dire.
-    assert.equal(phraseDuLieu({ ...lieu, avecSousDossiers: false, aDesSousDossiers: false }),
-                 "Platon › République");
+    assert.equal(precisionDuDossier(false, false), null);
   });
 
   test("supprimer un dossier dit toujours qu'aucune citation ne part", () => {
@@ -252,9 +250,45 @@ describe("ce que l'écran dit des dossiers", () => {
     assert.match(phraseDeLaSuppression(s), /n'en supprime aucune/);
     assert.match(phraseDeLaSuppression({ ...s, ecrit: true }), /aucune n'a disparu/);
     assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
-    assert.match(phraseDuDossierVide("Livre X"), /« Livre X » est vide/);
+    assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
     assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
                  "5 dossier(s), 3 tag(s), 2 collection(s)");
+  });
+});
+
+describe("la Bibliothèque, en phrases", () => {
+  test("la ligne de compte dit « toutes » quand la liste est entière, et dans quel ordre", () => {
+    assert.equal(phraseDuCompteDuLieu(37, 37, "texte"), "37 citations — toutes, dans l'ordre du texte");
+    assert.equal(phraseDuCompteDuLieu(1, 1, "recent"), "1 citation — la seule, les plus récentes d'abord");
+    assert.equal(phraseDuCompteDuLieu(37, 30, "texte"), "37 citations — les 30 premières, dans l'ordre du texte");
+    assert.equal(phraseDuCompteDuLieu(0, 0, "texte"), "Aucune citation.");
+  });
+
+  test("le bouton de suite dit combien il en montre, jamais un défilement sans total", () => {
+    assert.equal(libelleDeLaSuite(37, 30, 30), "Montrer les 7 dernières");
+    assert.equal(libelleDeLaSuite(100, 30, 30), "Montrer les 30 suivantes (sur 70)");
+    assert.equal(libelleDeLaSuite(31, 30, 30), "Montrer la dernière");
+  });
+
+  test("langues, tags, origine et en-tête de version", () => {
+    assert.equal(lesLangues(["grc", "fr"]), "grc · fr");
+    assert.deepEqual(tagsDeLaLigne(["a", "b", "c"]), { montres: ["a", "b"], reste: 1 });
+    assert.deepEqual(tagsDeLaLigne(undefined), { montres: [], reste: 0 });
+    assert.equal(nomDeLangue("grc"), "grec ancien");
+    assert.equal(nomDeLangue("fr"), "français");
+    assert.equal(nomDOrigine("manual"), "saisie à la main");
+    const e = enteteDeVersion({ langue: "fr", role: "translation", base: false, traducteurs: ["Leroux"],
+                                source: "GF", annonce: "p. 273" });
+    assert.deepEqual(e, { gauche: "français · traduction, trad. Leroux", droite: "GF · p. 273" });
+    assert.equal(enteteDeVersion({ langue: "grc", role: "original", base: true, source: null, annonce: null }).gauche,
+                 "grec ancien · original, texte de base");
+  });
+
+  test("le fil d'Ariane du lieu", () => {
+    assert.deepEqual(arianeDuLieu(null), ["Toute la base"]);
+    assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
+    assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
+    assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
   });
 });
