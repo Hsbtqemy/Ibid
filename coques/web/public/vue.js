@@ -447,3 +447,15 @@ export function nomDOrigine(origine) {
   return { manual: "saisie à la main", zotero_annotation: "annotation Zotero", file_import: "import de fichier" }[origine]
     ?? origine;
 }
+
+// ─── la saisie ────────────────────────────────────────────────────────────────
+
+/** Le compteur sous le texte : « 8 lignes · 50 mots ». Les lignes comptent celles du
+ *  texte tel qu'il est — des vers restent des vers. */
+export function compteDuTexte(texte) {
+  const t = (texte ?? "").replace(/\s+$/, "");
+  if (!t.trim()) return "";
+  const lignes = t.split("\n").length;
+  const mots = t.split(/\s+/).filter(Boolean).length;
+  return `${lignes} ligne${lignes > 1 ? "s" : ""} · ${mots} mot${mots > 1 ? "s" : ""}`;
+}

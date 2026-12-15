@@ -3,86 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ibid — saisir</title>
+<title>ibid — Nouvelle citation</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<body>
+<!-- LA SAISIE (spécification des écrans, §6). Pleine largeur, à la demande d'Hugo : le
+     texte d'abord, puis où il se trouve et comment on le classe, puis ce qu'il donnera
+     copié pour citer. Tout part en UNE transaction au noyau. -->
+<body class="coque">
 
-<header>
-  <h1>ibid</h1>
-  <nav><a href="/">citer</a> · <strong>saisir</strong> · <a href="/oceriser.html">océriser</a> · <a href="/importer.html">importer</a> · <a href="/reviser.html">réviser</a></nav>
-  <p id="etat" class="discret">…</p>
-  <!-- Le choix de la base : le même bandeau sur chaque écran, rempli par `bandeau.js`. -->
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
   <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/">Bibliothèque</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html">Océriser</a>
+    <a href="/reviser.html">Réviser</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html" aria-current="page">+ Nouvelle citation</a>
 </header>
 
-<p class="alerte" id="alerte" hidden></p>
-
-<form id="saisie">
-  <p>
-    <label for="texte">le texte, tel qu'il est dans la source</label>
-    <textarea id="texte" rows="6" autofocus></textarea>
-  </p>
-
-  <div class="facettes">
-    <label>langue <input id="langue" value="fr" size="6" list="langues-connues"></label>
-    <datalist id="langues-connues">
-      <option value="fr"><option value="grc"><option value="la"><option value="hbo"><option value="en"><option value="de">
-    </datalist>
-    <label>source <select id="edition"><option value="">sans source</option></select></label>
-    <label>page <input id="page" size="8" placeholder="273"></label>
-    <label>rôle <select id="role"></select></label>
-  </div>
-
-  <fieldset>
-    <legend>L'œuvre, son auteur, et qui a fait cette version</legend>
-    <div class="facettes">
-      <label>œuvre <input id="oeuvre" size="16" placeholder="La République"></label>
-      <label>rangée sous <input id="oeuvre-tri" size="16" placeholder="République, La"></label>
-      <label>auteur <input id="auteur" size="14" placeholder="Platon"></label>
-      <label>rangé sous <input id="auteur-tri" size="14" placeholder="Platon"></label>
-      <label>trad. <input id="traducteur" size="14" placeholder="Bréan, Simon"></label>
-      <label>rangé sous <input id="traducteur-tri" size="14" placeholder="Bréan, Simon"></label>
+<main class="saisie">
+  <form id="saisie" class="formulaire-saisie" novalidate>
+    <div class="titre-saisie">
+      <h1>Nouvelle citation</h1>
+      <span class="modes" role="group" aria-label="mode de saisie">
+        <button type="button" class="bascule" aria-pressed="true">Je tape le texte</button>
+        <a class="bouton" href="/oceriser.html">Je photographie la page</a>
+      </span>
     </div>
-    <p class="discret">
-      L'œuvre est ce qui donne à la citation ses niveaux « auteur » et « œuvre » dans un
-      index locorum. Les formes « rangée sous » décident de la place dans cet index :
-      l'usage français ignore l'article initial, donc « La République » se range sous R,
-      et sans le dire elle se rangerait sous L.
-    </p>
-  </fieldset>
 
-  <fieldset>
-    <legend>Adresse dans l'œuvre</legend>
-    <div class="facettes">
-      <label>système <select id="systeme"><option value="">aucune</option></select></label>
-      <label>rangs <input id="composantes" size="10" placeholder="514 a"></label>
-      <label>jusqu'à <input id="jusqu-a" size="10" placeholder="517 a"></label>
-      <label>libellé <input id="libelle" size="14" placeholder="Rép. 514a"></label>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <label class="intitule-champ" for="texte">Le texte, tel qu'il est dans le livre</label>
+    <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"></textarea>
+    <div class="outils">
+      <label>langue <input id="langue" value="fr" size="6" list="langues-connues"></label>
+      <datalist id="langues-connues">
+        <option value="fr"><option value="grc"><option value="la"><option value="hbo"><option value="en"><option value="de"><option value="it">
+      </datalist>
+      <label>rôle <select id="role"></select></label>
+      <span class="compteur" id="compteur" aria-live="polite"></span>
+      <button type="button" id="joindre">Joindre les lignes</button>
     </div>
-    <p class="discret">
-      Les rangs se donnent séparés : <code>1 1</code> puis jusqu'à <code>1 7</code> pour
-      « Il. I, 1–7 ». Écrit <code>1-7</code> en un seul rang, le libellé reste juste et la
-      clé de tri se range après tous les rangs numériques.
-    </p>
-  </fieldset>
 
-  <p>
-    <button>Enregistrer</button>
-    <span class="discret">La source, le système, la langue, l'œuvre, son auteur et le
-    traducteur restent d'une citation à l'autre ; le texte, les rangs, le libellé et la page
-    s'effacent.</span>
-  </p>
-</form>
+    <details class="cadre traduction-tout-de-suite" id="avec-traduction">
+      <summary>Ajouter la traduction tout de suite</summary>
+      <textarea id="trad-texte" class="texte-saisi petit" aria-label="texte de la traduction"></textarea>
+      <div class="outils">
+        <label>langue <input id="trad-langue" value="fr" size="6" list="langues-connues"></label>
+        <label>dans quel livre <select id="trad-edition"></select></label>
+        <label>traducteur <input id="trad-traducteur" size="16" list="traducteurs-connus"></label>
+        <datalist id="traducteurs-connus"></datalist>
+        <label>page <input id="trad-page" size="6"></label>
+      </div>
+    </details>
 
-<section id="recu" hidden>
-  <h2>Enregistrée</h2>
-  <blockquote id="recu-texte"></blockquote>
-  <dl id="recu-lignes"></dl>
-  <p id="recu-trouvable" class="discret"></p>
-  <p><a id="recu-lien" href="/">La chercher</a></p>
-</section>
+    <div class="deux-cadres">
+      <fieldset class="cadre">
+        <legend>Où ça se trouve</legend>
+        <div class="grille-champs">
+          <label>livre <select id="edition"></select></label>
+          <label>page <input id="page" size="8" placeholder="273"></label>
+          <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="La République"></label>
+          <datalist id="oeuvres-connues"></datalist>
+          <label>auteur <input id="auteur" list="auteurs-connus" placeholder="Platon"></label>
+          <datalist id="auteurs-connus"></datalist>
+          <label>traducteur <input id="traducteur" list="traducteurs-connus" placeholder="si ce texte est une traduction"></label>
+        </div>
+        <details class="formes-de-tri">
+          <summary>formes sous lesquelles ils se rangent</summary>
+          <div class="grille-champs">
+            <label>œuvre rangée sous <input id="oeuvre-tri" placeholder="République, La"></label>
+            <label>auteur rangé sous <input id="auteur-tri" placeholder="Platon"></label>
+            <label>traducteur rangé sous <input id="traducteur-tri" placeholder="Bréan, Simon"></label>
+          </div>
+        </details>
+        <p class="sous-titre">endroit du texte</p>
+        <div class="grille-champs">
+          <label>système <select id="systeme"></select></label>
+          <label>de <input id="composantes" size="8" placeholder="514 a"></label>
+          <label>à <input id="jusqu-a" size="8" placeholder="517 a"></label>
+          <label>libellé <input id="libelle" size="12" placeholder="Rép. 514a"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="cadre">
+        <legend>Classer</legend>
+        <div class="champ-pastilles">
+          <span class="sous-titre">tags</span>
+          <span id="tags-poses"></span>
+          <input id="tag" list="tags-connus" placeholder="+ tag" aria-label="ajouter un tag">
+          <datalist id="tags-connus"></datalist>
+        </div>
+        <div class="champ-pastilles">
+          <span class="sous-titre">dossiers</span>
+          <span id="dossiers-poses"></span>
+          <select id="dossier" aria-label="ajouter un dossier"></select>
+        </div>
+        <label class="case-travail"><input type="checkbox" id="avec-travail"> la ranger dans un travail</label>
+        <div class="grille-champs" id="champs-travail" hidden>
+          <label>travail <input id="travail" list="travaux-connus" placeholder="Chapitre II"></label>
+          <datalist id="travaux-connus"></datalist>
+          <label>ce que j'en fais (facultatif) <input id="claim"></label>
+        </div>
+        <label class="intitule-champ" for="note">ma note</label>
+        <textarea id="note" class="note-saisie"></textarea>
+      </fieldset>
+    </div>
+
+    <section class="cadre apercu" aria-live="polite">
+      <p class="sous-titre">Copiée pour citer, elle donnera
+        · profil <select id="profil" aria-label="profil"></select></p>
+      <div id="apercu" class="rendu"></div>
+    </section>
+
+    <section class="cadre recu" id="recu" hidden>
+      <p class="sous-titre">Dernière enregistrée</p>
+      <blockquote id="recu-texte" class="citation"></blockquote>
+      <dl id="recu-lignes"></dl>
+      <p id="recu-trouvable" class="discret"></p>
+      <p><a id="recu-lien" href="/">la voir dans la Bibliothèque</a></p>
+    </section>
+
+    <div class="barre-du-bas">
+      <button class="plein" id="enregistrer">Enregistrer</button>
+      <button type="button" id="continuer">Enregistrer et continuer</button>
+      <label><input type="checkbox" id="a-verifier"> à vérifier</label>
+      <button type="button" class="lien" id="annuler">Annuler</button>
+    </div>
+  </form>
+</main>
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/saisir.js"></script>
