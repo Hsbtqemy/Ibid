@@ -36,6 +36,9 @@ export const TABLES = [
   "person",
   "work",
   "work_creator",
+  // Ce qu'on sait de l'œuvre au-delà de son titre : ses autres noms et son découpage.
+  "work_alias",
+  "work_division",
   "zotero_item_cache",
   "edition",
   "passage",

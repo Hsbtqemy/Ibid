@@ -22,6 +22,7 @@ import {
   type Cochee,
 } from "../../noyau/modele/lot.ts";
 import { aModifier, modifier, type ModifVersion } from "../../noyau/modele/modifier.ts";
+import { ficheDOeuvre, decrireOeuvre, diviser, retirerDivision } from "../../noyau/modele/fiche-oeuvre.ts";
 import { defautsDeCopie, reparer, langueProposee, GENRES, type Genre } from "../../noyau/typo/defauts.ts";
 import { doublonsProbables, tagsQuiSeRessemblent } from "../../noyau/recherche/approchant.ts";
 import { base } from "../../noyau/typo/langue.ts";
@@ -601,6 +602,51 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           }
         }
         return { statut: 200, corps };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // LA PAGE D'UNE ŒUVRE (§15). Les comptes, la frise, les groupes par livre ; la table
+    // elle-même vient de `/api/chercher`, dans l'ordre du texte.
+    if (r.methode === "GET" && chemin === "/api/oeuvre") {
+      try { return { statut: 200, corps: ficheDOeuvre(db, p.get("id") ?? "") }; }
+      catch (e) { if (estUnRefus(e)) throw new Refus((e as Error).message); throw e; }
+    }
+    if (r.methode === "POST" && chemin.startsWith("/api/oeuvre/")) {
+      const geste = chemin.slice("/api/oeuvre/".length);
+      const champs: Record<string, string[]> = {
+        decrire: ["oeuvre", "abreviation", "autres-noms", "systeme"],
+        diviser: ["oeuvre", "systeme", "libelle", "de", "a"],
+        "retirer-division": ["oeuvre", "division"],
+      };
+      if (!(geste in champs)) return { statut: 404, corps: { erreur: `aucun geste sur l'œuvre « ${geste} »` } };
+      const dit = seulement(r.corps, champs[geste]!);
+      const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string).trim() : "");
+      const exiger = (n: string) => { if (!mot(n)) throw new Refus(`il faut « ${n} » pour ce geste`); return mot(n); };
+      try {
+        switch (geste) {
+          case "decrire": {
+            const noms = dit["autres-noms"];
+            if (noms !== undefined && (!Array.isArray(noms) || noms.some((x) => typeof x !== "string")))
+              throw new Refus("« autres-noms » est une liste de noms");
+            decrireOeuvre(db, exiger("oeuvre"), {
+              ...(dit.abreviation !== undefined ? { abreviation: mot("abreviation") || null } : {}),
+              ...(noms !== undefined ? { autresNoms: noms as string[] } : {}),
+              ...(dit.systeme !== undefined ? { systeme: mot("systeme") || null } : {}),
+            });
+            break;
+          }
+          case "diviser": {
+            const de = rangs(exiger("de"));
+            diviser(db, exiger("oeuvre"), { systeme: exiger("systeme"), libelle: exiger("libelle"), debut: de,
+              fin: mot("a") ? rangs(mot("a")) : de });
+            break;
+          }
+          case "retirer-division": retirerDivision(db, exiger("division")); break;
+        }
+        return { statut: 200, corps: ficheDOeuvre(db, exiger("oeuvre")) };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
