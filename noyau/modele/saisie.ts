@@ -59,6 +59,11 @@ export type Citation = {
    *  nous. Créée si elle manque ; `traducteurTri` est la forme sous laquelle on la RANGE. */
   traducteur?: string;
   traducteurTri?: string;
+  /** « À vérifier », posé à la main à la saisie : on a recopié vite et on veut reprendre
+   *  au livre. Dans la même insertion que le texte, pour la même raison que `ocr`. */
+  aVerifier?: boolean;
+  /** La note du lecteur sur le passage (`passage.note`) : ses mots, jamais ceux du texte. */
+  note?: string;
 };
 
 /** Ce qu'un moteur a rendu, tel qu'on le range à côté du texte. */
@@ -171,7 +176,8 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
 
   const transaction = commencer(db);
   try {
-    db.prepare("INSERT INTO passage (id, work_id) VALUES (?,?)").run(passage, oeuvre ?? null);
+    db.prepare("INSERT INTO passage (id, work_id, note) VALUES (?,?,?)")
+      .run(passage, oeuvre ?? null, c.note?.trim() || null);
 
     if (c.adresse) {
       const forme = db.prepare("SELECT form FROM locus_system WHERE id = ?").get(c.adresse.systeme) as
@@ -221,6 +227,9 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
       .run(version, passage, c.role ?? "original", c.langue, c.texte,
            c.autorite ?? autoriteParDefaut(c.edition),
            c.edition ?? null, c.locator ?? null, c.typeLocator ?? null);
+    if (c.aVerifier)
+      db.prepare("UPDATE text_version SET needs_review_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+        .run(version);
 
     // La clé se calcule ici plutôt qu'à un passage d'indexeur plus tard : une citation
     // qu'on vient de saisir et qu'on ne retrouve pas donne l'impression que rien n'a

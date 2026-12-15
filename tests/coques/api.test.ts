@@ -1202,3 +1202,68 @@ describe("la Bibliothèque, depuis l'écran", () => {
     assert.equal((await traiter(db, q("/api/fiche", "version=PAS_UNE"))).statut, 400);
   });
 });
+
+describe("la saisie refaite : tout ce qui se décide en saisissant, en une transaction", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const citer = (db: ReturnType<typeof ouvrir>, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: "/api/citer", parametres: new URLSearchParams(), corps });
+
+  test("traduction, tags, dossier, travail, note et « à vérifier » entrent avec le texte", async (ctx) => {
+    const db = neuve(ctx);
+    const x = lu(await traiter(db, { methode: "POST", chemin: "/api/dossiers/creer",
+      parametres: new URLSearchParams(), corps: { label: "Paideia" } })).dossier;
+    const r = await citer(db, {
+      texte: "ἀρχὴ ἥμισυ παντός", langue: "grc", page: "12", oeuvre: "Proverbes",
+      "a-verifier": true, note: "à reprendre au livre",
+      traduction: { texte: "le commencement est la moitié du tout", langue: "fr", page: "7" },
+      tags: ["commencement", "commencement", " "], dossiers: [x.id],
+      travail: "Chapitre II", claim: "le début décide",
+    });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const c = lu(r);
+    const f = lu(await traiter(db, q("/api/fiche", `version=${c.version}`)));
+    assert.deepEqual(f.versions.map((v: any) => [v.langue, v.annonce, v.aVerifier]),
+      [["grc", "p. 12", true], ["fr", "p. 7", false]], "la marque pend de la version saisie, pas de sa traduction");
+    assert.deepEqual(f.tags, ["commencement"]);
+    assert.deepEqual(f.dossiers.map((d: any) => d.label), ["Paideia"]);
+    assert.equal(f.usages[0].collection, "Chapitre II");
+    assert.equal(f.usages[0].claim, "le début décide");
+    assert.equal(f.maNote, "à reprendre au livre");
+    assert.equal(lu(await traiter(db, q("/api/chercher", "a-verifier=1"))).total, 1);
+  });
+
+  test("un refus de la suite annule tout, texte compris", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await citer(db, { texte: "rien ne doit rester", langue: "fr", dossiers: ["PAS_UN_DOSSIER"] });
+    assert.equal(r.statut, 400);
+    assert.equal(r.statut === 400 && (db.prepare("SELECT count(*) AS n FROM passage").get() as { n: number }).n, 0);
+    assert.equal((await citer(db, { texte: "x", langue: "fr", claim: "sans travail" })).statut, 400);
+    assert.equal((await citer(db, { texte: "x", langue: "fr", tags: "pas une liste" })).statut, 400);
+    assert.equal((await citer(db, { texte: "x", langue: "fr", traduction: { texte: "y", couleur: "z" } })).statut, 400);
+    assert.equal((db.prepare("SELECT count(*) AS n FROM passage").get() as { n: number }).n, 0);
+  });
+
+  test("l'aperçu rend la citation telle qu'elle sortirait, et n'écrit rien", async (ctx) => {
+    const db = neuve(ctx);
+    const r = await citer(db, { texte: "Le style est l'homme même.", langue: "fr", page: "3", apercu: true,
+                                oeuvre: "Discours", tags: ["style"] });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const a = lu(r);
+    assert.equal(a.apercu, true);
+    assert.match(a.rendus[0].plat, /Le style est l.homme même/);
+    for (const t of ["passage", "text_version", "work", "concept"])
+      assert.equal((db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n, 0, t);
+  });
+
+  test("« à vérifier » se pose et se lève à la main, sans toucher à une lecture de machine", async (ctx) => {
+    const db = neuve(ctx);
+    const v = lu(await citer(db, { texte: "recopié vite", langue: "fr" })).version;
+    const poste = (corps: unknown) => traiter(db, { methode: "POST", chemin: "/api/a-verifier",
+      parametres: new URLSearchParams(), corps });
+    assert.deepEqual([lu(await poste({ version: v, oui: true })).change, lu(await poste({ version: v, oui: true })).change],
+      [true, false]);
+    assert.equal(lu(await traiter(db, q("/api/fiche", `version=${v}`))).versions[0].aVerifier, true);
+    assert.equal(lu(await poste({ version: v, oui: false })).aVerifier, false);
+    assert.equal((await poste({ version: v, oui: "oui" })).statut, 400);
+  });
+});

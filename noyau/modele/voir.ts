@@ -52,6 +52,9 @@ export type Vue = {
   modifieeLe: string;
   passage: {
     id: string;
+    /** La note du lecteur sur le PASSAGE (`passage.note`), écrite dans Ibid — à ne pas
+     *  confondre avec `note`, venue de Zotero ou d'une liseuse avec la version. */
+    note: string | null;
     oeuvre: string | null;
     auteurs: string[];
     adresses: ReturnType<typeof adressesDe>;
@@ -72,7 +75,7 @@ export function voir(db: DatabaseSync, version: string): Vue {
   const l = db.prepare(`
     SELECT v.role, v.authority, v.origin, v.origin_key, v.origin_scope, v.derived_from_id,
            v.edition_orphaned_at, v.created_at, v.updated_at,
-           w.title AS oeuvre, p.id AS passage
+           w.title AS oeuvre, p.id AS passage, p.note AS note_passage
       FROM text_version v
       JOIN passage p ON p.id = v.passage_id
  LEFT JOIN work w ON w.id = p.work_id
@@ -122,6 +125,7 @@ export function voir(db: DatabaseSync, version: string): Vue {
     creeeLe: String(l.created_at), modifieeLe: String(l.updated_at),
     passage: {
       id: passage,
+      note: nul(l.note_passage),
       oeuvre: nul(l.oeuvre),
       auteurs: (db.prepare(`
         SELECT pe.name AS nom FROM work_creator wc

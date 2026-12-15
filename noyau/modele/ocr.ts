@@ -23,6 +23,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { Refusable } from "../refus.ts";
 
 export class SansLecture extends Refusable {}
+export class VersionInconnue extends Refusable {}
 
 export type Lecture = {
   version: string;
@@ -62,9 +63,23 @@ export function lecture(db: DatabaseSync, version: string): Lecture | null {
  *  La question que toutes les sorties doivent savoir poser : un texte non vérifié ne se
  *  colle pas dans un travail sans que la marque soit dite. */
 export const aVerifier = (db: DatabaseSync, version: string): boolean =>
-  Number((db.prepare(
-    "SELECT count(*) AS n FROM ocr_reading WHERE version_id = ? AND reviewed_at IS NULL")
-    .get(version) as { n: number }).n) > 0;
+  (db.prepare(`SELECT ${sqlAVerifier("?")} AS a`).get(version) as { a: unknown }).a === 1;
+
+/** Poser ou lever « à vérifier » À LA MAIN sur une version (migration 027).
+ *
+ *  Ne touche pas à la lecture de machine : une page océrisée que personne n'a relue reste
+ *  à vérifier tant qu'on ne l'a pas acceptée ou corrigée, quoi qu'on fasse de cette
+ *  marque-ci. Rend vrai si la marque a changé. */
+export function marquerAVerifier(db: DatabaseSync, version: string, oui: boolean): boolean {
+  const existe = db.prepare("SELECT needs_review_at FROM text_version WHERE id = ?").get(version) as
+    { needs_review_at: unknown } | undefined;
+  if (!existe) throw new VersionInconnue(`aucune citation ne porte l'identifiant ${version}`);
+  const posee = existe.needs_review_at !== null;
+  if (posee === oui) return false;
+  db.prepare(`UPDATE text_version SET needs_review_at = ${oui ? "strftime('%Y-%m-%dT%H:%M:%fZ','now')" : "NULL"}
+               WHERE id = ?`).run(version);
+  return true;
+}
 
 /** Accepter un texte tel quel. Rend `false` si la marque était déjà levée : accepter deux
  *  fois n'est pas une erreur, mais l'appelant doit pouvoir le dire plutôt que d'annoncer
@@ -141,8 +156,12 @@ export function moteurs(db: DatabaseSync): Array<{
  *
  *  `alias` est la façon dont la requête appelante nomme la version — « v.id » le plus
  *  souvent. */
+// Deux sources, une marque : la lecture de machine que personne n'a relue, et la marque
+// posée à la main (migration 027). 1 ou NULL, comme avant — les lecteurs comparent à 1.
 export const sqlAVerifier = (alias: string): string =>
-  `(SELECT 1 FROM ocr_reading o WHERE o.version_id = ${alias} AND o.reviewed_at IS NULL)`;
+  `(CASE WHEN EXISTS (SELECT 1 FROM ocr_reading o WHERE o.version_id = ${alias} AND o.reviewed_at IS NULL)
+          OR (SELECT needs_review_at FROM text_version tv WHERE tv.id = ${alias}) IS NOT NULL
+         THEN 1 END)`;
 
 /** Et celle qui nomme le moteur, quand il y en a un. */
 export const sqlMoteur = (alias: string): string =>
