@@ -1,0 +1,239 @@
+// IHM-1 — modifier une citation, version par version (spécification des écrans, §13).
+//
+// « Corriger sans jamais réécrire en silence. » Deux choses le tiennent ici.
+//
+// D'abord, CE QUE L'ÉCRAN CHARGE dit tout ce qu'une correction toucherait : pour chaque
+// version, ce que Zotero ou la liseuse avait donné (si le texte en diffère, on le voit),
+// et les cartes de révision dont le masque deviendrait faux. Une carte qui périt sans
+// qu'on l'ait su est exactement la réécriture silencieuse.
+//
+// Ensuite, L'ENREGISTREMENT est UNE transaction : le texte grec, un tag et la note partent
+// ensemble ou pas du tout. Chaque morceau passe par la fonction du noyau qui le tient déjà
+// — `corriger` recalcule la clé de repli, `marquerAVerifier` ne touche pas à une lecture
+// de machine, `figer` dit s'il a changé quelque chose. Ce module n'invente aucune règle ;
+// il les assemble et dit ce qui a changé.
+//
+// Invariant 1 : `text_raw` ne change que par `corriger`, sur demande explicite, version
+// par version. Rien ici ne retouche un texte pour le mettre en forme.
+// Invariant 3 : la page est une propriété de la VERSION ; elle se modifie version par
+// version, jamais au niveau du passage.
+
+import type { DatabaseSync } from "node:sqlite";
+import { commencer } from "./transaction.ts";
+import { corriger, figer } from "./corriger.ts";
+import { marquerAVerifier } from "./ocr.ts";
+import { affecter, retirer, creer as creerConcept, conceptsDe } from "./concepts.ts";
+import { ranger, sortir, dossiersDe } from "./dossiers.ts";
+import { usagesDe, collection } from "./collections.ts";
+import { parVersion, verifierVocabulaire, LocatorEtiquete } from "./saisie.ts";
+import { versionsDe } from "./versionner.ts";
+import { adressesDe } from "./adresser.ts";
+import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { plainteDuLocator } from "../rendu/formes.ts";
+import { empreinte } from "../memo/cartes.ts";
+import { Refusable } from "../refus.ts";
+
+export class VersionInconnue extends Refusable {}
+export class VersionEtrangere extends Refusable {}
+
+export type VersionAModifier = {
+  version: string;
+  base: boolean;
+  role: string;
+  langue: string;
+  texte: string;
+  traducteurs: string[];
+  /** Le livre de CETTE version, et sa page (invariant 3). `pageModifiable` est faux quand
+   *  le lieu n'est pas une page — une position EPUB ne se retape pas en page. */
+  source: string | null;
+  page: string | null;
+  pageModifiable: boolean;
+  /** Posée à la main (migration 027). */
+  aVerifier: boolean;
+  /** Une lecture de machine non relue : la case ne la lève pas. */
+  lectureNonRelue: boolean;
+  fige: boolean;
+  /** Ce que Zotero ou la liseuse avait donné, s'il diffère du texte d'aujourd'hui. */
+  importe: { de: "zotero" | "liseuse"; texte: string } | null;
+  /** Les cartes à trous dont le masque tient sur le texte d'aujourd'hui, et deviendrait
+   *  faux si le texte change. */
+  cartes: number;
+};
+
+export type CitationAModifier = {
+  passage: string;
+  version: string;
+  oeuvre: string | null;
+  auteurs: string[];
+  adresses: ReturnType<typeof adressesDe>;
+  versions: VersionAModifier[];
+  tags: Array<{ id: string; label: string }>;
+  dossiers: Array<{ id: string; chemin: string[] }>;
+  usages: Array<{ id: string; collection: string | null; claim: string | null }>;
+  note: string | null;
+};
+
+const passageDe = (db: DatabaseSync, version: string): string => {
+  const l = db.prepare("SELECT passage_id AS p FROM text_version WHERE id = ?").get(version) as
+    { p?: unknown } | undefined;
+  if (!l?.p) throw new VersionInconnue(`aucune citation ne porte l'identifiant ${version}`);
+  return String(l.p);
+};
+
+/** Tout ce que l'écran « Modifier » montre, pour la citation dont `version` est une version. */
+export function aModifier(db: DatabaseSync, version: string, langue = "fr"): CitationAModifier {
+  const passage = passageDe(db, version);
+  const p = db.prepare(`SELECT p.note, w.title AS oeuvre
+                          FROM passage p LEFT JOIN work w ON w.id = p.work_id WHERE p.id = ?`)
+    .get(passage) as { note: string | null; oeuvre: string | null };
+  const auteurs = (db.prepare(`SELECT pe.name AS n FROM work_creator wc
+                                 JOIN person pe ON pe.id = wc.person_id
+                                 JOIN passage p ON p.work_id = wc.work_id
+                                WHERE p.id = ? AND wc.role = 'author' ORDER BY wc.rank`).all(passage) as
+    Array<{ n: string }>).map((x) => String(x.n));
+  const versions = versionsDe(db, passage).map((v): VersionAModifier => {
+    const t = parVersion(db, v.id)!;
+    const l = db.prepare(`SELECT v.needs_review_at AS main, v.typography_frozen AS fige,
+                                 EXISTS (SELECT 1 FROM ocr_reading o WHERE o.version_id = v.id AND o.reviewed_at IS NULL) AS ocr,
+                                 za.texte_importe AS zotero, rh.texte_importe AS liseuse
+                            FROM text_version v
+                            LEFT JOIN zotero_annotation za ON za.version_id = v.id
+                            LEFT JOIN reader_highlight rh ON rh.version_id = v.id
+                           WHERE v.id = ?`).get(v.id) as
+      { main: string | null; fige: number; ocr: number; zotero: string | null; liseuse: string | null };
+    const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero }
+      : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse } : null;
+    const actuelle = empreinte(v.texte);
+    const cartes = (db.prepare(`SELECT c.text_fingerprint AS f FROM card_cloze c
+                                  JOIN card k ON k.id = c.card_id
+                                 WHERE c.version_id = ? AND k.suspended_at IS NULL`).all(v.id) as
+      Array<{ f: string }>).filter((c) => c.f === actuelle).length;
+    return {
+      version: v.id, base: v.base, role: v.role, langue: v.langue, texte: v.texte,
+      traducteurs: v.traducteurs, source: t.source,
+      page: t.typeLocator === "page" ? t.locator : null,
+      pageModifiable: t.typeLocator === null || t.typeLocator === "page",
+      aVerifier: l.main !== null, lectureNonRelue: l.ocr === 1, fige: l.fige === 1,
+      importe: importe && importe.texte !== v.texte ? importe : null,
+      cartes,
+    };
+  });
+  return {
+    passage, version,
+    oeuvre: p.oeuvre, auteurs,
+    adresses: adressesDe(db, passage),
+    versions,
+    tags: conceptsDe(db, passage, langue).map((c) => ({ id: c.id, label: c.label })),
+    dossiers: dossiersDe(db, passage, langue).map((d) => ({ id: d.id, chemin: d.chemin })),
+    usages: usagesDe(db, passage).map((u) => ({
+      id: u.id, claim: u.claim, collection: u.collection ? collection(db, u.collection).label : null,
+    })),
+    note: p.note,
+  };
+}
+
+export type ModifVersion = {
+  version: string;
+  texte?: string;
+  langue?: string;
+  role?: string;
+  /** Vide : la page est retirée. */
+  page?: string;
+  aVerifier?: boolean;
+  fige?: boolean;
+};
+
+export type Modification = {
+  versions?: ModifVersion[];
+  /** Des libellés : un tag qui n'existe pas naît. */
+  tagsAjoutes?: string[];
+  /** Des identifiants de tag. */
+  tagsRetires?: string[];
+  dossiersAjoutes?: string[];
+  dossiersRetires?: string[];
+  /** `null` ou vide : la note est retirée. */
+  note?: string | null;
+};
+
+/** Un changement fait, pour que l'écran — et la commande — le disent. */
+export type Changement =
+  | { genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
+  | { genre: "tag" | "dossier" | "note"; n: number };
+
+/** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
+ *  changé — une valeur reposée à l'identique ne compte pas. */
+export function modifier(db: DatabaseSync, version: string, m: Modification): { passage: string; changements: Changement[] } {
+  const passage = passageDe(db, version);
+  const t = commencer(db);
+  try {
+    const faits: Changement[] = [];
+    for (const mv of m.versions ?? []) {
+      if (passageDe(db, mv.version) !== passage)
+        throw new VersionEtrangere(`la version ${mv.version} n'appartient pas à cette citation`);
+      const avant = db.prepare("SELECT language, role, text_raw, locator, locator_kind FROM text_version WHERE id = ?")
+        .get(mv.version) as { language: string; role: string; text_raw: string; locator: string | null; locator_kind: string | null };
+      const dire = (genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
+        faits.push({ genre, version: mv.version, langue: mv.langue ?? avant.language });
+
+      if (mv.langue !== undefined && mv.langue !== avant.language) {
+        const plainte = plainteDeLangue(mv.langue);
+        if (plainte) throw new LangueMalformee(plainte);
+        db.prepare("UPDATE text_version SET language = ? WHERE id = ?").run(mv.langue, mv.version);
+        dire("langue");
+      }
+      if (mv.role !== undefined && mv.role !== avant.role) {
+        verifierVocabulaire(mv.role, undefined);
+        db.prepare("UPDATE text_version SET role = ? WHERE id = ?").run(mv.role, mv.version);
+        dire("role");
+      }
+      if (mv.texte !== undefined && mv.texte.trim() !== avant.text_raw) {
+        corriger(db, mv.version, mv.texte);
+        dire("texte");
+      }
+      if (mv.page !== undefined) {
+        const page = mv.page.trim();
+        const actuelle = avant.locator_kind === "page" ? avant.locator : null;
+        if (page !== (actuelle ?? "")) {
+          if (avant.locator_kind !== null && avant.locator_kind !== "page")
+            throw new LocatorEtiquete("ce lieu n'est pas une page : il ne se retape pas ici");
+          const plainte = page ? plainteDuLocator(page, "page") : null;
+          if (plainte) throw new LocatorEtiquete(plainte);
+          db.prepare("UPDATE text_version SET locator = ?, locator_kind = ? WHERE id = ?")
+            .run(page || null, page ? "page" : null, mv.version);
+          dire("page");
+        }
+      }
+      if (mv.aVerifier !== undefined && marquerAVerifier(db, mv.version, mv.aVerifier)) dire("a-verifier");
+      if (mv.fige !== undefined && figer(db, mv.version, mv.fige)) dire("fige");
+    }
+
+    let tags = 0;
+    for (const label of m.tagsAjoutes ?? []) {
+      if (!label.trim()) continue;
+      const c = creerConcept(db, label.trim());
+      if (!conceptsDe(db, passage).some((x) => x.id === c.id)) { affecter(db, passage, c.id); tags++; }
+    }
+    for (const id of m.tagsRetires ?? [])
+      if (conceptsDe(db, passage).some((x) => x.id === id)) { retirer(db, passage, id); tags++; }
+    if (tags) faits.push({ genre: "tag", n: tags });
+
+    let dossiers = 0;
+    for (const id of m.dossiersAjoutes ?? []) if (ranger(db, passage, id)) dossiers++;
+    for (const id of m.dossiersRetires ?? []) if (sortir(db, passage, id)) dossiers++;
+    if (dossiers) faits.push({ genre: "dossier", n: dossiers });
+
+    if (m.note !== undefined) {
+      const note = m.note?.trim() || null;
+      const avant = (db.prepare("SELECT note FROM passage WHERE id = ?").get(passage) as { note: string | null }).note;
+      if (note !== avant) {
+        db.prepare("UPDATE passage SET note = ? WHERE id = ?").run(note, passage);
+        faits.push({ genre: "note", n: 1 });
+      }
+    }
+    t.valider();
+    return { passage, changements: faits };
+  } catch (e) {
+    t.annuler();
+    throw e;
+  }
+}

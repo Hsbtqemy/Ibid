@@ -1351,3 +1351,32 @@ describe("agir sur plusieurs citations, par la couture", () => {
     assert.equal((await lot(db, "supprimer", { versions, ecrire: true })).statut, 400);
   });
 });
+
+describe("modifier une citation, par la couture", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const poste = (db: ReturnType<typeof ouvrir>, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: "/api/modifier", parametres: new URLSearchParams(), corps });
+
+  test("charger, enregistrer, relire", async (ctx) => {
+    const db = neuve(ctx);
+    const s = saisir(db, { texte: "le soleil", langue: "fr" });
+    const avant = lu(await traiter(db, q("/api/modifier", `version=${s.version}`)));
+    assert.equal(avant.versions[0].sens, "ltr");
+    const r = lu(await poste(db, { version: s.version, versions: [{ version: s.version, texte: "le Soleil", "a-verifier": true }],
+      "tags-ajoutes": ["Bien"], note: "à relire" }));
+    assert.deepEqual(r.changements.map((c: any) => c.genre), ["texte", "a-verifier", "tag", "note"]);
+    const apres = lu(await traiter(db, q("/api/modifier", `version=${s.version}`)));
+    assert.deepEqual([apres.versions[0].texte, apres.tags[0].label, apres.note], ["le Soleil", "Bien", "à relire"]);
+  });
+
+  test("ce qui est mal formé est refusé, et rien n'est écrit", async (ctx) => {
+    const db = neuve(ctx);
+    const s = saisir(db, { texte: "le soleil", langue: "fr" });
+    assert.equal((await poste(db, { version: s.version, autre: 1 })).statut, 400);
+    assert.equal((await poste(db, { version: s.version, versions: [{ version: s.version, texte: 3 }] })).statut, 400);
+    assert.equal((await poste(db, { version: s.version, "tags-ajoutes": "Bien" })).statut, 400);
+    assert.equal((await poste(db, { version: s.version, versions: [{ version: s.version, texte: "x", langue: "fran çais" }] })).statut, 400);
+    assert.equal(lu(await traiter(db, q("/api/modifier", `version=${s.version}`))).versions[0].texte, "le soleil");
+    assert.equal((await traiter(db, q("/api/modifier", "version=inconnue"))).statut, 400);
+  });
+});
