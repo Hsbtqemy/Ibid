@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -290,5 +290,13 @@ describe("la Bibliothèque, en phrases", () => {
     assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
     assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
+  });
+});
+
+describe("la saisie, en phrases", () => {
+  test("le compteur dit les lignes et les mots du texte tel qu'il est", () => {
+    assert.equal(compteDuTexte(""), "");
+    assert.equal(compteDuTexte("un"), "1 ligne · 1 mot");
+    assert.equal(compteDuTexte("μῆνιν ἄειδε θεὰ\nΠηληϊάδεω Ἀχιλῆος\n"), "2 lignes · 5 mots");
   });
 });

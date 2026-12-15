@@ -11,6 +11,24 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La saisie refaite
+
+L'écran « Nouvelle citation » prend toute la largeur. Le texte d'abord, dans une zone qui
+grandit avec lui, avec un compteur de lignes et de mots et « Joindre les lignes ». En
+dessous, on peut ajouter la traduction tout de suite, avec son livre et sa page.
+
+- **Où ça se trouve** : le livre, la page, l'œuvre, l'auteur, l'endroit du texte.
+- **Classer** : tags et dossiers en pastilles (le dossier d'où l'on vient est prérempli),
+  le travail où la ranger et ce qu'on en fait, une note.
+- **Copiée pour citer, elle donnera** : l'aperçu se met à jour pendant qu'on tape, et
+  n'écrit rien.
+- **Enregistrer et continuer** garde le livre, l'œuvre, les tags et les dossiers pour la
+  citation suivante.
+- **À vérifier** se pose maintenant à la main, à la saisie ou depuis la fiche de la
+  Bibliothèque, et pas seulement sur une page océrisée non relue (migration 027).
+
+Tout entre en une fois : si une partie est refusée, rien n'est écrit.
+
 ### La Bibliothèque
 
 La page d'accueil devient la Bibliothèque. À gauche, une barre latérale : Toute la base,

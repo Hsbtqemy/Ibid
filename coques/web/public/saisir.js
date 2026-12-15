@@ -1,33 +1,24 @@
-// IHM-1 / MOD-1 — saisir une citation depuis l'écran.
+// IHM-1 / MOD-1 — saisir une citation depuis l'écran (spécification des écrans, §6).
 //
-// Le geste qui manquait pour que le produit tienne debout sans terminal. Chercher, citer
-// et réviser se faisaient déjà à l'écran ; ENTRER une citation demandait encore
-// `npm run citer -- --systeme stephanus --composantes "514 a" …`, ce qui revient à dire
-// que l'outil ne sait pas faire la seule chose par laquelle on commence.
+// L'écran ne décide de rien, et la phrase est à prendre au pied de la lettre : la lecture
+// des rangs, le libellé qu'on déduit, le refus d'une adresse à moitié donnée, la clé de
+// tri, la clé de repli, la jonction des lignes — tout vient du noyau, par les mêmes
+// fonctions que les commandes.
 //
-// L'écran ne décide de rien, et cette fois la phrase est à prendre au pied de la lettre :
-// la lecture des rangs, le libellé qu'on déduit, le refus d'une adresse à moitié donnée,
-// la clé de tri, la clé de repli — tout vient de `adresseDemandee` et de `saisir`, les
-// mêmes que les deux commandes appellent. Le formulaire est un « comment s'appelle ce
-// champ ? » de plus, pas une seconde façon de lire une adresse.
+// Ce qui se décide en saisissant — la traduction tout de suite, les tags, les dossiers,
+// le travail, la note, « à vérifier » — part dans la MÊME demande que le texte, et le
+// noyau écrit tout ou rien : une citation n'entre pas à moitié classée.
 //
-// ─── Ce que cet écran ne fait PAS, et pourquoi ────────────────────────────────
+// L'APERÇU « copiée pour citer » passe par la même route, avec `apercu` : le noyau écrit,
+// rend, puis annule. Il montre donc exactement ce que l'enregistrement donnerait.
 //
-// Il ne va pas chercher une source chez Zotero. Les sources qu'il propose sont celles du
-// CACHE LOCAL, déjà rapatriées ; rapatrier demande le réseau et reste une commande.
-// « L'écran s'ouvre et fonctionne sans aucun accès au réseau » est une case cochée de
-// cette fiche, et un champ de commodité ne la décoche pas.
-//
-// ─── Le reçu ──────────────────────────────────────────────────────────────────
-//
-// Il ne dit pas « enregistré ». Il relit ce que la base a écrit et le montre, clé de tri
-// comprise : c'est la seule chose qui distingue une adresse qui s'ordonnera comme on
-// l'espère d'une adresse qui s'ordonnera après tout le reste, et le libellé est impeccable
-// dans les deux cas.
+// Le reçu ne dit pas « enregistré » : il relit ce que la base a écrit, clé de tri
+// comprise — la seule chose qui distingue une adresse qui s'ordonnera comme on l'espère
+// d'une qui s'ordonnera après tout le reste.
 
-import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource }
+import { lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR }
   from "/vue.js";
-import { appeler } from "/appel.js";
+import { appeler, demande } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,37 +29,209 @@ const dire = (id, texte) => {
 };
 
 function options(select, liste, vide) {
-  select.replaceChildren();
-  const rien = new Option(vide, "");
-  select.append(rien);
+  select.replaceChildren(new Option(vide, ""));
   for (const x of liste) select.append(new Option(x.libelle, x.id));
 }
 
-async function garnir() {
-  const [etat, quoi] = await Promise.all([appeler("/api/etat"), appeler("/api/saisie")]);
-  dire("etat", phraseDeLEtat(etat));
-  options($("systeme"), quoi.systemes, "aucune");
-  // Les sources qu'on peut choisir sont celles que la base tient déjà : ce que l'import
-  // a rapatrié de Zotero, et ce qu'on a nommé soi-même. La phrase vit dans `vue.js`,
-  // parce que l'écran d'océrisation dit la même chose et que les deux avaient divergé.
-  options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
-  // Les rôles viennent du NOYAU, comme les systèmes : les réécrire ici en ferait une
-  // seconde liste, et le schéma en a déjà une sous forme de CHECK.
-  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
-  $("role").value = "original";
+function datalist(id, valeurs) {
+  $(id).replaceChildren(...valeurs.map((v) => new Option(v)));
 }
 
+/** Une icône dessinée, jamais un glyphe (§16). */
+function croix() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", "M4 4l8 8M12 4l-8 8");
+  p.setAttribute("fill", "none");
+  p.setAttribute("stroke", "currentColor");
+  p.setAttribute("stroke-width", "1.5");
+  p.setAttribute("stroke-linecap", "round");
+  svg.append(p);
+  return svg;
+}
+
+// ─── ce qu'on sait de la base ─────────────────────────────────────────────────
+
+let dossiersConnus = [];
+
+async function garnir() {
+  const [etat, quoi, oeuvres, auteurs, traducteurs, concepts, cols, arbre] = await Promise.all([
+    appeler("/api/etat"), appeler("/api/saisie"), appeler("/api/oeuvres"), appeler("/api/auteurs"),
+    appeler("/api/traducteurs"), appeler("/api/concepts"), appeler("/api/collections"), appeler("/api/dossiers"),
+  ]);
+  options($("systeme"), quoi.systemes, "aucun");
+  // Les livres qu'on peut choisir sont ceux que la base tient déjà : ce que l'import a
+  // rapatrié de Zotero, et ce qu'on a nommé soi-même.
+  options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
+  options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
+  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
+  $("role").value = "original";
+  datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
+  datalist("auteurs-connus", auteurs.map((a) => a.nom));
+  datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
+  datalist("tags-connus", concepts.map((c) => c.label));
+  datalist("travaux-connus", cols.map((c) => c.label));
+  dossiersConnus = arbre.dossiers;
+  // Le dossier où l'on se trouvait est prérempli : on vient de la Bibliothèque, ouverte
+  // sur lui, et la citation qu'on ajoute est pour lui.
+  const venu = demande("dossier");
+  if (venu && dossiersConnus.some((d) => d.id === venu)) dossiers.add(venu);
+  dessinerLesDossiers();
+  for (const p of etat.profils) $("profil").append(new Option(p, p));
+  $("profil").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
+}
+
+// ─── le texte ─────────────────────────────────────────────────────────────────
+
+const compter = () => { $("compteur").textContent = compteDuTexte($("texte").value); };
+$("texte").addEventListener("input", compter);
+
+// La règle de jonction vit dans le noyau : le tiret de fin de ligne se garde, le blanc de
+// paragraphe sépare. Ici, on demande et on remplace — c'est un geste qu'on fait AVANT
+// d'enregistrer, et le texte enregistré reste celui qu'on voit (invariant 1).
+$("joindre").addEventListener("click", async () => {
+  try {
+    const { prose } = await appeler("/api/ocr/joindre", {}, { texte: $("texte").value });
+    $("texte").value = prose;
+    compter();
+    planifierLApercu();
+  } catch (e) { dire("alerte", e.message); }
+});
+
+// ─── classer : tags et dossiers en pastilles ──────────────────────────────────
+
+const tags = [];
+const dossiers = new Set();
+
+function pastille(libelle, retirer) {
+  const s = document.createElement("span");
+  s.className = "pastille";
+  s.append(libelle);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "icone";
+  b.setAttribute("aria-label", `retirer ${libelle}`);
+  b.append(croix());
+  b.addEventListener("click", retirer);
+  s.append(b);
+  return s;
+}
+
+function dessinerLesTags() {
+  $("tags-poses").replaceChildren(...tags.map((t, i) => pastille(t, () => { tags.splice(i, 1); dessinerLesTags(); planifierLApercu(); })));
+}
+
+function poserLeTag() {
+  const t = $("tag").value.trim();
+  if (t && !tags.includes(t)) tags.push(t);
+  $("tag").value = "";
+  dessinerLesTags();
+}
+$("tag").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" || ev.key === ",") { ev.preventDefault(); poserLeTag(); }
+});
+$("tag").addEventListener("change", poserLeTag);
+
+function dessinerLesDossiers() {
+  const chemin = (id) => dossiersConnus.find((d) => d.id === id)?.chemin.join(SEPARATEUR) ?? id;
+  $("dossiers-poses").replaceChildren(...[...dossiers].map((id) =>
+    pastille(chemin(id), () => { dossiers.delete(id); dessinerLesDossiers(); })));
+  const s = $("dossier");
+  s.replaceChildren(new Option(dossiersConnus.length ? "+ un dossier" : "aucun dossier encore", ""));
+  for (const d of dossiersConnus) if (!dossiers.has(d.id)) s.append(new Option(d.chemin.join(SEPARATEUR), d.id));
+}
+$("dossier").addEventListener("change", () => {
+  if ($("dossier").value) dossiers.add($("dossier").value);
+  dessinerLesDossiers();
+});
+
+$("avec-travail").addEventListener("change", () => { $("champs-travail").hidden = !$("avec-travail").checked; });
+
+// ─── ce qui part au noyau ─────────────────────────────────────────────────────
+
+function demandeDeSaisie() {
+  const v = (id) => $(id).value;
+  const traduction = $("avec-traduction").open && v("trad-texte").trim()
+    ? { texte: v("trad-texte"), langue: v("trad-langue"), page: v("trad-page"),
+        traducteur: v("trad-traducteur"),
+        // « le même livre » : celui du texte, pour une édition bilingue.
+        edition: v("trad-edition") || v("edition") }
+    : undefined;
+  return {
+    texte: v("texte"), langue: v("langue"), edition: v("edition"), page: v("page"),
+    systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
+    role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
+    auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
+    // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
+    // le dit : un original avec un traducteur revient en refus, pas en 500.
+    traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri"),
+    note: v("note"),
+    ...($("a-verifier").checked ? { "a-verifier": true } : {}),
+    ...(traduction ? { traduction } : {}),
+    ...(tags.length ? { tags: [...tags] } : {}),
+    ...(dossiers.size ? { dossiers: [...dossiers] } : {}),
+    ...($("avec-travail").checked && v("travail").trim() ? { travail: v("travail"), claim: v("claim") } : {}),
+  };
+}
+
+// ─── l'aperçu ─────────────────────────────────────────────────────────────────
+
+let minuterie = null;
+let tour = 0;
+function planifierLApercu() {
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => void apercevoir(), 450);
+}
+
+async function apercevoir() {
+  const moi = ++tour;
+  const boite = $("apercu");
+  if (!$("texte").value.trim()) { boite.replaceChildren(); boite.className = "rendu vide"; return; }
+  try {
+    const r = await appeler("/api/citer", {}, { ...demandeDeSaisie(), apercu: true, profil: $("profil").value });
+    if (moi !== tour) return;
+    // Le rendu vient du noyau, en HTML : c'est ce que le presse-papier recevrait.
+    const gabarit = document.createElement("template");
+    gabarit.innerHTML = r.rendus.map((x) => `<p>${x.html}</p>`).join("");
+    boite.replaceChildren(gabarit.content);
+    boite.className = "rendu";
+  } catch (e) {
+    if (moi !== tour) return;
+    // Un aperçu impossible n'est pas une erreur de saisie : on dit ce qui manque, sans
+    // alerte — l'enregistrement, lui, refusera nommément.
+    boite.textContent = e.message;
+    boite.className = "rendu en-attente";
+  }
+}
+
+document.getElementById("saisie").addEventListener("input", (ev) => {
+  if (ev.target.id !== "tag") planifierLApercu();
+});
+$("profil").addEventListener("change", planifierLApercu);
+
+// ─── le reçu ──────────────────────────────────────────────────────────────────
+
 function montrerLeRecu(recu) {
+  // `lang` ET `dir`, portés par l'élément, et le second vient du noyau.
   $("recu-texte").textContent = recu.texte;
-  // `lang` ET `dir`, portés par l'élément, et le second vient du noyau. Sans `lang`, un
-  // navigateur rend le grec et le français avec la même fonte de secours et les esprits du
-  // polytonique se perdent ; sans `dir`, l'hébreu s'affiche à l'envers — au seul instant
-  // où l'on regarde justement si le texte est entré comme il faut.
   $("recu-texte").lang = recu.langue;
   $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");
   dl.replaceChildren();
-  for (const [quoi, valeur] of lignesDuRecu(recu)) {
+  const lignes = [
+    ...lignesDuRecu(recu),
+    ...(recu.tags?.length ? [["tags", recu.tags.join(", ")]] : []),
+    ...(recu.dossiers?.length ? [["dossiers", recu.dossiers.map((id) =>
+      dossiersConnus.find((d) => d.id === id)?.chemin.join(SEPARATEUR) ?? id).join(" · ")]] : []),
+    ...(recu.traduction ? [["traduction", "ajoutée"]] : []),
+    ...(recu.usage ? [["travail", "rangée"]] : []),
+  ];
+  for (const [quoi, valeur] of lignes) {
     const dt = document.createElement("dt");
     dt.textContent = quoi;
     const dd = document.createElement("dd");
@@ -79,77 +242,72 @@ function montrerLeRecu(recu) {
   const p = $("recu-trouvable");
   p.textContent = t.texte;
   p.className = t.grave ? "alerte" : "discret";
-  // Le lien qui la retrouve : la clé de repli est ce par quoi elle se cherche, et une
-  // citation muette n'a rien à proposer.
-  //
-  // DES MOTS ENTIERS, et non les quarante premiers caractères : une coupe au milieu d'un
-  // mot donne un mot qui n'est dans aucun index, et le lien qui promet de retrouver la
-  // citation ne retrouve rien. Un lien qui ment sur la seule chose qu'il vérifie est pire
-  // que pas de lien.
+  // DES MOTS ENTIERS : une coupe au milieu d'un mot donne un mot qui n'est dans aucun
+  // index, et le lien qui promet de retrouver la citation ne retrouverait rien.
   const lien = $("recu-lien");
   lien.hidden = t.grave;
   lien.href = `/?mots=${encodeURIComponent(recu.repli.split(/\s+/).filter(Boolean).slice(0, 6).join(" "))}`;
   $("recu").hidden = false;
 }
 
-$("saisie").addEventListener("submit", async (e) => {
-  e.preventDefault();
+// ─── enregistrer ──────────────────────────────────────────────────────────────
+
+/** Ce qui s'efface après un enregistrement. Ce qui PINCE la citation à un endroit du
+ *  texte s'efface toujours : garder les rangs, le libellé et la page donnerait à la
+ *  suivante l'adresse de la précédente, sans un mot. « Continuer » garde le livre,
+ *  l'œuvre, l'auteur, la langue, le système, les tags, les dossiers et le travail. */
+function vider(continuer) {
+  for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page", "note", "trad-texte", "trad-page", "claim"])
+    $(id).value = "";
+  $("a-verifier").checked = false;
+  if (!continuer) {
+    for (const id of ["oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+                      "trad-traducteur", "travail"]) $(id).value = "";
+    for (const id of ["edition", "systeme", "trad-edition"]) $(id).value = "";
+    $("role").value = "original";
+    tags.length = 0;
+    dossiers.clear();
+    $("avec-travail").checked = false;
+    $("champs-travail").hidden = true;
+    $("avec-traduction").open = false;
+    dessinerLesTags();
+    dessinerLesDossiers();
+  }
+  compter();
+  $("apercu").replaceChildren();
+  $("texte").focus();
+}
+
+let enCours = false;
+async function enregistrer(continuer) {
+  if (enCours) return;
   dire("alerte", "");
-  // Le reçu de la PRÉCÉDENTE s'en va tout de suite, et pas seulement en cas de refus :
-  // pendant l'appel, le texte est déjà effacé du formulaire et l'ancien reçu est encore
-  // là. On lit alors le reçu d'une citation pour celui d'une autre, et c'est le seul
-  // endroit de l'écran qui serve à vérifier ce qui a été écrit.
+  // Le reçu de la PRÉCÉDENTE s'en va tout de suite : pendant l'appel, on lirait le reçu
+  // d'une citation pour celui d'une autre.
   $("recu").hidden = true;
-  const champs = {
-    texte: $("texte").value,
-    langue: $("langue").value,
-    edition: $("edition").value,
-    page: $("page").value,
-    systeme: $("systeme").value,
-    composantes: $("composantes").value,
-    "jusqu-a": $("jusqu-a").value,
-    libelle: $("libelle").value,
-    role: $("role").value,
-    oeuvre: $("oeuvre").value,
-    "oeuvre-tri": $("oeuvre-tri").value,
-    auteur: $("auteur").value,
-    "auteur-tri": $("auteur-tri").value,
-    // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
-    // le dit : un original avec un traducteur revient en refus, pas en 500.
-    traducteur: $("traducteur").value,
-    "traducteur-tri": $("traducteur-tri").value,
-  };
-  // Le bouton se ferme le temps de l'appel. Deux clics pressés écrivent DEUX citations,
-  // identiques et indiscernables, et rien ne le dit : c'est le doublon silencieux, la
-  // même famille de défauts que tout le reste de cette semaine.
-  const bouton = e.submitter ?? $("saisie").querySelector("button");
-  bouton.disabled = true;
+  // Un tag tapé et pas encore validé est un tag voulu.
+  if ($("tag").value.trim()) poserLeTag();
+  // Deux clics pressés écriraient DEUX citations identiques et indiscernables.
+  enCours = true;
+  $("enregistrer").disabled = $("continuer").disabled = true;
   try {
-    const recu = await appeler("/api/citer", {}, champs);
+    const recu = await appeler("/api/citer", {}, demandeDeSaisie());
+    clearTimeout(minuterie);
+    tour++;
     montrerLeRecu(recu);
-    // CE QUI PINCE LA CITATION À UN ENDROIT DU TEXTE S'EFFACE ; ce qui la rattache à une
-    // source RESTE. La distinction n'est pas une commodité, c'est une garde.
-    //
-    // On saisit plusieurs citations du même livre à la suite : retaper le système, la
-    // langue et la source à chaque fois est la friction qui fait retourner au terminal.
-    // Mais garder les rangs, la borne haute, le libellé et la page donnerait à la citation
-    // SUIVANTE l'adresse de la précédente — deux passages qui se disent tous les deux
-    // « Il. I, 1–7 », sans un mot. Ces champs-là restent sous les yeux et hors du regard :
-    // l'œil va au texte qu'on vient de coller, pas au formulaire qu'on croit avoir rempli.
-    // L'ŒUVRE ET SON AUTEUR RESTENT, comme la source et la langue : on saisit plusieurs
-  // citations de la même œuvre à la suite. Ils ne PINCENT pas la citation à un endroit du
-  // texte — c'est ce qui les distingue des rangs et du libellé, qui s'effacent.
-  for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page"]) $(id).value = "";
-    $("texte").focus();
+    vider(continuer);
   } catch (x) {
-    // Un refus du noyau est une manœuvre à corriger, et il nomme déjà ce qu'il faut
-    // faire. Le reçu précédent disparaît : laisser à l'écran le reçu d'une autre
-    // citation à côté d'un refus est la plus mauvaise façon de répondre « non ».
-    $("recu").hidden = true;
+    // Un refus du noyau nomme déjà ce qu'il faut faire ; rien n'est effacé.
     dire("alerte", x.message);
   } finally {
-    bouton.disabled = false;
+    enCours = false;
+    $("enregistrer").disabled = $("continuer").disabled = false;
   }
-});
+}
 
+$("saisie").addEventListener("submit", (e) => { e.preventDefault(); void enregistrer(false); });
+$("continuer").addEventListener("click", () => void enregistrer(true));
+$("annuler").addEventListener("click", () => { dire("alerte", ""); vider(false); });
+
+compter();
 garnir().catch((x) => dire("alerte", x.message));

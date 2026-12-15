@@ -140,3 +140,4 @@ export function enteteDeVersion(v: {
 export function arianeDuLieu(lieu: Lieu | null): string[];
 export function phraseDuLieuVide(lieu: Lieu | null): string;
 export function nomDOrigine(origine: string): string;
+export function compteDuTexte(texte: string): string;

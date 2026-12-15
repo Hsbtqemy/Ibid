@@ -357,6 +357,9 @@ function dessinerLAriane() {
     ? precisionDuDossier(avecSous(), arbre.dossiers.some((n) => n.parent === lieu.id)) : null;
   if (precision) p.append(element("span", { classe: "precision", texte: ` — ${precision}` }));
   $("case-sous-dossiers").hidden = lieu.type !== "dossier";
+  // « + Nouvelle citation » emporte le dossier où l'on est : la saisie le préremplit.
+  const nouvelle = document.querySelector(".bandeau .bouton.plein");
+  if (nouvelle) nouvelle.href = lieu.type === "dossier" ? `/saisir.html?dossier=${encodeURIComponent(lieu.id)}` : "/saisir.html";
 }
 
 let numero = 0;
@@ -550,7 +553,8 @@ function dessinerLaFiche(f) {
     element("dt", { texte: "entrée par" }), element("dd", { texte: nomDOrigine(f.origine) }),
     element("dt", { texte: "dossiers" }), element("dd", {}, dossiersDeLaFiche(f)),
     element("dt", { texte: "tags" }), element("dd", {}, tagsDeLaFiche(f)),
-    element("dt", { texte: "citée dans" }), element("dd", {}, usagesDeLaFiche(f)));
+    element("dt", { texte: "citée dans" }), element("dd", {}, usagesDeLaFiche(f)),
+    element("dt", { texte: "à vérifier" }), element("dd", {}, caseAVerifier(f, original)));
 
   aside.replaceChildren(...[
     tete,
@@ -558,7 +562,8 @@ function dessinerLaFiche(f) {
     element("p", { classe: "sous-versions" }, autreVersion, regard),
     formVersion,
     dl,
-    f.note ? element("div", { classe: "ma-note" }, element("p", { classe: "intitule", texte: "Ma note" }), element("p", { texte: f.note })) : null,
+    f.maNote ? element("div", { classe: "ma-note" }, element("p", { classe: "intitule", texte: "Ma note" }), element("p", { texte: f.maNote })) : null,
+    f.note ? element("div", { classe: "ma-note" }, element("p", { classe: "intitule", texte: "Note de lecture" }), element("p", { texte: f.note })) : null,
     copie(f),
     gesteTravail(f),
     f.lien ? element("p", {}, element("a", { href: f.lien, texte: "Ouvrir dans Zotero, à la page" })) : null,
@@ -568,6 +573,21 @@ function dessinerLaFiche(f) {
 
 const direFiche = (texte) => { const n = $("fiche-dit"); if (n) n.textContent = texte ?? ""; };
 const relire = async () => { if (choisie) dessinerLaFiche(await appeler("/api/fiche", { version: choisie })); };
+
+/** « À vérifier » posé ou levé à la main sur le texte de base. Une lecture de machine non
+ *  relue reste à vérifier quoi qu'on fasse ici : elle se lève en relisant la page. */
+function caseAVerifier(f, v) {
+  const c = element("input", { type: "checkbox", checked: v.aVerifier ? true : null, "aria-label": "à vérifier" });
+  c.addEventListener("change", async () => {
+    try {
+      const r = await appeler("/api/a-verifier", {}, { version: v.version, oui: c.checked });
+      await relire();
+      if (c.checked !== r.aVerifier) direFiche("Une lecture de machine non relue la garde à vérifier : relire la page pour lever la marque.");
+      void chercher();
+    } catch (e) { dire("alerte", e.message); }
+  });
+  return element("label", {}, c, " à reprendre au livre");
+}
 
 /** Les dossiers de la citation : une pastille par dossier, et le moyen d'en ajouter. Un
  *  dossier range le passage : l'original et sa traduction y entrent ensemble. */

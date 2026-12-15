@@ -1,0 +1,11 @@
+-- MOD — « à vérifier » posé à la main (spécification des écrans, §6 et §17).
+--
+-- Jusqu'ici, seule une lecture de machine non relue (`ocr_reading.reviewed_at IS NULL`)
+-- valait « à vérifier ». Or on recopie aussi à la main, vite, un texte qu'on veut
+-- reprendre au livre : la marque doit pouvoir se poser sans océrisation. Elle pend de la
+-- VERSION, comme la lecture de machine — c'est un texte qu'on doute d'avoir bien recopié,
+-- pas un lieu de l'œuvre.
+--
+-- Une date et non un booléen : quand on l'a posée se lit dans la vue « À vérifier », et
+-- NULL dit sans ambiguïté qu'elle ne l'est pas. Le texte, lui, ne bouge pas (invariant 1).
+ALTER TABLE text_version ADD COLUMN needs_review_at TEXT;

@@ -350,3 +350,55 @@ body.coque {
 .ariane .precision { font-size: 13px; color: var(--texte-3); }
 /* À droite, par la marge et non par `justify-content` — la règle sur `content` le lirait. */
 .fiche .entete span:last-child, .fiche .sous-versions .bascule { margin-left: auto; text-align: right; }
+
+/* ─── la saisie (§6) : pleine largeur, sans barre latérale ─── */
+.coque > .saisie { grid-column: 1 / -1; overflow-y: auto; min-height: 0; }
+.formulaire-saisie { padding: 1.2rem 1.8rem 0; }
+.titre-saisie { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.titre-saisie h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.titre-saisie .modes { margin-left: auto; display: inline-flex; gap: .3rem; }
+.coque a.bouton { display: inline-block; border: 1px solid var(--filet-lateral); border-radius: 6px; padding: .3rem .65rem;
+  color: var(--texte-1); text-decoration: none; background: var(--surface); font-size: 13px; }
+.intitule-champ { display: block; font-size: 12.5px; color: var(--texte-2); opacity: 1; margin: 0 0 .25rem; }
+/* Le texte grandit avec ce qu'on y met, entre 200 px et 70 % de la fenêtre. */
+.coque textarea.texte-saisi { width: 100%; box-sizing: border-box; font-family: var(--serif); font-size: 19px;
+  line-height: 1.55; field-sizing: content; min-height: 200px; max-height: 70vh; resize: vertical;
+  padding: .7rem .9rem; border-radius: 10px; white-space: pre-wrap; }
+.coque textarea.texte-saisi.petit { font-size: 16px; min-height: 110px; }
+.coque textarea.note-saisie { width: 100%; box-sizing: border-box; field-sizing: content; min-height: 70px; max-height: 40vh; }
+.formulaire-saisie > .outils { margin-top: .5rem; }
+.compteur { color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.coque .cadre { background: var(--surface); border: 1px solid var(--filet); border-radius: 12px; padding: .8rem 1rem;
+  margin: 1rem 0 0; min-width: 0; }
+.coque fieldset.cadre legend { font-size: 15px; font-weight: 600; padding: 0 .3rem; opacity: 1; color: var(--texte-1); }
+.coque details.cadre > summary { cursor: pointer; font-weight: 600; color: var(--encre); }
+.coque details.cadre[open] > summary { margin-bottom: .6rem; }
+.deux-cadres { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grille-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem .8rem; margin: .3rem 0 .6rem; }
+.grille-champs label, .champ-pastilles, .case-travail { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+.grille-champs input, .grille-champs select { width: 100%; box-sizing: border-box; }
+.coque .sous-titre { font-size: 12.5px; color: var(--texte-2); font-weight: 600; margin: .6rem 0 .3rem; }
+.formes-de-tri summary { cursor: pointer; font-size: 12.5px; color: var(--encre); }
+.champ-pastilles { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .2rem 0 .7rem; }
+.champ-pastilles .sous-titre { flex-basis: 100%; margin: 0; }
+.champ-pastilles input, .champ-pastilles select { flex: 1 1 10rem; }
+.case-travail { display: block; margin: .3rem 0; }
+.apercu .rendu { background: var(--teinte); border-radius: 8px; padding: .7rem .9rem; min-height: 1.5rem; font-size: 14.5px; }
+.apercu .rendu p { margin: 0 0 .4rem; }
+.apercu .rendu.vide { display: none; }
+.apercu .rendu.en-attente { color: var(--texte-3); font-size: 13px; white-space: pre-wrap; }
+.recu blockquote { border: 0; padding: 0; margin: 0 0 .5rem; font-size: 16px; }
+.recu dl { font-size: 12.5px; }
+/* La barre collée en bas : l'enregistrement reste à portée, quelle que soit la longueur. */
+.barre-du-bas { position: sticky; bottom: 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  margin: 1.2rem -1.8rem 0; padding: .7rem 1.8rem; background: var(--surface); border-top: 1px solid var(--filet); }
+.barre-du-bas label { font-size: 13px; color: var(--texte-2); opacity: 1; }
+@media (max-width: 900px) {
+  .deux-cadres { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .formulaire-saisie { padding: 1rem 1rem 0; }
+  .barre-du-bas { margin: 1rem -1rem 0; padding: .7rem 1rem; }
+}
+.coque a.bouton.plein { background: var(--encre); border-color: var(--encre); color: #fff; font-size: 14px; }
+.coque a.bouton.plein:hover { background: var(--encre-survol); }

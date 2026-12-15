@@ -16,6 +16,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
 import { apercus } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
+import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import { recherches, recherche as rechercheSauvee } from "../../noyau/recherche/sauvegardees.ts";
 import { TexteIndicible, type Predicat } from "../../noyau/recherche/predicat.ts";
 import { tous as tousLesConcepts, passages } from "../../noyau/modele/concepts.ts";
@@ -260,6 +261,51 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
   });
 }
 
+/** Ce que la saisie pose AUTOUR du texte, dans la transaction de `/api/citer` : la
+ *  traduction tout de suite, les tags, les dossiers, l'usage dans un travail. Un refus de
+ *  l'un d'eux annule tout — une citation n'entre pas à moitié classée. */
+function poserLaSuite(
+  db: DatabaseSync, pose: { passage: string; version: string }, dit: Record<string, unknown>,
+): { traduction: string | null; tags: string[]; dossiers: string[]; usage: string | null } {
+  const chaines = (nom: string): string[] => {
+    const v = dit[nom];
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string"))
+      throw new Refus(`« ${nom} » est une liste de mots, et vaut ${JSON.stringify(v)}.`);
+    return (v as string[]).map((x) => x.trim()).filter(Boolean);
+  };
+  let traduction: string | null = null;
+  if (dit.traduction !== undefined && dit.traduction !== null) {
+    const t = seulement(dit.traduction, ["texte", "langue", "page", "edition", "traducteur", "traducteur-tri"]);
+    const mot = (n: string) => (typeof t[n] === "string" ? (t[n] as string).trim() : "");
+    // Une traduction vide est une case dépliée et laissée blanche : rien à poser.
+    if (mot("texte")) {
+      traduction = versionner(db, {
+        passage: pose.passage, texte: mot("texte"), langue: mot("langue"),
+        ...(mot("edition") ? { edition: mot("edition") } : {}),
+        ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
+        ...(mot("traducteur") ? { traducteur: mot("traducteur"), traducteurTri: mot("traducteur-tri") || null } : {}),
+        derivedeDe: pose.version,
+      });
+    }
+  }
+  const tags = chaines("tags");
+  for (const tag of tags) affecter(db, pose.passage, creerConcept(db, tag).id);
+  const dossiers = chaines("dossiers");
+  for (const d of dossiers) rangerDansDossier(db, pose.passage, d);
+  let usage: string | null = null;
+  const travail = typeof dit.travail === "string" ? dit.travail.trim() : "";
+  const claim = typeof dit.claim === "string" ? dit.claim.trim() : "";
+  if (travail) {
+    const col = creerCollection(db, travail);
+    usage = citerDans(db, { passage: pose.passage, collection: col.id, ...(claim ? { claim } : {}),
+                            versions: [pose.version] }).id;
+  } else if (claim) {
+    throw new Refus("ce que la citation établit se dit dans un travail : nommer aussi le travail.");
+  }
+  return { traduction, tags, dossiers, usage };
+}
+
 export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}): Promise<Reponse> {
   const { chemin, parametres: p } = r;
 
@@ -348,6 +394,20 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // et la note du lecteur. Tout vient de `voir`, la lecture qui dit « tout ce qui pend
     // d'une citation » ; la couture n'ajoute que le sens d'écriture et l'annonce du
     // locator, que le noyau sait dire.
+    // « À vérifier » posé ou levé à la main, depuis la fiche. La lecture de machine non
+    // relue n'est pas touchée : elle se lève à l'écran d'océrisation, en relisant.
+    if (r.methode === "POST" && chemin === "/api/a-verifier") {
+      const dit = seulement(r.corps, ["version", "oui"]);
+      try {
+        const d = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
+        const change = marquerAVerifier(db, d.version, oui(dit, "oui"));
+        return { statut: 200, corps: { version: d.version, change, aVerifier: parVersion(db, d.version)!.aVerifier } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     if (r.methode === "GET" && chemin === "/api/fiche") {
       try {
         const d = designer(db, { version: p.get("version") ?? "" });
@@ -375,6 +435,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             tags: v.tags,
             usages: v.usages,
             note: v.note,
+            maNote: v.passage.note,
             origine: v.origine.de,
             lien: v.origine.annotation?.lien ?? null,
           },
@@ -712,6 +773,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
                                       "traducteur", "traducteur-tri",
+                                      // La saisie refaite (écran 3) : tout ce qui se
+                                      // décide en saisissant entre dans la MÊME
+                                      // transaction que le texte.
+                                      "a-verifier", "note", "tags", "dossiers",
+                                      "travail", "claim", "traduction",
+                                      "apercu", "profil", "style",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -759,7 +826,22 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           langue: "langue" in dit ? (champ("langue") ?? "") : "fr",
           ...(edition ? { edition } : {}),
           ...adresseDemandee(champ),
+          ...(oui(dit, "a-verifier") ? { aVerifier: true } : {}),
+          ...(champ("note")?.trim() ? { note: champ("note")!.trim() } : {}),
         });
+        const suite = poserLaSuite(db, pose, dit);
+        // L'APERÇU : tout est écrit, rendu, puis annulé. Le rendu voit donc exactement ce
+        // que l'enregistrement donnerait — l'œuvre, l'adresse, la page —, sans qu'une
+        // seule ligne reste. Une seconde façon de composer la référence sans écrire aurait
+        // divergé de la vraie.
+        if (oui(dit, "apercu")) {
+          const regles = leProfil(champ("profil") ?? null);
+          const xml = await styleXml(champ("style") ?? null, null);
+          const rendu = await monter(db, versions(db, [pose.version, ...(suite.traduction ? [suite.traduction] : [])]),
+                                     { profil: regles, styleXml: xml });
+          transaction.annuler();
+          return { statut: 200, corps: { apercu: true, ...rendu } };
+        }
         transaction.valider();
         const ecrit = recu(db, pose);
         return {
@@ -777,6 +859,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             // et deux formulations d'une même règle finissent par ne plus dire la même
             // chose.
             avisMuette: ecrit.repli === "" ? AVIS_MUETTE : null,
+            ...suite,
           },
         };
       } catch (e) {
