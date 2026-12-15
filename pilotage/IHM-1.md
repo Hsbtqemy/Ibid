@@ -9,8 +9,8 @@ statut: interrompu
 le service change de base sur place, même adresse et même jeton, et le verrou passe d'une
 base à l'autre. Bases récentes hors des bases, chemin écrit ou collé pour en ouvrir une
 autre — un navigateur ne donne pas le chemin d'un fichier choisi. Conduit dans Chromium,
-refus d'une base tenue ailleurs compris. L'option est celle recommandée à Hugo ; son
-arbitrage tranchera aussi la case « base ailleurs que dans le dossier courant ». Avant lui,
+refus d'une base tenue ailleurs compris. Hugo a retenu cette option le 15 décembre ; elle tranche aussi la case « base ailleurs
+que dans le dossier courant ». Avant lui,
 les dossiers, commit `5626f25`, 14 décembre : le premier chantier de
 la refonte. Le noyau les tient (migration 026, `noyau/modele/dossiers.ts`, la commande
 `dossiers`), la recherche les prend avec ou sans leurs sous-dossiers, et l'écran montre
@@ -49,7 +49,7 @@ depuis l'écran — qui attend IMP-1.
 - [x] Trancher quelle coque vient en premier
 - [x] Trancher quel geste le premier écran sert
 - [x] Trancher si la coque sait importer, ou si l'import reste en ligne de commande — À TERME, TOUT DEPUIS L'ÉCRAN
-- [ ] Trancher ce qui se passe quand la base est ailleurs que dans le dossier courant
+- [x] Trancher ce qui se passe quand la base est ailleurs que dans le dossier courant — LE SERVICE L'OUVRE PAR SON CHEMIN ABSOLU, depuis le bandeau ; tranché le 15 décembre
 - [x] Trancher si « un seul écrivain » vaut aussi contre les commandes du noyau, ou seulement contre une seconde coque
 
 ### La couture
@@ -136,7 +136,7 @@ depuis l'écran — qui attend IMP-1.
 - [x] Les dossiers, dans le noyau puis à l'écran — `docs/2026-12-14-ecrans.md`, §2, schéma validé ; Hugo les veut en premier
 - [ ] « Toute la base » se liste à l'écran : le noyau refuse une recherche sans critère, l'écran n'en montre que le total
 - [ ] Glisser une citation sur un dossier — le geste existe sous chaque citation, pas encore au glisser
-- [ ] Le changement de base depuis le bandeau, après les dossiers
+- [x] Le changement de base depuis le bandeau, après les dossiers — sur place, tranché par Hugo le 15 décembre
 - [ ] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard »
 - [ ] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main
 - [ ] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
