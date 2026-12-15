@@ -58,3 +58,46 @@ export function doublonsProbables(db: DatabaseSync, texte: string, limite = 3): 
     raison: String(l.fold_key).includes(debut) ? "mêmes premiers mots" : "texte contenu dans l'autre",
   }));
 }
+
+// ─── les tags qui se ressemblent (§14) ────────────────────────────────────────
+
+export type PaireDeTags = {
+  a: { id: string; label: string; citations: number };
+  b: { id: string; label: string; citations: number };
+  raison: "à l'accent ou à la casse près" | "l'un contient l'autre";
+};
+
+/** Les paires de tags qui se ressemblent, APPROCHANT comme les doublons de la saisie :
+ *  c'est une question posée — « est-ce le même tag ? » —, pas un résultat. Deux règles,
+ *  sur la forme pliée (accents, casse, ponctuation) : la même forme, ou l'une contenue
+ *  dans l'autre mot pour mot (« caverne » et « allégorie de la caverne », pas « art » et
+ *  « partage »). Les paires déclarées distinctes ne reviennent pas. Le plus porté de la
+ *  paire vient en premier : c'est lui qu'on garde d'ordinaire. */
+export function tagsQuiSeRessemblent(db: DatabaseSync): PaireDeTags[] {
+  const tags = (db.prepare(`SELECT c.id, c.label,
+                                   (SELECT count(*) FROM passage_concept pc WHERE pc.concept_id = c.id) AS n
+                              FROM concept c ORDER BY c.id`).all() as Array<{ id: string; label: string; n: number }>)
+    .map((t) => ({ id: String(t.id), label: String(t.label), citations: Number(t.n), pli: plier(String(t.label)) }));
+  const ecartees = new Set((db.prepare("SELECT a_id, b_id FROM concept_distinct").all() as Array<{ a_id: string; b_id: string }>)
+    .map((r) => `${r.a_id} ${r.b_id}`));
+  const paires: PaireDeTags[] = [];
+  for (let i = 0; i < tags.length; i++)
+    for (let j = i + 1; j < tags.length; j++) {
+      const x = tags[i]!, y = tags[j]!;
+      if (ecartees.has(`${x.id} ${y.id}`) || !x.pli || !y.pli) continue;
+      let raison: PaireDeTags["raison"] | null = null;
+      if (x.pli === y.pli) raison = "à l'accent ou à la casse près";
+      else {
+        const [court, long] = x.pli.length < y.pli.length ? [x.pli, y.pli] : [y.pli, x.pli];
+        if (court.length >= 3 && ` ${long} `.includes(` ${court} `)) raison = "l'un contient l'autre";
+      }
+      if (!raison) continue;
+      const [a, b] = x.citations >= y.citations ? [x, y] : [y, x];
+      paires.push({
+        a: { id: a.id, label: a.label, citations: a.citations },
+        b: { id: b.id, label: b.label, citations: b.citations },
+        raison,
+      });
+    }
+  return paires.sort((p, q) => (q.a.citations + q.b.citations) - (p.a.citations + p.b.citations));
+}

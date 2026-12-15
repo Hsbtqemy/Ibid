@@ -1380,3 +1380,39 @@ describe("modifier une citation, par la couture", () => {
     assert.equal((await traiter(db, q("/api/modifier", "version=inconnue"))).statut, 400);
   });
 });
+
+describe("la page des tags, par la couture", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const geste = (db: ReturnType<typeof ouvrir>, g: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: `/api/tags/${g}`, parametres: new URLSearchParams(), corps });
+
+  test("l'arbre, les comptes hérités, les paires à part", async (ctx) => {
+    const db = neuve(ctx);
+    const s = saisir(db, { texte: "le chant des Muses", langue: "fr" });
+    const haut = promouvoir(db, creer(db, "poésie").id);
+    const bas = promouvoir(db, creer(db, "Muses").id, haut.id);
+    affecter(db, s.passage, bas.id);
+    creer(db, "muses");
+    const r = lu(await traiter(db, q("/api/tags")));
+    const poesie = r.tags.find((t: any) => t.label === "poésie");
+    assert.deepEqual([poesie.citations, poesie.directes], [1, 0]);
+    assert.deepEqual(r.tags.find((t: any) => t.label === "Muses").ancetres, ["poésie"]);
+    assert.equal(r.approchant.paires.length, 1);
+  });
+
+  test("fusionner, déclarer distincts, supprimer après annonce", async (ctx) => {
+    const db = neuve(ctx);
+    const s = saisir(db, { texte: "le chant des Muses", langue: "fr" });
+    const a = creer(db, "Muses"), b = creer(db, "muses"), c = creer(db, "chant");
+    affecter(db, s.passage, b.id);
+    affecter(db, s.passage, c.id);
+    assert.equal(lu(await geste(db, "fusionner", { garde: a.id, absorbe: b.id })).citations, 1);
+    assert.equal((await geste(db, "fusionner", { garde: a.id })).statut, 400);
+    assert.deepEqual(lu(await geste(db, "supprimer", { tag: c.id })), { citations: 1, ecrit: false });
+    assert.deepEqual(lu(await geste(db, "supprimer", { tag: c.id, ecrire: true })), { citations: 1, ecrit: true });
+    assert.equal((await geste(db, "inventer", {})).statut, 404);
+    const n = lu(await geste(db, "creer", { nom: "poésie" }));
+    assert.equal(n.nature, "thesaurus");
+    assert.equal(lu(await geste(db, "ranger", { tag: a.id, parent: n.id })).parent, n.id);
+  });
+});
