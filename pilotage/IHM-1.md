@@ -5,7 +5,16 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la page des tags, commits `20499bc` et `8ad3de1`, 15 décembre :
+**Arrêté sur** — la page d'une œuvre, commits `f14191d` et `eb2706b`, 15 décembre :
+l'écran 12 de la spécification, comme un mode de la Bibliothèque quand le lieu est une
+œuvre. Migration 029 : abréviation, système par défaut, autres noms (`work_alias`) et
+découpage (`work_division`, bornes encodées comme des clés de tri). Chaque citation
+tombe dans la division qui contient sa clé ; sans découpage, le premier rang d'un
+système hiérarchique fait le groupe, sinon un seul groupe dans l'ordre du texte. La frise
+place les traits par une valeur approchée de la clé — elle place, elle n'ordonne pas.
+Conduit dans Chromium : frise, livre ouvert depuis la frise, en regard, abréviation,
+« + un livre », fiche et lot dans les groupes, retour à toute la base. Avant elle, la
+page des tags, commits `20499bc` et `8ad3de1`, 15 décembre :
 l'écran 11 de la spécification (`tags.html`). Fusionner deux tags est une transaction
 qui ne perd rien : affectations, sous-nœuds, couleur Zotero et recherches sauvegardées
 passent sur le tag gardé. Les paires qui se ressemblent (même forme pliée, ou l'une
@@ -210,7 +219,12 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
 - [ ] Tags : le glisser au clavier — le menu « rangé sous » le remplace, l'arbre n'a pas encore les flèches
-- [ ] La page d'une œuvre
+- [x] La page d'une œuvre — l'écran 12 ; ce qui manque est ci-dessous
+- [ ] Œuvre : les autres noms servent aussi à la recherche — ils sont enregistrés, pas encore cherchés
+- [ ] Œuvre : « ou aller à « 518 » », « tout déplier », « les 32 autres du livre VII »
+- [ ] Œuvre : « pas de traduction · l'ajouter » et « leur donner une adresse, une à une » — attendent un geste d'adresse dans « Modifier »
+- [ ] Œuvre : « + un livre de cette œuvre », « Exporter l'index de cette œuvre », « Apprendre le livre VII »
+- [ ] Barre latérale : « Auteurs et œuvres › Platon › La République » en arbre — aujourd'hui deux listes
 - [ ] La barre d'onglets sur téléphone
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [ ] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie`
