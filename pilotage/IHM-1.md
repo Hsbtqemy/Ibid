@@ -5,7 +5,15 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la Bibliothèque, commits `0af7e7c` et `bc10164`, 15 décembre : la page
+**Arrêté sur** — la saisie refaite, commits `5a97a23` et `8d6bf3a`, 15 décembre :
+l'écran 3 de la spécification, en mode « je tape le texte ». Texte pleine largeur qui
+grandit, traduction tout de suite, « Où ça se trouve », « Classer », aperçu pour citer,
+barre collée en bas. Tout part en une transaction : `/api/citer` pose aussi la traduction,
+les tags, les dossiers, l'usage et la note, et l'aperçu écrit, rend puis annule. « À
+vérifier » se pose à la main (migration 027, `text_version.needs_review_at`). Conduit dans
+Chromium : arrivée par un dossier, aperçu, enregistrer et continuer, refus d'une adresse
+incomplète, vue « À vérifier ». Avant elle, la Bibliothèque, commits `0af7e7c` et
+`bc10164`, 15 décembre : la page
 d'accueil devient l'écran 1 de la spécification. Bandeau, barre latérale (Toute la base,
 Non classées, dossiers, Parcourir, Travaux, Vues), table avec lieu, texte, langues et tags,
 fiche à droite. Le noyau liste maintenant toute la base quand on la demande en toutes
@@ -151,7 +159,10 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Bibliothèque, Vues : Sans source, À réunir, Entrées cette semaine
 - [ ] Bibliothèque, fiche : « et la ranger dans le travail en cours » et « Apprendre » — le travail en cours est à écrire, Apprendre attend MEM
 - [ ] Les intitulés de la barre latérale en petites capitales, comme la maquette — trancher contre `style.test.ts`, qui interdit à la feuille de toucher à la casse
-- [ ] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main
+- [x] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main — mode « je tape le texte » ; ce qui manque est ci-dessous
+- [ ] Saisie, mode « je photographie la page » dans le même écran — il renvoie aujourd'hui à l'écran d'océrisation
+- [ ] Saisie, le livre en liste de choix à trois groupes (déjà dans Ibid, dans Zotero, à la main) — attend la route de recherche Zotero
+- [ ] Saisie, l'encadré « s'affichera Il. I, 1–7 · ordre du texte : 1.1 → 1.7 » avant d'enregistrer, et « déjà sur cette œuvre » sous les tags
 - [ ] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
 - [ ] Agir sur plusieurs citations, en une transaction
 - [ ] Modifier une citation, version par version
