@@ -1267,3 +1267,38 @@ describe("la saisie refaite : tout ce qui se décide en saisissant, en une trans
     assert.equal((await poste({ version: v, oui: "oui" })).statut, 400);
   });
 });
+
+describe("ce que la saisie propose sans l'appliquer", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const poste = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  test("le doublon probable : approchant, à part, et rien n'est écrit", async (ctx) => {
+    const db = neuve(ctx);
+    const a = saisir(db, { texte: "Représente-toi des hommes dans une sorte de demeure souterraine", langue: "fr" });
+    const avant = (db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n;
+    // Collée d'un PDF : casse, césure, espaces — le repli les efface.
+    const r = lu(await poste(db, "/api/saisie/proposer",
+      { texte: "REPRÉSENTE-TOI  des hom-\nmes dans une sorte de demeure", langue: "fr" }));
+    assert.deepEqual(r.approchant.doublons.map((d: any) => d.version), [a.version]);
+    assert.equal(r.approchant.doublons[0].raison, "mêmes premiers mots");
+    assert.deepEqual(r.defauts.map((d: any) => d.genre), ["cesure", "espaces"]);
+    assert.equal(lu(await poste(db, "/api/saisie/proposer", { texte: "tout autre chose, vraiment différente ici", langue: "fr" }))
+      .approchant.doublons.length, 0);
+    assert.equal((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n, avant);
+  });
+
+  test("la langue n'est proposée que si elle diffère du champ", async (ctx) => {
+    const db = neuve(ctx);
+    const grec = "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος";
+    assert.equal(lu(await poste(db, "/api/saisie/proposer", { texte: grec, langue: "fr" })).langue.etiquette, "grc");
+    assert.equal(lu(await poste(db, "/api/saisie/proposer", { texte: grec, langue: "grc" })).langue, null);
+  });
+
+  test("réparer ne fait que ce qu'on demande, et refuse un genre inconnu", async (ctx) => {
+    const db = neuve(ctx);
+    assert.equal(lu(await poste(db, "/api/saisie/reparer", { texte: "a  b ﬁ", genres: ["espaces"] })).texte, "a b ﬁ");
+    assert.equal((await poste(db, "/api/saisie/reparer", { texte: "x", genres: ["tout"] })).statut, 400);
+    assert.equal((await poste(db, "/api/saisie/reparer", { texte: "x", genres: "espaces" })).statut, 400);
+  });
+});
