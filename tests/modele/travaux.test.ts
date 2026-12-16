@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import {
-  creerCollection, citer, contenu, ecarterUsage, ordonnerUsages, travaux, poserClaim,
+  creerCollection, citer, contenu, ecarterUsage, ordonnerUsages, travaux, poserClaim, noterLaCopie,
 } from "../../noyau/modele/collections.ts";
 import { parCollection } from "../../noyau/modele/travail.ts";
 import { exporterLeTravail } from "../../noyau/rendu/exporter.ts";
@@ -128,5 +128,29 @@ describe("l'écran Travaux, par la couture", () => {
     assert.equal(Buffer.from(corps.base64, "base64").subarray(0, 2).toString(), "PK");
     assert.equal(corps.sansStyle, true);
     assert.equal((await appel(db, "POST", "/api/travail/exporter", { travail: c.id, format: "pdf" })).statut, 400);
+  });
+});
+
+describe("la dernière copie d'un usage", () => {
+  test("se note sans rien toucher d'autre, et passe la couture", async (ctx) => {
+    const db = neuve(ctx);
+    const { c, u } = chapitre(db);
+    assert.equal(contenu(db, c.id)[0]!.copieeLe, null);
+    const n = noterLaCopie(db, u[0]!);
+    assert.ok(n.copieeLe);
+    assert.equal(n.claim, "idée 1");
+    assert.equal(n.ecarteLe, null);
+
+    const r = await traiter(db, { methode: "POST", chemin: "/api/travail/copiee",
+      parametres: new URLSearchParams(), corps: { usage: u[1]! } });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const t = await traiter(db, { methode: "GET", chemin: "/api/travail", parametres: new URLSearchParams(`id=${c.id}`) });
+    const usages = (t.corps as { usages: Array<{ id: string; copieeLe: string | null }> }).usages;
+    assert.ok(usages.find((x) => x.id === u[1])!.copieeLe);
+    assert.equal(usages.find((x) => x.id === u[2])!.copieeLe, null);
+
+    for (const corps of [{ usage: "inconnu" }, { usage: u[0]!, quand: "hier" }])
+      assert.equal((await traiter(db, { methode: "POST", chemin: "/api/travail/copiee",
+        parametres: new URLSearchParams(), corps })).statut, 400);
   });
 });

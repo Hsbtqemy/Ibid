@@ -32,6 +32,8 @@ export type Usage = {
   versions: string[];
   /** Quand on l'a écarté du travail, ou null s'il est en jeu (migration 031). */
   ecarteLe: string | null;
+  /** Quand on l'a copié pour le coller dans le document, la dernière fois (migration 033). */
+  copieeLe: string | null;
 };
 
 export class Introuvable extends Refusable {}
@@ -141,7 +143,7 @@ export function supprimerCollection(db: DatabaseSync, id: string): number {
 
 export function usage(db: DatabaseSync, id: string): Usage {
   const l = db.prepare(
-    "SELECT id, passage_id, collection_id, claim, context, set_aside_at FROM passage_use WHERE id = ?")
+    "SELECT id, passage_id, collection_id, claim, context, set_aside_at, copied_at FROM passage_use WHERE id = ?")
     .get(id) as Record<string, unknown> | undefined;
   if (!l) throw new Introuvable(`aucun usage ${id}`);
   const versions = db.prepare(
@@ -154,6 +156,7 @@ export function usage(db: DatabaseSync, id: string): Usage {
     contexte: l.context === null || l.context === undefined ? null : String(l.context),
     versions,
     ecarteLe: l.set_aside_at === null || l.set_aside_at === undefined ? null : String(l.set_aside_at),
+    copieeLe: l.copied_at === null || l.copied_at === undefined ? null : String(l.copied_at),
   };
 }
 
@@ -277,6 +280,14 @@ export function ecarterUsage(db: DatabaseSync, id: string, ecarter = true): Usag
   usage(db, id);
   db.prepare(`UPDATE passage_use SET set_aside_at = ${ecarter ? "strftime('%Y-%m-%dT%H:%M:%fZ','now')" : "NULL"}
                WHERE id = ?`).run(id);
+  return usage(db, id);
+}
+
+/** Note qu'on vient de copier cet usage pour le coller dans son document. Ne touche à rien
+ *  d'autre : la copie est un geste, pas une modification. */
+export function noterLaCopie(db: DatabaseSync, id: string): Usage {
+  usage(db, id);
+  db.prepare("UPDATE passage_use SET copied_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
   return usage(db, id);
 }
 

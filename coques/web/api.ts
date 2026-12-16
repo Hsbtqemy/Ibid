@@ -34,7 +34,7 @@ import {
 } from "../../noyau/modele/concepts.ts";
 import {
   collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
-  collection as collectionDe, ecarterUsage, ordonnerUsages, travaux, poserClaim,
+  collection as collectionDe, ecarterUsage, noterLaCopie, ordonnerUsages, travaux, poserClaim,
 } from "../../noyau/modele/collections.ts";
 import { versionDeRepli } from "../../noyau/modele/travail.ts";
 import { relireLeTravail } from "../../noyau/rendu/relecture.ts";
@@ -943,7 +943,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             const v = u.versions[0] ?? versionDeRepli(db, u.passage);
             const t = v ? parVersion(db, v) : null;
             return {
-              id: u.id, claim: u.claim, contexte: u.contexte, ecarteLe: u.ecarteLe,
+              id: u.id, claim: u.claim, contexte: u.contexte, ecarteLe: u.ecarteLe, copieeLe: u.copieeLe,
               version: t?.version ?? null, texte: t?.texte ?? null, langue: t?.langue ?? null,
               sens: t && estDroiteAGauche(t.langue) ? "rtl" : "ltr",
               source: t?.source ?? null, oeuvre: t?.titreOeuvre ?? null, adresse: t?.adresse ?? null,
@@ -972,6 +972,13 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             throw new Refus("« ordre » est la liste des usages du travail, dans l'ordre voulu.");
           const u = ordonnerUsages(db, typeof dit.travail === "string" ? dit.travail : "", ordre as string[]);
           return { statut: 200, corps: { ordre: u.map((x) => x.id) } };
+        }
+        // La copie se note APRÈS le presse-papier, par l'écran : `/api/rendu` est un GET, et
+        // un GET qui écrit serait une surprise pour tout ce qui le rejoue.
+        if (r.methode === "POST" && chemin === "/api/travail/copiee") {
+          const dit = seulement(r.corps, ["usage"]);
+          const u = noterLaCopie(db, typeof dit.usage === "string" ? dit.usage : "");
+          return { statut: 200, corps: { usage: u.id, copieeLe: u.copieeLe } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/claim") {
           // Ce que la citation établit dans CE travail : le titre de sa carte.
