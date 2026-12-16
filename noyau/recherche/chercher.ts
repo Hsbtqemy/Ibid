@@ -452,9 +452,11 @@ export function chercher(
   // savoir change la lecture : la citation est là dans deux langues.
   const combien = db.prepare(
     `SELECT count(*) AS n ${DE(fold)} WHERE ${sql} AND v.passage_id = ?`);
+  // Le passage se lit dans la ligne du locus, pas dans un second paramètre : `?1` répété
+  // est refusé par node:sqlite 22.18 (« column index out of range »).
   const adresseDe = db.prepare(
-    `SELECT label, ${sqlAbreviation("?1")} AS abreviation FROM locus
-      WHERE passage_id = ?1 ORDER BY is_preferred DESC LIMIT 1`);
+    `SELECT l.label, ${sqlAbreviation("l.passage_id")} AS abreviation FROM locus l
+      WHERE l.passage_id = ? ORDER BY l.is_preferred DESC LIMIT 1`);
   const sourceDe = db.prepare("SELECT label FROM edition WHERE id = ?");
   const baseDe = db.prepare(
     "SELECT id, text_raw, language FROM text_version WHERE passage_id = ? AND is_base = 1");
