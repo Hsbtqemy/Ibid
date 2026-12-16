@@ -24,7 +24,8 @@ export function relibeller(
   const lignes = db.prepare(`
     SELECT e.id, e.label AS avant, c.fields_json AS champs
       FROM edition e
-      JOIN zotero_item_cache c ON c.zotero_library_id = e.zotero_library_id
+      JOIN zotero_item_cache c ON c.zotero_library_type = e.zotero_library_type
+                              AND c.zotero_library_id = e.zotero_library_id
                               AND c.zotero_item_key = e.zotero_item_key`).all();
 
   const changements: Changement[] = [];

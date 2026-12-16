@@ -31,8 +31,8 @@ export type Piece = { cle: string; format: string | null };
  *  en base.
  *
  *  `library` désigne la bibliothèque de l'utilisateur, comme le lien de sélection : une
- *  bibliothèque de groupe demanderait `groups/<id>`, et la base ne garde pas encore le
- *  type de la bibliothèque — c'est une case de REN-1. */
+ *  bibliothèque de groupe demanderait `groups/<id>` ; la base garde le type depuis la
+ *  migration 032, le lien ne s'en sert pas encore — c'est une case de REN-1. */
 export function lienSource(cleAnnotation: string, piece: Piece | null, position: string | null): string {
   if (!piece || piece.format !== "application/pdf") return lienZotero(cleAnnotation);
   let page: number | null = null;

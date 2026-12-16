@@ -98,8 +98,8 @@ describe("le montage d'une citation", () => {
     // Une édition qui vient de Zotero, mais dont la forme CSL n'a pas été rapatriée.
     const { ulid } = await import("../../noyau/modele/id.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, "La République (1932)", "2979700", "ABCD1234");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, "La République (1932)", "2979700", "ABCD1234");
     saisir(db, { texte: "une citation venue de Zotero", langue: "fr", edition });
 
     const { rendus, avis } = await monter(db, trouver(db, "venue de Zotero"),
@@ -128,8 +128,8 @@ describe("le montage en suite — les citations sont les notes d'un document", (
   ) => {
     const { ulid } = await import("../../noyau/modele/id.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, etiquette, "2979700", cle);
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, etiquette, "2979700", cle);
     if (csljson !== null)
       db.prepare(`INSERT INTO zotero_item_cache
                     (zotero_library_id, zotero_item_key, zotero_item_version,
@@ -201,8 +201,8 @@ describe("le profil typographique atteint la référence", () => {
   const citer = async (db: ReturnType<typeof ouvrir>) => {
     const { ulid } = await import("../../noyau/modele/id.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
     db.prepare(`INSERT INTO zotero_item_cache
                   (zotero_library_id, zotero_item_key, zotero_item_version,
                    fields_json, fetched_at, csljson)
@@ -241,8 +241,8 @@ describe("le profil typographique atteint la référence", () => {
     const db = monterBase(ctx);
     const { ulid } = await import("../../noyau/modele/id.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, "Platon", "2979700", "CRATYLE0");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, "Platon", "2979700", "CRATYLE0");
     db.prepare(`INSERT INTO zotero_item_cache
                   (zotero_library_id, zotero_item_key, zotero_item_version,
                    fields_json, fetched_at, csljson)
@@ -299,8 +299,8 @@ describe("le champ de citation, dans le document", () => {
                        lieu: Pick<Parameters<typeof saisir>[1], "locator" | "typeLocator">) => {
     const { ulid } = await import("../../noyau/modele/id.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, "Bréan (2021)", "2979700", "JV96PR7W");
     db.prepare(`INSERT INTO zotero_item_cache
                   (zotero_library_id, zotero_item_key, zotero_item_version,
                    fields_json, fetched_at, csljson)
@@ -369,8 +369,8 @@ describe("le champ de citation, dans le document", () => {
     await citer(db, { locator: "80", typeLocator: "page" });
     const { ulid } = await import("../../noyau/modele/id.ts");
     const orpheline = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(orpheline, "Sans notice", "2979700", "AAAA1111");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(orpheline, "Sans notice", "2979700", "AAAA1111");
     saisir(db, { texte: "une autre marqueur", langue: "fr", edition: orpheline });
 
     const { bibliographie, avis } = await monter(db, trouver(db, "marqueur"),

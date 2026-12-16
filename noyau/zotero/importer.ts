@@ -266,7 +266,7 @@ export async function importer(
     const cles = [...sources.keys()];
     rapport.csl = Number((db.prepare(
       `SELECT count(*) AS n FROM zotero_item_cache
-        WHERE zotero_library_id = ? AND csljson IS NOT NULL
+        WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND csljson IS NOT NULL
           AND zotero_item_key IN (${cles.map(() => "?").join(", ")})`)
       .get(bibliotheque, ...cles as never[]) as { n: number }).n);
   }
@@ -425,7 +425,7 @@ export function ecrireCitation(
  *  deviendrait faux sans qu'aucune erreur ne se produise. */
 export function autresBibliotheques(db: DatabaseSync, bibliotheque: string): string[] {
   return db.prepare(
-    "SELECT DISTINCT zotero_library_id AS b FROM zotero_item_cache WHERE zotero_library_id <> ?")
+    "SELECT DISTINCT zotero_library_id AS b FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id <> ?")
     .all(bibliotheque).map((l) => String((l as { b: unknown }).b));
 }
 
@@ -436,7 +436,8 @@ export function langueDe(db: DatabaseSync, edition?: string): string {
   if (!edition) return "und";
   const l = db.prepare(`
     SELECT c.fields_json AS champs FROM edition e
-      JOIN zotero_item_cache c ON c.zotero_library_id = e.zotero_library_id
+      JOIN zotero_item_cache c ON c.zotero_library_type = e.zotero_library_type
+                              AND c.zotero_library_id = e.zotero_library_id
                               AND c.zotero_item_key = e.zotero_item_key
      WHERE e.id = ?`).get(edition) as { champs?: string } | undefined;
   if (!l?.champs) return "und";

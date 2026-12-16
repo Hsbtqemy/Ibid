@@ -125,7 +125,7 @@ async function references(
   const { csl } = await import("../zotero/cache.ts");
   const notices = trouvees.map((t) => {
     if (!t.bibliotheque || !t.cleItem) return null;
-    const item = csl(db, t.bibliotheque, t.cleItem);
+    const item = csl(db, t.bibliotheque, t.cleItem, t.typeBibliotheque ?? "users");
     if (item) return item;
     avis.push({
       version: t.version,

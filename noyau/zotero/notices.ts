@@ -14,7 +14,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ClientZotero, expliquer, verifierBibliotheque, DEFAUTS } from "./client.ts";
-import { libelle, annee } from "./cache.ts";
+import { libelle, annee, type TypeDeBibliotheque } from "./cache.ts";
 import { Refusable } from "../refus.ts";
 
 /** Le nom de la variable d'environnement qui désigne la bibliothèque, quand la base n'en
@@ -36,10 +36,19 @@ export type Notice = {
   /** L'édition qui porte déjà cette notice dans la base, s'il y en a une. L'écran la
    *  range alors avec « déjà dans Ibid », pas avec Zotero : c'est le même livre. */
   edition: string | null;
+  /** D'où vient la notice : la bibliothèque personnelle, ou un groupe. C'est ce trio —
+   *  type, numéro, clé — qui la désigne, et c'est lui que la saisie renvoie. */
+  typeBibliotheque: TypeDeBibliotheque;
+  bibliotheque: string;
+  /** Le nom du groupe, pour que l'écran le dise ; `null` pour la bibliothèque personnelle. */
+  groupe: string | null;
 };
 
 export type RechercheDeNotice =
-  | { etat: "repond"; bibliotheque: string; notices: Notice[] }
+  | { etat: "repond"; bibliotheque: string; notices: Notice[];
+      /** Les groupes qui n'ont pas répondu, nommés : leurs notices manquent à la liste,
+       *  et une liste à qui il manque une partie doit le dire (invariant 7). */
+      groupesMuets?: string[] }
   | { etat: "muet"; raison: string }
   | { etat: "inconnue"; raison: string };
 
@@ -62,7 +71,7 @@ export function bibliothequeEtProvenance(
   const l = db.prepare(`
     SELECT b, rang FROM (
       SELECT zotero_library_id AS b, count(*) AS n, 1 AS rang FROM edition
-       WHERE zotero_library_id IS NOT NULL GROUP BY zotero_library_id
+       WHERE zotero_library_type = 'users' GROUP BY zotero_library_id
       UNION ALL
       SELECT zotero_library_id, 0, 2 FROM zotero_sync_state
     ) ORDER BY rang, n DESC LIMIT 1`).get() as { b?: string; rang?: number } | undefined;
@@ -109,43 +118,97 @@ export async function chercherNotices(
   if (await client.source() !== "local")
     return { etat: "muet", raison: `Zotero ne répond pas — ${expliquer(client.raison, baseLocale, client.cible)}.` };
 
-  let items: unknown;
-  try {
-    items = await client.brut("items/top", {
-      q, qmode: "titleCreatorYear", limit: String(o.limite ?? LIMITE),
-      itemType: "-attachment", sort: "title",
-    });
-  } catch (e) {
-    return { etat: "muet", raison: `Zotero a répondu, mais pas à la recherche — ${(e as Error).message}.` };
-  }
+  const limite = o.limite ?? LIMITE;
+  const delai = o.delai ?? DELAI;
+  const recherche = { q, qmode: "titleCreatorYear", limit: String(limite), itemType: "-attachment", sort: "title" };
 
-  const deja = db.prepare(
-    "SELECT id FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?");
-  const notices: Notice[] = [];
-  for (const brut of Array.isArray(items) ? items as Array<Record<string, unknown>> : []) {
-    const d = (brut.data ?? {}) as Record<string, unknown>;
-    const cle = String(brut.key ?? d.key ?? "");
-    const type = String(d.itemType ?? "");
-    // Une note ou une annotation n'est pas un livre : `-attachment` ne les écarte pas.
-    if (!cle || type === "note" || type === "annotation" || type === "attachment") continue;
-    const ligne = deja.get(bibliotheque, cle) as { id?: string } | undefined;
-    notices.push({
-      cle, libelle: libelle(d), type, annee: annee(String(d.date ?? "")), auteurs: QUI(d),
-      edition: ligne?.id ?? null,
-    });
-  }
-  return { etat: "repond", bibliotheque, notices };
+  // La bibliothèque personnelle et la liste des groupes, ensemble : la seconde ne coûte
+  // qu'une requête, et les groupes se cherchent ensuite en parallèle.
+  const [perso, groupes] = await Promise.all([
+    client.brut("items/top", recherche).then((x) => ({ ok: true as const, x }),
+      (e: Error) => ({ ok: false as const, e })),
+    groupesDe(client, baseLocale, bibliotheque),
+  ]);
+  if (!perso.ok)
+    return { etat: "muet", raison: `Zotero a répondu, mais pas à la recherche — ${perso.e.message}.` };
+
+  const deja = db.prepare(`SELECT id FROM edition
+    WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`);
+  const lire = (items: unknown, type: TypeDeBibliotheque, id: string, groupe: string | null): Notice[] => {
+    const notices: Notice[] = [];
+    for (const brut of Array.isArray(items) ? items as Array<Record<string, unknown>> : []) {
+      const d = (brut.data ?? {}) as Record<string, unknown>;
+      const cle = String(brut.key ?? d.key ?? "");
+      const typeItem = String(d.itemType ?? "");
+      // Une note ou une annotation n'est pas un livre : `-attachment` ne les écarte pas.
+      if (!cle || typeItem === "note" || typeItem === "annotation" || typeItem === "attachment") continue;
+      const ligne = deja.get(type, id, cle) as { id?: string } | undefined;
+      notices.push({
+        cle, libelle: libelle(d), type: typeItem, annee: annee(String(d.date ?? "")), auteurs: QUI(d),
+        edition: ligne?.id ?? null, typeBibliotheque: type, bibliotheque: id, groupe,
+      });
+    }
+    return notices;
+  };
+
+  const notices = lire(perso.x, "users", bibliotheque, null);
+  const groupesMuets: string[] = [];
+  const parGroupe = await Promise.all(groupes.map(async (g) => {
+    try {
+      const c = new ClientZotero({ bibliotheque: g.id, type: "groups", baseLocale, delai, attentes: [] });
+      if (await c.source() !== "local") throw new Error("muet");
+      return lire(await c.brut("items/top", recherche), "groups", g.id, g.nom);
+    } catch {
+      groupesMuets.push(g.nom);
+      return [];
+    }
+  }));
+  for (const n of parGroupe) notices.push(...n);
+  return { etat: "repond", bibliotheque, notices, ...(groupesMuets.length ? { groupesMuets } : {}) };
 }
+
+export type Groupe = { id: string; nom: string };
+
+/** Les groupes du compte, gardés une minute : la liste se demande à chaque lettre tapée,
+ *  et elle ne change pas pendant qu'on tape. */
+const GROUPES_GARDES = 60_000;
+const groupesConnus = new Map<string, { quand: number; groupes: Groupe[] }>();
+
+/** Les bibliothèques de groupe que ce Zotero connaît pour ce compte. Une liste qui ne
+ *  vient pas laisse la recherche à la seule bibliothèque personnelle : ce n'est pas une
+ *  panne, c'est ce qu'elle faisait jusqu'ici. */
+async function groupesDe(client: ClientZotero, baseLocale: string, bibliotheque: string): Promise<Groupe[]> {
+  const cle = `${baseLocale} ${bibliotheque}`;
+  const garde = groupesConnus.get(cle);
+  if (garde && Date.now() - garde.quand < GROUPES_GARDES) return garde.groupes;
+  let groupes: Groupe[] = [];
+  try {
+    const brut = await client.brut("groups");
+    groupes = (Array.isArray(brut) ? brut as Array<Record<string, unknown>> : [])
+      .map((g) => {
+        const d = (g.data ?? {}) as Record<string, unknown>;
+        return { id: String(g.id ?? d.id ?? ""), nom: String(d.name ?? `groupe ${g.id ?? d.id ?? ""}`) };
+      })
+      .filter((g) => /^[0-9]+$/.test(g.id));
+  } catch { /* aucun groupe lu : la bibliothèque personnelle seule */ }
+  groupesConnus.set(cle, { quand: Date.now(), groupes });
+  return groupes;
+}
+
+/** Pour les essais : oublier la liste des groupes gardée. */
+export function oublierLesGroupes(): void { groupesConnus.clear(); }
 
 /** Va chercher la notice choisie, par la même voie que la recherche — l'API locale, et
  *  elle seule. Rend l'item tel que `rapatrier` le prend, ou refuse en phrase. */
 export async function noticeChoisie(
-  bibliotheque: string, cle: string, o: { baseLocale?: string; delai?: number } = {},
+  bibliotheque: string, cle: string,
+  o: { baseLocale?: string; delai?: number; type?: TypeDeBibliotheque } = {},
 ): Promise<unknown> {
-  const plainte = verifierBibliotheque(bibliotheque);
+  const type = o.type ?? "users";
+  const plainte = verifierBibliotheque(bibliotheque, type);
   if (plainte) throw new NoticeInjoignable(plainte);
   const baseLocale = o.baseLocale ?? DEFAUTS.baseLocale;
-  const client = new ClientZotero({ bibliotheque, baseLocale, delai: o.delai ?? DELAI * 2, attentes: [] });
+  const client = new ClientZotero({ bibliotheque, type, baseLocale, delai: o.delai ?? DELAI * 2, attentes: [] });
   if (await client.source() !== "local")
     throw new NoticeInjoignable(
       `la notice choisie n'a pas pu être rapatriée : Zotero ne répond plus — ` +

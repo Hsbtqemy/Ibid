@@ -8,7 +8,7 @@ const t = (o: Partial<Trouvee> = {}): Trouvee => ({
   version: "V", texte: "Μετὰ ταῦτα δή", langue: "grc",
   locator: null, typeLocator: null, passage: "P", adresse: null, tri: null,
   titreOeuvre: null, triOeuvre: null, source: null,
-  bibliotheque: null, cleItem: null, figee: false, aVerifier: false, moteur: null,
+  bibliotheque: null, typeBibliotheque: null, cleItem: null, figee: false, aVerifier: false, moteur: null,
   traducteurs: [], ...o,
 });
 

@@ -133,11 +133,13 @@ export type Contexte = {
  *  saisie se recalcule à chaque frappe : sans ce relais, chaque lettre retournait
  *  chercher la même notice. Borné, et vidé avec le service. */
 const NOTICES_VUES = new Map<string, unknown>();
-async function laNotice(bibliotheque: string, cle: string, ctx: Contexte): Promise<unknown> {
-  const k = `${bibliotheque}/${cle}`;
+async function laNotice(
+  type: "users" | "groups", bibliotheque: string, cle: string, ctx: Contexte,
+): Promise<unknown> {
+  const k = `${type}/${bibliotheque}/${cle}`;
   if (NOTICES_VUES.has(k)) return NOTICES_VUES.get(k);
   const item = await noticeChoisie(bibliotheque, cle,
-    ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {});
+    { type, ...(ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {}) });
   if (NOTICES_VUES.size >= 32) NOTICES_VUES.delete(NOTICES_VUES.keys().next().value!);
   NOTICES_VUES.set(k, item);
   return item;
@@ -1222,7 +1224,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
                                       // Le livre, quand il n'est pas encore dans la
                                       // base : une notice de Zotero à rapatrier, ou un
                                       // nom donné à la main.
-                                      "zotero", "zotero-bibliotheque", "livre-nomme",
+                                      "zotero", "zotero-bibliotheque", "zotero-type", "livre-nomme",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -1247,9 +1249,13 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         : null;
       if (cleZotero && !bibliothequeZotero)
         throw new Refus("cette notice ne dit pas de quelle bibliothèque Zotero elle vient.");
+      // Personnelle par défaut : c'est la seule qu'on cherchait avant les groupes.
+      const typeZotero = champ("zotero-type") ?? "users";
+      if (typeZotero !== "users" && typeZotero !== "groups")
+        throw new Refus(`type de bibliothèque Zotero inconnu : « ${typeZotero} » (users ou groups).`);
       let notice: unknown = null;
       if (cleZotero) {
-        try { notice = await laNotice(bibliothequeZotero!, cleZotero, ctx); }
+        try { notice = await laNotice(typeZotero, bibliothequeZotero!, cleZotero, ctx); }
         catch (e) { if (estUnRefus(e)) throw new Refus((e as Error).message); throw e; }
       }
       let edition = champ("edition") || undefined;
@@ -1273,7 +1279,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // Rapatriée DANS la transaction : une citation refusée ne laisse pas derrière
         // elle une édition sans passage. Le cache, l'édition et la citation entrent
         // ensemble, ou rien.
-        if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice).edition;
+        if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice, typeZotero).edition;
         else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
         if (oeuvre && nomAuteur)
           auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);

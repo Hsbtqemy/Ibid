@@ -24,9 +24,9 @@
 // ─── Ce qu'on n'écrit PAS, et pourquoi ───────────────────────────────────────
 //
 // `uris`. L'URI d'un item s'écrit `http://zotero.org/users/<id>/items/<clé>` pour une
-// bibliothèque personnelle et `.../groups/<id>/...` pour un groupe. Nous stockons
-// `zotero_library_id`, jamais son TYPE : nous ne pouvons donc pas l'écrire sans deviner,
-// et une URI fausse désigne l'item de quelqu'un d'autre. Omise, la citation se
+// bibliothèque personnelle et `.../groups/<id>/...` pour un groupe. Le type est stocké
+// depuis la migration 032 (`zotero_library_type`), mais l'URI n'est pas encore écrite :
+// c'est une case de REN-1, et une URI fausse désignerait l'item de quelqu'un d'autre. Omise, la citation se
 // reconstruit quand même — c'est à ça que sert `itemData` — et Zotero la traite pour ce
 // qu'elle est : une notice venue d'ailleurs.
 //

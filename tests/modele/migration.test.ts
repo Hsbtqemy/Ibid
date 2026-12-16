@@ -162,9 +162,9 @@ describe("ce que la base garantit elle-même", () => {
   test("une notice Zotero ne désigne qu'une édition, et le schéma le tient", () => {
     const db = neuve("edition-unique.db");
     const pose = (o: Record<string, unknown> = {}) =>
-      db.prepare("INSERT INTO edition (id, label, zotero_library_id, zotero_item_key) VALUES (?,?,?,?)")
+      db.prepare("INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key) VALUES (?,?,?,?,?)")
         .run(ulid(), String(o.label ?? "Les Belles Lettres, 1932"),
-             (o.b ?? null) as string | null, (o.cle ?? null) as string | null);
+             o.b ? "users" : null, (o.b ?? null) as string | null, (o.cle ?? null) as string | null);
 
     pose({ b: "2979700", cle: "ABCD" });
     // Deux éditions pour une notice : les citations se répartiraient entre elles, et
@@ -451,6 +451,41 @@ describe("le rattrapage d'une base importée avant la portée", () => {
     const e = db.prepare("SELECT origin_scope s, raison r FROM zotero_annotation_ecartee").get()!;
     assert.equal(e.s, "2979700");
     assert.equal(e.r, "un motif", "et la décision garde son motif");
+    db.close();
+  });
+});
+
+describe("le type de la bibliothèque Zotero (032)", () => {
+  test("ce que la base tenait vient de la bibliothèque personnelle, et la clé distingue les groupes", () => {
+    const toutes = lireMigrations();
+    const avant = toutes.filter((m) => m.id < "032");
+    const db = baseDEssai(join(dossier, "type-bibliotheque.db"));
+    migrer(db, avant);
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES ('E1', 'La République (1932)', '2979700', 'ABCD')`).run();
+    db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key, zotero_item_version,
+                fields_json, fetched_at, csljson) VALUES ('2979700', 'ABCD', 3, '{}', '2026-12-01', '{"id":"x"}')`).run();
+
+    migrer(db);
+    const e = db.prepare("SELECT zotero_library_type AS t FROM edition WHERE id = 'E1'").get()!;
+    assert.equal(e.t, "users");
+    const c = db.prepare("SELECT zotero_library_type AS t, csljson FROM zotero_item_cache").get()!;
+    assert.equal(c.t, "users");
+    assert.equal(c.csljson, '{"id":"x"}', "le cache reconstruit garde ce qu'il tenait");
+
+    // Même numéro, même clé, l'autre type : une autre notice, une autre édition.
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES ('E2', 'autre', 'groups', '2979700', 'ABCD')`).run();
+    assert.throws(() => db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES ('E3', 'doublon', 'groups', '2979700', 'ABCD')`).run(), /UNIQUE/);
+    // Le type va avec le numéro, et ne prend que deux valeurs.
+    assert.throws(() => db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+                VALUES ('E4', 'sans type', '1', 'K')`).run(), /go together/);
+    assert.throws(() => db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES ('E5', 'mauvais type', 'group', '1', 'K')`).run(), /CHECK/);
+    assert.throws(() => db.prepare(`INSERT INTO edition (id, label, zotero_library_type)
+                VALUES ('E6', 'type sans numéro', 'users')`).run(), /go together/);
+    assert.throws(() => db.prepare("UPDATE edition SET zotero_library_type = NULL WHERE id = 'E1'").run(), /go together/);
     db.close();
   });
 });

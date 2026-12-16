@@ -55,8 +55,8 @@ describe("recalculer les libellés depuis le cache", () => {
                   zotero_item_version, fields_json, fetched_at)
                 VALUES ('2979700','CASSE',1,'{ceci n''est pas du JSON','now')`).run();
     db.prepare(`INSERT INTO work (id, title, sort_title) VALUES ('W2','x','x')`).run();
-    db.prepare(`INSERT INTO edition (id, work_id, label, zotero_library_id, zotero_item_key)
-                VALUES ('E2','W2','intact','2979700','CASSE')`).run();
+    db.prepare(`INSERT INTO edition (id, work_id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES ('E2','W2','intact','users','2979700','CASSE')`).run();
 
     const c = relibeller(db, { ecrire: true });
     assert.equal(c.length, 1, "seule celle dont le cache se lit a changé");

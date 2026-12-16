@@ -28,8 +28,8 @@ const monter = (ctx: TestContext) => {
  *  l'état que `rapatrier` produit, et l'essai porte sur ce qu'on a le droit d'en faire. */
 const deZotero = (db: ReturnType<typeof ouvrir>, libelle: string) => {
   const id = "01ZOTERO" + libelle.length.toString().padStart(2, "0") + "0000000000000000";
-  db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-              VALUES (?,?,'2979700',?)`).run(id, libelle, `K${libelle.length}`);
+  db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+              VALUES (?,?,'users','2979700',?)`).run(id, libelle, `K${libelle.length}`);
   return id;
 };
 
