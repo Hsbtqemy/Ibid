@@ -51,8 +51,43 @@ export type RapportLiseuse = {
   ouvrages: { total: number; nouveaux: string[] };
   /** Les ouvrages dont le titre ressemble à une notice venue de Zotero. Signalés, jamais
    *  rapprochés : le rapprochement est un geste, et la fiche le dit. */
-  connusDeZotero: Array<{ ouvrage: string; notice: string }>;
+  connusDeZotero: Array<{ ouvrage: string; notice: string; edition: string }>;
+  /** Ouvrage par ouvrage, dans l'ordre du fichier : ce que l'annonce de l'écran met en
+   *  table. La somme de chaque colonne retombe sur le total du même nom. */
+  parOuvrage: OuvrageDuRecueil[];
+  /** Les surlignages d'UN ouvrage, quand on les a demandés : pour vérifier avant
+   *  d'écrire. Jamais tous — un fichier de plusieurs milliers d'entrées ferait une
+   *  réponse du poids du fichier. */
+  extraits: ExtraitDuRecueil[] | null;
   ecrit: boolean;
+};
+
+export type OuvrageDuRecueil = {
+  ouvrage: string;
+  surlignages: number;
+  nouveaux: number;
+  inchanges: number;
+  majes: number;
+  preserves: number;
+  ecartes: number;
+  notes: number;
+  /** La langue que recevraient les citations NOUVELLES de cet ouvrage : celle qu'on a
+   *  choisie pour lui, sinon celle que le fichier donne le plus souvent, sinon le défaut.
+   *  Une citation déjà en base garde la sienne. */
+  langue: string;
+  /** L'édition où entreraient ses nouvelles citations. `nouvelle` : elle n'existe pas
+   *  encore, et naîtrait du titre de l'ouvrage. */
+  source: { edition: string | null; libelle: string; deZotero: boolean; nouvelle: boolean };
+  /** Une notice venue de Zotero dont le libellé contient le titre : APPROCHANT, jamais
+   *  appliqué seul (invariant 7). `rattacher` le fait, sur demande. */
+  suggestion: { edition: string; libelle: string } | null;
+};
+
+export type ExtraitDuRecueil = {
+  texte: string;
+  note: string | null;
+  lieu: string | null;
+  issue: "nouveau" | "inchange" | "maj" | "preserve" | "ecarte";
 };
 
 /** Le titre sans l'auteur que Kindle met entre parenthèses à la fin. */
@@ -64,52 +99,116 @@ export function portee(appareil: Appareil, nom: string): string {
 
 export function ecrireSurlignages(
   db: DatabaseSync, appareil: Appareil, laPortee: string, liste: readonly Surlignage[],
-  o: { ecrire: boolean; langueParDefaut: string },
+  o: {
+    ecrire: boolean; langueParDefaut: string;
+    /** Une langue par ouvrage, qui l'emporte sur celle du fichier : c'est un choix. */
+    langues?: Readonly<Record<string, string>>;
+    /** Une édition par ouvrage, où entrent ses nouvelles citations au lieu de celle que
+     *  son titre nommerait. Le geste « Rattacher » de l'écran. */
+    rattacher?: Readonly<Record<string, string>>;
+    /** L'ouvrage dont on veut voir les surlignages. */
+    extraits?: string;
+  },
 ): RapportLiseuse {
   const r: RapportLiseuse = {
     surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
-    ouvrages: { total: 0, nouveaux: [] }, connusDeZotero: [], ecrit: o.ecrire,
+    ouvrages: { total: 0, nouveaux: [] }, connusDeZotero: [], parOuvrage: [],
+    extraits: o.extraits === undefined ? null : [], ecrit: o.ecrire,
   };
+  const langueDe = (s: Surlignage) =>
+    o.langues?.[s.ouvrage] ?? (s.langue && !plainteDeLangue(s.langue) ? s.langue : o.langueParDefaut);
 
   const existante = db.prepare(`
     SELECT v.id, v.text_raw AS local, rh.texte_importe AS base
       FROM text_version v LEFT JOIN reader_highlight rh ON rh.version_id = v.id
      WHERE v.origin = 'file_import' AND v.origin_scope = ? AND v.origin_key = ?`);
   const zotero = db.prepare(
-    "SELECT label FROM edition WHERE zotero_item_key IS NOT NULL").all()
-    .map((l) => String((l as { label: unknown }).label));
+    "SELECT id, label FROM edition WHERE zotero_item_key IS NOT NULL").all()
+    .map((l) => ({ id: String((l as { id: unknown }).id), label: String((l as { label: unknown }).label) }));
+  const libelleDEdition = db.prepare("SELECT label, zotero_item_key FROM edition WHERE id = ?");
+  // L'édition où sont déjà entrés les surlignages de cet ouvrage, sur cet appareil. Elle
+  // l'emporte sur celle que le titre nommerait : un ouvrage rattaché une fois à sa notice
+  // de Zotero — à l'import ou depuis « Modifier » — ne se redédouble pas au suivant.
+  const dejaRangee = db.prepare(`
+    SELECT v.edition_id AS e FROM reader_highlight rh JOIN text_version v ON v.id = rh.version_id
+     WHERE v.origin = 'file_import' AND v.origin_scope = ? AND rh.ouvrage = ? AND v.edition_id IS NOT NULL
+     ORDER BY v.created_at DESC LIMIT 1`);
 
   const ecartes = surlignagesEcartes(db, laPortee);
+  // Tous les ouvrages du fichier, dans son ordre — même ceux dont tout est écarté : la
+  // table doit dire pourquoi ils n'apportent rien.
+  const tousLesOuvrages = [...new Set(liste.map((s) => s.ouvrage))];
   const ouvrages = [...new Set(liste.filter((s) => !ecartes.has(s.cle)).map((s) => s.ouvrage))];
   r.ouvrages.total = ouvrages.length;
-  for (const ouv of ouvrages) {
-    if (!editionDeLibelle(db, ouv)) r.ouvrages.nouveaux.push(ouv);
+  const choisie = new Map<string, string | null>();
+  const ligne = new Map<string, OuvrageDuRecueil>();
+  for (const ouv of tousLesOuvrages) {
     const nu = plier(titreNu(ouv));
     // Un titre trop court ressemble à tout : « Odes » est dans trop de notices pour dire
     // quoi que ce soit. Huit caractères pliés, et on se tait en deçà.
-    const notice = nu.length >= 8 ? zotero.find((l) => plier(l).includes(nu)) : undefined;
-    if (notice) r.connusDeZotero.push({ ouvrage: ouv, notice });
+    const notice = nu.length >= 8 ? zotero.find((z) => plier(z.label).includes(nu)) : undefined;
+    const edition = o.rattacher?.[ouv]
+      ?? ((dejaRangee.get(laPortee, ouv) as { e?: string } | undefined)?.e)
+      ?? editionDeLibelle(db, ouv)?.id ?? null;
+    choisie.set(ouv, edition);
+    const vue = edition ? libelleDEdition.get(edition) as { label: string; zotero_item_key: string | null } | undefined : undefined;
+    const enCompte = ouvrages.includes(ouv);
+    if (enCompte && !vue) r.ouvrages.nouveaux.push(ouv);
+    if (enCompte && notice && notice.id !== edition)
+      r.connusDeZotero.push({ ouvrage: ouv, notice: notice.label, edition: notice.id });
+    ligne.set(ouv, {
+      ouvrage: ouv, surlignages: 0, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
+      langue: o.langueParDefaut,
+      source: vue
+        ? { edition, libelle: String(vue.label), deZotero: vue.zotero_item_key !== null, nouvelle: false }
+        : { edition: null, libelle: ouv, deZotero: false, nouvelle: true },
+      suggestion: notice && notice.id !== edition ? { edition: notice.id, libelle: notice.label } : null,
+    });
   }
+  // La langue d'un ouvrage : la plus fréquente parmi ce qu'il recevrait.
+  const langues = new Map<string, Map<string, number>>();
+  for (const s of liste) {
+    if (ecartes.has(s.cle)) continue;
+    const m = langues.get(s.ouvrage) ?? new Map<string, number>();
+    m.set(langueDe(s), (m.get(langueDe(s)) ?? 0) + 1);
+    langues.set(s.ouvrage, m);
+  }
+  for (const [ouv, m] of langues)
+    ligne.get(ouv)!.langue = [...m].sort((a, b) => b[1] - a[1])[0]![0];
+  r.parOuvrage = [...ligne.values()];
 
   const transaction = o.ecrire ? commencer(db) : null;
   try {
     const editions = new Map<string, string>();
     for (const s of liste) {
+      const l = ligne.get(s.ouvrage)!;
+      l.surlignages++;
+      const extrait = o.extraits === s.ouvrage
+        ? (issue: ExtraitDuRecueil["issue"]) => r.extraits!.push({
+            texte: s.texte, note: s.note,
+            lieu: s.page ? `p. ${s.page}` : s.emplacement ? `empl. ${s.emplacement}` : null, issue })
+        : () => {};
       // Supprimé ici exprès : on ne le recrée pas. Compté, pour que l'annonce dise
       // pourquoi le fichier porte plus de surlignages que la base n'en reçoit.
-      if (ecartes.has(s.cle)) { r.ecartes++; continue; }
-      if (s.note) r.notes++;
+      if (ecartes.has(s.cle)) { r.ecartes++; l.ecartes++; extrait("ecarte"); continue; }
+      if (s.note) { r.notes++; l.notes++; }
       const vue = existante.get(laPortee, s.cle) as { id?: string; local?: string; base?: string | null } | undefined;
       let issue: "nouveau" | "inchange" | "maj" | "preserve";
       if (!vue?.id) issue = "nouveau";
       else if (vue.local === s.texte) issue = "inchange";
       else if (vue.base === null || vue.base === undefined || vue.local === vue.base) issue = "maj";
       else issue = "preserve";
-      r[issue === "nouveau" ? "nouveaux" : issue === "inchange" ? "inchanges" : issue === "maj" ? "majes" : "preserves"]++;
+      const champ = issue === "nouveau" ? "nouveaux" : issue === "inchange" ? "inchanges" : issue === "maj" ? "majes" : "preserves";
+      r[champ]++;
+      l[champ]++;
+      extrait(issue);
       if (!o.ecrire) continue;
 
       let edition = editions.get(s.ouvrage);
-      if (!edition) { edition = nommerEdition(db, s.ouvrage); editions.set(s.ouvrage, edition); }
+      if (!edition) {
+        edition = choisie.get(s.ouvrage) ?? nommerEdition(db, s.ouvrage);
+        editions.set(s.ouvrage, edition);
+      }
       const texte = issue === "preserve" ? vue!.local! : s.texte;
       const locator = appareil === "kindle" ? (s.emplacement ?? s.page) : s.page;
       const kind = !locator ? null : appareil === "kindle" && s.emplacement ? "kindle_location" : "page";
@@ -133,7 +232,7 @@ export function ecrireSurlignages(
                     (id, passage_id, role, language, text_raw, authority, origin, origin_key,
                      origin_scope, edition_id, locator, locator_kind, is_base)
                     VALUES (?,?,'original',?,?,'published','file_import',?,?,?,?,?,1)`)
-          .run(version, passage, s.langue && !plainteDeLangue(s.langue) ? s.langue : o.langueParDefaut,
+          .run(version, passage, langueDe(s),
                texte, s.cle, laPortee,
                edition, locator, kind);
       }
@@ -159,6 +258,12 @@ export function ecrireSurlignages(
                     ajoute_le = COALESCE(excluded.ajoute_le, ajoute_le)`)
         .run(version, appareil, s.ouvrage, issue === "preserve" ? vue!.base! : s.texte,
              s.note, s.position, s.ajouteLe);
+    }
+    // Ce que l'écriture a fait naître : la table relue après coup ne doit plus dire
+    // « nouvelle » d'une édition qui existe.
+    for (const [ouv, edition] of editions) {
+      const vue = libelleDEdition.get(edition) as { label: string; zotero_item_key: string | null } | undefined;
+      if (vue) ligne.get(ouv)!.source = { edition, libelle: String(vue.label), deZotero: vue.zotero_item_key !== null, nouvelle: false };
     }
     transaction?.valider();
   } catch (e) {

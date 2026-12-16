@@ -85,16 +85,26 @@ export function ligneDUsage(u: { collection: string | null; claim: string | null
 /** Le choix « aucune source » en tête d'une liste, et ce qu'il dit quand elle est vide. */
 export function libelleSansSource(combien: number): string;
 
+export type OuvrageDuRecueil = {
+  ouvrage: string; surlignages: number; nouveaux: number; inchanges: number; majes: number;
+  preserves: number; ecartes: number; notes: number; langue: string;
+  source: { edition: string | null; libelle: string; deZotero: boolean; nouvelle: boolean };
+  suggestion: { edition: string; libelle: string } | null;
+};
+
 export type Recueil = {
   portee: string;
   langue: string;
   anciens: number;
-  parOuvrage: Array<{ ouvrage: string; surlignages: number }>;
   rapport: {
     surlignages: number; nouveaux: number; inchanges: number; majes: number; preserves: number;
     ecartes?: number;
     notes: number; ouvrages: { total: number; nouveaux: string[] };
-    connusDeZotero: Array<{ ouvrage: string; notice: string }>; ecrit: boolean;
+    connusDeZotero: Array<{ ouvrage: string; notice: string; edition: string }>;
+    parOuvrage: OuvrageDuRecueil[];
+    extraits: Array<{ texte: string; note: string | null; lieu: string | null;
+                      issue: "nouveau" | "inchange" | "maj" | "preserve" | "ecarte" }> | null;
+    ecrit: boolean;
   };
   lecture:
     | { appareil: "kindle"; format: "carnet"; forme: "html" | "csv"; entrees: number; encodage: string;
@@ -211,3 +221,28 @@ export function livreDeLAdresse(recherche: string):
   | { genre: "zotero"; cle: string; bibliotheque: string; type: "users" | "groups"; libelle: string }
   | { genre: "titre"; libelle: string }
   | null;
+
+// ─── l'écran Importer ─────────────────────────────────────────────────────────
+export function phraseDeZotero(z: { bibliotheque: string | null; derniere: string | null; annotations: number }, maintenant?: Date): string;
+export function compteDeLAnnonce(rap: Recueil["rapport"]): string;
+export function entreraientDeLOuvrage(o: OuvrageDuRecueil): string;
+export function piedDeLAnnonce(rap: Recueil["rapport"]): string[];
+export function sourceDeLOuvrage(o: OuvrageDuRecueil): string;
+export function libelleDeLEcriture(nouveaux: number, majes: number): string;
+export function issueDuSurlignage(issue: string): string;
+export type RelectureZotero = {
+  bibliotheque: string; source: string; anciennes?: string[];
+  rapport: {
+    annotations: number; ecrit: boolean; notes: number; commentaires: number; ecartees: number;
+    aConfirmer: number; formesAConfirmer: string[]; orphelines: number; sources: number;
+    couleurs: Record<string, number>; disparues: Array<{ citations: number }>; divergentes: string[];
+    disparitionsNonComparees: string | null;
+    citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number };
+  };
+};
+export function lignesDeZotero(r: RelectureZotero): Array<[string, string]>;
+export function avisDeZotero(r: RelectureZotero): string[];
+export type EtatVide = { titre: string; phrase: string; detail?: string | null; action: string };
+export function etatDeZoteroFerme(inj: { constat: string; derniere: string | null }, maintenant?: Date): EtatVide;
+export function etatDuFichierRefuse(nom: string | null | undefined, message: string): EtatVide;
+

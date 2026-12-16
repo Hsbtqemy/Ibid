@@ -150,6 +150,19 @@ async function laNotice(
 }
 
 
+/** Un objet JSON de chaînes, tel qu'un paramètre de requête le porte : « par ouvrage ».
+ *  Tout le reste est refusé en le nommant — une valeur qui n'est pas une chaîne ne se
+ *  devine pas plus qu'un booléen. */
+function tableDeChaines(brut: string, nom: string): Record<string, string> {
+  let lu: unknown;
+  try { lu = JSON.parse(brut); } catch { throw new Refus(`« ${nom} » n'est pas du JSON lisible.`); }
+  if (!lu || typeof lu !== "object" || Array.isArray(lu))
+    throw new Refus(`« ${nom} » attend un objet, ouvrage par ouvrage.`);
+  for (const [k, v] of Object.entries(lu))
+    if (typeof v !== "string") throw new Refus(`« ${nom} » : la valeur de « ${k} » n'est pas une chaîne.`);
+  return lu as Record<string, string>;
+}
+
 /** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
  *
  *  ÉNUMÉRÉ AUPARAVANT, route par route, et la liste manquait. Le 22 septembre,
@@ -1691,6 +1704,59 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       }
     }
 
+    // ─── relire les annotations de Zotero depuis l'écran ─────────────────────
+    //
+    // Le geste de `npm run importer`, sur la bibliothèque que la base connaît, et le
+    // même défaut : la première demande annonce, la seconde écrit. La lecture est
+    // INTÉGRALE — c'est elle qui voit ce qui a disparu de Zotero ; l'écran n'offre pas
+    // `--rapide`, dont le prix ne se lit pas sur un bouton.
+    //
+    // Zotero fermé n'est pas une panne : la route le dit en toutes lettres, avec la date
+    // de la dernière lecture, et l'écran garde tout lisible (invariant 5, écran 8).
+
+    if (r.methode === "GET" && chemin === "/api/importer") {
+      const z = bibliothequeEtProvenance(db);
+      const comptes = comptesDeLaBase(db);
+      return { statut: 200, corps: { zotero: {
+        bibliotheque: z?.bibliotheque ?? null, provenance: z?.provenance ?? null,
+        derniere: z ? comptes.lectures.find((l) => l.bibliotheque === z.bibliotheque)?.le ?? null : null,
+        annotations: comptes.annotations,
+      } } };
+    }
+
+    if (r.methode === "POST" && chemin === "/api/zotero/importer") {
+      const dit = seulement(r.corps ?? {}, ["ecrire"]);
+      const ecrire = oui(dit, "ecrire");
+      const bibliotheque = ctx.zotero?.bibliotheque ?? bibliothequeDeLaBase(db);
+      if (!bibliotheque)
+        throw new Refus("cette base ne connaît pas encore sa bibliothèque Zotero : " +
+                        "son numéro se pose à l'écran Base, carte Zotero.");
+      const { ClientZotero, cleZotero, CleAbsente } = await import("../../noyau/zotero/client.ts");
+      const { importer, autresBibliotheques } = await import("../../noyau/zotero/importer.ts");
+      const { lirePortee } = await import("../../noyau/zotero/cache.ts");
+      const portee = lirePortee(bibliotheque);
+      const cle = cleZotero();
+      const client = new ClientZotero({
+        bibliotheque: portee.id, type: portee.type,
+        ...(cle ? { cle } : {}),
+        ...(ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {}),
+      });
+      try {
+        const rapport = await importer(db, client, bibliotheque, { ecrire });
+        return { statut: 200, corps: {
+          bibliotheque, source: await client.source(), rapport,
+          anciennes: autresBibliotheques(db, bibliotheque),
+        } };
+      } catch (e) {
+        if (e instanceof CleAbsente) {
+          const le = comptesDeLaBase(db).lectures.find((l) => l.bibliotheque === bibliotheque)?.le ?? null;
+          return { statut: 200, corps: { bibliotheque, injoignable: { constat: e.message.split("\n")[0], derniere: le } } };
+        }
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     // ─── recueillir une liseuse depuis l'écran ───────────────────────────────
     //
     // Le geste de la commande, en deux appels et sans rien retenir entre eux : le
@@ -1701,7 +1767,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // par celle de SQLite, un Kindle ne donne que du texte.
 
     if (r.methode === "POST" && chemin === "/api/recueillir") {
-      const lus = ["nom", "langue", "ecrire", "source"];
+      const lus = ["nom", "langue", "ecrire", "source", "langues", "rattacher", "extraits"];
       const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
       if (hors.length)
         throw new Refus(`champ inconnu : ${hors.join(", ")}\n` +
@@ -1725,6 +1791,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const fait = recueillir(db, lu, {
           ...(p.get("nom")?.trim() ? { nom: p.get("nom")!.trim() } : {}),
           ...(p.get("langue") !== null ? { langue: p.get("langue")! } : {}),
+          ...(p.get("langues") !== null ? { langues: tableDeChaines(p.get("langues")!, "langues") } : {}),
+          ...(p.get("rattacher") !== null ? { rattacher: tableDeChaines(p.get("rattacher")!, "rattacher") } : {}),
+          ...(p.get("extraits") !== null ? { extraits: p.get("extraits")! } : {}),
           ecrire: ecrire === "oui",
         });
         // Les surlignages eux-mêmes ne repartent pas : l'écran n'en a pas besoin pour

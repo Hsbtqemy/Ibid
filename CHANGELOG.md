@@ -11,6 +11,29 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Importer refait d'après la maquette
+
+- **Cinq cartes de source** : Zotero, Apple Books, liseuse Kindle ou Kobo, carnet de
+  l'appli Kindle, et « À la main ». Choisir un fichier suffit à lancer l'annonce.
+- **Relire Zotero depuis l'écran** : « Voir ce qui entrerait » annonce les annotations de
+  la bibliothèque de la base, puis « Faire entrer » les écrit — le geste de
+  `npm run importer`, lecture complète. La carte dit quand la bibliothèque a été lue pour
+  la dernière fois. Zotero fermé se dit en toutes lettres (« Zotero ne répond pas »), avec
+  « Réessayer » ; rien n'est écrit et tout reste lisible.
+- **L'annonce en table, ouvrage par ouvrage** : surlignages, ce qui entrerait (« 160 · 8
+  là »), la langue, la source. Au-dessus, « 471 entreraient · 14 déjà là · 7 écartés » ;
+  en pied, le total et « dont 38 avec ma note ».
+- **Une langue par livre** : la case de chaque ouvrage l'emporte sur celle du fichier,
+  pour les citations qui entrent.
+- **« Rattacher »** : quand un ouvrage ressemble à une notice venue de Zotero, la
+  suggestion s'affiche sous un filet pointillé ; un clic fait entrer ses citations dans
+  cette édition plutôt que dans une nouvelle nommée d'après le titre. Les imports
+  suivants du même ouvrage s'en souviennent.
+- **« voir les 118 »** déplie les surlignages d'un ouvrage pour vérifier avant d'écrire.
+- La barre collée en bas dit ce qu'elle fera : « Faire entrer 471 citations ».
+- Un fichier que le recueil refuse (une base Kobo incomplète…) le dit sous un titre, avec
+  la suite à donner et « Choisir le fichier… ».
+
 ### Importer, Réviser et Océriser dans le bandeau commun
 
 - Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y
