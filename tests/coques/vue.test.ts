@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -392,5 +392,32 @@ describe("la page d'une œuvre, en phrases", () => {
                  "Où tombent mes citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 541b" }), "Rép. 514a–Rép. 541b");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 514a" }), "Rép. 514a");
+  });
+});
+
+describe("la barre d'onglets du téléphone", () => {
+  test("chaque page allume son onglet, et les pages rares allument « Plus »", () => {
+    assert.equal(ongletDeLaPage("/"), "bibliotheque");
+    assert.equal(ongletDeLaPage("/index.html"), "bibliotheque");
+    assert.equal(ongletDeLaPage("/modifier.html"), "bibliotheque");
+    assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
+    assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
+    for (const p of ["/importer.html", "/oceriser.html", "/tags.html"]) assert.equal(ongletDeLaPage(p), "plus");
+    assert.equal(ongletDeLaPage("/inconnue.html"), null);
+  });
+
+  test("la pastille se tait à zéro et se borne au-delà de 99", () => {
+    assert.equal(pastilleDesDues(0), "");
+    assert.equal(pastilleDesDues(-1), "");
+    assert.equal(pastilleDesDues(Number.NaN), "");
+    assert.equal(pastilleDesDues(7), "7");
+    assert.equal(pastilleDesDues(99), "99");
+    assert.equal(pastilleDesDues(240), "99+");
+  });
+
+  test("ce que la pastille dit à un lecteur d'écran, nombre entier compris", () => {
+    assert.equal(libelleDeReviser(0), "Réviser, rien n'est dû");
+    assert.equal(libelleDeReviser(1), "Réviser, 1 carte due");
+    assert.equal(libelleDeReviser(240), "Réviser, 240 cartes dues");
   });
 });

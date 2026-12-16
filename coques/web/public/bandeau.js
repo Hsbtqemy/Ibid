@@ -9,7 +9,7 @@
 // base » prend un chemin écrit ou collé, et les bases récentes évitent de le retaper.
 
 import { appeler } from "/appel.js";
-import { libelleDeLaBase, ligneDeBaseRecente } from "/vue.js";
+import { libelleDeLaBase, ligneDeBaseRecente, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "/vue.js";
 
 const place = document.getElementById("choix-base");
 
@@ -83,3 +83,84 @@ async function poser() {
 }
 
 void poser();
+
+// ─── la barre d'onglets du téléphone (spécification des écrans, §3.5) ────────────────
+//
+// Posée ici parce que ce fichier est déjà chargé par chaque écran : une barre écrite dans
+// chaque page se serait désaccordée à la première page oubliée. Elle est toujours dans le
+// document et la feuille de style ne la montre qu'à 640 px et moins — le même écran
+// tourné ou agrandi n'a rien à recharger.
+//
+// Pas de menu burger : Bibliothèque, la saisie et Réviser sont des allers-retours
+// constants et restent sous le pouce ; ce qui est rare va dans « Plus ».
+
+const PLUS = [
+  ["/importer.html", "Importer"],
+  ["/oceriser.html", "Océriser"],
+  ["/tags.html", "Tags"],
+];
+
+function onglet(href, libelle, nom, courant, classe = "onglet") {
+  const a = element("a", { class: classe, href, "data-onglet": nom });
+  if (nom === courant) a.setAttribute("aria-current", "page");
+  a.append(element("span", { class: "libelle", texte: libelle }));
+  return a;
+}
+
+async function poserLesOnglets() {
+  const courant = ongletDeLaPage(location.pathname);
+  const ici = location.pathname.replace(/^\/+$/, "/");
+
+  const reviser = onglet("/reviser.html", "Réviser", "reviser", courant);
+  const pastille = element("span", { class: "dues", "aria-hidden": "true" });
+  pastille.hidden = true;
+  reviser.append(pastille);
+
+  const nouvelle = onglet("/saisir.html", "", "saisie", courant, "onglet nouvelle");
+  nouvelle.setAttribute("aria-label", "Nouvelle citation");
+  nouvelle.firstChild.textContent = "+";
+  nouvelle.firstChild.setAttribute("aria-hidden", "true");
+
+  const feuille = element("div", { class: "feuille", id: "feuille-plus", role: "menu", "aria-label": "Plus" },
+    ...PLUS.map(([href, libelle]) => {
+      const a = element("a", { href, role: "menuitem", texte: libelle });
+      if (href === ici) a.setAttribute("aria-current", "page");
+      return a;
+    }));
+  feuille.hidden = true;
+
+  const plus = element("button", {
+    type: "button", class: "onglet", "data-onglet": "plus",
+    "aria-expanded": "false", "aria-controls": "feuille-plus", "aria-haspopup": "menu",
+  }, element("span", { class: "libelle", texte: "Plus" }));
+  if (courant === "plus") plus.setAttribute("aria-current", "page");
+
+  const ouvrir = (oui) => {
+    feuille.hidden = !oui;
+    plus.setAttribute("aria-expanded", String(oui));
+    if (oui) feuille.querySelector("a")?.focus();
+  };
+  plus.addEventListener("click", (ev) => { ev.stopPropagation(); ouvrir(feuille.hidden); });
+  document.addEventListener("click", (ev) => {
+    if (!feuille.hidden && !feuille.contains(/** @type {Node} */ (ev.target))) ouvrir(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !feuille.hidden) { ouvrir(false); plus.focus(); }
+  });
+
+  const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
+    onglet("/", "Bibliothèque", "bibliotheque", courant), nouvelle, reviser, plus, feuille);
+  document.body.append(barre);
+  document.body.classList.add("avec-onglets");
+
+  // La pastille vient après : la barre ne doit pas attendre le compte pour exister, et un
+  // service qui ne répond pas laisse Réviser sans pastille plutôt que sans onglet.
+  try {
+    const { total } = await appeler("/api/memo/etat");
+    pastille.textContent = pastilleDesDues(total);
+    pastille.hidden = !pastille.textContent;
+    reviser.setAttribute("aria-label", libelleDeReviser(total));
+  } catch { /* sans compte, sans pastille */ }
+}
+
+void poserLesOnglets();
