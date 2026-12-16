@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { habiller } from "../../../coques/zotero/base.ts";
-import { LecteurInterne, compteZotero } from "../../../coques/zotero/lecteur-interne.ts";
+import { LecteurInterne, compteZotero, bibliothequeVisee } from "../../../coques/zotero/lecteur-interne.ts";
 import { resumer } from "../../../coques/zotero/resume.ts";
 import { migrer, lireMigrations } from "../../../noyau/modele/migrer.ts";
 import { importer } from "../../../noyau/zotero/importer.ts";
@@ -88,5 +88,40 @@ describe("lire Zotero de l'intérieur", () => {
   test("un Zotero relié à aucun compte n'a pas de nom de bibliothèque", () => {
     assert.equal(compteZotero(fauxZotero([], false)), null);
     assert.equal(compteZotero(fauxZotero([], 2979700)), "2979700");
+  });
+});
+
+describe("lire un groupe de l'intérieur", () => {
+  const GROUPE = { libraryID: 5, id: 4321, nom: "Séminaire Platon", items: BIBLIOTHEQUE };
+
+  test("la bibliothèque sélectionnée désigne le groupe ; le reste, la sienne", () => {
+    const z = fauxZotero(BIBLIOTHEQUE, 2979700, GROUPE);
+    assert.deepEqual(bibliothequeVisee(z, COMPTE, 5),
+      { libraryID: 5, type: "groups", id: "4321", nom: "Séminaire Platon" });
+    for (const rien of [undefined, null, 1, 99])
+      assert.deepEqual(bibliothequeVisee(z, COMPTE, rien),
+        { libraryID: 1, type: "users", id: COMPTE, nom: null }, `sélection ${rien}`);
+  });
+
+  test("les citations d'un groupe se rangent sous groups/<id>, sans toucher celles du compte", async () => {
+    const db = habiller(connexionMoz(":memory:"));
+    db.exec("PRAGMA foreign_keys = ON");
+    migrer(db, lireMigrations());
+    try {
+      const z = fauxZotero(BIBLIOTHEQUE, 2979700, GROUPE);
+      await importer(db, new LecteurInterne(z, COMPTE), COMPTE, { ecrire: true });
+      const visee = bibliothequeVisee(z, COMPTE, 5);
+      const r = await importer(db, new LecteurInterne(z, COMPTE, visee), "groups/4321", { ecrire: true });
+      assert.equal(r.citations.creees, 3, "les mêmes clés, mais un autre exemplaire");
+      assert.equal(citationsDeLaNotice(db, "4321", "LIVRE", "groups").length, 2);
+      assert.equal(citationsDeLaNotice(db, COMPTE, "LIVRE").length, 2);
+      // Le CSL du groupe porte l'URI du groupe : la relecture d'un document la reconnaîtra.
+      const csl = db.prepare(`SELECT csljson FROM zotero_item_cache
+                               WHERE zotero_library_type = 'groups' AND zotero_item_key = 'LIVRE'`).get()!;
+      assert.match(String(csl.csljson), /zotero\.org\/groups\/4321\/items\/LIVRE/);
+      assert.match(resumer(r, [], "Séminaire Platon"), /^Groupe « Séminaire Platon »/);
+      const annonce = await importer(db, new LecteurInterne(z, COMPTE, visee), "groups/4321");
+      assert.match(resumer(annonce, [], "Séminaire Platon"), /annotations lues dans ce groupe/);
+    } finally { db.close(); }
   });
 });

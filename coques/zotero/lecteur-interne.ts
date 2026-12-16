@@ -19,10 +19,13 @@
 import type { LecteurZotero } from "../../noyau/zotero/lecteur.ts";
 import type { Page } from "../../noyau/zotero/client.ts";
 import type { Source } from "../../noyau/zotero/etat.ts";
+import type { TypeDeBibliotheque } from "../../noyau/zotero/cache.ts";
 
 /** La part d'un `Zotero.Item` dont on se sert. */
 export type ItemZotero = {
   key: string;
+  /** La bibliothèque de l'item, dans la numérotation LOCALE de Zotero. */
+  libraryID?: number;
   version: number;
   toJSON(): Record<string, unknown>;
   loadAllData?(): Promise<unknown>;
@@ -34,8 +37,10 @@ export type ItemZotero = {
 export type ZoteroLu = {
   Libraries: {
     userLibraryID: number;
-    get(id: number): { libraryVersion?: number } | false;
+    get(id: number): { libraryVersion?: number; libraryType?: string; name?: string } | false;
   };
+  /** Absent d'un Zotero sans groupe connu : on lit alors la bibliothèque personnelle. */
+  Groups?: { getGroupIDFromLibraryID(id: number): number | false };
   Items: {
     getAll(bibliotheque: number, seulementRacines?: boolean, corbeilleAussi?: boolean): Promise<ItemZotero[]>;
     getByLibraryAndKeyAsync(bibliotheque: number, cle: string): Promise<ItemZotero | false>;
@@ -44,21 +49,46 @@ export type ZoteroLu = {
   Utilities: { Item: { itemToCSLJSON(item: ItemZotero): Record<string, unknown> } };
 };
 
+/** La bibliothèque qu'un recueil lit : son numéro LOCAL dans Zotero (`libraryID`), et le
+ *  nom qu'elle porte dans Ibid — le numéro du compte pour la bibliothèque personnelle, le
+ *  numéro du groupe sur zotero.org pour un groupe. Les deux numérotations n'ont rien en
+ *  commun : la locale ne vaut que dans cette installation de Zotero. */
+export type BibliothequeVisee = {
+  libraryID: number; type: TypeDeBibliotheque; id: string; nom: string | null;
+};
+
+/** La bibliothèque que désigne `libraryID` — celle qu'on a sélectionnée dans Zotero —,
+ *  ou la bibliothèque personnelle quand ce n'est pas un groupe (rien de sélectionné, un
+ *  flux, une version de Zotero qui ne dit pas le type). */
+export function bibliothequeVisee(z: ZoteroLu, compte: string, libraryID?: number | null): BibliothequeVisee {
+  const perso: BibliothequeVisee = { libraryID: z.Libraries.userLibraryID, type: "users", id: compte, nom: null };
+  if (typeof libraryID !== "number" || libraryID === z.Libraries.userLibraryID) return perso;
+  const bib = z.Libraries.get(libraryID);
+  if (!bib || bib.libraryType !== "group") return perso;
+  const groupe = z.Groups?.getGroupIDFromLibraryID(libraryID);
+  if (!groupe) return perso;
+  return { libraryID, type: "groups", id: String(groupe), nom: typeof bib.name === "string" ? bib.name : null };
+}
+
 /** Taille des pages rendues à l'import. Celle de l'API, pour que l'import voie la même
  *  chose par les deux voies. */
 const LOT = 100;
 
 export class LecteurInterne implements LecteurZotero {
   #z: ZoteroLu;
-  #compte: string;
-  constructor(z: ZoteroLu, compte: string) { this.#z = z; this.#compte = compte; }
+  #cible: BibliothequeVisee;
+  /** Sans `cible`, la bibliothèque personnelle du compte. */
+  constructor(z: ZoteroLu, compte: string, cible?: BibliothequeVisee) {
+    this.#z = z;
+    this.#cible = cible ?? bibliothequeVisee(z, compte);
+  }
 
   async source(): Promise<Source> { return "interne"; }
   get inchangee(): boolean { return false; }
 
   async *items(_depuis?: number): AsyncGenerator<Page> {
     const z = this.#z;
-    const id = z.Libraries.userLibraryID;
+    const id = this.#cible.libraryID;
     const bib = z.Libraries.get(id);
     const version = (bib && typeof bib.libraryVersion === "number") ? bib.libraryVersion : 0;
     // La corbeille est EXCLUE, comme l'API l'exclut de `/items` : un livre mis à la
@@ -78,13 +108,13 @@ export class LecteurInterne implements LecteurZotero {
 
   async item(cle: string): Promise<unknown> {
     const z = this.#z;
-    const it = await z.Items.getByLibraryAndKeyAsync(z.Libraries.userLibraryID, cle);
+    const it = await z.Items.getByLibraryAndKeyAsync(this.#cible.libraryID, cle);
     if (!it) throw new Error(`aucun item ${cle} dans cette bibliothèque`);
     await it.loadAllData?.();
     const csl = z.Utilities.Item.itemToCSLJSON(it);
     // L'`id` que l'API pose : l'URI de l'item, et non son numéro de ligne dans la base de
     // Zotero, qui ne veut rien dire hors de cette installation.
-    csl.id = `http://zotero.org/users/${this.#compte}/items/${it.key}`;
+    csl.id = `http://zotero.org/${this.#cible.type}/${this.#cible.id}/items/${it.key}`;
     return {
       key: it.key, version: it.version, data: it.toJSON(),
       // Une chaîne qui contient un tableau : la forme exacte de l'API, que

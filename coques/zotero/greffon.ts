@@ -12,11 +12,12 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { habiller, type ConnexionMoz } from "./base.ts";
-import { LecteurInterne, compteZotero, type ZoteroLu, type ItemZotero } from "./lecteur-interne.ts";
+import { LecteurInterne, compteZotero, bibliothequeVisee, type ZoteroLu, type ItemZotero } from "./lecteur-interne.ts";
 import { resumer } from "./resume.ts";
 import { migrer, type Migration } from "../../noyau/modele/migrer.ts";
 import { importer, autresBibliotheques } from "../../noyau/zotero/importer.ts";
 import { citationsDeLaNotice, type CitationDeNotice } from "../../noyau/zotero/notice.ts";
+import { nomDeLaPortee } from "../../noyau/zotero/cache.ts";
 
 // Posées par la construction du paquet : les migrations voyagent DANS le greffon, il n'y
 // a pas de dossier à lire à côté.
@@ -53,6 +54,8 @@ declare const Zotero: ZoteroLu & {
   File: { pathToFile(chemin: string): unknown };
   Prefs: { get(cle: string, global?: boolean): unknown };
   getMainWindow(): Fenetre | null;
+  /** Le panneau principal, d'où se lit la bibliothèque sélectionnée. */
+  getActiveZoteroPane?(): { getSelectedLibraryID?(): number } | null;
   debug(m: string): void;
   logError(e: unknown): void;
   ItemPaneManager: {
@@ -228,6 +231,8 @@ async function avecBaseSiElleExiste<T>(geste: (d: DatabaseSync) => T): Promise<T
 export async function recueillir(
   confirmer: (annonce: string) => boolean | Promise<boolean>,
   dire: (texte: string) => void,
+  // La bibliothèque sélectionnée dans Zotero : passée par l'essai, lue au panneau sinon.
+  libraryID: number | null = Zotero.getActiveZoteroPane?.()?.getSelectedLibraryID?.() ?? null,
 ): Promise<void> {
   const compte = compteZotero(Zotero);
   if (!compte)
@@ -236,20 +241,26 @@ export async function recueillir(
       "Ibid range les citations sous le numéro de compte, pour qu'une même bibliothèque " +
       "porte le même nom ici et dans les commandes d'Ibid. Se connecter dans " +
       "Paramètres → Synchronisation, puis réessayer.");
-  const lecteur = new LecteurInterne(Zotero, compte);
+  // La bibliothèque SÉLECTIONNÉE dans Zotero : un groupe se recueille comme la sienne, en
+  // le sélectionnant d'abord. Ce qui en vient se range sous « groups/<id> », comme par
+  // `npm run importer -- --groupe <id>`.
+  const visee = bibliothequeVisee(Zotero, compte, libraryID);
+  const portee = nomDeLaPortee(visee);
+  const groupe = visee.type === "groups" ? visee.nom ?? "" : null;
+  const lecteur = new LecteurInterne(Zotero, compte, visee);
   // Deux gestes, et la base rendue entre les deux : la question peut rester posée
   // longtemps, et les commandes doivent pouvoir lire pendant ce temps.
   const { annonce, anciennes } = await avecBase(async (d) => ({
-    anciennes: autresBibliotheques(d, compte),
-    annonce: await importer(d, lecteur, compte, { ecrire: false }),
+    anciennes: autresBibliotheques(d, portee),
+    annonce: await importer(d, lecteur, portee, { ecrire: false }),
   }));
   if (!annonce.citations.total && !annonce.disparues.length && !annonce.revenues.length) {
-    dire(resumer(annonce, anciennes).replace(/\n\nRien n'a encore été écrit\.$/, "") +
+    dire(resumer(annonce, anciennes, groupe).replace(/\n\nRien n'a encore été écrit\.$/, "") +
       "\n\nRien à faire entrer.");
     return;
   }
-  if (!(await confirmer(resumer(annonce, anciennes)))) return;
-  dire(resumer(await avecBase((d) => importer(d, lecteur, compte, { ecrire: true })), anciennes));
+  if (!(await confirmer(resumer(annonce, anciennes, groupe)))) return;
+  dire(resumer(await avecBase((d) => importer(d, lecteur, portee, { ecrire: true })), anciennes, groupe));
 }
 
 async function recueillirDepuis(fenetre: unknown): Promise<void> {
@@ -330,8 +341,13 @@ function enregistrerSection(c: Contexte): void {
       const notice = noticeDe(item);
       const compte = compteZotero(Zotero);
       try {
-        const cs = await avecBaseSiElleExiste((d) =>
-          notice && compte ? citationsDeLaNotice(d, compte, notice.key) : []);
+        // La notice d'un groupe se cherche sous le groupe : la même clé peut exister
+        // dans la bibliothèque personnelle, et désigner un autre exemplaire.
+        const cs = await avecBaseSiElleExiste((d) => {
+          if (!notice || !compte) return [];
+          const v = bibliothequeVisee(Zotero, compte, notice.libraryID);
+          return citationsDeLaNotice(d, v.id, notice.key, v.type);
+        });
         dessiner(body, cs);
         setSectionSummary(cs?.length ? String(cs.length) : "");
       } catch (e) {
