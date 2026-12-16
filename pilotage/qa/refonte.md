@@ -20,8 +20,7 @@ lot, fusion de tags, suppression) se jouent sur une copie. Avant de commencer :
 **Ce qu'elle ne couvre pas** : ce que `IHM-1.md` donne encore pour ouvert — glisser une
 citation sur un dossier, Provenance et Livres dans « Parcourir », les vues Sans source,
 À réunir et Entrées cette semaine, « Apprendre », le travail en cours, le mode photo dans
-la saisie, Importer et Réviser d'après la maquette, les états vides de l'écran 8, les
-travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
+la saisie, les travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
 
 Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer la zone
 « Téléphone » à 390 px (outils de développement du navigateur, mode appareil).
@@ -68,6 +67,11 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
+- [ ] Une base vide (`npm start -- --base vide.db`) dit « Cette base est vide » avec Importer de Zotero, D'une liseuse et Nouvelle citation ; aucune table vide, aucun réglage d'affichage
+- [ ] Chercher « apeikason » dans une base qui contient du grec : « Aucune citation ne contient… » et un bouton « Chercher « απεικασον » » ; le cliquer donne la liste
+- [ ] Une recherche sans résultat dans un dossier propose « Chercher dans toute la base » ; avec un filtre posé, « Retirer les filtres »
+- [ ] Un dossier vide dit « … est vide » avec « Nouvelle citation ici » ; « Supprimer le dossier » demande un second clic
+- [ ] Après une mise à jour de la règle d'index, le bloc ambre « Cette liste est incomplète » apparaît une seule fois ; « Indexer maintenant » le fait disparaître
 
 ### Bibliothèque, fiche
 

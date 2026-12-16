@@ -11,6 +11,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Quand la Bibliothèque n'a rien à montrer
+
+- Une base vide le dit et propose ses trois entrées : importer de Zotero, d'une liseuse,
+  saisir une citation. Un dossier vide propose d'y saisir une citation, ou de le
+  supprimer ; une recherche sans résultat propose de chercher dans toute la base ou sans
+  les filtres, au lieu de « Aucune citation. ».
+- Chercher « apeikason » dans une base qui contient du grec propose « απεικασον », si
+  cette graphie trouve quelque chose : la recherche ignore les accents mais ne
+  translittère pas.
+- L'index en retard s'annonce par un bloc « Cette liste est incomplète » avec un bouton
+  « Indexer maintenant », au lieu de renvoyer à `npm run indexer`.
+
 ### L'abréviation d'une œuvre sert enfin
 
 - L'abréviation posée sur la page d'une œuvre (« Rép. ») s'écrit devant le lieu : dans la

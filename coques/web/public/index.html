@@ -102,11 +102,24 @@
       <label title="ἤ ne rend plus ἥ : le texte cherché garde ses accents et ses esprits"><input type="checkbox" id="accents"> accents exacts</label>
     </div>
 
-    <p class="alerte" id="index" hidden></p>
+    <div class="alerte etat-index" id="index" role="status" hidden>
+      <p><strong id="index-titre"></strong> <span id="index-phrase"></span></p>
+      <button type="button" id="indexer"></button>
+    </div>
     <p class="alerte" id="muettes" hidden></p>
     <p class="alerte" id="alerte" role="alert" hidden></p>
 
     <p class="compte" id="compte" role="status"></p>
+
+    <!-- ÉTATS VIDES (§11) : un titre qui nomme la situation, une phrase, un ou deux gestes.
+         Il remplace la liste quand elle est vide ; la graphie grecque proposée y vit, à
+         part de toute liste (invariant 7). -->
+    <section class="etat-vide" id="vide" hidden aria-labelledby="vide-titre">
+      <h2 id="vide-titre"></h2>
+      <p id="vide-phrase"></p>
+      <p class="discret" id="vide-dit" role="status" hidden></p>
+      <p id="vide-gestes"></p>
+    </section>
 
     <div class="outils">
       <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>

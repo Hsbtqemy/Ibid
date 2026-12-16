@@ -611,6 +611,78 @@ export function phraseDuLieuVide(lieu) {
   return "Aucune citation.";
 }
 
+/** Écran 8 : ce que la Bibliothèque montre quand la liste est vide. Un titre qui nomme la
+ *  situation, une phrase qui dit la cause et la suite, un ou deux gestes.
+ *
+ *  `null` quand la liste n'est pas vide. `{ phrase }` seule pour les lieux dont le vide
+ *  est une bonne nouvelle (rien à vérifier, tout est rangé) : une ligne y suffit.
+ *
+ *  Un geste porte un `href` (il mène ailleurs) ou un `geste` (l'écran le fait ici). */
+export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion }) {
+  if (total) return null;
+  const ici = !lieu || lieu.type === "tout" ? "" :
+    lieu.type === "dossier" ? lieu.chemin.at(-1) : (lieu.libelle ?? arianeDuLieu(lieu).at(-1));
+  const mots = (texte ?? "").trim();
+  if (mots) return {
+    titre: `Aucune citation ne contient « ${mots} »${ici ? ` dans ${ici}` : ""}`,
+    phrase: suggestion
+      ? `La recherche ignore les accents mais ne translittère pas : tape le grec, même sans accents, « ${suggestion.texte} ».`
+      : "La recherche ignore les accents et la casse, pas l'orthographe.",
+    actions: [
+      ...(suggestion ? [{ libelle: `Chercher « ${suggestion.texte} »`, geste: "graphie" }] : []),
+      ...(ici ? [{ libelle: "Chercher dans toute la base", geste: "partout" }] : []),
+    ],
+  };
+  if (filtres) return {
+    titre: "Aucune citation ne répond à ces filtres",
+    phrase: "Chaque filtre restreint la liste : ensemble, ils n'en laissent aucune.",
+    actions: [{ libelle: "Retirer les filtres", geste: "sans-filtres" }],
+  };
+  if (!lieu || lieu.type === "tout") return {
+    titre: "Cette base est vide",
+    phrase: "Commence par ce que tu as déjà surligné, ou par une citation à la main.",
+    actions: [
+      { libelle: "Importer de Zotero", href: "/importer.html" },
+      { libelle: "D'une liseuse", href: "/importer.html" },
+      { libelle: "Nouvelle citation", href: "/saisir.html", plein: true },
+    ],
+  };
+  if (lieu.type === "dossier") return {
+    titre: `${ici} est vide`,
+    phrase: "Range-y des citations depuis leur fiche, ou saisis-en une directement dans ce dossier.",
+    actions: [
+      { libelle: "Nouvelle citation ici", href: `/saisir.html?dossier=${encodeURIComponent(lieu.id)}`, plein: true },
+      { libelle: "Supprimer le dossier", geste: "supprimer-dossier" },
+    ],
+  };
+  return { phrase: phraseDuLieuVide(lieu) };
+}
+
+/** Écran 8 : l'index en retard, au-dessus de la liste. Sa manœuvre est un bouton. */
+/** L'avertissement d'une recherche, moins ce que l'alerte d'index dit déjà.
+ *
+ *  La couture répète, à chaque recherche par le texte, que des clés sont périmées — la
+ *  ligne de commande n'a que ce moyen de le dire. L'écran, lui, le porte déjà dans
+ *  l'alerte d'index, avec le geste qui répare : le redire en dessous, en jargon de
+ *  console, ferait deux alertes pour un seul fait. Le reste de l'avertissement (une
+ *  recherche amputée) passe tel quel. */
+export function avertissementSansIndex(texte, indexAffiche) {
+  if (!texte || !indexAffiche) return texte ?? null;
+  const reste = texte.split("\n\n").filter((d) => !/^\d+ citation\(s\) ont une clé périmée/.test(d));
+  return reste.length ? reste.join("\n\n") : null;
+}
+
+export function etatDeLIndex(etat) {
+  if (!etat.perimees) return null;
+  const n = etat.perimees;
+  return {
+    titre: "Cette liste est incomplète",
+    phrase: `${n} citation${n > 1 ? "s ne sont" : " n'est"} pas encore indexée${n > 1 ? "s" : ""} : ` +
+      `aucune recherche par les mots ne ${n > 1 ? "les" : "la"} trouve. Les dossiers et les tags, si.`,
+    action: "Indexer maintenant",
+  };
+}
+
 /** D'où le texte est venu, en mots : la colonne `origin` du schéma. */
 export function nomDOrigine(origine) {
   return { manual: "saisie à la main", zotero_annotation: "annotation Zotero", file_import: "import de fichier" }[origine]

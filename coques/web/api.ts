@@ -73,6 +73,7 @@ import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
+import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
 import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
@@ -395,12 +396,14 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "GET" && chemin === "/api/chercher") {
       let reponse;
+      let demande: Predicat;
       try {
         // Une recherche sauvegardée se REJOUE : son prédicat, tel qu'enregistré, et rien
         // d'autre — y mêler les champs de l'écran en ferait une autre recherche sous le
         // même nom. Seuls l'ordre et la page s'y ajoutent, qui ne changent pas la liste.
         const sauvee = p.get("recherche");
-        reponse = chercher(db, sauvee ? rechercheSauvee(db, sauvee).predicat : predicat(p), {
+        demande = sauvee ? rechercheSauvee(db, sauvee).predicat : predicat(p);
+        reponse = chercher(db, demande, {
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
           // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
@@ -419,10 +422,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // Ce que les colonnes de la Bibliothèque montrent d'un passage — langues, tags,
       // œuvre, la traduction sous l'original —, pour toute la page en une fois.
       const vus = apercus(db, reponse.trouvailles.map((t) => t.passage));
+      // Rien ne répond : la graphie grecque de ce qu'on a tapé en lettres latines, si elle
+      // rendrait quelque chose ici. APPROCHANTE, hors de la liste — un bouton, jamais un
+      // résultat mêlé aux autres (invariant 7).
+      const suggestion = reponse.total === 0 ? suggererGraphie(db, demande!) : null;
       return {
         statut: 200,
         corps: {
           ...reponse,
+          suggestion,
           trouvailles: reponse.trouvailles.map((t) => ({
             ...t,
             sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",

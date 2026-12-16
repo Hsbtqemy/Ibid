@@ -756,3 +756,6 @@ body.coque {
 .table-annonce tbody th { padding: .65rem .7rem; border-bottom: 1px solid var(--filet); text-align: left; }
 .table-annonce tbody tr:last-child th { border-bottom: 0; }
 .table-annonce td input { width: 5.5rem; box-sizing: border-box; }
+.coque .etat-index { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .6rem .9rem; }
+.etat-index p { margin: 0; flex: 1 1 22rem; }
+.etat-index strong { font-weight: 600; }

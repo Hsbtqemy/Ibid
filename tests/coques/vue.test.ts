@@ -608,6 +608,66 @@ describe("saisir une citation d'un ouvrage absent d'Ibid", () => {
   });
 });
 
+describe("les états vides de la Bibliothèque (écran 8)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("une liste qui n'est pas vide n'a pas d'état", () => {
+    assert.equal(v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 3 }), null);
+  });
+
+  test("la base vide propose d'importer ou de saisir", () => {
+    const e = v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0 })!;
+    assert.equal(e.titre, "Cette base est vide");
+    assert.deepEqual(e.actions!.map((a) => a.libelle), ["Importer de Zotero", "D'une liseuse", "Nouvelle citation"]);
+  });
+
+  test("la recherche sans résultat nomme le lieu, et propose la graphie grecque que le noyau a trouvée", () => {
+    const lieu = { type: "dossier" as const, id: "D", chemin: ["République", "Livre VII"] };
+    const e = v.etatDeLaListeVide({ lieu, total: 0, texte: "apeikason", suggestion: { texte: "απεικασον", total: 2 } })!;
+    assert.equal(e.titre, "Aucune citation ne contient « apeikason » dans Livre VII");
+    assert.match(e.phrase, /ne translittère pas : tape le grec, même sans accents, « απεικασον »/);
+    assert.deepEqual(e.actions!.map((a) => [a.libelle, a.geste]),
+                     [["Chercher « απεικασον »", "graphie"], ["Chercher dans toute la base", "partout"]]);
+    const partout = v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0, texte: "zzz" })!;
+    assert.equal(partout.titre, "Aucune citation ne contient « zzz »");
+    assert.deepEqual(partout.actions, [], "déjà dans toute la base : rien à proposer de plus");
+  });
+
+  test("un dossier vide propose d'y saisir, ou de le supprimer", () => {
+    const e = v.etatDeLaListeVide({ lieu: { type: "dossier", id: "D 1", chemin: ["Livre X"] }, total: 0 })!;
+    assert.equal(e.titre, "Livre X est vide");
+    assert.equal(e.actions![0]!.href, "/saisir.html?dossier=D%201");
+    assert.equal(e.actions![1]!.geste, "supprimer-dossier");
+  });
+
+  test("des filtres sans résultat se retirent ; un vide qui est une bonne nouvelle n'a qu'une phrase", () => {
+    assert.equal(v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0, filtres: true })!.actions![0]!.geste, "sans-filtres");
+    const e = v.etatDeLaListeVide({ lieu: { type: "aVerifier" }, total: 0 })!;
+    assert.equal(e.titre, undefined);
+    assert.match(e.phrase, /Rien à vérifier/);
+  });
+
+  test("l'index en retard a son titre, sa phrase et son bouton", () => {
+    assert.equal(v.etatDeLIndex({ perimees: 0 }), null);
+    const e = v.etatDeLIndex({ perimees: 37 })!;
+    assert.equal(e.titre, "Cette liste est incomplète");
+    assert.equal(e.phrase, "37 citations ne sont pas encore indexées : aucune recherche par les mots ne les trouve. Les dossiers et les tags, si.");
+    assert.equal(e.action, "Indexer maintenant");
+    assert.match(v.etatDeLIndex({ perimees: 1 })!.phrase, /^1 citation n'est pas encore indexée/);
+  });
+});
+
+describe("l'avertissement sous la liste", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("avertissementSansIndex : l'alerte d'index ne se redit pas sous la liste", () => {
+    const index = "2 citation(s) ont une clé périmée et n'apparaissent dans AUCUN résultat.\nCette liste est donc incomplète.";
+    const ampute = "Cette recherche désigne 1 chose(s) que la base ne connaît plus : x.";
+    assert.equal(v.avertissementSansIndex(index, true), null);
+    assert.equal(v.avertissementSansIndex(index, false), index);
+    assert.equal(v.avertissementSansIndex(`${index}\n\n${ampute}`, true), ampute);
+    assert.equal(v.avertissementSansIndex(null, true), null);
+  });
+});
+
 describe("l'écran Importer (écran 2)", async () => {
   const v = await import("../../coques/web/public/vue.js");
   const rap = {

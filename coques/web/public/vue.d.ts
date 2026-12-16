@@ -253,4 +253,12 @@ export function positionDeLaCarte(libelle: string, vues: number, restant: number
 export function quandTombe(iso: string, maintenant?: Date): string;
 export function etatDeFinDeSeance(prochaine: { due: string; lieu: string | null } | null,
   filtre?: { mode?: string; travail?: string }, maintenant?: Date): { titre: string; phrase: string; action: string };
+// ─── les états vides de la Bibliothèque (écran 8) ────────────────────────────
+export type GesteDuVide = { libelle: string; href?: string; geste?: "graphie" | "partout" | "sans-filtres" | "supprimer-dossier"; plein?: boolean };
+export function etatDeLaListeVide(o: {
+  lieu: Lieu | null; total: number; texte?: string | null; filtres?: boolean;
+  suggestion?: { texte: string; total: number } | null;
+}): null | { phrase: string; titre?: string; actions?: GesteDuVide[] };
+export function avertissementSansIndex(texte: string | null | undefined, indexAffiche: boolean): string | null;
+export function etatDeLIndex(etat: Pick<Etat, "perimees">): null | { titre: string; phrase: string; action: string };
 
