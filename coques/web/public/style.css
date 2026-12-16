@@ -684,7 +684,7 @@ body.coque {
 /* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
 .page-importer { max-width: 1220px; }
 .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
-.coque .sources .cadre { margin: 0; display: flex; flex-direction: column; }
+.coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
 .sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
 .sources .cadre p { margin: 0 0 .5rem; }
 .sources .cadre p:last-child { margin: auto 0 0; padding-top: .3rem; }
