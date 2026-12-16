@@ -182,6 +182,15 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
       return { "livre-nomme": choix.libelle };
     },
     aUnLivre: () => !!choix,
+    /** Venue d'un lien (l'ouvrage absent d'un travail relu) : une notice Zotero est prise
+     *  pour choisie ; un titre seul est posé dans le champ et cherché, à choisir soi-même. */
+    poser(livre) {
+      if (!livre) return;
+      if (livre.genre === "zotero") { choisir(livre); return; }
+      champ.value = livre.libelle;
+      champ.dispatchEvent(new Event("input"));
+      champ.focus();
+    },
     vider() { choisir(null); },
     /** Après un enregistrement : le livre neuf est maintenant dans la base, et « Continuer »
      *  doit le garder sous sa vraie forme — sans quoi la citation suivante rapatrierait la

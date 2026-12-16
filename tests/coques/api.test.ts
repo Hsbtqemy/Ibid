@@ -1470,6 +1470,35 @@ describe("l'écran Travaux", () => {
     assert.equal(t.usages[2]!.claim, "établit");
   });
 
+  test("le renommage et la note du travail passent la couture", async (ctx) => {
+    const db = neuve(ctx);
+    const { c } = chapitre(db);
+    creerCollection(db, "Introduction");
+    const r = await poste(db, "/api/travail/renommer", { travail: c.id, libelle: "  Chapitre 3  " });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.equal((corps(r) as unknown as { libelle: string }).libelle, "Chapitre 3");
+    // Un nom déjà pris refuse : deux travaux ne se fondent pas par un renommage.
+    const pris = await poste(db, "/api/travail/renommer", { travail: c.id, libelle: "Introduction" });
+    assert.equal(pris.statut, 400);
+    assert.match((pris.corps as { erreur: string }).erreur, /déjà le nom/);
+
+    assert.equal((await poste(db, "/api/travail/note", { travail: c.id, note: " ce qu'il faut défendre " })).statut, 200);
+    let t = corps(await traiter(db, q("/api/travail", `id=${c.id}`))) as unknown as { libelle: string; note: string | null };
+    assert.equal(t.libelle, "Chapitre 3");
+    assert.equal(t.note, "ce qu'il faut défendre");
+    assert.equal((await poste(db, "/api/travail/note", { travail: c.id, note: "   " })).statut, 200);
+    t = corps(await traiter(db, q("/api/travail", `id=${c.id}`))) as unknown as { libelle: string; note: string | null };
+    assert.equal(t.note, null, "une note vidée est retirée");
+
+    for (const [chemin, demande] of [
+      ["/api/travail/renommer", { travail: c.id, libelle: "  " }],
+      ["/api/travail/renommer", { travail: "inconnu", libelle: "x" }],
+      ["/api/travail/note", { travail: c.id, note: 3 }],
+      ["/api/travail/note", { travail: c.id, note: "x", titre: "y" }],
+    ] as const)
+      assert.equal((await poste(db, chemin, demande)).statut, 400, `${chemin} ${JSON.stringify(demande)}`);
+  });
+
   test("un ordre incomplet, un champ inconnu ou un travail inconnu sont des refus, pas des pannes", async (ctx) => {
     const db = neuve(ctx);
     const { c, usages } = chapitre(db);

@@ -141,9 +141,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
 - [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
 - [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
-- [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
+- [x] Travaux : « en saisir une citation » préremplit le travail et le livre absent — la notice si le document la désigne, sinon le titre à chercher
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
-- [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas
+- [x] Travaux : la note du travail et son renommage à l'écran — en place, au clic sur le nom et sous lui
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base

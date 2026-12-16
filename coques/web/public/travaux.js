@@ -12,7 +12,7 @@
 import {
   comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
   partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
-  marqueDeCopie, presseCitation,
+  marqueDeCopie, presseCitation, adresseDeSaisie,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -97,7 +97,8 @@ function dessinerLeTravail() {
   $("travail").hidden = !travail;
   $("export").hidden = !travail;
   if (!travail) return;
-  $("titre-travail").textContent = travail.libelle;
+  dessinerLeTitre();
+  dessinerLaNote();
   $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
   const c = comptesDuTravail(travail.usages);
   const relue = relecture();
@@ -165,6 +166,77 @@ function carte(u, rang, combien, ordonnable = true, copie = null) {
     });
   }
   return li;
+}
+
+/** Le nom du travail ; un clic l'ouvre en champ. Entrée garde, Échap rend l'ancien. */
+function dessinerLeTitre() {
+  const h = $("titre-travail");
+  h.replaceChildren(element("button", {
+    type: "button", classe: "lien titre-travail", texte: travail.libelle,
+    title: "renommer ce travail", onclick: renommer,
+  }));
+  function renommer() {
+    const avant = travail.libelle;
+    const champ = element("input", { value: avant, "aria-label": "nom du travail", size: "40" });
+    let annule = false;
+    const garder = async () => {
+      const nom = champ.value.trim();
+      if (!annule && nom && nom !== avant) {
+        try {
+          const r = await appeler("/api/travail/renommer", {}, { travail: travail.id, libelle: nom });
+          travail.libelle = r.libelle;
+          dire("alerte", "");
+          $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
+          await chargerLaListe();
+        } catch (x) { dire("alerte", x.message); }
+      }
+      dessinerLeTitre();
+      h.querySelector("button")?.focus();
+    };
+    champ.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); champ.blur(); }
+      if (ev.key === "Escape") { annule = true; champ.blur(); }
+    });
+    champ.addEventListener("blur", () => void garder(), { once: true });
+    h.replaceChildren(champ);
+    champ.focus();
+    champ.select();
+  }
+}
+
+/** La note du travail, sous son nom : ce qu'on veut y défendre, ce qui reste à faire.
+ *  Un clic l'ouvre en zone de texte ; Ctrl+Entrée ou sortir garde, Échap rend l'ancienne.
+ *  Vidée, elle est retirée. */
+function dessinerLaNote() {
+  const boite = $("note-travail");
+  boite.replaceChildren(element("button", {
+    type: "button", classe: `lien note ${travail.note ? "" : "vide"}`,
+    texte: travail.note ?? "ajouter une note à ce travail…",
+    title: "écrire la note de ce travail", onclick: editer,
+  }));
+  function editer() {
+    const champ = element("textarea", { "aria-label": "note du travail", rows: "3", cols: "70" });
+    champ.value = travail.note ?? "";
+    let annule = false;
+    const garder = async () => {
+      const note = champ.value.trim() || null;
+      if (!annule && note !== travail.note) {
+        try {
+          const r = await appeler("/api/travail/note", {}, { travail: travail.id, note });
+          travail.note = r.note;
+        } catch (x) { dire("alerte", x.message); }
+      }
+      dessinerLaNote();
+      boite.querySelector("button")?.focus();
+    };
+    champ.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); champ.blur(); }
+      if (ev.key === "Escape") { annule = true; champ.blur(); }
+    });
+    champ.addEventListener("blur", () => void garder(), { once: true });
+    boite.replaceChildren(champ);
+    champ.focus();
+  }
 }
 
 /** Le claim en titre ; un clic l'ouvre en champ. Vide : la carte invite à l'écrire. */
@@ -289,7 +361,7 @@ function dessinerLaRelecture(r, peutEtre) {
   $("titre-absentes").textContent = `Citées dans le document, absentes d'Ibid · ${absentes.length}`;
   $("liste-absentes").replaceChildren(...absentes.map((a) => element("li", {},
     element("span", { texte: `${a.titre} — cité ${a.citations} fois · ` }),
-    element("a", { href: `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`, texte: "en saisir une citation" }))));
+    element("a", { href: adresseDeSaisie(travail.libelle, a), texte: "en saisir une citation" }))));
 }
 
 async function trancher(usage, ou) {
