@@ -1,0 +1,268 @@
+// IHM-1 — l'écran Travaux (spécification des écrans, §7).
+//
+// Un travail est une collection d'usages : l'acte de citer, avec ce qu'il établit. L'écran
+// les montre en cartes, dans l'ordre du document ; on les déplace, on les écarte et on les
+// reprend, on écrit ce qu'ils établissent, et on exporte le document. Tout geste est un
+// appel au noyau ; l'ordre, l'écart et l'export y sont tenus.
+//
+// La liste des travaux est À PLAT. L'emboîtement d'une thèse en chapitres est la question
+// du contenant au-dessus de la collection, ouverte dans CON-1 : la dessiner ici la
+// trancherait.
+
+import { comptesDuTravail, avertissementDeLExport, ordreApresDeplacement } from "/vue.js";
+import { appeler } from "/appel.js";
+
+const $ = (id) => document.getElementById(id);
+const dire = (id, texte) => { const n = $(id); n.textContent = texte ?? ""; n.hidden = !texte; };
+
+function element(nom, attributs = {}, ...enfants) {
+  const e = document.createElement(nom);
+  for (const [k, v] of Object.entries(attributs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "texte") e.textContent = v;
+    else if (k === "classe") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const x of enfants) if (x !== null && x !== undefined && x !== false) e.append(x);
+  return e;
+}
+
+/** La poignée, dessinée : six points, jamais un glyphe (§16). */
+function poignee() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 10 16");
+  svg.setAttribute("width", "10");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [x, y] of [[3, 3], [7, 3], [3, 8], [7, 8], [3, 13], [7, 13]]) {
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", String(x)); c.setAttribute("cy", String(y)); c.setAttribute("r", "1.3");
+    c.setAttribute("fill", "currentColor");
+    svg.append(c);
+  }
+  return svg;
+}
+
+const RETENU = "ibid.travail";
+let liste = [];
+let travail = null;
+let onglet = "jeu";
+
+// ─── la liste des travaux ─────────────────────────────────────────────────────
+
+function dessinerLaListe() {
+  const ul = $("liste-travaux");
+  ul.replaceChildren(...liste.map((t) => element("li", {},
+    element("button", {
+      type: "button", "aria-current": travail?.id === t.id ? "true" : "false",
+      onclick: () => void ouvrir(t.id),
+    }, element("span", { classe: "libelle", texte: t.libelle }),
+       element("span", { classe: "nombre", texte: String(t.enJeu), title: t.ecartes ? `${t.ecartes} écartée(s)` : null })))));
+  if (!liste.length) ul.append(element("li", { classe: "rien", texte: "aucun travail encore" }));
+  // Sous 1 100 px, la liste devient un menu au-dessus du titre (§3.4).
+  const s = $("choix-travail");
+  s.replaceChildren(...liste.map((t) => new Option(`${t.libelle} · ${t.enJeu}`, t.id)));
+  if (travail) s.value = travail.id;
+}
+
+async function chargerLaListe() {
+  liste = (await appeler("/api/travaux")).travaux;
+  dessinerLaListe();
+}
+
+// ─── un travail ───────────────────────────────────────────────────────────────
+
+async function ouvrir(id) {
+  dire("alerte", "");
+  try {
+    travail = await appeler("/api/travail", { id });
+    sessionStorage.setItem(RETENU, id);
+  } catch (x) {
+    sessionStorage.removeItem(RETENU);
+    travail = null;
+    dire("alerte", x.message);
+  }
+  dessinerLaListe();
+  dessinerLeTravail();
+}
+
+function dessinerLeTravail() {
+  $("vide").hidden = !!travail;
+  $("travail").hidden = !travail;
+  $("export").hidden = !travail;
+  if (!travail) return;
+  $("titre-travail").textContent = travail.libelle;
+  $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
+  const c = comptesDuTravail(travail.usages);
+  $("onglet-jeu").textContent = `À exploiter · ${c.enJeu}`;
+  $("onglet-ecartes").textContent = `Écartées · ${c.ecartes}`;
+  $("onglet-jeu").setAttribute("aria-selected", String(onglet === "jeu"));
+  $("onglet-ecartes").setAttribute("aria-selected", String(onglet === "ecartes"));
+  $("aide-ordre").hidden = onglet !== "jeu" || c.enJeu < 2;
+  const montres = travail.usages.filter((u) => (onglet === "jeu") === !u.ecarteLe);
+  $("cartes").replaceChildren(...montres.map((u, i) => carte(u, i, montres.length)));
+  if (!montres.length)
+    $("cartes").append(element("li", { classe: "rien-ici", texte: onglet === "jeu"
+      ? "Rien à exploiter : ranger des citations dans ce travail depuis la Bibliothèque, ou en saisir une ici."
+      : "Aucune citation écartée." }));
+  dessinerLExport(c);
+}
+
+function carte(u, rang, combien) {
+  const enJeu = !u.ecarteLe;
+  const lieu = [u.oeuvre, u.adresse, u.page ? `p. ${u.page}` : null].filter(Boolean).join(", ");
+  const li = element("li", { classe: enJeu ? "carte-usage" : "carte-usage ecartee", "data-usage": u.id, draggable: enJeu ? "true" : null },
+    enJeu ? element("span", { classe: "poignee", title: "glisser pour déplacer" }, poignee()) : null,
+    element("div", { classe: "corps-carte" },
+      titreDeCarte(u),
+      u.texte
+        ? element("p", { classe: "citation texte-carte", lang: u.langue, dir: u.sens, texte: u.texte })
+        : element("p", { classe: "discret", texte: "aucun texte à rendre" }),
+      element("p", { classe: "source-carte" },
+        u.source ? element("span", { texte: u.source }) : element("span", { classe: "sans-source", texte: "sans source" }),
+        lieu ? element("span", { classe: "lieu-carte", texte: ` · ${lieu}` }) : null,
+        u.aVerifier ? element("span", { classe: "a-verifier", texte: "à vérifier" }) : null),
+      element("div", { classe: "gestes-carte" },
+        enJeu && rang > 0 ? element("button", { type: "button", classe: "lien", texte: "monter",
+          "aria-label": `monter « ${u.claim ?? u.texte?.slice(0, 30) ?? ""} »`, onclick: () => void deplacer(u.id, rang - 1) }) : null,
+        enJeu && rang < combien - 1 ? element("button", { type: "button", classe: "lien", texte: "descendre",
+          onclick: () => void deplacer(u.id, rang + 1) }) : null,
+        element("button", { type: "button", classe: "lien", texte: enJeu ? "écarter" : "reprendre",
+          onclick: () => void ecarter(u.id, enJeu) }),
+        u.version ? element("a", { href: `/modifier.html?version=${u.version}&depuis=${encodeURIComponent("/travaux.html")}`, texte: "modifier la citation" }) : null)));
+  if (enJeu) {
+    li.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/plain", u.id); li.classList.add("glisse"); });
+    li.addEventListener("dragend", () => li.classList.remove("glisse"));
+    li.addEventListener("dragover", (ev) => { ev.preventDefault(); li.classList.add("au-dessus"); });
+    li.addEventListener("dragleave", () => li.classList.remove("au-dessus"));
+    li.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      li.classList.remove("au-dessus");
+      const id = ev.dataTransfer.getData("text/plain");
+      if (id && id !== u.id) void deplacer(id, rang);
+    });
+  }
+  return li;
+}
+
+/** Le claim en titre ; un clic l'ouvre en champ. Vide : la carte invite à l'écrire. */
+function titreDeCarte(u) {
+  const h = element("h3", { classe: "claim-carte" });
+  const montrer = () => h.replaceChildren(element("button", {
+    type: "button", classe: `lien claim ${u.claim ? "" : "vide"}`,
+    texte: u.claim ?? "ce que cette citation établit…",
+    title: "écrire ce que cette citation établit dans ce travail",
+    onclick: editer,
+  }));
+  function editer() {
+    const champ = element("input", { value: u.claim ?? "", "aria-label": "ce que cette citation établit", size: "50" });
+    const garder = async () => {
+      try {
+        const r = await appeler("/api/travail/claim", {}, { usage: u.id, claim: champ.value });
+        u.claim = r.claim;
+      } catch (x) { dire("dit", x.message); }
+      montrer();
+    };
+    champ.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); champ.blur(); }
+      if (ev.key === "Escape") { champ.value = u.claim ?? ""; champ.blur(); }
+    });
+    champ.addEventListener("blur", () => void garder(), { once: true });
+    h.replaceChildren(champ);
+    champ.focus();
+  }
+  montrer();
+  return h;
+}
+
+async function deplacer(id, vers) {
+  const ordre = ordreApresDeplacement(travail.usages, id, vers);
+  try {
+    await appeler("/api/travail/ordonner", {}, { travail: travail.id, ordre });
+    const parId = new Map(travail.usages.map((u) => [u.id, u]));
+    travail.usages = ordre.map((x) => parId.get(x));
+    dessinerLeTravail();
+    // Le focus suit la carte déplacée : au clavier, on la déplace encore sans la chercher.
+    document.querySelector(`[data-usage="${id}"] .gestes-carte button`)?.focus();
+  } catch (x) { dire("dit", x.message); }
+}
+
+async function ecarter(id, oui) {
+  try {
+    const r = await appeler("/api/travail/ecarter", {}, { usage: id, ecarter: oui });
+    const u = travail.usages.find((x) => x.id === id);
+    u.ecarteLe = r.ecarteLe;
+    dire("dit", oui ? "Écartée : elle reste dans le travail, hors du document. « Écartées » la reprend." : "Reprise.");
+    dessinerLeTravail();
+    await chargerLaListe();
+  } catch (x) { dire("dit", x.message); }
+}
+
+// ─── exporter ─────────────────────────────────────────────────────────────────
+
+const format = () => document.querySelector("input[name=format]:checked").value;
+
+function dessinerLExport(c) {
+  dire("export-avertir", avertissementDeLExport(c));
+  const nom = `${travail.libelle.replace(/[\\/:*?"<>|]+/g, "-")}.${format() === "docx" ? "docx" : "tex"}`;
+  $("exporter").textContent = `Exporter ${nom}`;
+  $("exporter").disabled = !c.enJeu;
+}
+
+$("exporter").addEventListener("click", async () => {
+  dire("export-dit", "…");
+  try {
+    const r = await appeler("/api/travail/exporter", {}, {
+      travail: travail.id, format: format(), style: $("style").value, profil: $("profil").value,
+      suite: $("suite").checked, index: $("index").checked, bibliographie: $("bibliographie").checked,
+    });
+    const octets = Uint8Array.from(atob(r.base64), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([octets], { type: r.type }));
+    const a = element("a", { href: url, download: r.nom });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const dits = [`${r.nom} : ${r.phrase}.`];
+    if (r.sansStyle) dits.push("« Ibid. » et la bibliographie demandent un style : sans style, les références sortent dans la forme minimale.");
+    if (r.sansTexte) dits.push(`${r.sansTexte} usage(s) sans texte ne sont pas dans le document.`);
+    dits.push(...r.avis);
+    dire("export-dit", dits.join("\n"));
+  } catch (x) { dire("export-dit", x.message); }
+});
+for (const r of document.querySelectorAll("input[name=format]"))
+  r.addEventListener("change", () => travail && dessinerLExport(comptesDuTravail(travail.usages)));
+
+// ─── l'ouverture ──────────────────────────────────────────────────────────────
+
+$("onglet-jeu").addEventListener("click", () => { onglet = "jeu"; dessinerLeTravail(); });
+$("onglet-ecartes").addEventListener("click", () => { onglet = "ecartes"; dessinerLeTravail(); });
+$("choix-travail").addEventListener("change", () => void ouvrir($("choix-travail").value));
+
+$("nouveau-travail").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nom = $("nouveau-nom").value.trim();
+  if (!nom) return;
+  try {
+    const r = await appeler("/api/travail/creer", {}, { libelle: nom });
+    $("nouveau-nom").value = "";
+    await chargerLaListe();
+    await ouvrir(r.id);
+  } catch (x) { dire("alerte", x.message); }
+});
+
+async function demarrer() {
+  try {
+    const [, etat, styles] = await Promise.all([chargerLaListe(), appeler("/api/etat"), appeler("/api/styles")]);
+    $("profil").replaceChildren(...etat.profils.map((p) => new Option(p, p)));
+    $("profil").value = etat.profils.includes("francais") ? "francais" : etat.profils[0];
+    $("style").replaceChildren(new Option(styles.styles.length ? "aucun — forme minimale" : "aucun style Zotero trouvé — forme minimale", ""),
+      ...styles.styles.map((s) => new Option(s.titre, s.titre)));
+  } catch (x) { dire("alerte", x.message); }
+  const voulu = new URLSearchParams(location.search).get("travail") ?? sessionStorage.getItem(RETENU);
+  const premier = liste.find((t) => t.id === voulu) ?? liste[0];
+  if (premier) await ouvrir(premier.id);
+  else dessinerLeTravail();
+}
+
+void demarrer();

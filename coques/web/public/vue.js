@@ -674,6 +674,7 @@ export function ongletDeLaPage(chemin) {
   if (page === "" || page === "index" || page === "modifier") return "bibliotheque";
   if (page === "saisir") return "saisie";
   if (page === "reviser") return "reviser";
+  if (page === "travaux") return "travaux";
   if (page === "importer" || page === "oceriser" || page === "tags" || page === "base") return "plus";
   return null;
 }
@@ -767,4 +768,37 @@ export function phraseDeLaBibliotheque(z) {
     synchronisation: "celle de la dernière lecture",
   }[z.provenance] ?? "";
   return `Bibliothèque ${z.bibliotheque}${d ? ` — ${d}` : ""}.`;
+}
+
+/** Ce qu'un travail porte, pour ses onglets et l'avertissement de l'export. */
+export function comptesDuTravail(usages) {
+  const enJeu = usages.filter((u) => !u.ecarteLe);
+  return {
+    enJeu: enJeu.length,
+    ecartes: usages.length - enJeu.length,
+    sansSource: enJeu.filter((u) => u.texte && !u.source).length,
+    sansTexte: enJeu.filter((u) => !u.texte).length,
+  };
+}
+
+/** L'avertissement ambre au-dessus du bouton d'export, ou rien. */
+export function avertissementDeLExport(c) {
+  const dits = [];
+  if (c.sansSource)
+    dits.push(`${c.sansSource} citation${c.sansSource > 1 ? "s n'ont" : " n'a"} pas de source : ${c.sansSource > 1 ? "elles sortiront" : "elle sortira"} sans référence`);
+  if (c.sansTexte)
+    dits.push(`${c.sansTexte} usage${c.sansTexte > 1 ? "s n'ont" : " n'a"} aucun texte à rendre et ne ${c.sansTexte > 1 ? "seront" : "sera"} pas dans le document`);
+  return dits.length ? dits.join(" ; ") + "." : "";
+}
+
+/** Le nouvel ordre d'un travail quand on déplace un usage EN JEU : les écartés gardent la
+ *  fin, dans leur ordre. `vers` est l'index d'arrivée parmi les usages en jeu. */
+export function ordreApresDeplacement(usages, id, vers) {
+  const enJeu = usages.filter((u) => !u.ecarteLe).map((u) => u.id);
+  const ecartes = usages.filter((u) => u.ecarteLe).map((u) => u.id);
+  const de = enJeu.indexOf(id);
+  if (de < 0) return usages.map((u) => u.id);
+  enJeu.splice(de, 1);
+  enJeu.splice(Math.max(0, Math.min(vers, enJeu.length)), 0, id);
+  return [...enJeu, ...ecartes];
 }

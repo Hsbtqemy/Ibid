@@ -1437,3 +1437,62 @@ describe("la page d'une œuvre, par la couture", () => {
     assert.equal((await traiter(db, q("/api/oeuvre", "id=inconnue"))).statut, 400);
   });
 });
+
+describe("l'écran Travaux", () => {
+  const poste = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  /** Un travail de trois usages, rangés dans l'ordre de leur saisie. */
+  const chapitre = (db: ReturnType<typeof ouvrir>) => {
+    const c = creerCollection(db, "Chapitre III");
+    const usages = ["un", "deux", "trois"].map((mot) => {
+      const s = saisir(db, { texte: `la citation ${mot}`, langue: "fr" });
+      return citer(db, { collection: c.id, passage: s.passage, versions: [s.version] }).id;
+    });
+    return { c, usages };
+  };
+
+  test("la liste, le travail, l'ordre, l'écart et le claim passent la couture", async (ctx) => {
+    const db = neuve(ctx);
+    const { c, usages } = chapitre(db);
+    const liste = corps(await traiter(db, q("/api/travaux"))) as unknown as { travaux: { id: string; enJeu: number }[] };
+    assert.deepEqual(liste.travaux.map((t) => [t.id, t.enJeu]), [[c.id, 3]]);
+
+    const ordre = [usages[2]!, usages[0]!, usages[1]!];
+    assert.equal((await poste(db, "/api/travail/ordonner", { travail: c.id, ordre })).statut, 200);
+    assert.equal((await poste(db, "/api/travail/ecarter", { usage: usages[0]!, ecarter: true })).statut, 200);
+    assert.equal((await poste(db, "/api/travail/claim", { usage: usages[1]!, claim: "  établit  " })).statut, 200);
+
+    const t = corps(await traiter(db, q("/api/travail", `id=${c.id}`))) as unknown as
+      { usages: { id: string; texte: string; claim: string | null; ecarteLe: string | null }[] };
+    assert.deepEqual(t.usages.map((u) => u.texte), ["la citation trois", "la citation un", "la citation deux"]);
+    assert.ok(t.usages[1]!.ecarteLe);
+    assert.equal(t.usages[2]!.claim, "établit");
+  });
+
+  test("un ordre incomplet, un champ inconnu ou un travail inconnu sont des refus, pas des pannes", async (ctx) => {
+    const db = neuve(ctx);
+    const { c, usages } = chapitre(db);
+    for (const [chemin, demande] of [
+      ["/api/travail/ordonner", { travail: c.id, ordre: usages.slice(1) }],
+      ["/api/travail/ordonner", { travail: c.id, ordre: usages, rang: 2 }],
+      ["/api/travail/ecarter", { usage: usages[0]!, ecarter: "oui" }],
+      ["/api/travail/creer", { libelle: "  " }],
+      ["/api/travail/exporter", { travail: c.id, format: "pdf" }],
+    ] as const)
+      assert.equal((await poste(db, chemin, demande)).statut, 400, `${chemin} ${JSON.stringify(demande)}`);
+    assert.equal((await traiter(db, q("/api/travail", "id=inconnu"))).statut, 400);
+  });
+
+  test("l'export rend un .docx en base64, sans les usages écartés", async (ctx) => {
+    const db = neuve(ctx);
+    const { c, usages } = chapitre(db);
+    await poste(db, "/api/travail/ecarter", { usage: usages[1]!, ecarter: true });
+    const r = await poste(db, "/api/travail/exporter", { travail: c.id, format: "docx" });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const e = corps(r) as unknown as { nom: string; base64: string; phrase: string };
+    assert.equal(e.nom, "Chapitre III.docx");
+    assert.equal(Buffer.from(e.base64, "base64").subarray(0, 2).toString(), "PK");
+    assert.match(e.phrase, /^2 citation/);
+  });
+});

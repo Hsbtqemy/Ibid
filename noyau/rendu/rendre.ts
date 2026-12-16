@@ -298,23 +298,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(trouvees.map((t) => t.texte).join("\n\n"));
   } else if (docxVers || latexVers) {
     const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
-    const pages = sortie!.rendus.map((r) => r.paragraphe);
-    // La bibliographie à la suite, après un paragraphe vide. Pas de titre : Zotero n'en
-    // met pas non plus, et « Bibliographie » ou « Œuvres citées » est une décision qui
-    // appartient à qui écrit, pas à l'outil qui exporte.
-    // L'index vient APRÈS la bibliographie : c'est l'ordre d'une annexe.
-    const biblio = sortie!.bibliographie;
-    if (biblio?.entrees.length) {
-      pages.push({ html: "", langue: biblio.langue });
-      for (const e of biblio.entreesHtml) pages.push({ html: e, langue: biblio.langue });
-    }
-    // L'index APRÈS la bibliographie : c'est l'ordre d'une annexe. Et construit par
-    // NOUS, parce que l'épreuve dans Word l'a montré — son propre index trie
-    // alphabétiquement sur ce qui s'affiche, ce qui met « Rép. 10a » avant « Rép. 9a ».
-    if (avecIndex && sortie!.cites?.length) {
-      const { indexDuDocument } = await import("./passages-cites.ts");
-      pages.push(...indexDuDocument(sortie!.cites));
-    }
+    // Les pages et l'annonce viennent d'`exporter.ts`, que l'écran Travaux appelle aussi :
+    // la bibliographie après un paragraphe vide, puis l'index, l'ordre d'une annexe.
+    const { pagesDuDocument, resumeDuDocument } = await import("./exporter.ts");
+    const pages = await pagesDuDocument(sortie!, { index: avecIndex });
 
     try {
       // `--docx ibid.db` écrasait la base, et l'écriture directe remplaçait le
@@ -333,21 +320,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       process.exit(1);
     }
     // Ce que la commande annonce doit être ce que le document contient : c'est le STYLE
-    // qui décide où la référence se pose, et l'annonce le disait en note quoi qu'il
-    // arrive — y compris pour un style auteur-date qui n'en met aucune.
-    // Les CITATIONS, et non les paragraphes : la bibliographie en ajoute, et le compte
-    // annonçait « 4 citations » pour deux. C'est la deuxième fois que cette ligne ment
-    // sur le document qu'elle décrit ; elle le décrit maintenant en entier.
-    const citations = sortie!.rendus.map((r) => r.paragraphe);
-    const enNote = citations.filter((p) => p.note && p.placement !== "texte").length;
-    const dansLeTexte = citations.filter((p) => p.note && p.placement === "texte").length;
-    const ou = enNote ? `${enNote} en note de bas de page`
-             : dansLeTexte ? `${dansLeTexte} avec leur référence dans le texte`
-             : "sans référence";
-    const nbBiblio = biblio?.entrees.length ?? 0;
-    const suite = nbBiblio ? `, et ${nbBiblio} ouvrage(s) en bibliographie` : "";
+    // qui décide où la référence se pose, et ce sont les CITATIONS qui se comptent.
     const fichiers = [docxVers, latexVers].filter(Boolean).join("\n");
-    console.log(`${fichiers}\n  ${citations.length} citation(s), ${ou}${suite}`);
+    console.log(`${fichiers}\n  ${resumeDuDocument(sortie!).phrase}`);
   } else {
     // Plusieurs résultats : on les sort tous plutôt que d'en choisir un à la place de
     // qui écrit. Affiner la requête est son geste, pas le nôtre.

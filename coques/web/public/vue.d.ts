@@ -170,7 +170,7 @@ export function phraseDuTag(t: { citations: number; directes: number }): string;
 export function phraseDeLOeuvre(f: { citations: number; placees: number; travaux?: readonly unknown[] }): string;
 export function phraseDeLaFrise(f: { divisions: readonly unknown[]; systeme: { libelle: string } | null; frise: { marques: readonly unknown[] } }): string;
 export function etendueDuGroupe(g: { premiere: string | null; derniere: string | null }): string;
-export function ongletDeLaPage(chemin: string): "bibliotheque" | "saisie" | "reviser" | "plus" | null;
+export function ongletDeLaPage(chemin: string): "bibliotheque" | "travaux" | "saisie" | "reviser" | "plus" | null;
 export function pastilleDesDues(total: number): string;
 export function libelleDeReviser(total: number): string;
 export type LivreChoisi =
@@ -184,3 +184,7 @@ export function quandLisible(iso: string, maintenant?: Date): string;
 export function phraseDeLaSauvegarde(s: { derniere: { le: string } | null; nombre: number }, maintenant?: Date): string;
 export function phraseDeLIndex(r: { versions: number; perimees: number; muettes: number }): string;
 export function phraseDeLaBibliotheque(z: { bibliotheque: string | null; provenance: string | null }): string;
+export type UsageAffiche = { id: string; ecarteLe: string | null; texte: string | null; source: string | null };
+export function comptesDuTravail(usages: readonly UsageAffiche[]): { enJeu: number; ecartes: number; sansSource: number; sansTexte: number };
+export function avertissementDeLExport(c: { sansSource: number; sansTexte: number }): string;
+export function ordreApresDeplacement(usages: readonly UsageAffiche[], id: string, vers: number): string[];

@@ -35,16 +35,22 @@ export type Citees = {
  *  Un usage sans version rendue retombe sur le texte de base du passage, comme le
  *  prévoit le schéma de `passage_use_version` : « liste vide : on retombe sur le texte
  *  de base du passage ». */
+/** Le texte de base d'un passage : ce qu'un usage rend quand il n'a choisi aucune
+ *  version. Une fonction, parce que la carte de l'écran Travaux et le document doivent
+ *  montrer le même texte. */
+export function versionDeRepli(db: DatabaseSync, passage: string): string | null {
+  const l = db.prepare(`SELECT id FROM text_version WHERE passage_id = ?
+                         ORDER BY is_base DESC, created_at LIMIT 1`).get(passage) as { id?: unknown } | undefined;
+  return l?.id === undefined || l.id === null ? null : String(l.id);
+}
+
 export function parCollection(db: DatabaseSync, collectionId: string): Citees {
-  const repli = db.prepare(`SELECT id FROM text_version WHERE passage_id = ?
-                             ORDER BY is_base DESC, created_at LIMIT 1`);
   const trouvees: Trouvee[] = [];
   const sansTexte: string[] = [];
-  for (const u of contenu(db, collectionId)) {
-    const versions = u.versions.length
-      ? u.versions
-      : [(repli.get(u.passage) as { id?: unknown } | undefined)?.id]
-          .filter((v) => v !== undefined && v !== null).map(String);
+  // Un usage ÉCARTÉ n'est pas dans le document : c'est ce qu'écarter veut dire.
+  for (const u of contenu(db, collectionId).filter((x) => !x.ecarteLe)) {
+    const repli = u.versions.length ? null : versionDeRepli(db, u.passage);
+    const versions = u.versions.length ? u.versions : repli ? [repli] : [];
     const avant = trouvees.length;
     for (const v of versions) {
       const t = parVersion(db, v);
