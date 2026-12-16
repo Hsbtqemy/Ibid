@@ -5,11 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la relecture du document d'un travail, commit `95baca5`, 16 décembre :
-`rendu/relecture.ts` reconnaît un usage cité par sa notice et sa page, met à part
-l'approchant (même notice, autre page) et nomme les ouvrages absents d'Ibid.
-`POST /api/travail/relire` reçoit le .docx en octets ; l'écran ajoute l'onglet
-« Citées », l'encadré « Peut-être citées » et « absentes d'Ibid ». Rien n'est gardé.
+**Arrêté sur** — la dernière copie d'un usage, commit `c4c5f81`, 16 décembre : migration 033
+(`passage_use.copied_at`), `noterLaCopie`, `POST /api/travail/copiee` appelé après le
+presse-papier. Les cartes de Travaux ont « copier pour citer » et la marque « copiée le
+12 déc. », « pas encore dans le document » quand une relecture postérieure ne la trouve pas.
 
 ## Reste
 
@@ -139,7 +138,7 @@ l'approchant (même notice, autre page) et nomme les ouvrages absents d'Ibid.
 - [ ] Base : « Les voir » sous les citations muettes, « relire les annotations » Zotero et « Ajouter un style .csl… » — l'écran montre, il ne lance pas encore ces trois gestes
 - [x] L'écran Travaux — l'écran 5, liste à plat ; ce qui manque est ci-dessous
 - [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
-- [ ] Travaux : « copiée le 12 déc., pas encore dans le document » — dater la dernière copie d'un usage demande une colonne et un geste de copie qui la pose
+- [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
 - [ ] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — aujourd'hui tenus par l'onglet
 - [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
