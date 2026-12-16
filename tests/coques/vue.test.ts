@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, sousLeTag, toucheDansLArbre, phraseDuTagPris,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, sousLeTag, toucheDansLArbre, phraseDuTagPris,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -537,5 +537,33 @@ describe("l'arbre des tags au clavier", () => {
   });
   test("la phrase du tag pris dit comment le poser et comment renoncer", () => {
     assert.match(phraseDuTagPris("métaphore"), /« métaphore » est pris.*Ctrl\+V.*Échap/);
+  });
+});
+
+describe("le travail relu", () => {
+  const us = [{ id: "a", ecarteLe: null }, { id: "b", ecarteLe: null }, { id: "c", ecarteLe: null },
+    { id: "x", ecarteLe: "2026-12-16" }];
+  const peutEtre = [{ usage: "b", page: "275", lieuxDuDocument: ["274"] }, { usage: "x", page: null, lieuxDuDocument: [] }];
+  test("sans relecture, tout est à exploiter", () => {
+    const p = partageDesUsages(us, null);
+    assert.deepEqual(p.jeu.map((u) => u.id), ["a", "b", "c"]);
+    assert.deepEqual(p.citees, []);
+    assert.deepEqual(p.ecartes.map((u) => u.id), ["x"]);
+  });
+  test("citées, confirmées, refusées ; une écartée reste écartée", () => {
+    const p = partageDesUsages(us, { citees: ["a", "x"], peutEtre });
+    assert.deepEqual(p.citees.map((u) => u.id), ["a"]);
+    assert.deepEqual(p.jeu.map((u) => u.id), ["b", "c"]);
+    assert.deepEqual(p.peutEtre.map((x) => x.usage), ["b"], "l'approchant d'une écartée ne se montre pas");
+    const q = partageDesUsages(us, { citees: ["a"], peutEtre, confirmees: ["b"] });
+    assert.deepEqual(q.citees.map((u) => u.id), ["a", "b"]);
+    assert.deepEqual(q.peutEtre, []);
+    assert.deepEqual(partageDesUsages(us, { citees: [], peutEtre, refusees: ["b"] }).peutEtre, []);
+  });
+  test("les phrases de la relecture", () => {
+    assert.equal(phraseDuPeutEtre(peutEtre[0]!), "p. 275 dans Ibid ; le document cite 274");
+    assert.equal(phraseDuPeutEtre(peutEtre[1]!), "sans page dans Ibid ; le document cite ce livre sans page");
+    assert.equal(phraseDeLaRelecture({ champs: 1, illisibles: 0, signets: 0 }), "1 référence Zotero dans le document");
+    assert.match(phraseDeLaRelecture({ champs: 3, illisibles: 1, signets: 2 }), /3 références.*1 illisible.*2 rangées en signets/);
   });
 });

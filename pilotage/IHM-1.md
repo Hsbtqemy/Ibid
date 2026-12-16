@@ -5,11 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les bibliothèques de groupe Zotero, commit `4d2567c`, 16 décembre : migration
-032, `edition.zotero_library_type` et le type dans la clé du cache — tranché par Hugo,
-une colonne plutôt qu'un préfixe. La recherche de notice lit les groupes du compte et
-chacun en parallèle ; `/api/citer` prend `zotero-type`. L'import, la disparition et
-l'oubli restent à la bibliothèque personnelle.
+**Arrêté sur** — la relecture du document d'un travail, commit `95baca5`, 16 décembre :
+`rendu/relecture.ts` reconnaît un usage cité par sa notice et sa page, met à part
+l'approchant (même notice, autre page) et nomme les ouvrages absents d'Ibid.
+`POST /api/travail/relire` reçoit le .docx en octets ; l'écran ajoute l'onglet
+« Citées », l'encadré « Peut-être citées » et « absentes d'Ibid ». Rien n'est gardé.
 
 ## Reste
 
@@ -138,7 +138,10 @@ l'oubli restent à la bibliothèque personnelle.
 - [x] L'écran Base et sauvegarde — l'écran 6 ; ce qui manque est ci-dessous
 - [ ] Base : « Les voir » sous les citations muettes, « relire les annotations » Zotero et « Ajouter un style .csl… » — l'écran montre, il ne lance pas encore ces trois gestes
 - [x] L'écran Travaux — l'écran 5, liste à plat ; ce qui manque est ci-dessous
-- [ ] Travaux : la relecture d'un .docx — « Citées », « Peut-être citée — à confirmer » à part, « absentes d'Ibid », date de la dernière copie
+- [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
+- [ ] Travaux : « copiée le 12 déc., pas encore dans le document » — dater la dernière copie d'un usage demande une colonne et un geste de copie qui la pose
+- [ ] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — aujourd'hui tenus par l'onglet
+- [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
 - [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui

@@ -49,13 +49,27 @@
         <a class="bouton" href="/" title="choisir des citations, puis « Ranger dans un travail »">+ Depuis la bibliothèque</a>
         <a class="bouton" id="saisir-ici" href="/saisir.html">+ Nouvelle citation, ici</a>
       </div>
+      <div class="document-travail">
+        <p id="relu" class="discret">Relire le document de ce travail range ce qui y est déjà cité dans « Citées ».</p>
+        <label class="bouton fichier">Relire un .docx… <input type="file" id="docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      </div>
       <div class="onglets-travail" role="tablist" aria-label="usages">
         <button type="button" role="tab" id="onglet-jeu" aria-selected="true" aria-controls="cartes"></button>
+        <button type="button" role="tab" id="onglet-citees" aria-selected="false" aria-controls="cartes" hidden></button>
         <button type="button" role="tab" id="onglet-ecartes" aria-selected="false" aria-controls="cartes"></button>
       </div>
       <p class="discret" id="aide-ordre">L'ordre des cartes est celui du document : les glisser par leur poignée, ou les monter et descendre au clavier.</p>
       <ol id="cartes" class="cartes-usage" role="tabpanel"></ol>
       <p class="fait" id="dit" role="status"></p>
+      <section class="approchant" id="peut-etre" hidden aria-labelledby="titre-peut-etre">
+        <h2 class="sous-titre" id="titre-peut-etre">Peut-être citées — à confirmer, hors des comptes</h2>
+        <p class="discret">Le document cite leur livre, mais pas à la même page : à vous de dire si c'est elles.</p>
+        <ul id="liste-peut-etre" class="liste-relue"></ul>
+      </section>
+      <section class="cadre" id="absentes" hidden aria-labelledby="titre-absentes">
+        <h2 class="intitule-cadre" id="titre-absentes"></h2>
+        <ul id="liste-absentes" class="liste-relue"></ul>
+      </section>
     </div>
   </div>
 
