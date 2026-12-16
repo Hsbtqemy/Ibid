@@ -98,6 +98,7 @@ const PLUS = [
   ["/importer.html", "Importer"],
   ["/oceriser.html", "Océriser"],
   ["/tags.html", "Tags"],
+  ["/base.html", "Base et sauvegarde"],
 ];
 
 function onglet(href, libelle, nom, courant, classe = "onglet") {

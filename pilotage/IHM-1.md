@@ -5,13 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la recherche de notice Zotero à la saisie, commit `cc5c2e7`, 16 décembre :
-le champ « livre » de l'écran 3 devient une liste en trois groupes (`livre.js`). La
-recherche a sa route, `/api/zotero/notices` (`noyau/zotero/notices.ts`) : API locale
-seulement, aucune écriture, toujours 200 — Zotero fermé se dit en phrase. La notice
-choisie se demande avant d'écrire et se rapatrie DANS la transaction de `/api/citer` ;
-un livre nommé passe par `nommerEdition`. La bibliothèque : celle des éditions de la
-base, ou `IBID_ZOTERO_BIBLIOTHEQUE`.
+**Arrêté sur** — l'écran Base et sauvegarde, commit `be92fa6`, 16 décembre : l'écran 6
+(§9), `base.html`. Migration 030 : `base_setting` (numéro de bibliothèque Zotero, dossier
+des sauvegardes), sauvegardée avec le reste. `noyau/modele/reglages.ts` : sauvegarder
+maintenant, lister les sauvegardes du dossier, restaurer dans une base neuve (nom
+provisoire, puis renommée). Routes `/api/base` et `/api/base/{sauvegarder,restaurer,indexer,zotero}`.
+La recherche de notice lit le réglage après la variable d'environnement.
 
 ## Reste
 
@@ -136,10 +135,12 @@ base, ou `IBID_ZOTERO_BIBLIOTHEQUE`.
 - [ ] Œuvre : « + un livre de cette œuvre », « Exporter l'index de cette œuvre », « Apprendre le livre VII »
 - [ ] Barre latérale : « Auteurs et œuvres › Platon › La République » en arbre — aujourd'hui deux listes
 - [x] La barre d'onglets sur téléphone — ce qui manque est ci-dessous
-- [ ] Onglets : « Travaux » dans la barre et « Base et sauvegarde » dans « Plus » — attendent leurs écrans
+- [ ] Onglets : « Travaux » dans la barre — attend son écran (« Base et sauvegarde » est dans « Plus »)
+- [x] L'écran Base et sauvegarde — l'écran 6 ; ce qui manque est ci-dessous
+- [ ] Base : « Les voir » sous les citations muettes, « relire les annotations » Zotero et « Ajouter un style .csl… » — l'écran montre, il ne lance pas encore ces trois gestes
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
-- [ ] Notice Zotero : une base qui n'a jamais rien importé doit poser `IBID_ZOTERO_BIBLIOTHEQUE` — l'écran Base (écran 8) devra pouvoir la dire
+- [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base
 - [ ] Notice Zotero : les bibliothèques de groupe — seule la bibliothèque personnelle est cherchée
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 

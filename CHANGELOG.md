@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### L'écran Base et sauvegarde
+
+- **Un écran pour la base** (« Base » dans le bandeau, « Plus » sur téléphone) : où
+  est le fichier, quand il a été sauvegardé pour la dernière fois, et
+  **Sauvegarder maintenant**, vers un dossier « sauvegardes » à côté de la base ou un
+  autre qu'on choisit.
+- **Restaurer une sauvegarde** se fait toujours dans une base neuve, jamais par-dessus
+  celle qu'on a ouverte ; la base restaurée s'ouvre ensuite.
+- **Le numéro de bibliothèque Zotero** se donne ici (migration 030). Une base neuve peut
+  donc chercher une notice à la saisie sans variable d'environnement.
+- On y voit aussi l'état de l'index (avec « Recalculer l'index »), le moteur de lecture
+  des pages, les styles CSL et les profils typographiques.
+
 ### La recherche de notice Zotero à la saisie
 
 - **Le champ « livre » de la saisie cherche** : on tape un titre, un auteur ou une

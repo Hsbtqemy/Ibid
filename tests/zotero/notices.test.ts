@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
-import { chercherNotices, bibliothequeDeLaBase, NOM_DE_LA_BIBLIOTHEQUE } from "../../noyau/zotero/notices.ts";
+import { chercherNotices, bibliothequeDeLaBase, bibliothequeEtProvenance, NOM_DE_LA_BIBLIOTHEQUE } from "../../noyau/zotero/notices.ts";
 import { traiter } from "../../coques/web/api.ts";
 
 const BIB = "2979700";
@@ -82,6 +82,10 @@ describe("quelle bibliothèque chercher", () => {
     rapatrier(db, BIB, "local", BIBLIOTHEQUE[0]);
     assert.equal(bibliothequeDeLaBase(db, {}), BIB, "les éditions l'emportent sur l'état de synchronisation");
     assert.equal(bibliothequeDeLaBase(db, { [NOM_DE_LA_BIBLIOTHEQUE]: " 42 " }), "42");
+    db.prepare("INSERT INTO base_setting (id, zotero_library_id) VALUES ('unique', '777')").run();
+    assert.deepEqual(bibliothequeEtProvenance(db, {}), { bibliotheque: "777", provenance: "reglage" },
+      "le réglage de l'écran Base l'emporte sur les éditions");
+    assert.equal(bibliothequeEtProvenance(db, { [NOM_DE_LA_BIBLIOTHEQUE]: "42" })?.provenance, "environnement");
   });
 
   test("sans bibliothèque connue, la recherche le dit et ne sonde rien", async (ctx) => {
@@ -89,7 +93,7 @@ describe("quelle bibliothèque chercher", () => {
     const z = await fauxZotero(ctx);
     const r = await chercherNotices(db, "république", { bibliotheque: null, baseLocale: z.base });
     assert.equal(r.etat, "inconnue");
-    assert.match((r as { raison: string }).raison, /IBID_ZOTERO_BIBLIOTHEQUE/);
+    assert.match((r as { raison: string }).raison, /écran Base et sauvegarde/);
     assert.deepEqual(z.vues, []);
   });
 });

@@ -75,6 +75,7 @@ export const TABLES = [
   // Le paramétrage de FSRS appartient au corpus : il se réentraîne sur SON historique,
   // et un jeu de vingt-et-un nombres appliqué à celui d'un autre ne veut rien dire.
   "memo_setting",
+  "base_setting",
   "zotero_sync_state",
   "zotero_annotation",
   "zotero_annotation_ecartee",

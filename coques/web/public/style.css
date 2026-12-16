@@ -571,3 +571,21 @@ body.coque {
 .lignes-en-regard .col-texte .traduction { font-size: 15.5px; color: var(--texte-1); margin-top: 0; }
 .lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
 .lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; }
+
+/* ─── Base et sauvegarde (§9) ─── */
+.page-base { max-width: 1220px; padding-bottom: 2rem; }
+.page-base .cadre { margin-bottom: 1rem; }
+.page-base .chemin-base { margin: 0 0 .3rem; overflow-wrap: anywhere; }
+.page-base .chemin-base code { font-size: 12.5px; color: var(--texte-2); }
+.page-base .mise-en-avant { border-color: var(--encre); box-shadow: 0 0 0 1px var(--encre) inset; }
+.page-base .etat-sauvegarde { font-weight: 600; margin: 0 0 .6rem; }
+.page-base .etat-sauvegarde.jamais { color: var(--ambre); }
+.page-base form.en-ligne { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin: .3rem 0; }
+.page-base form.en-ligne label { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2); min-width: 0; }
+.page-base form.en-ligne input { max-width: 100%; box-sizing: border-box; }
+.page-base .restaurer { margin-top: .8rem; }
+.page-base .restaurer summary { cursor: pointer; color: var(--encre); }
+.page-base .lectures { margin: .4rem 0 0; padding-left: 1.1rem; font-size: 12.5px; color: var(--texte-3); }
+.cartes-base { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+@media (max-width: 900px) { .cartes-base { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .page-base form.en-ligne input { width: 100%; } .page-base form.en-ligne label { flex: 1 1 100%; } }

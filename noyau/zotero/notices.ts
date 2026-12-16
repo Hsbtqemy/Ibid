@@ -43,24 +43,37 @@ export type RechercheDeNotice =
   | { etat: "muet"; raison: string }
   | { etat: "inconnue"; raison: string };
 
-/** La bibliothèque Zotero de cette base : celle que la variable d'environnement désigne,
- *  sinon celle d'où viennent le plus d'éditions, sinon la dernière synchronisée.
+export type Provenance = "environnement" | "reglage" | "editions" | "synchronisation";
+
+/** La bibliothèque Zotero de cette base, et d'où on la tient : la variable
+ *  d'environnement d'abord, puis le réglage posé à l'écran Base, puis celle d'où viennent
+ *  le plus d'éditions, puis la dernière synchronisée.
  *
  *  L'API locale refuse `0` comme nom (`verifierBibliotheque` dit pourquoi) : il faut le
- *  vrai numéro, et une base qui n'a jamais rien importé ne le sait pas. */
-export function bibliothequeDeLaBase(
+ *  vrai numéro, et une base qui n'a jamais rien importé ne le sait que si on le lui dit. */
+export function bibliothequeEtProvenance(
   db: DatabaseSync, env: NodeJS.ProcessEnv = process.env,
-): string | null {
+): { bibliotheque: string; provenance: Provenance } | null {
   const dite = env[NOM_DE_LA_BIBLIOTHEQUE]?.trim();
-  if (dite) return dite;
+  if (dite) return { bibliotheque: dite, provenance: "environnement" };
+  const reglee = (db.prepare("SELECT zotero_library_id AS b FROM base_setting WHERE id = 'unique'")
+    .get() as { b?: string | null } | undefined)?.b;
+  if (reglee) return { bibliotheque: reglee, provenance: "reglage" };
   const l = db.prepare(`
-    SELECT b FROM (
+    SELECT b, rang FROM (
       SELECT zotero_library_id AS b, count(*) AS n, 1 AS rang FROM edition
        WHERE zotero_library_id IS NOT NULL GROUP BY zotero_library_id
       UNION ALL
       SELECT zotero_library_id, 0, 2 FROM zotero_sync_state
-    ) ORDER BY rang, n DESC LIMIT 1`).get() as { b?: string } | undefined;
-  return l?.b ?? null;
+    ) ORDER BY rang, n DESC LIMIT 1`).get() as { b?: string; rang?: number } | undefined;
+  if (!l?.b) return null;
+  return { bibliotheque: l.b, provenance: l.rang === 1 ? "editions" : "synchronisation" };
+}
+
+export function bibliothequeDeLaBase(
+  db: DatabaseSync, env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  return bibliothequeEtProvenance(db, env)?.bibliotheque ?? null;
 }
 
 const QUI = (d: Record<string, unknown>): string => {
@@ -82,9 +95,9 @@ export async function chercherNotices(
   const bibliotheque = o.bibliotheque === undefined ? bibliothequeDeLaBase(db) : o.bibliotheque;
   if (!bibliotheque)
     return { etat: "inconnue", raison:
-      "Ibid ne sait pas encore quelle est ta bibliothèque Zotero : un premier import la " +
-      `lui apprend, ou la variable ${NOM_DE_LA_BIBLIOTHEQUE} (le numéro lisible sur ` +
-      "zotero.org/settings/keys)." };
+      "Ibid ne sait pas encore quelle est ta bibliothèque Zotero : la donner à l'écran " +
+      "Base et sauvegarde (le numéro se lit sur zotero.org/settings/keys), ou faire un " +
+      "premier import." };
   const plainte = verifierBibliotheque(bibliotheque);
   if (plainte) return { etat: "inconnue", raison: plainte };
   if (!q) return { etat: "repond", bibliotheque, notices: [] };
