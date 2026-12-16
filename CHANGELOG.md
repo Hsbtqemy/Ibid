@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Greffon Zotero : recueillir un groupe
+
+- **« Recueillir mes annotations dans Ibid »** lit la bibliothèque sélectionnée dans
+  Zotero : sélectionner un groupe puis recueillir fait entrer ses annotations, rangées
+  sous « groups/ID » comme par `npm run importer -- --groupe ID`. L'annonce nomme le
+  groupe en tête. Sans groupe sélectionné, c'est ta bibliothèque, comme avant.
+- La section Ibid d'un document de groupe montre les citations de ce groupe.
+
 ### Zotero : importer un groupe
 
 - **`npm run importer -- --groupe ID`** importe les annotations d'une bibliothèque de
