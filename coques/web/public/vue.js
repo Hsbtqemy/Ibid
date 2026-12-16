@@ -338,15 +338,138 @@ export function avisDuRecueil(r) {
   if (r.langue === "und" && r.rapport.surlignages)
     avis.push("La langue n'est pas dite : le fichier ne la donne pas. Les citations entreront " +
               "en « und », non déterminée, et se corrigeront ensuite une à une.");
-  if (r.rapport.connusDeZotero.length)
-    avis.push("Ouvrages qui ressemblent à une notice de Zotero — signalés, jamais rapprochés :\n" +
-      r.rapport.connusDeZotero.slice(0, 10).map((z) => `  ${z.ouvrage}  ≈  ${z.notice}`).join("\n"));
+  // Les ouvrages qui ressemblent à une notice de Zotero ne se redisent pas ici : la table
+  // les suggère, ligne par ligne, sous un filet pointillé, avec « Rattacher ».
   if (r.anciens)
     avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu ` +
               "depuis. Elles restent ; les retirer est un geste à part.");
   return avis;
 }
 
+
+// ─── l'écran Importer (écran 2) ───────────────────────────────────────────────
+
+/** « 1 citation », « 3 citations » : un mot qui s'accorde au nombre, sans « (s) ». */
+const accorde = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
+
+/** Ce que la carte Zotero dit d'elle-même, avant qu'on la relise. */
+export function phraseDeZotero(z, maintenant = new Date()) {
+  if (!z.bibliotheque) return "Aucune bibliothèque connue : son numéro se pose à l'écran Base.";
+  if (!z.derniere) return `Bibliothèque ${z.bibliotheque} · jamais lue depuis cette base`;
+  return `Lue ${quandLisible(z.derniere, maintenant).replace(/^(\d)/, "le $1")}` +
+    (z.annotations ? ` · ${accorde(z.annotations, "annotation")} en base` : "");
+}
+
+/** L'en-tête de l'annonce, à droite : ce qui entrerait, ce qui est déjà là, et ce qui ne
+ *  reviendra pas. Un compte nul ne se dit pas — sauf le premier, qui est la réponse. */
+export function compteDeLAnnonce(rap) {
+  const ecrit = rap.ecrit;
+  return [
+    ecrit ? `${rap.nouveaux} entrée${rap.nouveaux > 1 ? "s" : ""}` : `${rap.nouveaux} entreraient`,
+    ...(rap.inchanges ? [`${rap.inchanges} déjà là`] : []),
+    ...(rap.majes ? [`${rap.majes} ${ecrit ? "mise" : "à mettre"}${ecrit && rap.majes > 1 ? "s" : ""} à jour`] : []),
+    ...(rap.preserves ? [`${rap.preserves} corrigée${rap.preserves > 1 ? "s" : ""} ici, laissée${rap.preserves > 1 ? "s" : ""} telle${rap.preserves > 1 ? "s" : ""}`] : []),
+    ...(rap.ecartes ? [`${rap.ecartes} écarté${rap.ecartes > 1 ? "s" : ""}, supprimé${rap.ecartes > 1 ? "s" : ""} ici, ne reviennent pas`] : []),
+  ].join(" · ");
+}
+
+/** La case « entreraient » d'un ouvrage : « 160 · 8 là ». */
+export function entreraientDeLOuvrage(o) {
+  return `${o.nouveaux}${o.inchanges ? ` · ${o.inchanges} là` : ""}`;
+}
+
+/** Le pied de la table : « 6 ouvrages · 492 · 471 · dont 38 avec ma note ». */
+export function piedDeLAnnonce(rap) {
+  return [accorde(rap.parOuvrage.length, "ouvrage"), String(rap.surlignages), String(rap.nouveaux),
+    ...(rap.notes ? [`dont ${rap.notes} avec ma note`] : [])];
+}
+
+/** La source d'un ouvrage, telle que la case la dit. */
+export function sourceDeLOuvrage(o) {
+  if (o.source.nouvelle) return `nouvelle : « ${o.source.libelle} »`;
+  return o.source.deZotero ? `${o.source.libelle} (Zotero)` : o.source.libelle;
+}
+
+/** Le bouton de la barre collée : ce qu'il fera, en nombre. */
+export function libelleDeLEcriture(nouveaux, majes) {
+  if (nouveaux && majes) return `Faire entrer ${accorde(nouveaux, "citation")}, en mettre ${majes} à jour`;
+  if (majes) return `Mettre à jour ${accorde(majes, "citation")}`;
+  return `Faire entrer ${accorde(nouveaux, "citation")}`;
+}
+
+const ISSUES = { nouveau: "entrerait", inchange: "déjà là", maj: "à mettre à jour",
+                 preserve: "corrigée ici, laissée telle", ecarte: "écarté, ne revient pas" };
+/** Ce qu'il adviendrait d'un surlignage montré sous son ouvrage. */
+export function issueDuSurlignage(issue) { return ISSUES[issue] ?? issue; }
+
+/** L'annonce d'une relecture de Zotero, en lignes : le compte des citations d'abord. */
+export function lignesDeZotero(r) {
+  const rap = r.rapport;
+  const c = rap.citations;
+  const lignes = [
+    ["annotations", String(rap.annotations)],
+    ["citations", rap.ecrit
+      ? `${c.total} (${c.creees} entrée${c.creees > 1 ? "s" : ""}, ${c.majes} mise${c.majes > 1 ? "s" : ""} à jour` +
+        (c.preservees ? `, ${c.preservees} corrigée${c.preservees > 1 ? "s" : ""} ici, laissée${c.preservees > 1 ? "s" : ""} telle${c.preservees > 1 ? "s" : ""}` : "") + ")"
+      : `${c.total}${c.dejaLa ? ` (${c.dejaLa} déjà là)` : ""}`],
+  ];
+  if (rap.notes) lignes.push(["dont notées", `${rap.notes} — la note de lecture reste à côté du texte`]);
+  if (rap.commentaires) lignes.push(["commentaires", `${rap.commentaires} — tes mots, jamais du texte cité`]);
+  if (rap.ecartees) lignes.push(["écartées", `${rap.ecartees} — décidées non citables ici`]);
+  if (rap.aConfirmer) lignes.push(["à confirmer", String(rap.aConfirmer) +
+    (rap.formesAConfirmer.length ? ` — ${rap.formesAConfirmer.join(", ")}` : "")]);
+  if (rap.orphelines) lignes.push(["sans source", `${rap.orphelines} — pièce jointe sans notice`]);
+  lignes.push(["sources", String(rap.sources)]);
+  const couleurs = Object.values(rap.couleurs ?? {}).reduce((n, x) => n + x, 0);
+  if (couleurs) lignes.push(["couleurs", `${Object.keys(rap.couleurs).length} — ${rap.ecrit ? "devenues" : "deviendraient"} des tags libres`]);
+  return lignes;
+}
+
+/** Ce que la relecture de Zotero signale à part : rien de ceci n'empêche d'écrire. */
+export function avisDeZotero(r) {
+  const rap = r.rapport;
+  const avis = [];
+  if (rap.disparues.length) {
+    const n = rap.disparues.reduce((x, d) => x + d.citations, 0);
+    avis.push(`${accorde(rap.disparues.length, "notice")} ne ${rap.disparues.length > 1 ? "sont" : "est"} plus dans Zotero ` +
+      `et ${rap.ecrit ? "sont marquées" : "seraient marquées"} disparues. Rien n'est supprimé : ` +
+      `${accorde(n, "citation")} gardent de quoi dire d'où elles viennent.`);
+  }
+  if (rap.divergentes.length)
+    avis.push(`${accorde(rap.divergentes.length, "citation")} ont changé dans Zotero après avoir été corrigées ici : ` +
+      "le texte d'ici est gardé, à toi de trancher.");
+  if (rap.disparitionsNonComparees) avis.push(rap.disparitionsNonComparees.replace(/ : un import sans --rapide les compare\.$/, "."));
+  if (r.anciennes?.length)
+    avis.push(`Cette base porte aussi des notices de ${r.anciennes.join(", ")} : les citations suivront ` +
+      `celles de ${r.bibliotheque}.`);
+  return avis;
+}
+
+/** Écran 8 : Zotero fermé. Tout reste lisible, et la phrase le dit d'abord. */
+export function etatDeZoteroFerme(inj, maintenant = new Date()) {
+  return {
+    titre: "Zotero ne répond pas",
+    phrase: (inj.derniere
+      ? `Tes citations restent là, avec les notices copiées ${quandLisible(inj.derniere, maintenant).replace(/^(\d)/, "le $1")}. `
+      : "Tes citations restent là. ") + "Ouvre Zotero pour relire les annotations.",
+    detail: inj.constat,
+    action: "Réessayer",
+  };
+}
+
+/** Écran 8 : un fichier que le recueil refuse. Rien n'est écrit, et la phrase dit la suite. */
+export function etatDuFichierRefuse(nom, message) {
+  const kobo = /\.sqlite$/i.test(nom ?? "");
+  return {
+    titre: kobo ? "Ce fichier Kobo ne se lit pas" : "Ce fichier ne se lit pas",
+    phrase: kobo
+      ? "La liseuse n'a sans doute pas été éjectée proprement. Rien n'a été écrit dans Ibid. " +
+        "Rebranche-la, éjecte-la, puis choisis de nouveau « .kobo/KoboReader.sqlite »."
+      : "Rien n'a été écrit dans Ibid.",
+    detail: message,
+    action: "Choisir le fichier…",
+  };
+}
 
 // ─── les dossiers ─────────────────────────────────────────────────────────────
 

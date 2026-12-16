@@ -608,6 +608,55 @@ describe("saisir une citation d'un ouvrage absent d'Ibid", () => {
   });
 });
 
+describe("l'écran Importer (écran 2)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  const rap = {
+    surlignages: 492, nouveaux: 471, inchanges: 14, majes: 0, preserves: 0, ecartes: 7, notes: 38,
+    ouvrages: { total: 6, nouveaux: [] }, connusDeZotero: [], extraits: null, ecrit: false,
+    parOuvrage: Array.from({ length: 6 }, (_, i) => ({
+      ouvrage: `L${i}`, surlignages: 1, nouveaux: 1, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
+      langue: "fr", source: { edition: null, libelle: `L${i}`, deZotero: false, nouvelle: true }, suggestion: null })),
+  };
+
+  test("l'en-tête et le pied disent les comptes de la maquette, sans « (s) »", () => {
+    assert.equal(v.compteDeLAnnonce(rap), "471 entreraient · 14 déjà là · 7 écartés, supprimés ici, ne reviennent pas");
+    assert.deepEqual(v.piedDeLAnnonce(rap), ["6 ouvrages", "492", "471", "dont 38 avec ma note"]);
+    assert.equal(v.entreraientDeLOuvrage({ ...rap.parOuvrage[0]!, nouveaux: 160, inchanges: 8 }), "160 · 8 là");
+    assert.equal(v.libelleDeLEcriture(471, 0), "Faire entrer 471 citations");
+    assert.equal(v.libelleDeLEcriture(1, 0), "Faire entrer 1 citation");
+    assert.equal(v.libelleDeLEcriture(0, 3), "Mettre à jour 3 citations");
+  });
+
+  test("la source d'un ouvrage dit si elle naîtrait, et d'où elle vient", () => {
+    const o = rap.parOuvrage[0]!;
+    assert.equal(v.sourceDeLOuvrage(o), "nouvelle : « L0 »");
+    assert.equal(v.sourceDeLOuvrage({ ...o, source: { edition: "E", libelle: "Essais, éd. Villey", deZotero: true, nouvelle: false } }),
+                 "Essais, éd. Villey (Zotero)");
+  });
+
+  test("Zotero fermé et le fichier refusé ont un titre qui nomme, et la phrase dit la suite", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    const z = v.etatDeZoteroFerme({ constat: "rien n'écoute", derniere: new Date(2026, 11, 14, 8, 40).toISOString() }, maintenant);
+    assert.equal(z.titre, "Zotero ne répond pas");
+    assert.match(z.phrase, /notices copiées le 14 décembre, 8 h 40\. Ouvre Zotero/);
+    assert.equal(v.etatDeZoteroFerme({ constat: "x", derniere: null }).phrase,
+                 "Tes citations restent là. Ouvre Zotero pour relire les annotations.");
+    const k = v.etatDuFichierRefuse("KoboReader.sqlite", "illisible");
+    assert.equal(k.titre, "Ce fichier Kobo ne se lit pas");
+    assert.match(k.phrase, /Rien n'a été écrit dans Ibid/);
+    assert.equal(v.etatDuFichierRefuse("carnet.html", "x").titre, "Ce fichier ne se lit pas");
+  });
+
+  test("la carte Zotero date sa dernière lecture, ou dit qu'il n'y en a pas eu", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /écran Base/);
+    assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: null, annotations: 0 }),
+                 "Bibliothèque 1 · jamais lue depuis cette base");
+    assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: new Date(2026, 11, 16, 8, 40).toISOString(), annotations: 3 }, maintenant),
+                 "Lue aujourd'hui, 8 h 40 · 3 annotations en base");
+  });
+});
+
 describe("l'écran Réviser (écran 5)", async () => {
   const v = await import("../../coques/web/public/vue.js");
   test("l'en-tête dit le compte, puis le détail par mode", () => {

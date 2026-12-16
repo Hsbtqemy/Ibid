@@ -163,6 +163,13 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 - [ ] Les trois écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
 - [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
+- [ ] Importer : choisir un fichier suffit — la table montre un ouvrage par ligne, et la somme de la colonne « Entreraient » est le compte du haut
+- [ ] Importer : changer la langue d'un ouvrage, écrire, puis ouvrir une de ses citations — elle porte cette langue, l'autre ouvrage non
+- [ ] Importer : un ouvrage qui ressemble à une notice Zotero montre la suggestion en pointillé ; « Rattacher » change la source ; écrites, ses citations sont dans ce livre de Zotero
+- [ ] Importer : « voir les N » déplie les surlignages d'un ouvrage, avec leur page et leur note ; rien n'est écrit
+- [ ] Importer, Zotero ouvert : « Voir ce qui entrerait » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la carte se date
+- [ ] Importer, Zotero fermé : « Zotero ne répond pas », avec « Réessayer » ; la Bibliothèque reste lisible
+- [ ] Importer : un fichier qui n'est pas une liseuse (une image renommée en .sqlite) donne un titre, « Rien n'a été écrit dans Ibid » et « Choisir le fichier… »
 - [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante
 - [ ] Réviser : l'en-tête dit « N cartes dues — texte à trous …, thème → citation … », et la barre avance à chaque note
 - [ ] Réviser : les touches 1 à 4 notent une carte retournée ; dans un menu, Espace ne retourne rien
