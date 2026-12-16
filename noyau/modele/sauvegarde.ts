@@ -60,6 +60,10 @@ export const TABLES = [
   "collection",
   "passage_use",
   "passage_use_version",
+  // La dernière relecture d'un travail, et ce qu'on a tranché de son approchant :
+  // refaire tous les « C'est elle » après une restauration serait un travail perdu.
+  "collection_reading",
+  "collection_reading_verdict",
   // Les cartes viennent APRÈS ce dont elles pendent, et `card` avant ses liaisons :
   // l'ordre de cette liste est l'ordre de relecture, et une liaison qui arriverait
   // avant sa carte échouerait sur sa clé étrangère.

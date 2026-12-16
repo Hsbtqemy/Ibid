@@ -19,6 +19,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   numéro ne se mélangent pas. `npm run oublier -- --groupe ID` retire un groupe.
 - Le recueil depuis le greffon Zotero ne lit encore que la bibliothèque personnelle.
 
+### Travaux : la relecture gardée
+
+- **La relecture du document reste** d'une visite à l'autre (migration 034) : rouvrir un
+  travail montre « Citées » et ce qu'on a tranché, sans relire le document.
+- « C'est elle » et « Ce n'est pas elle » sont gardés aussi. Une nouvelle relecture
+  repart de zéro, et « oublier cette relecture » efface tout.
+
 ### Travaux : la dernière copie
 
 - **« copier pour citer »** sur chaque carte d'un travail : la citation part dans le
@@ -36,7 +43,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   elle » ou « Ce n'est pas elle ».
 - **« Citées dans le document, absentes d'Ibid »** : les livres que le document cite et
   dont Ibid n'a encore aucune citation.
-- Le document n'est pas gardé ; la relecture vaut pour la session.
+- Le document lui-même n'est jamais gardé.
 
 ### Les bibliothèques de groupe Zotero
 

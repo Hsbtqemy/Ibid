@@ -141,7 +141,7 @@ Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et 
 - [x] L'écran Travaux — l'écran 5, liste à plat ; ce qui manque est ci-dessous
 - [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
 - [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
-- [ ] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — aujourd'hui tenus par l'onglet
+- [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
 - [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
 - [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas

@@ -37,7 +37,9 @@ import {
   collection as collectionDe, ecarterUsage, noterLaCopie, ordonnerUsages, travaux, poserClaim,
 } from "../../noyau/modele/collections.ts";
 import { versionDeRepli } from "../../noyau/modele/travail.ts";
-import { relireLeTravail } from "../../noyau/rendu/relecture.ts";
+import {
+  relireLeTravail, garderLaRelecture, relectureGardee, trancherLApprochant, oublierLaRelecture,
+} from "../../noyau/rendu/relecture.ts";
 import { ArchiveIllisible } from "../../noyau/rendu/zip.ts";
 import { exporterLeTravail } from "../../noyau/rendu/exporter.ts";
 import {
@@ -951,7 +953,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               versions: u.versions.length,
             };
           });
-          return { statut: 200, corps: { id: c.id, libelle: c.label, note: c.note, usages } };
+          return { statut: 200, corps: { id: c.id, libelle: c.label, note: c.note, usages,
+                                        relecture: relectureGardee(db, c.id) } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/creer") {
           const dit = seulement(r.corps, ["libelle"]);
@@ -980,6 +983,21 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           const u = noterLaCopie(db, typeof dit.usage === "string" ? dit.usage : "");
           return { statut: 200, corps: { usage: u.id, copieeLe: u.copieeLe } };
         }
+        if (r.methode === "POST" && chemin === "/api/travail/trancher") {
+          const dit = seulement(r.corps, ["travail", "usage", "citee"]);
+          const c = collectionDe(db, typeof dit.travail === "string" ? dit.travail : "");
+          // Ni oui ni non par défaut : un verdict absent ne vaut pas « ce n'est pas elle ».
+          if (typeof dit.citee !== "boolean")
+            throw new Refus("« citee » se dit par oui (true) ou par non (false) : c'est elle, ou ce n'est pas elle.");
+          return { statut: 200, corps: trancherLApprochant(db, c.id,
+            typeof dit.usage === "string" ? dit.usage : "", dit.citee) };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/oublier-relecture") {
+          const dit = seulement(r.corps, ["travail"]);
+          const c = collectionDe(db, typeof dit.travail === "string" ? dit.travail : "");
+          oublierLaRelecture(db, c.id);
+          return { statut: 200, corps: { travail: c.id, relecture: null } };
+        }
         if (r.methode === "POST" && chemin === "/api/travail/claim") {
           // Ce que la citation établit dans CE travail : le titre de sa carte.
           const dit = seulement(r.corps, ["usage", "claim"]);
@@ -990,14 +1008,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // Le document du travail, envoyé tel quel (comme une photo à océriser) : relu,
         // jamais gardé. Ce qui est cité, ce qui l'est peut-être, ce qui manque à Ibid.
         if (r.methode === "POST" && chemin === "/api/travail/relire") {
-          const hors = [...new Set(p.keys())].filter((k) => k !== "travail");
-          if (hors.length) throw new Refus(`champ inconnu : ${hors.join(", ")}\nCelui que cette demande lit : travail`);
+          const hors = [...new Set(p.keys())].filter((k) => k !== "travail" && k !== "nom");
+          if (hors.length) throw new Refus(`champ inconnu : ${hors.join(", ")}\nCeux que cette demande lit : travail, nom`);
           const c = collectionDe(db, p.get("travail") ?? "");
           const octets = r.corps;
           if (!(octets instanceof Uint8Array) || octets.length === 0)
             throw new Refus("aucun document reçu : choisir le .docx du travail.");
           try {
-            return { statut: 200, corps: relireLeTravail(db, c.id, octets) };
+            // Relue, puis gardée : la relecture remplace la précédente et ses verdicts.
+            const r = relireLeTravail(db, c.id, octets);
+            return { statut: 200, corps: garderLaRelecture(db, c.id, p.get("nom") ?? "document", r) };
           } catch (e) {
             if (e instanceof ArchiveIllisible)
               throw new Refus(`ce fichier ne se lit pas comme un document Word (.docx) — ${(e as Error).message}`);
