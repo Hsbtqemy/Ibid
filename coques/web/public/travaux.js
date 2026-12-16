@@ -260,18 +260,10 @@ async function copier(u, bouton) {
 
 // ─── la relecture du document ─────────────────────────────────────────────────
 //
-// Le document n'est pas gardé : ce que sa relecture a trouvé l'est, pour la session, avec
-// ce qu'on a confirmé ou écarté de l'approchant. Relire de nouveau repart de zéro.
+// Le document n'est pas gardé : ce que sa relecture a trouvé l'est, en base (migration
+// 034), avec ce qu'on a tranché de l'approchant. Relire de nouveau repart de zéro.
 
-const CLE_RELECTURE = (id) => `ibid.relecture.${id}`;
-
-function relecture() {
-  if (!travail) return null;
-  try { return JSON.parse(sessionStorage.getItem(CLE_RELECTURE(travail.id)) ?? "null"); } catch { return null; }
-}
-function retenir(r) {
-  try { sessionStorage.setItem(CLE_RELECTURE(travail.id), JSON.stringify(r)); } catch { /* la session seule */ }
-}
+const relecture = () => travail?.relecture ?? null;
 
 function dessinerLaRelecture(r, peutEtre) {
   $("relu").replaceChildren(...(r
@@ -279,7 +271,7 @@ function dessinerLaRelecture(r, peutEtre) {
        // Sous une relecture, l'ordre ne se règle pas (l'onglet ne montre qu'une partie de
        // ce qui est en jeu) : la laisser de côté rend les poignées.
        element("button", { type: "button", classe: "lien", texte: "oublier cette relecture",
-         onclick: () => { sessionStorage.removeItem(CLE_RELECTURE(travail.id)); onglet = "jeu"; dessinerLeTravail(); } })]
+         onclick: () => void oublier() })]
     : ["Relire le document de ce travail range ce qui y est déjà cité dans « Citées »."]));
   const usage = (id) => travail.usages.find((u) => u.id === id);
   $("peut-etre").hidden = !peutEtre.length;
@@ -289,8 +281,8 @@ function dessinerLaRelecture(r, peutEtre) {
       element("p", { classe: "citation", lang: u?.langue, texte: u?.claim ?? u?.texte ?? "" }),
       element("p", { classe: "discret", texte: `${u?.source ?? ""} — ${phraseDuPeutEtre(p)}` }),
       element("p", { classe: "gestes-carte" },
-        element("button", { type: "button", texte: "C'est elle", onclick: () => trancher(p.usage, "confirmees") }),
-        element("button", { type: "button", texte: "Ce n'est pas elle", onclick: () => trancher(p.usage, "refusees") })));
+        element("button", { type: "button", texte: "C'est elle", onclick: () => void trancher(p.usage, "confirmees") }),
+        element("button", { type: "button", texte: "Ce n'est pas elle", onclick: () => void trancher(p.usage, "refusees") })));
   }));
   const absentes = r?.absentes ?? [];
   $("absentes").hidden = !absentes.length;
@@ -300,11 +292,22 @@ function dessinerLaRelecture(r, peutEtre) {
     element("a", { href: `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`, texte: "en saisir une citation" }))));
 }
 
-function trancher(usage, ou) {
-  const r = relecture();
-  if (!r) return;
-  r[ou] = [...new Set([...(r[ou] ?? []), usage])];
-  retenir(r);
+async function trancher(usage, ou) {
+  dire("alerte", "");
+  try {
+    travail.relecture = await appeler("/api/travail/trancher", {},
+      { travail: travail.id, usage, citee: ou === "confirmees" });
+  } catch (x) { dire("alerte", x.message); }
+  dessinerLeTravail();
+}
+
+async function oublier() {
+  dire("alerte", "");
+  try {
+    await appeler("/api/travail/oublier-relecture", {}, { travail: travail.id });
+    travail.relecture = null;
+    onglet = "jeu";
+  } catch (x) { dire("alerte", x.message); }
   dessinerLeTravail();
 }
 
@@ -314,8 +317,9 @@ $("docx").addEventListener("change", async () => {
   dire("alerte", "");
   $("relu").textContent = `on relit ${f.name}…`;
   try {
-    const r = await envoyerDesOctets("/api/travail/relire", new Uint8Array(await f.arrayBuffer()), { travail: travail.id });
-    retenir({ ...r, nom: f.name, quand: new Date().toISOString(), confirmees: [], refusees: [] });
+    const r = await envoyerDesOctets("/api/travail/relire", new Uint8Array(await f.arrayBuffer()),
+      { travail: travail.id, nom: f.name });
+    travail.relecture = r;
     onglet = r.citees.length ? "citees" : "jeu";
   } catch (x) { dire("alerte", x.message); }
   $("docx").value = "";
