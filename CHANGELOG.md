@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Zotero : importer un groupe
+
+- **`npm run importer -- --groupe ID`** importe les annotations d'une bibliothèque de
+  groupe, comme `--bibliotheque` le fait pour la bibliothèque personnelle. Ce qui en
+  vient se range sous « groups/ID » : un groupe et un compte qui porteraient le même
+  numéro ne se mélangent pas. `npm run oublier -- --groupe ID` retire un groupe.
+- Le recueil depuis le greffon Zotero ne lit encore que la bibliothèque personnelle.
+
 ### Travaux : relire le document
 
 - **« Relire un .docx… »** dans un travail : Ibid lit les références Zotero du document
