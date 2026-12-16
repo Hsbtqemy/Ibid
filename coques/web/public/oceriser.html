@@ -7,16 +7,28 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<body>
+<!-- OCÉRISER. Appelé à devenir le mode « je photographie la page » de la saisie (§6) ;
+     en attendant, il prend la coquille commune et garde son atelier. -->
+<body class="coque">
 
-<header>
-  <h1>ibid</h1>
-  <nav><a href="/">citer</a> · <a href="/saisir.html">saisir</a> ·
-       <strong>océriser</strong> · <a href="/importer.html">importer</a> · <a href="/reviser.html">réviser</a></nav>
-  <p id="etat" class="discret">…</p>
-  <!-- Le choix de la base : le même bandeau sur chaque écran, rempli par `bandeau.js`. -->
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
   <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/">Bibliothèque</a>
+    <a href="/travaux.html">Travaux</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html" aria-current="page">Océriser</a>
+    <a href="/reviser.html">Réviser</a>
+    <a href="/base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
 </header>
+
+<main class="saisie">
+  <div class="formulaire-saisie page-ancienne">
+    <div class="titre-saisie"><h1>Océriser</h1></div>
+    <p id="etat" class="discret">…</p>
 
 <p class="alerte" id="alerte" hidden></p>
 
@@ -104,6 +116,9 @@
   <p id="recu-trouvable" class="discret"></p>
   <p><a id="recu-lien" href="/">La chercher</a></p>
 </section>
+
+  </div>
+</main>
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/oceriser.js"></script>

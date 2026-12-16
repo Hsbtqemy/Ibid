@@ -7,15 +7,28 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<body>
+<!-- RÉVISER (spécification des écrans, §8). Pas encore refait d'après la maquette :
+     il prend la coquille commune — bandeau, barre d'onglets — et garde sa séance. -->
+<body class="coque">
 
-<header>
-  <h1>ibid</h1>
-  <nav><a href="/">citer</a> · <a href="/saisir.html">saisir</a> · <a href="/oceriser.html">océriser</a> · <a href="/importer.html">importer</a> · <strong>réviser</strong></nav>
-  <p id="etat" class="discret">…</p>
-  <!-- Le choix de la base : le même bandeau sur chaque écran, rempli par `bandeau.js`. -->
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
   <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/">Bibliothèque</a>
+    <a href="/travaux.html">Travaux</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html">Océriser</a>
+    <a href="/reviser.html" aria-current="page">Réviser</a>
+    <a href="/base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
 </header>
+
+<main class="saisie">
+  <div class="formulaire-saisie page-ancienne">
+    <div class="titre-saisie"><h1>Réviser</h1></div>
+    <p id="etat" class="discret">…</p>
 
 <p class="alerte" id="alerte" hidden></p>
 
@@ -39,6 +52,9 @@
 
 <p id="fini" class="compte" hidden></p>
 <div id="ecartees" class="alerte" hidden></div>
+
+  </div>
+</main>
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/reviser.js"></script>

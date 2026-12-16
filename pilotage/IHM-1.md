@@ -151,6 +151,11 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
+- [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
+- [ ] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée
+- [ ] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
+- [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
+- [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
 
 ## Ce que la passe du 21 septembre a appris sur la couture
 

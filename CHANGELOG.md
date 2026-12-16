@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Importer, Réviser et Océriser dans le bandeau commun
+
+- Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y
+  trouvait ni Travaux, ni Base, ni « + Nouvelle citation ». Ils prennent le bandeau de la
+  refonte, comme les autres écrans. Leur contenu ne change pas encore.
+- Le compte sous le titre dit « 2 travaux », et non plus « 2 collection(s) ».
+
 ### Greffon Zotero : recueillir un groupe
 
 - **« Recueillir mes annotations dans Ibid »** lit la bibliothèque sélectionnée dans

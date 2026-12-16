@@ -79,7 +79,9 @@ describe("ce que l'écran dit de la base", () => {
     assert.match(a!, /4 citation/);
     assert.match(a!, /incomplètes/);
     assert.match(a!, /npm run indexer/, "un avertissement sans manœuvre ne s'actionne pas");
-    assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 collection(s)");
+    assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 travaux");
+    assert.equal(phraseDeLEtat({ concepts: 0, collections: 1 }), "0 tag(s), 1 travail");
+    assert.doesNotMatch(phraseDeLEtat({ concepts: 1, collections: 4 }), /collection/, "le mot du schéma ne passe pas l'écran");
   });
 });
 
@@ -253,7 +255,7 @@ describe("ce que l'écran dit des dossiers", () => {
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
     assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
-                 "5 dossier(s), 3 tag(s), 2 collection(s)");
+                 "5 dossier(s), 3 tag(s), 2 travaux");
   });
 });
 
