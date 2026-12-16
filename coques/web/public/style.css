@@ -418,9 +418,30 @@ body.coque {
 .coque details.cadre > summary { cursor: pointer; font-weight: 600; color: var(--encre); }
 .coque details.cadre[open] > summary { margin-bottom: .6rem; }
 .deux-cadres { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.grille-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem .8rem; margin: .3rem 0 .6rem; }
+.grille-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem .8rem; margin: .3rem 0 .6rem;
+  align-items: start; }
 .grille-champs label, .champ-pastilles, .case-travail { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
 .grille-champs input, .grille-champs select { width: 100%; box-sizing: border-box; }
+/* ─── le livre : un champ de recherche et sa liste par-dessus le formulaire (§6) ─── */
+.champ-livre { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2);
+  grid-column: span 2; min-width: 0; }
+.champ-livre .ancre-livre { position: relative; }
+.champ-livre input { width: 100%; box-sizing: border-box; }
+.livres li { margin: 0; }
+.livres { position: absolute; z-index: 8; top: 100%; left: 0; right: 0; margin: .2rem 0 0; padding: .3rem;
+  list-style: none; max-height: 22rem; overflow-y: auto; background: var(--surface);
+  border: 1px solid var(--filet-lateral); border-radius: 10px; box-shadow: 0 .5rem 1.6rem rgb(0 0 0 / .14); }
+.livres .groupe-livre { font-size: 11.5px; font-weight: 600; color: var(--texte-3); padding: .45rem .5rem .15rem; }
+.livres .groupe-livre:not(:first-child) { border-top: 1px solid var(--filet); margin-top: .25rem; }
+.livres .option-livre { display: grid; gap: .05rem; padding: .35rem .5rem; border-radius: 6px; cursor: pointer;
+  font-size: 13.5px; color: var(--texte-1); }
+.livres .option-livre:hover, .livres .option-livre[aria-selected="true"] { background: var(--choisi); }
+.livres .precision-livre { font-size: 12px; color: var(--texte-3); }
+.livres .reste-livre { font-size: 12.5px; color: var(--texte-3); padding: .3rem .5rem; }
+.livres .reste-livre.muet { color: var(--ambre); background: var(--ambre-fond); border-radius: 6px; white-space: pre-wrap; }
+.livre-dit { margin: 0; font-size: 12px; color: var(--texte-3); min-height: 1em; }
+.livre-dit.avertir { color: var(--ambre); }
+@media (max-width: 640px) { .champ-livre { grid-column: 1 / -1; } }
 .coque .sous-titre { font-size: 12.5px; color: var(--texte-2); font-weight: 600; margin: .6rem 0 .3rem; }
 .formes-de-tri summary { cursor: pointer; font-size: 12.5px; color: var(--encre); }
 .champ-pastilles { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .2rem 0 .7rem; }

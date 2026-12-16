@@ -690,3 +690,37 @@ export function libelleDeReviser(total) {
   if (!Number.isInteger(total) || total <= 0) return "Réviser, rien n'est dû";
   return `Réviser, ${total} carte${total > 1 ? "s" : ""} due${total > 1 ? "s" : ""}`;
 }
+
+/** La ligne sous le champ « livre », une fois le livre choisi (spécification des écrans,
+ *  §6). Chaque sorte de livre dit ce que l'enregistrement en fera : une notice de Zotero
+ *  n'entre dans la base qu'avec la citation, et un livre nommé à la main n'a pas de
+ *  notice — c'est sa différence, et elle doit se voir avant d'enregistrer. */
+export function phraseDuLivre(choix, saisi = "") {
+  if (!choix) {
+    return saisi.trim()
+      ? `« ${saisi.trim()} » n'est pas choisi : sans choix dans la liste, la citation s'enregistre sans livre.`
+      : "";
+  }
+  if (choix.genre === "base") {
+    const n = choix.citations ?? 0;
+    return `dans Ibid · ${n > 1 ? `${n} citations` : n ? "1 citation" : "aucune citation encore"}`;
+  }
+  if (choix.genre === "zotero") return "notice Zotero — elle entrera dans Ibid à l'enregistrement.";
+  return "nouveau livre, sans notice — il pourra se relier plus tard à sa notice Zotero.";
+}
+
+/** Le titre du groupe Zotero dans la liste des livres. « autres » : les notices déjà
+ *  dans la base sont rangées plus haut, avec « déjà dans Ibid ». */
+export function titreDuGroupeZotero(n) {
+  if (!n) return "Dans Zotero · aucune autre notice";
+  return `Dans Zotero · ${n} ${n > 1 ? "autres notices" : "autre notice"}`;
+}
+
+/** Ce qui se lit sous le libellé d'une notice : qui, et quel genre de document s'il
+ *  n'est pas un livre. L'année est déjà dans le libellé. */
+export function precisionDeLaNotice(n) {
+  const genres = { book: "", bookSection: "chapitre", journalArticle: "article", thesis: "thèse",
+    encyclopediaArticle: "article d'encyclopédie", manuscript: "manuscrit", webpage: "page web" };
+  const genre = n.type in genres ? genres[n.type] : n.type;
+  return [n.auteurs, genre].filter(Boolean).join(" · ");
+}

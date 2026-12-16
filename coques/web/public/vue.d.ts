@@ -173,3 +173,10 @@ export function etendueDuGroupe(g: { premiere: string | null; derniere: string |
 export function ongletDeLaPage(chemin: string): "bibliotheque" | "saisie" | "reviser" | "plus" | null;
 export function pastilleDesDues(total: number): string;
 export function libelleDeReviser(total: number): string;
+export type LivreChoisi =
+  | { genre: "base"; edition: string; libelle: string; citations?: number }
+  | { genre: "zotero"; cle: string; bibliotheque: string; libelle: string }
+  | { genre: "nomme"; libelle: string };
+export function phraseDuLivre(choix: LivreChoisi | null, saisi?: string): string;
+export function titreDuGroupeZotero(n: number): string;
+export function precisionDeLaNotice(n: { auteurs: string; type: string }): string;

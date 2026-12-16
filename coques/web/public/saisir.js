@@ -21,6 +21,7 @@ import {
   phraseDesDefauts, ligneDuDoublon,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
+import { poserLeChampLivre } from "/livre.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -60,6 +61,8 @@ function croix() {
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
 let dossiersConnus = [];
+/** @type {ReturnType<typeof poserLeChampLivre> | null} */
+let livre = null;
 
 async function garnir() {
   const [etat, quoi, oeuvres, auteurs, traducteurs, concepts, cols, arbre] = await Promise.all([
@@ -67,9 +70,10 @@ async function garnir() {
     appeler("/api/traducteurs"), appeler("/api/concepts"), appeler("/api/collections"), appeler("/api/dossiers"),
   ]);
   options($("systeme"), quoi.systemes, "aucun");
-  // Les livres qu'on peut choisir sont ceux que la base tient déjà : ce que l'import a
-  // rapatrié de Zotero, et ce qu'on a nommé soi-même.
-  options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
+  // Le livre : ceux que la base tient déjà, les notices de Zotero quand il répond, ou un
+  // nom donné à la main (voir `livre.js`).
+  livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
+  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
   $("role").value = "original";
@@ -274,11 +278,12 @@ function demandeDeSaisie() {
   const traduction = $("avec-traduction").open && v("trad-texte").trim()
     ? { texte: v("trad-texte"), langue: v("trad-langue"), page: v("trad-page"),
         traducteur: v("trad-traducteur"),
-        // « le même livre » : celui du texte, pour une édition bilingue.
-        edition: v("trad-edition") || v("edition") }
+        // « le même livre » : celui du texte, pour une édition bilingue. Dit par un
+        // drapeau : une notice de Zotero ou un livre nommé n'ont pas encore d'identifiant.
+        ...(v("trad-edition") ? { edition: v("trad-edition") } : { "meme-livre": true }) }
     : undefined;
   return {
-    texte: v("texte"), langue: v("langue"), edition: v("edition"), page: v("page"),
+    texte: v("texte"), langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
     auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
@@ -378,7 +383,8 @@ function vider(continuer) {
   if (!continuer) {
     for (const id of ["oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
                       "trad-traducteur", "travail"]) $(id).value = "";
-    for (const id of ["edition", "systeme", "trad-edition"]) $(id).value = "";
+    for (const id of ["systeme", "trad-edition"]) $(id).value = "";
+    livre?.vider();
     $("role").value = "original";
     tags.length = 0;
     dossiers.clear();
@@ -415,6 +421,13 @@ async function enregistrer(continuer) {
     tour++;
     montrerLeRecu(recu);
     vider(continuer);
+    // Un livre neuf (notice de Zotero, nom donné à la main) est maintenant dans la base :
+    // la liste le reprend, et « Continuer » le garde sous sa vraie forme.
+    try {
+      const quoi = await appeler("/api/saisie");
+      livre?.recharger(quoi.editions);
+      options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
+    } catch { /* la liste d'avant reste juste pour tout ce qui y était */ }
   } catch (x) {
     // Un refus du noyau nomme déjà ce qu'il faut faire ; rien n'est effacé.
     dire("alerte", x.message);

@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La recherche de notice Zotero à la saisie
+
+- **Le champ « livre » de la saisie cherche** : on tape un titre, un auteur ou une
+  année, et la liste propose les livres déjà dans Ibid, les notices de ta bibliothèque
+  Zotero, puis « le nommer à la main ». La notice choisie entre dans Ibid avec la
+  citation, pas avant.
+- **Zotero fermé ne bloque rien** : la liste le dit, et les deux autres choix restent.
+  L'écran s'ouvre et enregistre toujours sans réseau.
+- **Un livre nommé à la main** devient un livre sans notice ; il pourra se relier plus
+  tard à sa notice.
+- La bibliothèque cherchée est celle d'où viennent tes livres déjà importés, ou celle
+  que désigne la variable `IBID_ZOTERO_BIBLIOTHEQUE`.
+
 ### La barre d'onglets sur téléphone
 
 - **Sur un écran de 640 px ou moins**, la navigation du haut cède la place à une barre

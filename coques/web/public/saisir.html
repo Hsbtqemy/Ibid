@@ -77,7 +77,18 @@
       <fieldset class="cadre">
         <legend>Où ça se trouve</legend>
         <div class="grille-champs">
-          <label>livre <select id="edition"></select></label>
+          <!-- Le livre : un champ de recherche, et sa liste PAR-DESSUS le formulaire
+               (spécification des écrans, §6). Rempli par `livre.js`. -->
+          <div class="champ-livre">
+            <label for="livre">livre</label>
+            <div class="ancre-livre">
+              <input id="livre" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="livres" aria-describedby="livre-dit" autocomplete="off" spellcheck="false"
+                     placeholder="titre, auteur ou année">
+              <ul id="livres" class="livres" role="listbox" aria-label="livres" hidden></ul>
+            </div>
+            <p id="livre-dit" class="livre-dit" role="status"></p>
+          </div>
           <label>page <input id="page" size="8" placeholder="273"></label>
           <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="La République"></label>
           <datalist id="oeuvres-connues"></datalist>

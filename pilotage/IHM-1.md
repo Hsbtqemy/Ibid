@@ -5,11 +5,13 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la barre d'onglets sur téléphone, commit `d572ece`, 16 décembre :
-§3.5 de la spécification, posée par `bandeau.js` sur chaque écran (coque ou non) et
-montrée à 640 px et moins. Bibliothèque · ( + ) · Réviser · Plus ; la pastille vient de
-`/api/memo/etat` ; « Plus » ouvre Importer, Océriser, Tags. Travaux et l'écran Base
-n'existent pas encore : la place de Travaux revient à la Bibliothèque, Base attend.
+**Arrêté sur** — la recherche de notice Zotero à la saisie, commit `cc5c2e7`, 16 décembre :
+le champ « livre » de l'écran 3 devient une liste en trois groupes (`livre.js`). La
+recherche a sa route, `/api/zotero/notices` (`noyau/zotero/notices.ts`) : API locale
+seulement, aucune écriture, toujours 200 — Zotero fermé se dit en phrase. La notice
+choisie se demande avant d'écrire et se rapatrie DANS la transaction de `/api/citer` ;
+un livre nommé passe par `nommerEdition`. La bibliothèque : celle des éditions de la
+base, ou `IBID_ZOTERO_BIBLIOTHEQUE`.
 
 ## Reste
 
@@ -136,7 +138,10 @@ n'existent pas encore : la place de Travaux revient à la Bibliothèque, Base at
 - [x] La barre d'onglets sur téléphone — ce qui manque est ci-dessous
 - [ ] Onglets : « Travaux » dans la barre et « Base et sauvegarde » dans « Plus » — attendent leurs écrans
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
-- [ ] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie`
+- [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
+- [ ] Notice Zotero : une base qui n'a jamais rien importé doit poser `IBID_ZOTERO_BIBLIOTHEQUE` — l'écran Base (écran 8) devra pouvoir la dire
+- [ ] Notice Zotero : les bibliothèques de groupe — seule la bibliothèque personnelle est cherchée
+- [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 
 ## Ce que la passe du 21 septembre a appris sur la couture
 
