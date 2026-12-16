@@ -77,7 +77,10 @@ export function phraseDeLEtat(etat) {
   // Les dossiers en tête quand la couture les compte : c'est le contenant par lequel on
   // navigue. Sans compte — une couture plus ancienne —, on ne dit rien plutôt que zéro.
   const dossiers = typeof etat.dossiers === "number" ? `${etat.dossiers} dossier(s), ` : "";
-  return `${dossiers}${etat.concepts} tag(s), ${etat.collections} collection(s)`;
+  // « travail », jamais « collection » : le mot du schéma ne passe pas l'écran (§2, trois
+  // contenants que l'écran ne confond jamais).
+  const travaux = etat.collections === 1 ? "1 travail" : `${etat.collections} travaux`;
+  return `${dossiers}${etat.concepts} tag(s), ${travaux}`;
 }
 
 export function alerteDIndex(etat) {
