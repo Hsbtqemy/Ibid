@@ -11,6 +11,15 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### L'abréviation d'une œuvre sert enfin
+
+- L'abréviation posée sur la page d'une œuvre (« Rép. ») s'écrit devant le lieu : dans la
+  liste de la Bibliothèque, la fiche, le reçu de la saisie, le doublon probable, et la
+  référence copiée sans style (« Les Belles Lettres 1932, Rép. 514 a, p. 273 »).
+- Elle ne s'ajoute pas à un lieu qui la porte déjà : « Rép. 514a » tapé en entier reste tel
+  quel. Le lieu enregistré ne change pas.
+- L'index des passages cités garde le lieu nu : il range déjà sous l'œuvre.
+
 ### Importer, Réviser et Océriser dans le bandeau commun
 
 - Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y

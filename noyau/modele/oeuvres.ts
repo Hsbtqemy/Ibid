@@ -18,6 +18,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { trier } from "../typo/collation.ts";
 import { Refusable } from "../refus.ts";
+import { plier } from "../typo/regles.ts";
 
 export class Introuvable extends Refusable {}
 export class DejaPris extends Refusable {}
@@ -404,3 +405,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   orphelines();
   fin();
 }
+
+/** L'adresse telle qu'on l'écrit : « Rép. 514 a », l'abréviation de l'œuvre devant le lieu.
+ *
+ *  Le libellé d'un locus se tape librement — « 514 a », ou déjà « Rép. 514a ». L'abréviation
+ *  ne s'ajoute donc que si le libellé ne la porte pas déjà, comparés pliés (casse et
+ *  accents) : « Rep. 514a » ne devient pas « Rép. Rep. 514a ». Rien n'est écrit : c'est
+ *  une forme d'affichage, et le libellé enregistré reste ce qu'on a tapé. */
+export function abreger(libelle: string | null, abreviation: string | null): string | null {
+  if (!libelle) return libelle;
+  const abr = abreviation?.trim();
+  if (!abr) return libelle;
+  return plier(libelle).startsWith(plier(abr)) ? libelle : `${abr} ${libelle}`;
+}
+
+/** L'abréviation de l'œuvre d'un passage, en sous-requête : `passage` est l'expression SQL
+ *  qui désigne son identifiant. */
+export const sqlAbreviation = (passage: string): string =>
+  `(SELECT w.abbreviation FROM passage p_ab JOIN work w ON w.id = p_ab.work_id WHERE p_ab.id = ${passage})`;
+

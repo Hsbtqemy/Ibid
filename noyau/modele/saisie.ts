@@ -18,7 +18,7 @@ import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
-import { traducteurDeNom, traducteursDe } from "./oeuvres.ts";
+import { traducteurDeNom, traducteursDe, abreger, sqlAbreviation } from "./oeuvres.ts";
 import { Refusable } from "../refus.ts";
 
 export type Adresse = {
@@ -303,7 +303,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
   const l = db.prepare(`
     SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte, v.role AS role,
            e.label AS source, w.title AS oeuvre, w.sort_title AS oeuvre_tri,
-           l.label AS adresse, l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+           l.label AS adresse, w.abbreviation AS abreviation,
+           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
       FROM text_version v
       JOIN passage p ON p.id = v.passage_id
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -324,7 +325,7 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
       .all(s.passage) as Array<{ nom: string }>).map((x) => String(x.nom)),
     traducteurs: traducteursDe(db, s.version),
     source: l.source ?? null, page: l.page ?? null,
-    adresse: l.adresse ?? null, systeme: l.systeme ?? null,
+    adresse: abreger(l.adresse ?? null, l.abreviation ?? null), systeme: l.systeme ?? null,
     debut: l.debut ?? null, fin: l.fin ?? null,
     repli: plier(texte),
   };
@@ -341,7 +342,12 @@ export type Trouvee = {
   /** Le passage dont cette version est une version : deux citations du MÊME lieu
    *  textuel partagent une entrée d'index. */
   passage: string;
+  /** L'adresse telle qu'on l'écrit, l'abréviation de l'œuvre devant : « Rép. 514 a ».
+   *  C'est elle que la référence porte, et que l'écran montre. */
   adresse: string | null;
+  /** Le libellé du locus tel qu'il est enregistré, sans l'abréviation : l'index des
+   *  passages cités range déjà sous l'œuvre, et l'y répéter ne dirait rien. */
+  adresseNue: string | null;
   /** La clé de tri du locus préféré — l'ordre du TEXTE, invariant 6. `null` pour une
    *  forme opaque, qui échappe au tri par construction. */
   tri: string | null;
@@ -396,6 +402,8 @@ const COLONNES = `
            v.passage_id AS passage,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
+           -- L'abréviation de l'œuvre, que l'adresse affichée porte devant le lieu.
+           ${sqlAbreviation("v.passage_id")} AS abreviation,
            -- La CLÉ DE TRI du même locus, invariant 6. Sans elle, un index des passages
            -- cités ne peut pas être dans l'ordre du texte : « Rép. 10a » et « Rép. 514a »
            -- passeraient avant « Rép. 9a », puisque c'est l'ordre alphabétique de ce qui
@@ -434,7 +442,8 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   locator: l.locator as string | null,
   typeLocator: l.type_locator as string | null,
   passage: String(l.passage),
-  adresse: l.adresse as string | null,
+  adresse: abreger(l.adresse as string | null, l.abreviation as string | null),
+  adresseNue: l.adresse as string | null,
   tri: l.tri as string | null,
   titreOeuvre: l.oeuvre as string | null,
   triOeuvre: l.tri_oeuvre as string | null,
