@@ -20,8 +20,7 @@ lot, fusion de tags, suppression) se jouent sur une copie. Avant de commencer :
 **Ce qu'elle ne couvre pas** : ce que `IHM-1.md` donne encore pour ouvert — glisser une
 citation sur un dossier, Provenance et Livres dans « Parcourir », les vues Sans source,
 À réunir et Entrées cette semaine, « Apprendre », le travail en cours, le mode photo dans
-la saisie, Importer et Réviser d'après la maquette, les états vides de l'écran 8, les
-travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
+la saisie, Importer et Réviser d'après la maquette, les états vides de l'écran 8. Une case qui manque pour ceux-là n'est pas un oubli.
 
 Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer la zone
 « Téléphone » à 390 px (outils de développement du navigateur, mode appareil).
@@ -150,6 +149,11 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Fermer puis relancer le service : la relecture est toujours là, avec son heure
 - [ ] Exporter en .docx avec un style Zotero : le fichier s'ouvre dans Word, références en note ; F9 remplit les pages de l'index
 - [ ] Exporter en .tex : le fichier se compile avec LuaLaTeX
+- [ ] Sur une thèse, « + Sous-travail » crée « Chapitre I » dessous ; la liste de gauche le montre en retrait, et la Bibliothèque aussi
+- [ ] Un second « Chapitre I » sous une autre thèse est accepté ; à la saisie, la liste « travail » propose « Thèse › Chapitre I » et « Article › Chapitre I »
+- [ ] Sur un chapitre, l'ariane « Thèse › » ramène à la thèse ; « ranger sous » le déplace, et ne propose jamais un de ses propres sous-travaux
+- [ ] Sur la thèse, « monter » et « descendre » changent l'ordre des chapitres, à gauche comme dans la liste
+- [ ] Exporter la thèse avec « avec ses sous-travaux » coché : ses citations d'abord, puis celles de chaque chapitre dans l'ordre ; décoché, seulement les siennes
 
 ### Base et sauvegarde
 
