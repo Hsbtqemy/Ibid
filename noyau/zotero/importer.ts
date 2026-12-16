@@ -13,7 +13,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { LecteurZotero } from "./lecteur.ts";
-import { rapatrierParCle } from "./cache.ts";
+import { rapatrierParCle, lirePortee } from "./cache.ts";
 import { interpreter, type Interpretation } from "./annotations.ts";
 import { ecartees } from "./ecarter.ts";
 import { etat, noter, joursDepuisIntegral, type Etat } from "./etat.ts";
@@ -83,12 +83,17 @@ function rappelIntegral(connu: Etat | null): string {
 }
 
 /** Lit la bibliothèque et rend ce qu'on y trouverait, sans rien écrire par défaut :
- *  un import doit pouvoir annoncer sa répartition avant d'agir. */
+ *  un import doit pouvoir annoncer sa répartition avant d'agir.
+ *
+ *  `bibliotheque` est une PORTÉE (voir `lirePortee`) : le numéro nu de la bibliothèque
+ *  personnelle, ou `groups/<id>` pour un groupe. C'est sous ce nom que tout ce qui vient
+ *  de la lecture se range ; le client, lui, doit viser la même bibliothèque. */
 export async function importer(
   db: DatabaseSync, client: LecteurZotero, bibliotheque: string,
   options: { ecrire?: boolean; rapide?: boolean } = {},
 ): Promise<Rapport> {
   const ecrire = options.ecrire ?? false;
+  const lieu = lirePortee(bibliotheque);
   // Le compteur de la dernière lecture, qui fait toute la synchronisation incrémentale.
   // La source est DEMANDÉE au client et non devinée : les compteurs de l'API locale et de
   // l'API web n'ont aucun rapport, et les mélanger fait sauter des items en silence.
@@ -190,7 +195,8 @@ export async function importer(
       const deja = db.prepare(`
         SELECT 1 FROM text_version
          WHERE origin = 'zotero_annotation' AND origin_key = ?
-           AND (origin_scope = ? OR origin_scope = '')`).get(String(a.key ?? ""), bibliotheque);
+           AND (origin_scope = ? OR (origin_scope = '' AND ? = 'users'))`)
+        .get(String(a.key ?? ""), bibliotheque, lieu.type);
       if (deja) rapport.citations.dejaLa++;
       continue;
     }
@@ -199,7 +205,7 @@ export async function importer(
     if (cleNotice) {
       let deja = sources.get(cleNotice);
       if (!deja) {
-        deja = (await rapatrierParCle(db, client, bibliotheque, cleNotice)).edition;
+        deja = (await rapatrierParCle(db, client, lieu.id, cleNotice, lieu.type)).edition;
         sources.set(cleNotice, deja);
       }
       edition = deja;
@@ -266,9 +272,9 @@ export async function importer(
     const cles = [...sources.keys()];
     rapport.csl = Number((db.prepare(
       `SELECT count(*) AS n FROM zotero_item_cache
-        WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND csljson IS NOT NULL
+        WHERE zotero_library_type = ? AND zotero_library_id = ? AND csljson IS NOT NULL
           AND zotero_item_key IN (${cles.map(() => "?").join(", ")})`)
-      .get(bibliotheque, ...cles as never[]) as { n: number }).n);
+      .get(lieu.type, lieu.id, ...cles as never[]) as { n: number }).n);
   }
   return rapport;
 }
@@ -298,15 +304,17 @@ export function ecrireCitation(
   //
   // La portée vide reste acceptée : ce sont les lignes d'avant la migration 013 qui
   // n'avaient pas d'édition d'où tirer leur bibliothèque. Le premier import qui les revoit
-  // les ADOPTE, et elles cessent d'être ambiguës.
+  // les ADOPTE, et elles cessent d'être ambiguës. Seulement depuis la bibliothèque
+  // personnelle : avant la 013, c'était la seule qu'on importait, et un groupe qui
+  // adopterait ses lignes les volerait à leur bibliothèque.
   const existante = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw AS local, za.texte_importe AS base,
            za.couleur AS couleur_avant
       FROM text_version v
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
      WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?
-       AND (v.origin_scope = ? OR v.origin_scope = '')`)
-    .get(cleAnnotation, bibliotheque) as {
+       AND (v.origin_scope = ? OR (v.origin_scope = '' AND ? = 'users'))`)
+    .get(cleAnnotation, bibliotheque, lirePortee(bibliotheque).type) as {
       id?: string; passage_id?: string; local?: string; base?: string | null;
       couleur_avant?: string | null;
     } | undefined;
@@ -424,6 +432,9 @@ export function ecrireCitation(
  *  notice, l'ancienne resterait en place sans emploi, et le compte des sources
  *  deviendrait faux sans qu'aucune erreur ne se produise. */
 export function autresBibliotheques(db: DatabaseSync, bibliotheque: string): string[] {
+  // Un groupe ne se confond avec aucun numéro de compte : la question ne se pose que pour
+  // la bibliothèque personnelle, la seule qui ait deux noms.
+  if (lirePortee(bibliotheque).type === "groups") return [];
   return db.prepare(
     "SELECT DISTINCT zotero_library_id AS b FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id <> ?")
     .all(bibliotheque).map((l) => String((l as { b: unknown }).b));
@@ -459,10 +470,21 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const args = process.argv.slice(2);
   const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "bibliotheque", "disparues", "ecrire", "rapide"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "bibliotheque", "groupe", "disparues", "ecrire", "rapide"],
     "l'import aurait porté sur une autre bibliothèque, ou n'aurait rien écrit.");
   const arg = lecteur(args);
-  const bibliotheque = arg("bibliotheque");
+  const compte = arg("bibliotheque");
+  const groupe = arg("groupe");
+  if (compte && groupe) {
+    // Deux bibliothèques en une commande, c'est une lecture par bibliothèque et deux
+    // rapports mêlés : on en importe une, puis l'autre.
+    console.error("--bibliotheque et --groupe s'excluent : une commande importe une bibliothèque.");
+    process.exit(2);
+  }
+  const type = groupe ? "groups" as const : "users" as const;
+  const numero = groupe ?? compte;
+  const { nomDeLaPortee } = await import("./cache.ts");
+  const bibliotheque = numero ? nomDeLaPortee({ type, id: numero }) : undefined;
 
   // Sans bibliothèque : on ne lit rien, on dit seulement ce qui est déjà marqué. Un
   // registre qu'on ne peut consulter qu'en relançant un import n'est pas consultable.
@@ -488,7 +510,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (!bibliotheque) {
     console.error(
       "usage : importer --bibliotheque ID [--ecrire] [--rapide] [--base FICHIER]\n" +
+      "        importer --groupe ID [--ecrire] [--rapide] [--base FICHIER]\n" +
       "        importer --disparues      ce qui n'est plus dans sa bibliothèque\n\n" +
+      "  --bibliotheque est le numéro du compte, la bibliothèque personnelle ;\n" +
+      "  --groupe celui d'un groupe, lisible dans l'adresse zotero.org/groups/ID.\n" +
+      "  Ce qui vient d'un groupe se range sous « groups/ID ».\n\n" +
       "  Sans --ecrire, rien n'est enregistré : la commande annonce seulement ce\n" +
       "  qu'elle ferait. C'est le mode par défaut, et c'est voulu — un import qui\n" +
       "  écrit avant d'avoir dit ce qu'il fait ne se relit pas.\n\n" +
@@ -499,7 +525,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Aucune écriture n'est jamais faite dans Zotero.");
     process.exit(2);
   }
-  const plainte = verifierBibliotheque(bibliotheque, "users");
+  const plainte = verifierBibliotheque(numero!, type);
   if (plainte) { console.error(plainte); process.exit(2); }
 
   const db = baseOuSortirNommee(arg("base"));
@@ -521,7 +547,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "",
     ].join("\n"));
   }
-  const client = new ClientZotero({ bibliotheque, cle: cleZotero() });
+  const client = new ClientZotero({ bibliotheque: numero!, type, cle: cleZotero() });
   // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
   // pile d'appels qui n'apprend rien.

@@ -73,7 +73,9 @@ export function bibliothequeEtProvenance(
       SELECT zotero_library_id AS b, count(*) AS n, 1 AS rang FROM edition
        WHERE zotero_library_type = 'users' GROUP BY zotero_library_id
       UNION ALL
+      -- Une lecture de groupe se range sous « groups/<id> » : ce n'est pas le compte.
       SELECT zotero_library_id, 0, 2 FROM zotero_sync_state
+       WHERE zotero_library_id NOT LIKE 'groups/%'
     ) ORDER BY rang, n DESC LIMIT 1`).get() as { b?: string; rang?: number } | undefined;
   if (!l?.b) return null;
   return { bibliotheque: l.b, provenance: l.rang === 1 ? "editions" : "synchronisation" };

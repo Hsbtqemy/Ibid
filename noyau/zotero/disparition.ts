@@ -22,6 +22,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { commencer } from "../modele/transaction.ts";
 import { Refusable } from "../refus.ts";
+import { lirePortee, nomDeLaPortee } from "./cache.ts";
 
 export type Disparition = {
   cle: string;
@@ -34,11 +35,18 @@ export type Disparition = {
 
 export class LectureVide extends Refusable {}
 
+/** Le type et le numéro d'une portée, dans l'ordre où les requêtes les attendent.
+ *  `bibliotheque` est partout ici une portée : `2979700`, ou `groups/4321`. */
+const lieu = (bibliotheque: string): [string, string] => {
+  const p = lirePortee(bibliotheque);
+  return [p.type, p.id];
+};
+
 function decrire(db: DatabaseSync, bibliotheque: string, cles: readonly string[]): Disparition[] {
   return cles.map((cle) => {
     const e = db.prepare(
-      "SELECT id, label FROM edition WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?")
-      .get(bibliotheque, cle) as { id?: string; label?: string } | undefined;
+      "SELECT id, label FROM edition WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?")
+      .get(...lieu(bibliotheque), cle) as { id?: string; label?: string } | undefined;
     return {
       cle,
       libelle: e?.label ? String(e.label) : null,
@@ -59,8 +67,8 @@ export function comparer(
   db: DatabaseSync, bibliotheque: string, vues: ReadonlySet<string>,
 ): { disparus: Disparition[]; revenus: string[] } {
   const enCache = db.prepare(
-    "SELECT zotero_item_key AS cle, disappeared_at AS disparu FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?")
-    .all(bibliotheque) as Array<{ cle: string; disparu: string | null }>;
+    "SELECT zotero_item_key AS cle, disappeared_at AS disparu FROM zotero_item_cache WHERE zotero_library_type = ? AND zotero_library_id = ?")
+    .all(...lieu(bibliotheque)) as Array<{ cle: string; disparu: string | null }>;
 
   // La garde la plus importante du module. Une lecture qui ne rend rien — API coupée en
   // route, clé sans droits, bibliothèque vidée par erreur — ferait marquer TOUTE la base
@@ -94,14 +102,14 @@ export function marquer(
   try {
     const perdu = db.prepare(`UPDATE zotero_item_cache
                                  SET disappeared_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                               WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?`);
-    for (const d of bilan.disparus) perdu.run(bibliotheque, d.cle);
+                               WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`);
+    for (const d of bilan.disparus) perdu.run(...lieu(bibliotheque), d.cle);
     // Le retour se lève ici, et pas seulement au rapatriement d'une notice : on ne
     // redemande que les notices dont on a besoin, donc un item revenu sans annotation
     // resterait marqué à tort.
     const revenu = db.prepare(`UPDATE zotero_item_cache SET disappeared_at = NULL
-                                WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?`);
-    for (const cle of bilan.revenus) revenu.run(bibliotheque, cle);
+                                WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`);
+    for (const cle of bilan.revenus) revenu.run(...lieu(bibliotheque), cle);
     transaction.valider();
   } catch (e) {
     transaction.annuler();
@@ -113,14 +121,17 @@ export function marquer(
 /** Ce qui est marqué disparu aujourd'hui, avec ce que ça coûte. */
 export function disparus(db: DatabaseSync, bibliotheque?: string): Disparition[] {
   const lignes = bibliotheque
-    ? db.prepare(`SELECT zotero_library_id AS b, zotero_item_key AS cle FROM zotero_item_cache
-                   WHERE disappeared_at IS NOT NULL AND zotero_library_type = 'users' AND zotero_library_id = ?
-                   ORDER BY zotero_item_key`).all(bibliotheque)
-    : db.prepare(`SELECT zotero_library_id AS b, zotero_item_key AS cle FROM zotero_item_cache
-                   WHERE disappeared_at IS NOT NULL AND zotero_library_type = 'users'
-                   ORDER BY zotero_library_id, zotero_item_key`).all();
+    ? db.prepare(`SELECT zotero_library_type AS t, zotero_library_id AS b, zotero_item_key AS cle
+                    FROM zotero_item_cache
+                   WHERE disappeared_at IS NOT NULL AND zotero_library_type = ? AND zotero_library_id = ?
+                   ORDER BY zotero_item_key`).all(...lieu(bibliotheque))
+    : db.prepare(`SELECT zotero_library_type AS t, zotero_library_id AS b, zotero_item_key AS cle
+                    FROM zotero_item_cache
+                   WHERE disappeared_at IS NOT NULL
+                   ORDER BY zotero_library_type DESC, zotero_library_id, zotero_item_key`).all();
   return lignes.flatMap((l) => {
-    const r = l as { b: string; cle: string };
-    return decrire(db, String(r.b), [String(r.cle)]);
+    const r = l as { t: string; b: string; cle: string };
+    return decrire(db, nomDeLaPortee({ type: r.t === "groups" ? "groups" : "users", id: String(r.b) }),
+                   [String(r.cle)]);
   });
 }
