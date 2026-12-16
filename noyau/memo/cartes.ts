@@ -237,14 +237,15 @@ export function prochaineEcheance(db: DatabaseSync, maintenant: Date, filtre?: M
   return l ? enFiche(l) : null;
 }
 
-/** Le passage qu'une carte interroge, quel que soit son mode. */
+/** Le passage qu'une carte interroge, quel que soit son mode.
+ *  Quatre `?` et non `?1` répété : node:sqlite 22.18 refuse ce dernier (voir ocr.ts). */
 export function passageDeLaCarte(db: DatabaseSync, carte: string): string | null {
   const l = db.prepare(`
-    SELECT v.passage_id AS p FROM card_cloze c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?1
-    UNION ALL SELECT v.passage_id FROM card_source c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?1
-    UNION ALL SELECT u.passage_id FROM card_claim c JOIN passage_use u ON u.id = c.use_id WHERE c.card_id = ?1
-    UNION ALL SELECT passage_id FROM card_confrontation WHERE card_id = ?1
-    LIMIT 1`).get(carte) as { p?: string } | undefined;
+    SELECT v.passage_id AS p FROM card_cloze c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?
+    UNION ALL SELECT v.passage_id FROM card_source c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?
+    UNION ALL SELECT u.passage_id FROM card_claim c JOIN passage_use u ON u.id = c.use_id WHERE c.card_id = ?
+    UNION ALL SELECT passage_id FROM card_confrontation WHERE card_id = ?
+    LIMIT 1`).get(carte, carte, carte, carte) as { p?: string } | undefined;
   return l?.p ?? null;
 }
 
