@@ -5,12 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran Travaux, commit `08c6944`, 16 décembre : l'écran 5 (§7),
-`travaux.html`. Migration 031 : `passage_use.set_aside_at` et `collection_rank`.
-`collections.ts` écarte, ordonne (l'ordre doit nommer exactement les usages du travail)
-et pose le claim ; `rendu/exporter.ts` exporte le travail en .docx ou .tex, sans les
-écartées. Routes `/api/travaux`, `/api/travail` et `/api/travail/{creer,ecarter,ordonner,claim,exporter}`.
-La liste des travaux est à plat : l'emboîtement reste à CON-1.
+**Arrêté sur** — les tags au clavier, commit `e0aaeda`, 16 décembre : l'arbre du thésaurus
+suit le motif « tree » de l'ARIA (flèches, début, fin, Entrée, nœuds repliables), et
+un tag se range sans souris : Ctrl+X le prend, Ctrl+V le pose sous le nœud qui a le
+focus, « Ranger à la racine » ou Échap. Même geste au noyau que le glisser.
 
 ## Reste
 
@@ -127,7 +125,7 @@ La liste des travaux est à plat : l'emboîtement reste à CON-1.
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
-- [ ] Tags : le glisser au clavier — le menu « rangé sous » le remplace, l'arbre n'a pas encore les flèches
+- [x] Tags : le glisser au clavier — Ctrl+X sur un tag, Ctrl+V sur un nœud ; l'arbre a les flèches
 - [x] La page d'une œuvre — l'écran 12 ; ce qui manque est ci-dessous
 - [ ] Œuvre : les autres noms servent aussi à la recherche — ils sont enregistrés, pas encore cherchés
 - [ ] Œuvre : « ou aller à « 518 » », « tout déplier », « les 32 autres du livre VII »

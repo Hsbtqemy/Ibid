@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, sousLeTag, toucheDansLArbre, phraseDuTagPris,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -491,5 +491,47 @@ describe("l'écran Travaux", () => {
     assert.deepEqual(ordreApresDeplacement(us, "c", 0), ["c", "a", "b", "x"]);
     assert.deepEqual(ordreApresDeplacement(us, "a", 9), ["b", "c", "a", "x"]);
     assert.deepEqual(ordreApresDeplacement(us, "x", 0), ["a", "x", "b", "c"], "un écarté ne se déplace pas");
+  });
+});
+
+describe("l'arbre des tags au clavier", () => {
+  // a ─ a1 ─ a1x
+  //   └ a2
+  // b (fermé, un enfant caché)
+  const lignes = [
+    { id: "a", parent: null, enfants: true, ouvert: true },
+    { id: "a1", parent: "a", enfants: true, ouvert: true },
+    { id: "a1x", parent: "a1", enfants: false, ouvert: false },
+    { id: "a2", parent: "a", enfants: false, ouvert: false },
+    { id: "b", parent: null, enfants: true, ouvert: false },
+  ];
+  test("haut, bas, début et fin suivent l'arbre tel qu'il se voit", () => {
+    assert.deepEqual(toucheDansLArbre(lignes, "a1x", "ArrowDown"), { focus: "a2" });
+    assert.deepEqual(toucheDansLArbre(lignes, "a", "ArrowUp"), null);
+    assert.deepEqual(toucheDansLArbre(lignes, "b", "ArrowDown"), null);
+    assert.deepEqual(toucheDansLArbre(lignes, "a2", "Home"), { focus: "a" });
+    assert.deepEqual(toucheDansLArbre(lignes, "a", "End"), { focus: "b" });
+  });
+  test("droite ouvre puis descend ; gauche ferme puis remonte", () => {
+    assert.deepEqual(toucheDansLArbre(lignes, "b", "ArrowRight"), { basculer: "b" });
+    assert.deepEqual(toucheDansLArbre(lignes, "a", "ArrowRight"), { focus: "a1" });
+    assert.deepEqual(toucheDansLArbre(lignes, "a2", "ArrowRight"), null);
+    assert.deepEqual(toucheDansLArbre(lignes, "a1", "ArrowLeft"), { basculer: "a1" });
+    assert.deepEqual(toucheDansLArbre(lignes, "a1x", "ArrowLeft"), { focus: "a1" });
+    assert.deepEqual(toucheDansLArbre(lignes, "b", "ArrowLeft"), null);
+  });
+  test("un focus perdu revient en haut ; une autre touche ne fait rien", () => {
+    assert.deepEqual(toucheDansLArbre(lignes, "parti", "ArrowDown"), { focus: "a" });
+    assert.equal(toucheDansLArbre(lignes, "a", "x"), null);
+    assert.equal(toucheDansLArbre([], null, "ArrowDown"), null);
+  });
+  test("sous un tag : lui et tous ses descendants, pas ses frères", () => {
+    const tags = [{ id: "a", parent: null }, { id: "a1", parent: "a" }, { id: "a1x", parent: "a1" },
+      { id: "a2", parent: "a" }, { id: "b", parent: null }];
+    assert.deepEqual([...sousLeTag(tags, "a1")].sort(), ["a1", "a1x"]);
+    assert.equal(sousLeTag(tags, "a").size, 4);
+  });
+  test("la phrase du tag pris dit comment le poser et comment renoncer", () => {
+    assert.match(phraseDuTagPris("métaphore"), /« métaphore » est pris.*Ctrl\+V.*Échap/);
   });
 });
