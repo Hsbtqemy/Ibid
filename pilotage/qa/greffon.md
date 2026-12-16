@@ -34,6 +34,13 @@ Le paquet se fait par `npm run greffon` ; il est dans `construit/`.
 - [ ] Un second recueil n'ajoute rien : il annonce des mises à jour, pas des créations
 - [ ] Un document mis à la corbeille puis recueilli est annoncé disparu, et ses citations restent dans la section quand on le restaure
 
+### Un groupe
+
+- [ ] Un groupe sélectionné à gauche, le menu annonce « Groupe « <nom> » » en tête, et compte les annotations de ce groupe seulement
+- [ ] « Faire entrer » range ces citations à part : `npm run oublier -- --groupe <numéro> --base <dossier de données>/ibid.db` les compte, sans toucher à la bibliothèque personnelle
+- [ ] Sa bibliothèque sélectionnée de nouveau, le menu annonce « dans ta bibliothèque », sans le nom du groupe
+- [ ] Sous un document du groupe, la section montre les citations du groupe, et pas celles du même livre dans la bibliothèque personnelle
+
 ### La section
 
 - [ ] Sous un livre annoté en PDF, les citations s'affichent dans l'ordre du livre, avec leur page

@@ -5,12 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'import d'une bibliothèque de groupe, commit `9f18697`, 16 décembre :
-`importer --groupe ID` range les citations d'un groupe sous la portée « groups/ID »
-(origin_scope, état de synchronisation, annotations écartées) ; la bibliothèque
-personnelle garde son numéro nu. Disparition et `oublier --groupe` suivent la portée.
-Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et le lien
-`zotero://` d'une citation de groupe vise encore la bibliothèque personnelle (REN-1).
+**Arrêté sur** — le recueil d'un groupe depuis le greffon, commit `ec19ce8`, 16 décembre :
+le recueil lit la bibliothèque sélectionnée dans Zotero (`bibliothequeVisee`, par
+`Libraries.get().libraryType` et `Groups.getGroupIDFromLibraryID`) et range un groupe sous
+« groups/ID ». Éprouvé sur le faux Zotero seulement : les deux appels de Zotero restent à
+voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 
 ## Reste
 
@@ -150,7 +149,7 @@ Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et 
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base
 - [x] Notice Zotero : les bibliothèques de groupe — cherchées à la saisie ; le type est une colonne (migration 032)
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
-- [ ] Groupes Zotero : le recueil depuis le greffon — il ne lit que la bibliothèque personnelle
+- [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 
 ## Ce que la passe du 21 septembre a appris sur la couture
