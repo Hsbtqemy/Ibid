@@ -5,11 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le recueil d'un groupe depuis le greffon, commit `ec19ce8`, 16 décembre :
-le recueil lit la bibliothèque sélectionnée dans Zotero (`bibliothequeVisee`, par
-`Libraries.get().libraryType` et `Groups.getGroupIDFromLibraryID`) et range un groupe sous
-« groups/ID ». Éprouvé sur le faux Zotero seulement : les deux appels de Zotero restent à
-voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
+**Arrêté sur** — les états vides de la Bibliothèque, commit `086196b`, 16 décembre (PR
+séparée vers `dev`) : base vide, dossier vide, recherche sans résultat avec graphie grecque
+proposée par le noyau, alerte d'index avec son bouton. Vérifiés à l'écran dans un
+navigateur sans tête ; la passe de Hugo reste à faire (zone « Bibliothèque, liste » de
+`qa/refonte.md`).
 
 ## Reste
 
@@ -154,7 +154,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
 - [ ] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée
 - [ ] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
-- [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
+- [x] États vides — l'écran 8 : base vide, dossier vide, travail vide, recherche sans résultat ; la graphie grecque proposée vient du noyau (`noyau/recherche/graphie.ts`), à part de la liste ; l'index en retard a son bouton « Indexer maintenant »
+- [ ] Erreurs de l'écran 8 hors Importer (base déjà ouverte, base introuvable) — à reprendre d'après la maquette ; Zotero fermé et fichier refusé sont faits dans Importer
+- [ ] Le compte du bas de la barre latérale (« 0 dossier(s) ») ne suit pas la création d'un dossier avant rechargement
 - [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
 
 ## Ce que la passe du 21 septembre a appris sur la couture
