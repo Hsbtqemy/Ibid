@@ -7,8 +7,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<!-- IMPORTER (spécification des écrans, §5). Pas encore refait d'après la maquette :
-     il prend la coquille commune — bandeau, barre d'onglets — et garde son formulaire. -->
+<!-- IMPORTER (spécification des écrans, §5) : faire entrer d'un coup ce qu'on a déjà
+     surligné. Cinq cartes de source ; une annonce en table, ouvrage par ouvrage, avant
+     toute écriture ; une barre collée en bas pour écrire. Le service ne garde rien entre
+     l'annonce et l'écriture : c'est le même fichier qui repart. -->
 <body class="coque">
 
 <header class="bandeau">
@@ -26,48 +28,90 @@
 </header>
 
 <main class="saisie">
-  <div class="formulaire-saisie page-ancienne">
+  <div class="formulaire-saisie page-importer">
     <div class="titre-saisie"><h1>Importer</h1></div>
-    <p id="etat" class="discret">…</p>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
 
-<p class="alerte" id="alerte" hidden></p>
+    <div class="sources">
+      <section class="cadre source" aria-labelledby="titre-zotero">
+        <h2 class="intitule-cadre" id="titre-zotero">Zotero</h2>
+        <p class="discret" id="zotero-etat">…</p>
+        <p><button type="button" id="zotero-voir">Voir ce qui entrerait</button></p>
+      </section>
 
-<form id="choix">
-  <p class="discret">Les surlignages d'une liseuse entrent comme des citations. Sur un Kindle :
-    « documents/My Clippings.txt ». Sur un Kobo : « .kobo/KoboReader.sqlite » à la racine
-    du volume — un dossier caché, qu'il faut demander à voir. Éjecter la liseuse
-    proprement avant de prendre le fichier.</p>
-  <p class="discret">Depuis l'appli Kindle : ouvrir le livre, puis le carnet de notes, et
-    « Exporter le carnet » — l'appli l'envoie par courriel. Le fichier HTML (ou CSV) reçu se
-    choisit ici, un livre à la fois. Depuis Apple Books : rien à choisir, ibid lit les
-    surlignages sur ce Mac.</p>
-  <div class="facettes">
-    <label>fichier <input type="file" id="fichier" accept=".txt,.sqlite,.html,.htm,.csv,text/plain,text/html,text/csv"></label>
-    <label>langue <input id="langue" size="6" placeholder="und" list="langues-connues"></label>
-    <datalist id="langues-connues">
-      <option value="fr"><option value="en"><option value="de"><option value="la"><option value="grc"><option value="it"><option value="es">
-    </datalist>
-    <label>appareil <input id="nom" size="12" placeholder="kindle, kobo…"></label>
-    <button id="voir">Voir ce qui entrerait</button>
-    <button type="button" id="apple-books">Lire Apple Books sur ce Mac</button>
-  </div>
-  <p class="discret">« appareil » distingue deux liseuses du même genre : le même surlignage
-    recueilli sous deux noms donne deux citations. Un fichier se reprend autant de fois
-    qu'on veut — rien n'est doublé, rien n'est retiré, et une citation corrigée ici reste
-    telle qu'on l'a corrigée.</p>
-</form>
+      <section class="cadre source" aria-labelledby="titre-apple">
+        <h2 class="intitule-cadre" id="titre-apple">Apple Books</h2>
+        <p class="discret">Les surlignages de ce Mac, lus sur place.</p>
+        <p><button type="button" id="apple-books">Relire</button></p>
+      </section>
 
-<section id="annonce" hidden>
-  <p class="compte" id="titre"></p>
-  <dl id="lignes"></dl>
-  <div id="avis"></div>
-  <details id="details">
-    <summary>par ouvrage</summary>
-    <ol id="ouvrages"></ol>
-  </details>
-  <p><button id="ecrire">Faire entrer</button></p>
-</section>
+      <section class="cadre source" aria-labelledby="titre-liseuse">
+        <h2 class="intitule-cadre" id="titre-liseuse">Liseuse Kindle ou Kobo</h2>
+        <p class="discret">« documents/My Clippings.txt » ou « .kobo/KoboReader.sqlite », la liseuse éjectée.</p>
+        <p class="en-ligne">
+          <label class="fichier">Choisir le fichier… <input type="file" id="fichier-liseuse" accept=".txt,.sqlite,text/plain"></label>
+          <label class="nom-liseuse" title="Deux liseuses du même genre se distinguent par leur nom">nom <input id="nom" size="10" placeholder="kindle, kobo…"></label>
+        </p>
+      </section>
 
+      <section class="cadre source" aria-labelledby="titre-carnet">
+        <h2 class="intitule-cadre" id="titre-carnet">Carnet de l'appli Kindle</h2>
+        <p class="discret">Le fichier HTML ou CSV que l'appli envoie par courriel, un livre à la fois.</p>
+        <p><label class="fichier">Choisir le fichier… <input type="file" id="fichier-carnet" accept=".html,.htm,.csv,text/html,text/csv"></label></p>
+      </section>
+
+      <section class="cadre source" aria-labelledby="titre-main">
+        <h2 class="intitule-cadre" id="titre-main">À la main</h2>
+        <p class="discret">Une citation tapée ou photographiée.</p>
+        <p><a class="bouton" href="/saisir.html">Nouvelle citation</a></p>
+      </section>
+    </div>
+
+    <section class="etat-vide" id="etat" role="status" hidden>
+      <h2 id="etat-titre"></h2>
+      <p id="etat-phrase"></p>
+      <p class="discret" id="etat-detail"></p>
+      <p><button type="button" id="etat-action"></button></p>
+    </section>
+
+    <section id="annonce" class="annonce" hidden aria-labelledby="annonce-titre">
+      <div class="tete-annonce">
+        <h2 id="annonce-titre"></h2>
+        <p class="compte" id="annonce-compte"></p>
+      </div>
+      <div class="defile">
+        <table class="table table-annonce">
+          <thead><tr><th scope="col">Ouvrage</th><th scope="col" class="nombre">Surlignages</th>
+            <th scope="col" class="nombre" id="col-entreraient">Entreraient</th><th scope="col">Langue</th><th scope="col">Source</th></tr></thead>
+          <tbody id="ouvrages"></tbody>
+          <tfoot><tr id="pied"></tr></tfoot>
+        </table>
+      </div>
+      <datalist id="langues-connues">
+        <option value="und"><option value="fr"><option value="en"><option value="de"><option value="la">
+        <option value="grc"><option value="it"><option value="es"><option value="he">
+      </datalist>
+      <div id="avis"></div>
+      <details class="lecture-du-fichier" id="details-lecture">
+        <summary>Ce que le fichier contenait</summary>
+        <dl id="lignes"></dl>
+      </details>
+    </section>
+
+    <section id="annonce-zotero" class="annonce" hidden aria-labelledby="zotero-titre">
+      <div class="tete-annonce">
+        <h2 id="zotero-titre"></h2>
+        <p class="compte" id="zotero-source"></p>
+      </div>
+      <dl id="lignes-zotero"></dl>
+      <div id="avis-zotero"></div>
+    </section>
+
+    <div class="barre-du-bas" id="barre" hidden>
+      <button type="button" class="plein" id="ecrire"></button>
+      <button type="button" id="annuler">Annuler</button>
+      <span class="fait" id="ecrit" role="status"></span>
+    </div>
   </div>
 </main>
 

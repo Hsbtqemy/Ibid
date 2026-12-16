@@ -118,6 +118,49 @@ export function phraseDesDues(etat) {
   return `${combien} — ${etat.parMode.map((m) => `${m.libelle} ${m.dues}`).join(", ")}.`;
 }
 
+/** L'en-tête de Réviser (écran 5) : le compte en titre, le détail par mode à côté. */
+export function titreDeLaSeance(etat) {
+  // Rien de dû : le titre ne le redit pas, l'état de fin de séance le dit en dessous.
+  if (!etat.total) return "Réviser";
+  return `${etat.total} carte${etat.total > 1 ? "s" : ""} due${etat.total > 1 ? "s" : ""}`;
+}
+export function detailDeLaSeance(etat) {
+  if (!etat.parMode || etat.parMode.length < 2) return "";
+  return etat.parMode.map((m) => `${m.libelle} ${m.dues}`).join(", ");
+}
+
+/** « texte à trous · 3 sur 12 » : où l'on en est. Le total est ce qu'on a déjà vu plus
+ *  ce qui reste dû — une carte notée « encore » revient, et le total grandit avec elle. */
+export function positionDeLaCarte(libelle, vues, restant) {
+  return `${libelle} · ${vues + 1} sur ${vues + Math.max(restant, 1)}`;
+}
+
+/** Quand tombe la prochaine carte, comme on le dirait : « demain matin », « aujourd'hui,
+ *  18 h 40 », « le 14 décembre ». */
+export function quandTombe(iso, maintenant = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const jour = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ecart = Math.round((jour(d) - jour(maintenant)) / 86_400_000);
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  if (ecart <= 0) return `aujourd'hui, ${heure}`;
+  if (ecart === 1) return d.getHours() < 12 ? "demain matin" : d.getHours() < 18 ? "demain après-midi" : "demain soir";
+  const annee = d.getFullYear() === maintenant.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `le ${d.getDate()} ${MOIS[d.getMonth()]}${annee}`;
+}
+
+/** Écran 8 : la séance finie. Le titre nomme la situation, la phrase dit la suite. */
+export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date()) {
+  const ici = filtre.travail ? " dans ce travail" : filtre.mode ? " dans ce mode" : "";
+  return {
+    titre: `Rien n'est dû${ici}`,
+    phrase: prochaine
+      ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
+      : "Aucune carte n'attend : elles se créent pour l'instant par « npm run reviser ».",
+    action: "Retour à la bibliothèque",
+  };
+}
+
 /** Les quatre notes, par leur mot. L'ordre numérique est celui de FSRS, et il compte :
  *  la formule se sert de `note - 3`. */
 export function libelleDeLaNote(note) {
@@ -295,15 +338,138 @@ export function avisDuRecueil(r) {
   if (r.langue === "und" && r.rapport.surlignages)
     avis.push("La langue n'est pas dite : le fichier ne la donne pas. Les citations entreront " +
               "en « und », non déterminée, et se corrigeront ensuite une à une.");
-  if (r.rapport.connusDeZotero.length)
-    avis.push("Ouvrages qui ressemblent à une notice de Zotero — signalés, jamais rapprochés :\n" +
-      r.rapport.connusDeZotero.slice(0, 10).map((z) => `  ${z.ouvrage}  ≈  ${z.notice}`).join("\n"));
+  // Les ouvrages qui ressemblent à une notice de Zotero ne se redisent pas ici : la table
+  // les suggère, ligne par ligne, sous un filet pointillé, avec « Rattacher ».
   if (r.anciens)
     avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu ` +
               "depuis. Elles restent ; les retirer est un geste à part.");
   return avis;
 }
 
+
+// ─── l'écran Importer (écran 2) ───────────────────────────────────────────────
+
+/** « 1 citation », « 3 citations » : un mot qui s'accorde au nombre, sans « (s) ». */
+const accorde = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
+
+/** Ce que la carte Zotero dit d'elle-même, avant qu'on la relise. */
+export function phraseDeZotero(z, maintenant = new Date()) {
+  if (!z.bibliotheque) return "Aucune bibliothèque connue : son numéro se pose à l'écran Base.";
+  if (!z.derniere) return `Bibliothèque ${z.bibliotheque} · jamais lue depuis cette base`;
+  return `Lue ${quandLisible(z.derniere, maintenant).replace(/^(\d)/, "le $1")}` +
+    (z.annotations ? ` · ${accorde(z.annotations, "annotation")} en base` : "");
+}
+
+/** L'en-tête de l'annonce, à droite : ce qui entrerait, ce qui est déjà là, et ce qui ne
+ *  reviendra pas. Un compte nul ne se dit pas — sauf le premier, qui est la réponse. */
+export function compteDeLAnnonce(rap) {
+  const ecrit = rap.ecrit;
+  return [
+    ecrit ? `${rap.nouveaux} entrée${rap.nouveaux > 1 ? "s" : ""}` : `${rap.nouveaux} entreraient`,
+    ...(rap.inchanges ? [`${rap.inchanges} déjà là`] : []),
+    ...(rap.majes ? [`${rap.majes} ${ecrit ? "mise" : "à mettre"}${ecrit && rap.majes > 1 ? "s" : ""} à jour`] : []),
+    ...(rap.preserves ? [`${rap.preserves} corrigée${rap.preserves > 1 ? "s" : ""} ici, laissée${rap.preserves > 1 ? "s" : ""} telle${rap.preserves > 1 ? "s" : ""}`] : []),
+    ...(rap.ecartes ? [`${rap.ecartes} écarté${rap.ecartes > 1 ? "s" : ""}, supprimé${rap.ecartes > 1 ? "s" : ""} ici, ne reviennent pas`] : []),
+  ].join(" · ");
+}
+
+/** La case « entreraient » d'un ouvrage : « 160 · 8 là ». */
+export function entreraientDeLOuvrage(o) {
+  return `${o.nouveaux}${o.inchanges ? ` · ${o.inchanges} là` : ""}`;
+}
+
+/** Le pied de la table : « 6 ouvrages · 492 · 471 · dont 38 avec ma note ». */
+export function piedDeLAnnonce(rap) {
+  return [accorde(rap.parOuvrage.length, "ouvrage"), String(rap.surlignages), String(rap.nouveaux),
+    ...(rap.notes ? [`dont ${rap.notes} avec ma note`] : [])];
+}
+
+/** La source d'un ouvrage, telle que la case la dit. */
+export function sourceDeLOuvrage(o) {
+  if (o.source.nouvelle) return `nouvelle : « ${o.source.libelle} »`;
+  return o.source.deZotero ? `${o.source.libelle} (Zotero)` : o.source.libelle;
+}
+
+/** Le bouton de la barre collée : ce qu'il fera, en nombre. */
+export function libelleDeLEcriture(nouveaux, majes) {
+  if (nouveaux && majes) return `Faire entrer ${accorde(nouveaux, "citation")}, en mettre ${majes} à jour`;
+  if (majes) return `Mettre à jour ${accorde(majes, "citation")}`;
+  return `Faire entrer ${accorde(nouveaux, "citation")}`;
+}
+
+const ISSUES = { nouveau: "entrerait", inchange: "déjà là", maj: "à mettre à jour",
+                 preserve: "corrigée ici, laissée telle", ecarte: "écarté, ne revient pas" };
+/** Ce qu'il adviendrait d'un surlignage montré sous son ouvrage. */
+export function issueDuSurlignage(issue) { return ISSUES[issue] ?? issue; }
+
+/** L'annonce d'une relecture de Zotero, en lignes : le compte des citations d'abord. */
+export function lignesDeZotero(r) {
+  const rap = r.rapport;
+  const c = rap.citations;
+  const lignes = [
+    ["annotations", String(rap.annotations)],
+    ["citations", rap.ecrit
+      ? `${c.total} (${c.creees} entrée${c.creees > 1 ? "s" : ""}, ${c.majes} mise${c.majes > 1 ? "s" : ""} à jour` +
+        (c.preservees ? `, ${c.preservees} corrigée${c.preservees > 1 ? "s" : ""} ici, laissée${c.preservees > 1 ? "s" : ""} telle${c.preservees > 1 ? "s" : ""}` : "") + ")"
+      : `${c.total}${c.dejaLa ? ` (${c.dejaLa} déjà là)` : ""}`],
+  ];
+  if (rap.notes) lignes.push(["dont notées", `${rap.notes} — la note de lecture reste à côté du texte`]);
+  if (rap.commentaires) lignes.push(["commentaires", `${rap.commentaires} — tes mots, jamais du texte cité`]);
+  if (rap.ecartees) lignes.push(["écartées", `${rap.ecartees} — décidées non citables ici`]);
+  if (rap.aConfirmer) lignes.push(["à confirmer", String(rap.aConfirmer) +
+    (rap.formesAConfirmer.length ? ` — ${rap.formesAConfirmer.join(", ")}` : "")]);
+  if (rap.orphelines) lignes.push(["sans source", `${rap.orphelines} — pièce jointe sans notice`]);
+  lignes.push(["sources", String(rap.sources)]);
+  const couleurs = Object.values(rap.couleurs ?? {}).reduce((n, x) => n + x, 0);
+  if (couleurs) lignes.push(["couleurs", `${Object.keys(rap.couleurs).length} — ${rap.ecrit ? "devenues" : "deviendraient"} des tags libres`]);
+  return lignes;
+}
+
+/** Ce que la relecture de Zotero signale à part : rien de ceci n'empêche d'écrire. */
+export function avisDeZotero(r) {
+  const rap = r.rapport;
+  const avis = [];
+  if (rap.disparues.length) {
+    const n = rap.disparues.reduce((x, d) => x + d.citations, 0);
+    avis.push(`${accorde(rap.disparues.length, "notice")} ne ${rap.disparues.length > 1 ? "sont" : "est"} plus dans Zotero ` +
+      `et ${rap.ecrit ? "sont marquées" : "seraient marquées"} disparues. Rien n'est supprimé : ` +
+      `${accorde(n, "citation")} gardent de quoi dire d'où elles viennent.`);
+  }
+  if (rap.divergentes.length)
+    avis.push(`${accorde(rap.divergentes.length, "citation")} ont changé dans Zotero après avoir été corrigées ici : ` +
+      "le texte d'ici est gardé, à toi de trancher.");
+  if (rap.disparitionsNonComparees) avis.push(rap.disparitionsNonComparees.replace(/ : un import sans --rapide les compare\.$/, "."));
+  if (r.anciennes?.length)
+    avis.push(`Cette base porte aussi des notices de ${r.anciennes.join(", ")} : les citations suivront ` +
+      `celles de ${r.bibliotheque}.`);
+  return avis;
+}
+
+/** Écran 8 : Zotero fermé. Tout reste lisible, et la phrase le dit d'abord. */
+export function etatDeZoteroFerme(inj, maintenant = new Date()) {
+  return {
+    titre: "Zotero ne répond pas",
+    phrase: (inj.derniere
+      ? `Tes citations restent là, avec les notices copiées ${quandLisible(inj.derniere, maintenant).replace(/^(\d)/, "le $1")}. `
+      : "Tes citations restent là. ") + "Ouvre Zotero pour relire les annotations.",
+    detail: inj.constat,
+    action: "Réessayer",
+  };
+}
+
+/** Écran 8 : un fichier que le recueil refuse. Rien n'est écrit, et la phrase dit la suite. */
+export function etatDuFichierRefuse(nom, message) {
+  const kobo = /\.sqlite$/i.test(nom ?? "");
+  return {
+    titre: kobo ? "Ce fichier Kobo ne se lit pas" : "Ce fichier ne se lit pas",
+    phrase: kobo
+      ? "La liseuse n'a sans doute pas été éjectée proprement. Rien n'a été écrit dans Ibid. " +
+        "Rebranche-la, éjecte-la, puis choisis de nouveau « .kobo/KoboReader.sqlite »."
+      : "Rien n'a été écrit dans Ibid.",
+    detail: message,
+    action: "Choisir le fichier…",
+  };
+}
 
 // ─── les dossiers ─────────────────────────────────────────────────────────────
 
@@ -443,6 +609,78 @@ export function phraseDuLieuVide(lieu) {
   if (lieu?.type === "aVerifier") return "Rien à vérifier : tout ce qu'une machine a lu a été relu.";
   if (!lieu || lieu.type === "tout") return "La base est vide. « + Nouvelle citation » en ajoute une.";
   return "Aucune citation.";
+}
+
+/** Écran 8 : ce que la Bibliothèque montre quand la liste est vide. Un titre qui nomme la
+ *  situation, une phrase qui dit la cause et la suite, un ou deux gestes.
+ *
+ *  `null` quand la liste n'est pas vide. `{ phrase }` seule pour les lieux dont le vide
+ *  est une bonne nouvelle (rien à vérifier, tout est rangé) : une ligne y suffit.
+ *
+ *  Un geste porte un `href` (il mène ailleurs) ou un `geste` (l'écran le fait ici). */
+export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion }) {
+  if (total) return null;
+  const ici = !lieu || lieu.type === "tout" ? "" :
+    lieu.type === "dossier" ? lieu.chemin.at(-1) : (lieu.libelle ?? arianeDuLieu(lieu).at(-1));
+  const mots = (texte ?? "").trim();
+  if (mots) return {
+    titre: `Aucune citation ne contient « ${mots} »${ici ? ` dans ${ici}` : ""}`,
+    phrase: suggestion
+      ? `La recherche ignore les accents mais ne translittère pas : tape le grec, même sans accents, « ${suggestion.texte} ».`
+      : "La recherche ignore les accents et la casse, pas l'orthographe.",
+    actions: [
+      ...(suggestion ? [{ libelle: `Chercher « ${suggestion.texte} »`, geste: "graphie" }] : []),
+      ...(ici ? [{ libelle: "Chercher dans toute la base", geste: "partout" }] : []),
+    ],
+  };
+  if (filtres) return {
+    titre: "Aucune citation ne répond à ces filtres",
+    phrase: "Chaque filtre restreint la liste : ensemble, ils n'en laissent aucune.",
+    actions: [{ libelle: "Retirer les filtres", geste: "sans-filtres" }],
+  };
+  if (!lieu || lieu.type === "tout") return {
+    titre: "Cette base est vide",
+    phrase: "Commence par ce que tu as déjà surligné, ou par une citation à la main.",
+    actions: [
+      { libelle: "Importer de Zotero", href: "/importer.html" },
+      { libelle: "D'une liseuse", href: "/importer.html" },
+      { libelle: "Nouvelle citation", href: "/saisir.html", plein: true },
+    ],
+  };
+  if (lieu.type === "dossier") return {
+    titre: `${ici} est vide`,
+    phrase: "Range-y des citations depuis leur fiche, ou saisis-en une directement dans ce dossier.",
+    actions: [
+      { libelle: "Nouvelle citation ici", href: `/saisir.html?dossier=${encodeURIComponent(lieu.id)}`, plein: true },
+      { libelle: "Supprimer le dossier", geste: "supprimer-dossier" },
+    ],
+  };
+  return { phrase: phraseDuLieuVide(lieu) };
+}
+
+/** Écran 8 : l'index en retard, au-dessus de la liste. Sa manœuvre est un bouton. */
+/** L'avertissement d'une recherche, moins ce que l'alerte d'index dit déjà.
+ *
+ *  La couture répète, à chaque recherche par le texte, que des clés sont périmées — la
+ *  ligne de commande n'a que ce moyen de le dire. L'écran, lui, le porte déjà dans
+ *  l'alerte d'index, avec le geste qui répare : le redire en dessous, en jargon de
+ *  console, ferait deux alertes pour un seul fait. Le reste de l'avertissement (une
+ *  recherche amputée) passe tel quel. */
+export function avertissementSansIndex(texte, indexAffiche) {
+  if (!texte || !indexAffiche) return texte ?? null;
+  const reste = texte.split("\n\n").filter((d) => !/^\d+ citation\(s\) ont une clé périmée/.test(d));
+  return reste.length ? reste.join("\n\n") : null;
+}
+
+export function etatDeLIndex(etat) {
+  if (!etat.perimees) return null;
+  const n = etat.perimees;
+  return {
+    titre: "Cette liste est incomplète",
+    phrase: `${n} citation${n > 1 ? "s ne sont" : " n'est"} pas encore indexée${n > 1 ? "s" : ""} : ` +
+      `aucune recherche par les mots ne ${n > 1 ? "les" : "la"} trouve. Les dossiers et les tags, si.`,
+    action: "Indexer maintenant",
+  };
 }
 
 /** D'où le texte est venu, en mots : la colonne `origin` du schéma. */

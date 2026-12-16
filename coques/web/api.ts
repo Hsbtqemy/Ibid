@@ -74,6 +74,7 @@ import {
   lire as lireLaPage, ecrireRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
+import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
 import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
 import { monter } from "../../noyau/rendu/sortie.ts";
@@ -92,7 +93,7 @@ import { rapatrier } from "../../noyau/zotero/cache.ts";
 import {
   compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
 } from "../../noyau/memo/cartes.ts";
-import { prochaine, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
+import { prochaine, echeanceSuivante, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
   from "../../noyau/memo/seance.ts";
 import { reglage, ReglageIllisible } from "../../noyau/memo/reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, type Note } from "../../noyau/memo/fsrs.ts";
@@ -150,6 +151,19 @@ async function laNotice(
   return item;
 }
 
+
+/** Un objet JSON de chaînes, tel qu'un paramètre de requête le porte : « par ouvrage ».
+ *  Tout le reste est refusé en le nommant — une valeur qui n'est pas une chaîne ne se
+ *  devine pas plus qu'un booléen. */
+function tableDeChaines(brut: string, nom: string): Record<string, string> {
+  let lu: unknown;
+  try { lu = JSON.parse(brut); } catch { throw new Refus(`« ${nom} » n'est pas du JSON lisible.`); }
+  if (!lu || typeof lu !== "object" || Array.isArray(lu))
+    throw new Refus(`« ${nom} » attend un objet, ouvrage par ouvrage.`);
+  for (const [k, v] of Object.entries(lu))
+    if (typeof v !== "string") throw new Refus(`« ${nom} » : la valeur de « ${k} » n'est pas une chaîne.`);
+  return lu as Record<string, string>;
+}
 
 /** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
  *
@@ -383,12 +397,14 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "GET" && chemin === "/api/chercher") {
       let reponse;
+      let demande: Predicat;
       try {
         // Une recherche sauvegardée se REJOUE : son prédicat, tel qu'enregistré, et rien
         // d'autre — y mêler les champs de l'écran en ferait une autre recherche sous le
         // même nom. Seuls l'ordre et la page s'y ajoutent, qui ne changent pas la liste.
         const sauvee = p.get("recherche");
-        reponse = chercher(db, sauvee ? rechercheSauvee(db, sauvee).predicat : predicat(p), {
+        demande = sauvee ? rechercheSauvee(db, sauvee).predicat : predicat(p);
+        reponse = chercher(db, demande, {
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
           // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
@@ -407,10 +423,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // Ce que les colonnes de la Bibliothèque montrent d'un passage — langues, tags,
       // œuvre, la traduction sous l'original —, pour toute la page en une fois.
       const vus = apercus(db, reponse.trouvailles.map((t) => t.passage));
+      // Rien ne répond : la graphie grecque de ce qu'on a tapé en lettres latines, si elle
+      // rendrait quelque chose ici. APPROCHANTE, hors de la liste — un bouton, jamais un
+      // résultat mêlé aux autres (invariant 7).
+      const suggestion = reponse.total === 0 ? suggererGraphie(db, demande!) : null;
       return {
         statut: 200,
         corps: {
           ...reponse,
+          suggestion,
           trouvailles: reponse.trouvailles.map((t) => ({
             ...t,
             sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",
@@ -1175,15 +1196,40 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // dans `noyau/memo/` : la coque demande la carte suivante, la retourne, et rapporte
     // la note. Elle ne choisit ni l'ordre, ni le moment, ni ce qui s'affiche au recto.
 
+    // Le travail restreint la séance aux passages qu'il cite (écran 5, filtre « travail »).
+    // Un identifiant qui ne désigne aucun travail est refusé : ignoré, il rendrait la
+    // séance entière en laissant croire qu'elle est filtrée.
+    const travailDeLaSeance = (): string | undefined => {
+      const t = p.get("travail")?.trim();
+      if (!t) return undefined;
+      if (!db.prepare("SELECT 1 FROM collection WHERE id = ?").get(t))
+        throw new Refus(`aucun travail ne porte l'identifiant ${t}`);
+      return t;
+    };
+
     if (r.methode === "GET" && chemin === "/api/memo/etat") {
       const maintenant = new Date();
+      const travail = travailDeLaSeance();
+      const mode = p.get("mode");
+      if (mode && !Object.hasOwn(LIBELLES, mode))
+        throw new Refus(`mode inconnu : ${mode}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
+      const filtre = { ...(travail ? { travail } : {}), ...(mode ? { mode: mode as Mode } : {}) };
+      const total = compterDues(db, maintenant, filtre);
       return {
         statut: 200,
         corps: {
-          total: compterDues(db, maintenant),
+          total,
+          // Le compte par mode suit le travail, pas le mode : c'est lui qui garnit le menu.
           parMode: TOUS_LES_MODES
-            .map((m) => ({ mode: m, libelle: LIBELLES[m], dues: compterDues(db, maintenant, m) }))
+            .map((m) => ({ mode: m, libelle: LIBELLES[m],
+                           dues: compterDues(db, maintenant, { ...(travail ? { travail } : {}), mode: m }) }))
             .filter((x) => x.dues > 0),
+          // Les travaux qui ont quelque chose de dû, pour le menu « travail ».
+          travaux: collections(db)
+            .map((c) => ({ id: c.id, libelle: c.label, dues: compterDues(db, maintenant, { travail: c.id }) }))
+            .filter((c) => c.dues > 0 || c.id === travail),
+          // Rien n'est dû : quand tombe la suivante, et où (« Rien n'est dû », écran 8).
+          prochaine: total ? null : echeanceSuivante(db, maintenant, filtre),
         },
       };
     }
@@ -1195,8 +1241,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         throw new Refus(`mode inconnu : ${mode}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
       // `prochaine` enjambe ce qui ne se présente pas et le NOMME : une carte cassée ne
       // doit pas éteindre la séance, et l'écran doit pouvoir dire laquelle.
+      const travail = travailDeLaSeance();
       const { presentation, ecartees } = prochaine(db, new Date(), regles,
-                                                   mode ? { mode: mode as Mode } : {});
+        { ...(mode ? { mode: mode as Mode } : {}), ...(travail ? { travail } : {}) });
       return {
         statut: 200,
         corps: {
@@ -1721,6 +1768,59 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       }
     }
 
+    // ─── relire les annotations de Zotero depuis l'écran ─────────────────────
+    //
+    // Le geste de `npm run importer`, sur la bibliothèque que la base connaît, et le
+    // même défaut : la première demande annonce, la seconde écrit. La lecture est
+    // INTÉGRALE — c'est elle qui voit ce qui a disparu de Zotero ; l'écran n'offre pas
+    // `--rapide`, dont le prix ne se lit pas sur un bouton.
+    //
+    // Zotero fermé n'est pas une panne : la route le dit en toutes lettres, avec la date
+    // de la dernière lecture, et l'écran garde tout lisible (invariant 5, écran 8).
+
+    if (r.methode === "GET" && chemin === "/api/importer") {
+      const z = bibliothequeEtProvenance(db);
+      const comptes = comptesDeLaBase(db);
+      return { statut: 200, corps: { zotero: {
+        bibliotheque: z?.bibliotheque ?? null, provenance: z?.provenance ?? null,
+        derniere: z ? comptes.lectures.find((l) => l.bibliotheque === z.bibliotheque)?.le ?? null : null,
+        annotations: comptes.annotations,
+      } } };
+    }
+
+    if (r.methode === "POST" && chemin === "/api/zotero/importer") {
+      const dit = seulement(r.corps ?? {}, ["ecrire"]);
+      const ecrire = oui(dit, "ecrire");
+      const bibliotheque = ctx.zotero?.bibliotheque ?? bibliothequeDeLaBase(db);
+      if (!bibliotheque)
+        throw new Refus("cette base ne connaît pas encore sa bibliothèque Zotero : " +
+                        "son numéro se pose à l'écran Base, carte Zotero.");
+      const { ClientZotero, cleZotero, CleAbsente } = await import("../../noyau/zotero/client.ts");
+      const { importer, autresBibliotheques } = await import("../../noyau/zotero/importer.ts");
+      const { lirePortee } = await import("../../noyau/zotero/cache.ts");
+      const portee = lirePortee(bibliotheque);
+      const cle = cleZotero();
+      const client = new ClientZotero({
+        bibliotheque: portee.id, type: portee.type,
+        ...(cle ? { cle } : {}),
+        ...(ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {}),
+      });
+      try {
+        const rapport = await importer(db, client, bibliotheque, { ecrire });
+        return { statut: 200, corps: {
+          bibliotheque, source: await client.source(), rapport,
+          anciennes: autresBibliotheques(db, bibliotheque),
+        } };
+      } catch (e) {
+        if (e instanceof CleAbsente) {
+          const le = comptesDeLaBase(db).lectures.find((l) => l.bibliotheque === bibliotheque)?.le ?? null;
+          return { statut: 200, corps: { bibliotheque, injoignable: { constat: e.message.split("\n")[0], derniere: le } } };
+        }
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     // ─── recueillir une liseuse depuis l'écran ───────────────────────────────
     //
     // Le geste de la commande, en deux appels et sans rien retenir entre eux : le
@@ -1731,7 +1831,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // par celle de SQLite, un Kindle ne donne que du texte.
 
     if (r.methode === "POST" && chemin === "/api/recueillir") {
-      const lus = ["nom", "langue", "ecrire", "source"];
+      const lus = ["nom", "langue", "ecrire", "source", "langues", "rattacher", "extraits"];
       const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
       if (hors.length)
         throw new Refus(`champ inconnu : ${hors.join(", ")}\n` +
@@ -1755,6 +1855,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const fait = recueillir(db, lu, {
           ...(p.get("nom")?.trim() ? { nom: p.get("nom")!.trim() } : {}),
           ...(p.get("langue") !== null ? { langue: p.get("langue")! } : {}),
+          ...(p.get("langues") !== null ? { langues: tableDeChaines(p.get("langues")!, "langues") } : {}),
+          ...(p.get("rattacher") !== null ? { rattacher: tableDeChaines(p.get("rattacher")!, "rattacher") } : {}),
+          ...(p.get("extraits") !== null ? { extraits: p.get("extraits")! } : {}),
           ecrire: ecrire === "oui",
         });
         // Les surlignages eux-mêmes ne repartent pas : l'écran n'en a pas besoin pour

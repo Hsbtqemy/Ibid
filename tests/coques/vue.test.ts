@@ -607,3 +607,141 @@ describe("saisir une citation d'un ouvrage absent d'Ibid", () => {
     assert.equal((livreDeLAdresse("?zotero=K&zotero-bibliotheque=1&zotero-type=autre") as { type: string }).type, "users");
   });
 });
+
+describe("les états vides de la Bibliothèque (écran 8)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("une liste qui n'est pas vide n'a pas d'état", () => {
+    assert.equal(v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 3 }), null);
+  });
+
+  test("la base vide propose d'importer ou de saisir", () => {
+    const e = v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0 })!;
+    assert.equal(e.titre, "Cette base est vide");
+    assert.deepEqual(e.actions!.map((a) => a.libelle), ["Importer de Zotero", "D'une liseuse", "Nouvelle citation"]);
+  });
+
+  test("la recherche sans résultat nomme le lieu, et propose la graphie grecque que le noyau a trouvée", () => {
+    const lieu = { type: "dossier" as const, id: "D", chemin: ["République", "Livre VII"] };
+    const e = v.etatDeLaListeVide({ lieu, total: 0, texte: "apeikason", suggestion: { texte: "απεικασον", total: 2 } })!;
+    assert.equal(e.titre, "Aucune citation ne contient « apeikason » dans Livre VII");
+    assert.match(e.phrase, /ne translittère pas : tape le grec, même sans accents, « απεικασον »/);
+    assert.deepEqual(e.actions!.map((a) => [a.libelle, a.geste]),
+                     [["Chercher « απεικασον »", "graphie"], ["Chercher dans toute la base", "partout"]]);
+    const partout = v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0, texte: "zzz" })!;
+    assert.equal(partout.titre, "Aucune citation ne contient « zzz »");
+    assert.deepEqual(partout.actions, [], "déjà dans toute la base : rien à proposer de plus");
+  });
+
+  test("un dossier vide propose d'y saisir, ou de le supprimer", () => {
+    const e = v.etatDeLaListeVide({ lieu: { type: "dossier", id: "D 1", chemin: ["Livre X"] }, total: 0 })!;
+    assert.equal(e.titre, "Livre X est vide");
+    assert.equal(e.actions![0]!.href, "/saisir.html?dossier=D%201");
+    assert.equal(e.actions![1]!.geste, "supprimer-dossier");
+  });
+
+  test("des filtres sans résultat se retirent ; un vide qui est une bonne nouvelle n'a qu'une phrase", () => {
+    assert.equal(v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0, filtres: true })!.actions![0]!.geste, "sans-filtres");
+    const e = v.etatDeLaListeVide({ lieu: { type: "aVerifier" }, total: 0 })!;
+    assert.equal(e.titre, undefined);
+    assert.match(e.phrase, /Rien à vérifier/);
+  });
+
+  test("l'index en retard a son titre, sa phrase et son bouton", () => {
+    assert.equal(v.etatDeLIndex({ perimees: 0 }), null);
+    const e = v.etatDeLIndex({ perimees: 37 })!;
+    assert.equal(e.titre, "Cette liste est incomplète");
+    assert.equal(e.phrase, "37 citations ne sont pas encore indexées : aucune recherche par les mots ne les trouve. Les dossiers et les tags, si.");
+    assert.equal(e.action, "Indexer maintenant");
+    assert.match(v.etatDeLIndex({ perimees: 1 })!.phrase, /^1 citation n'est pas encore indexée/);
+  });
+});
+
+describe("l'avertissement sous la liste", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("avertissementSansIndex : l'alerte d'index ne se redit pas sous la liste", () => {
+    const index = "2 citation(s) ont une clé périmée et n'apparaissent dans AUCUN résultat.\nCette liste est donc incomplète.";
+    const ampute = "Cette recherche désigne 1 chose(s) que la base ne connaît plus : x.";
+    assert.equal(v.avertissementSansIndex(index, true), null);
+    assert.equal(v.avertissementSansIndex(index, false), index);
+    assert.equal(v.avertissementSansIndex(`${index}\n\n${ampute}`, true), ampute);
+    assert.equal(v.avertissementSansIndex(null, true), null);
+  });
+});
+
+describe("l'écran Importer (écran 2)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  const rap = {
+    surlignages: 492, nouveaux: 471, inchanges: 14, majes: 0, preserves: 0, ecartes: 7, notes: 38,
+    ouvrages: { total: 6, nouveaux: [] }, connusDeZotero: [], extraits: null, ecrit: false,
+    parOuvrage: Array.from({ length: 6 }, (_, i) => ({
+      ouvrage: `L${i}`, surlignages: 1, nouveaux: 1, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
+      langue: "fr", source: { edition: null, libelle: `L${i}`, deZotero: false, nouvelle: true }, suggestion: null })),
+  };
+
+  test("l'en-tête et le pied disent les comptes de la maquette, sans « (s) »", () => {
+    assert.equal(v.compteDeLAnnonce(rap), "471 entreraient · 14 déjà là · 7 écartés, supprimés ici, ne reviennent pas");
+    assert.deepEqual(v.piedDeLAnnonce(rap), ["6 ouvrages", "492", "471", "dont 38 avec ma note"]);
+    assert.equal(v.entreraientDeLOuvrage({ ...rap.parOuvrage[0]!, nouveaux: 160, inchanges: 8 }), "160 · 8 là");
+    assert.equal(v.libelleDeLEcriture(471, 0), "Faire entrer 471 citations");
+    assert.equal(v.libelleDeLEcriture(1, 0), "Faire entrer 1 citation");
+    assert.equal(v.libelleDeLEcriture(0, 3), "Mettre à jour 3 citations");
+  });
+
+  test("la source d'un ouvrage dit si elle naîtrait, et d'où elle vient", () => {
+    const o = rap.parOuvrage[0]!;
+    assert.equal(v.sourceDeLOuvrage(o), "nouvelle : « L0 »");
+    assert.equal(v.sourceDeLOuvrage({ ...o, source: { edition: "E", libelle: "Essais, éd. Villey", deZotero: true, nouvelle: false } }),
+                 "Essais, éd. Villey (Zotero)");
+  });
+
+  test("Zotero fermé et le fichier refusé ont un titre qui nomme, et la phrase dit la suite", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    const z = v.etatDeZoteroFerme({ constat: "rien n'écoute", derniere: new Date(2026, 11, 14, 8, 40).toISOString() }, maintenant);
+    assert.equal(z.titre, "Zotero ne répond pas");
+    assert.match(z.phrase, /notices copiées le 14 décembre, 8 h 40\. Ouvre Zotero/);
+    assert.equal(v.etatDeZoteroFerme({ constat: "x", derniere: null }).phrase,
+                 "Tes citations restent là. Ouvre Zotero pour relire les annotations.");
+    const k = v.etatDuFichierRefuse("KoboReader.sqlite", "illisible");
+    assert.equal(k.titre, "Ce fichier Kobo ne se lit pas");
+    assert.match(k.phrase, /Rien n'a été écrit dans Ibid/);
+    assert.equal(v.etatDuFichierRefuse("carnet.html", "x").titre, "Ce fichier ne se lit pas");
+  });
+
+  test("la carte Zotero date sa dernière lecture, ou dit qu'il n'y en a pas eu", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /écran Base/);
+    assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: null, annotations: 0 }),
+                 "Bibliothèque 1 · jamais lue depuis cette base");
+    assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: new Date(2026, 11, 16, 8, 40).toISOString(), annotations: 3 }, maintenant),
+                 "Lue aujourd'hui, 8 h 40 · 3 annotations en base");
+  });
+});
+
+describe("l'écran Réviser (écran 5)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("l'en-tête dit le compte, puis le détail par mode", () => {
+    const e = { total: 12, parMode: [{ mode: "cloze", libelle: "texte à trous", dues: 9 },
+                                     { mode: "claim_to_quote", libelle: "thème → citation", dues: 3 }] };
+    assert.equal(v.titreDeLaSeance(e), "12 cartes dues");
+    assert.equal(v.detailDeLaSeance(e), "texte à trous 9, thème → citation 3");
+    assert.equal(v.titreDeLaSeance({ total: 0, parMode: [] }), "Réviser");
+    assert.equal(v.detailDeLaSeance({ total: 1, parMode: [e.parMode[0]!] }), "");
+  });
+
+  test("« 3 sur 12 » compte ce qu'on a vu et ce qui reste", () => {
+    assert.equal(v.positionDeLaCarte("texte à trous", 2, 10), "texte à trous · 3 sur 12");
+    assert.equal(v.positionDeLaCarte("texte à trous", 0, 1), "texte à trous · 1 sur 1");
+  });
+
+  test("la prochaine carte se dit comme on la dirait", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    assert.equal(v.quandTombe(new Date(2026, 11, 17, 8, 10).toISOString(), maintenant), "demain matin");
+    assert.equal(v.quandTombe(new Date(2026, 11, 17, 20, 0).toISOString(), maintenant), "demain soir");
+    assert.equal(v.quandTombe(new Date(2026, 11, 16, 18, 40).toISOString(), maintenant), "aujourd'hui, 18 h 40");
+    assert.equal(v.quandTombe(new Date(2026, 11, 24, 9, 0).toISOString(), maintenant), "le 24 décembre");
+    const fin = v.etatDeFinDeSeance({ due: new Date(2026, 11, 17, 8, 10).toISOString(), lieu: "Il. I, 1–2" }, {}, maintenant);
+    assert.equal(fin.titre, "Rien n'est dû");
+    assert.equal(fin.phrase, "Prochaine carte demain matin : Il. I, 1–2.");
+    assert.equal(v.etatDeFinDeSeance(null, { travail: "T" }).titre, "Rien n'est dû dans ce travail");
+  });
+});

@@ -24,6 +24,62 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Une thèse qui porte des chapitres ne se supprime pas tant qu'ils sont là.
 - En ligne de commande : `ranger --dans "Thèse › Chapitre I"`, `--sous`, `--deplacer`.
 
+### Quand la Bibliothèque n'a rien à montrer
+
+- Une base vide le dit et propose ses trois entrées : importer de Zotero, d'une liseuse,
+  saisir une citation. Un dossier vide propose d'y saisir une citation, ou de le
+  supprimer ; une recherche sans résultat propose de chercher dans toute la base ou sans
+  les filtres, au lieu de « Aucune citation. ».
+- Chercher « apeikason » dans une base qui contient du grec propose « απεικασον », si
+  cette graphie trouve quelque chose : la recherche ignore les accents mais ne
+  translittère pas.
+- L'index en retard s'annonce par un bloc « Cette liste est incomplète » avec un bouton
+  « Indexer maintenant », au lieu de renvoyer à `npm run indexer`.
+
+### L'abréviation d'une œuvre sert enfin
+
+- L'abréviation posée sur la page d'une œuvre (« Rép. ») s'écrit devant le lieu : dans la
+  liste de la Bibliothèque, la fiche, le reçu de la saisie, le doublon probable, et la
+  référence copiée sans style (« Les Belles Lettres 1932, Rép. 514 a, p. 273 »).
+- Elle ne s'ajoute pas à un lieu qui la porte déjà : « Rép. 514a » tapé en entier reste tel
+  quel. Le lieu enregistré ne change pas.
+- L'index des passages cités garde le lieu nu : il range déjà sous l'œuvre.
+
+### Importer refait d'après la maquette
+
+- **Cinq cartes de source** : Zotero, Apple Books, liseuse Kindle ou Kobo, carnet de
+  l'appli Kindle, et « À la main ». Choisir un fichier suffit à lancer l'annonce.
+- **Relire Zotero depuis l'écran** : « Voir ce qui entrerait » annonce les annotations de
+  la bibliothèque de la base, puis « Faire entrer » les écrit — le geste de
+  `npm run importer`, lecture complète. La carte dit quand la bibliothèque a été lue pour
+  la dernière fois. Zotero fermé se dit en toutes lettres (« Zotero ne répond pas »), avec
+  « Réessayer » ; rien n'est écrit et tout reste lisible.
+- **L'annonce en table, ouvrage par ouvrage** : surlignages, ce qui entrerait (« 160 · 8
+  là »), la langue, la source. Au-dessus, « 471 entreraient · 14 déjà là · 7 écartés » ;
+  en pied, le total et « dont 38 avec ma note ».
+- **Une langue par livre** : la case de chaque ouvrage l'emporte sur celle du fichier,
+  pour les citations qui entrent.
+- **« Rattacher »** : quand un ouvrage ressemble à une notice venue de Zotero, la
+  suggestion s'affiche sous un filet pointillé ; un clic fait entrer ses citations dans
+  cette édition plutôt que dans une nouvelle nommée d'après le titre. Les imports
+  suivants du même ouvrage s'en souviennent.
+- **« voir les 118 »** déplie les surlignages d'un ouvrage pour vérifier avant d'écrire.
+- La barre collée en bas dit ce qu'elle fera : « Faire entrer 471 citations ».
+- Un fichier que le recueil refuse (une base Kobo incomplète…) le dit sous un titre, avec
+  la suite à donner et « Choisir le fichier… ».
+
+### Réviser refait d'après la maquette
+
+- **L'en-tête dit le compte** : « 12 cartes dues — texte à trous 9, thème → citation 3 »,
+  avec une barre de progression qui avance à chaque note.
+- **Filtrer par travail** : le menu « travail » ne garde que les cartes des passages que ce
+  travail cite (et, pour une carte de thème, son propre usage). À côté du filtre par mode.
+- **La carte** : le texte en grand, la référence dessous, et « texte à trous · 3 sur 12 ».
+  **Espace** retourne la carte, **1 à 4** la notent ; les boutons le rappellent.
+- **Fin de séance** : « Rien n'est dû. Prochaine carte demain matin : Rép. 514a », et
+  « Retour à la bibliothèque ».
+- La pastille de Réviser, dans la barre d'onglets du téléphone, suit la séance.
+
 ### Importer, Réviser et Océriser dans le bandeau commun
 
 - Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y
