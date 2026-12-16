@@ -5,12 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'import d'une bibliothèque de groupe, commit `9f18697`, 16 décembre :
-`importer --groupe ID` range les citations d'un groupe sous la portée « groups/ID »
-(origin_scope, état de synchronisation, annotations écartées) ; la bibliothèque
-personnelle garde son numéro nu. Disparition et `oublier --groupe` suivent la portée.
-Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et le lien
-`zotero://` d'une citation de groupe vise encore la bibliothèque personnelle (REN-1).
+**Arrêté sur** — le livre absent prérempli à la saisie, commit `a906a75`, 16 décembre :
+le lien « en saisir une citation » des absentes d'Ibid porte le titre et, quand le
+document donnait l'URI, la notice Zotero (`adresseDeSaisie` / `livreDeLAdresse` dans
+`vue.js`) ; `livre.js` la prend pour choisie, ou cherche le titre seul.
 
 ## Reste
 
@@ -142,7 +140,7 @@ Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et 
 - [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
 - [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
 - [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
-- [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
+- [x] Travaux : « en saisir une citation » préremplit le travail et le livre absent — la notice si le document la désigne, sinon le titre à chercher
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
 - [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
