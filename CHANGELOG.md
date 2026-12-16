@@ -11,6 +11,20 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### L'écran Travaux
+
+- **Un écran pour chaque travail** (« Travaux » dans le bandeau et dans la barre du
+  téléphone) : un chapitre, un article, un exposé, et les citations qu'on compte y
+  mettre, en cartes.
+- **L'ordre des cartes est celui du document** : on les glisse par leur poignée, ou on
+  les monte et descend au clavier. L'export suit cet ordre (migration 031).
+- **Écarter une citation** la garde dans le travail sans la mettre dans le document ;
+  l'onglet « Écartées » la reprend.
+- **Ce que la citation établit** s'écrit directement sur la carte.
+- **Exporter** le travail en Word .docx ou en LaTeX, avec le style et le profil
+  choisis ; l'écran prévient avant si des citations n'ont pas de source.
+- « + Nouvelle citation, ici » ouvre la saisie avec le travail déjà rempli.
+
 ### L'écran Base et sauvegarde
 
 - **Un écran pour la base** (« Base » dans le bandeau, « Plus » sur téléphone) : où
