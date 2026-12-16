@@ -93,19 +93,45 @@ export function migrer(db: DatabaseSync, migrations: Migration[] = lireMigration
   const jouees: string[] = [];
   for (const m of migrations) {
     if (deja.has(m.id)) continue;
+    const reconstruit = RECONSTRUIT.test(m.sql);
+    if (reconstruit) {
+      // Le pragma est sans effet dans une transaction ouverte : SQLite l'ignore sans le
+      // dire, et la reconstruction viderait alors les tables qui pointent vers celle-ci.
+      if (db.isTransaction) throw new Error(
+        `migration ${m.id} : elle reconstruit une table et ne peut pas se jouer dans une transaction ouverte.`);
+      db.exec("PRAGMA foreign_keys = OFF");
+    }
     const transaction = commencer(db);
     try {
       db.exec(m.sql);
+      if (reconstruit) {
+        const cassees = db.prepare("PRAGMA foreign_key_check").all();
+        if (cassees.length) throw new Error(
+          `${cassees.length} référence(s) cassée(s) après reconstruction, dans ${[...new Set(cassees.map((c) => String(c.table)))].join(", ")}`);
+      }
       db.prepare("INSERT INTO schema_migration (id) VALUES (?)").run(m.id);
       transaction.valider();
     } catch (e) {
       transaction.annuler();
       throw new Error(`migration ${m.id} : ${(e as Error).message}`, { cause: e });
+    } finally {
+      if (reconstruit) db.exec("PRAGMA foreign_keys = ON");
     }
     jouees.push(m.id);
   }
   return jouees;
 }
+
+/** La marque d'une migration qui RECONSTRUIT une table que d'autres tables visent.
+ *
+ *  SQLite ne sait ni retirer une contrainte UNIQUE ni changer une clé : la table se
+ *  recrée, se remplit, et l'ancienne part. Avec les clés étrangères actives, ce DROP
+ *  est un DELETE implicite, et ses actions se jouent — `ON DELETE SET NULL` détacherait
+ *  tous les usages d'un coup, `CASCADE` effacerait des relectures. La marque fait jouer
+ *  la migration clés étrangères suspendues, comme le prescrit la documentation de
+ *  SQLite (« Making Other Kinds Of Table Schema Changes »), puis vérifie avant de
+ *  valider qu'aucune référence n'est restée en l'air. */
+const RECONSTRUIT = /^-- ibid: reconstruit$/m;
 
 // ─── ligne de commande ────────────────────────────────────────────────────────
 // Tout dans le noyau s'exerce en ligne de commande, y compris ceci.

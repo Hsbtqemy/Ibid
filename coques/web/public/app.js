@@ -118,7 +118,10 @@ async function poserLesFacettes() {
   listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
   listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations }));
-  listes.travaux = cols.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations }));
+  // Dans l'ordre de l'arbre : une thèse, puis ses chapitres en retrait. Le chemin entier
+  // sert aux listes à taper — deux « Chapitre I » ne se distinguent que par là.
+  listes.travaux = cols.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations,
+    profondeur: c.profondeur ?? 0, nom: (c.chemin ?? [c.label]).join(SEPARATEUR) }));
   listes.vues = vues.map((v) => ({ id: v.id, libelle: v.label }));
   dessinerLesListes();
   return etat;
@@ -151,7 +154,8 @@ function dessinerLesListes() {
   const remplir = (ul, items, type) => {
     ul.replaceChildren();
     for (const x of items)
-      entree(ul, x.libelle, x.compte, est(type, x.id), () => choisir({ type, id: x.id, libelle: x.libelle }));
+      entree(ul, x.libelle, x.compte, est(type, x.id), () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }),
+        x.profondeur ?? 0);
     if (!items.length) ul.append(element("li", { classe: "rien", texte: "aucun" }));
   };
   remplir($("liste-auteurs"), listes.auteurs, "auteur");
@@ -766,7 +770,7 @@ async function copierCitation(ids, ou) {
 function gesteTravail(f) {
   const collection = element("input", { list: "travaux-connus", size: "16", placeholder: "Chapitre I", "aria-label": "travail" });
   const claim = element("input", { size: "22", placeholder: "ce qu'elle établit", "aria-label": "claim" });
-  const connus = element("datalist", { id: "travaux-connus" }, ...listes.travaux.map((t) => new Option(t.libelle)));
+  const connus = element("datalist", { id: "travaux-connus" }, ...listes.travaux.map((t) => new Option(t.nom)));
   return element("details", { classe: "geste-fiche" },
     element("summary", { texte: "Ranger dans un travail" }),
     element("form", { classe: "en-ligne", onsubmit: async (ev) => {
@@ -968,7 +972,7 @@ async function dessinerLeLot() {
       if (!travail.value.trim()) return;
       void faire("travail", { travail: travail.value.trim(), ...(claim.value.trim() ? { claim: claim.value.trim() } : {}) },
         (r) => `Rangées dans « ${r.collection} » : ${r.usages} usage${r.usages > 1 ? "s" : ""}.`);
-    } }, travail, element("datalist", { id: "travaux-connus-lot" }, ...listes.travaux.map((t) => new Option(t.libelle))),
+    } }, travail, element("datalist", { id: "travaux-connus-lot" }, ...listes.travaux.map((t) => new Option(t.nom))),
       claim, element("button", { texte: "Ranger" })));
 
   // « À vérifier » : posé sur toutes, ou levé si toutes le portent déjà. Ne lève que la

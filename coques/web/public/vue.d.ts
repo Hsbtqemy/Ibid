@@ -186,6 +186,8 @@ export function phraseDeLIndex(r: { versions: number; perimees: number; muettes:
 export function phraseDeLaBibliotheque(z: { bibliotheque: string | null; provenance: string | null }): string;
 export type UsageAffiche = { id: string; ecarteLe: string | null; texte: string | null; source: string | null };
 export function comptesDuTravail(usages: readonly UsageAffiche[]): { enJeu: number; ecartes: number; sansSource: number; sansTexte: number };
+export function ciblesDuDeplacement(liste: readonly { id: string; libelle: string; chemin?: string[] }[], id: string): { id: string; nom: string }[];
+export function caseDesSousTravaux(sous: readonly { enJeu?: number }[] | null | undefined): string | null;
 export function avertissementDeLExport(c: { sansSource: number; sansTexte: number }): string;
 export function ordreApresDeplacement(usages: readonly UsageAffiche[], id: string, vers: number): string[];
 export function phraseDesGroupesMuets(noms: readonly string[] | undefined): string;

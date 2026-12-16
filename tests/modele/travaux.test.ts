@@ -38,7 +38,7 @@ describe("écarter un usage", () => {
     assert.equal(e.claim, "idée 2", "le claim n'a pas bougé");
     assert.equal(contenu(db, c.id).length, 3);
     assert.deepEqual(parCollection(db, c.id).trouvees.map((t) => t.texte), ["Premier texte", "Troisième texte"]);
-    assert.deepEqual(travaux(db), [{ id: c.id, libelle: "Chapitre II", enJeu: 2, ecartes: 1 }]);
+    assert.deepEqual(travaux(db), [{ id: c.id, libelle: "Chapitre II", parent: null, profondeur: 0, chemin: ["Chapitre II"], enJeu: 2, ecartes: 1 }]);
     assert.equal(ecarterUsage(db, u[1]!, false).ecarteLe, null);
     assert.equal(parCollection(db, c.id).trouvees.length, 3);
   });

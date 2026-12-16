@@ -11,6 +11,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Une thèse porte ses chapitres
+
+- Un travail peut en contenir d'autres : « Thèse › Chapitre I, Chapitre II ». Dans
+  Travaux, « + Sous-travail » crée un chapitre, « ranger sous » déplace un travail, et
+  les chapitres s'ordonnent par « monter » et « descendre ».
+- Deux thèses peuvent avoir chacune leur « Chapitre I ». Un nom porté deux fois se tape
+  par son chemin, « Thèse › Chapitre I » ; tapé seul, il est refusé avec la liste des
+  chemins plutôt que deviné.
+- L'export d'une thèse peut prendre ses chapitres à la suite (case « avec ses
+  sous-travaux ») : d'abord ses propres citations, puis chaque chapitre dans l'ordre.
+- Une thèse qui porte des chapitres ne se supprime pas tant qu'ils sont là.
+- En ligne de commande : `ranger --dans "Thèse › Chapitre I"`, `--sous`, `--deplacer`.
+
 ### Importer, Réviser et Océriser dans le bandeau commun
 
 - Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y

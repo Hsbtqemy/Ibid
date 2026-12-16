@@ -63,10 +63,12 @@ export type Export = {
 export async function exporterLeTravail(
   db: DatabaseSync, collectionId: string,
   o: { format: "docx" | "latex"; profil: Profil; styleXml: string | null; suite?: boolean;
-       bibliographie?: boolean; index?: boolean; niveaux?: readonly Niveau[] },
+       bibliographie?: boolean; index?: boolean; niveaux?: readonly Niveau[];
+       /** Les usages des sous-travaux à la suite : la thèse entière, chapitre après chapitre. */
+       sousTravaux?: boolean },
 ): Promise<Export> {
   const travail = collection(db, collectionId);
-  const citees = parCollection(db, collectionId);
+  const citees = parCollection(db, collectionId, { sousTravaux: o.sousTravaux });
   if (!citees.trouvees.length)
     throw new RienARendre(`« ${travail.label} » ne cite rien qui se rende : le document serait vide.`);
   const { monter } = await import("./sortie.ts");

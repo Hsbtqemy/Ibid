@@ -35,6 +35,7 @@ import {
 import {
   collections, contenu, citer as citerDans, creerCollection, renommerCollection, noterCollection, usagesDe, retirerUsage,
   collection as collectionDe, ecarterUsage, noterLaCopie, ordonnerUsages, travaux, poserClaim,
+  arbreDesTravaux, sousTravaux, deplacerCollection, ordonnerSousTravaux, cheminDuTravail,
 } from "../../noyau/modele/collections.ts";
 import { versionDeRepli } from "../../noyau/modele/travail.ts";
 import {
@@ -738,7 +739,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     if (r.methode === "GET" && chemin === "/api/collections") {
       return {
         statut: 200,
-        corps: collections(db, p.get("langue") || "fr").map((c) => ({
+        // Dans l'ordre de l'arbre, avec la profondeur : la barre latérale dessine la thèse
+        // puis ses chapitres (migration 035).
+        corps: arbreDesTravaux(db, p.get("langue") || "fr").map((c) => ({
           ...c, usages: contenu(db, c.id).length,
           // Le compte qu'un clic dans la barre latérale rend : des citations, pas des
           // usages — une citation employée deux fois dans le chapitre y est une ligne.
@@ -929,9 +932,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // ─── l'écran Travaux (spécification des écrans, §7) ────────────────────────
     //
     // Un travail est une collection : ses usages, dans l'ordre qu'on leur donne, en jeu ou
-    // écartés. La liste est À PLAT — l'emboîtement d'une thèse en chapitres est la
-    // question du contenant au-dessus de la collection, ouverte dans CON-1, et l'écran ne
-    // la tranche pas en dessinant un arbre.
+    // écartés. Les travaux s'emboîtent (migration 035, tranché le 16 décembre) : la liste
+    // vient dans l'ordre de l'arbre, avec la profondeur et le chemin de chacun.
     if (r.methode === "GET" && chemin === "/api/travaux")
       return { statut: 200, corps: { travaux: travaux(db) } };
 
@@ -953,15 +955,42 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               versions: u.versions.length,
             };
           });
+          const compte = new Map(travaux(db).map((t) => [t.id, t]));
           return { statut: 200, corps: { id: c.id, libelle: c.label, note: c.note, usages,
+                                        parent: c.parent, chemin: cheminDuTravail(db, c.id),
+                                        sousTravaux: sousTravaux(db, c.id).map((x) => ({
+                                          id: x.id, libelle: x.label,
+                                          enJeu: compte.get(x.id)?.enJeu ?? 0,
+                                          sousTravaux: sousTravaux(db, x.id).length,
+                                        })),
                                         relecture: relectureGardee(db, c.id) } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/creer") {
-          const dit = seulement(r.corps, ["libelle"]);
+          const dit = seulement(r.corps, ["libelle", "parent"]);
           const libelle = typeof dit.libelle === "string" ? dit.libelle.trim() : "";
           if (!libelle) throw new Refus("un travail a besoin d'un nom.");
-          const c = creerCollection(db, libelle);
-          return { statut: 200, corps: { id: c.id, libelle: c.label } };
+          if (dit.parent !== undefined && dit.parent !== null && typeof dit.parent !== "string")
+            throw new Refus("« parent » est l'identifiant d'un travail, ou null pour la racine.");
+          // Depuis l'écran, un nouveau travail sans parent naît À LA RACINE : le nom tapé
+          // dans « + Nouveau travail » ne doit pas rendre un chapitre homonyme d'une thèse.
+          const c = creerCollection(db, libelle, { parent: typeof dit.parent === "string" && dit.parent ? dit.parent : null });
+          return { statut: 200, corps: { id: c.id, libelle: c.label, parent: c.parent } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/deplacer") {
+          const dit = seulement(r.corps, ["travail", "parent"]);
+          if (dit.parent !== null && typeof dit.parent !== "string")
+            throw new Refus("« parent » est l'identifiant d'un travail, ou null pour la racine.");
+          const c = deplacerCollection(db, typeof dit.travail === "string" ? dit.travail : "",
+            typeof dit.parent === "string" && dit.parent ? dit.parent : null);
+          return { statut: 200, corps: { id: c.id, parent: c.parent, chemin: cheminDuTravail(db, c.id) } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/ordonner-sous-travaux") {
+          const dit = seulement(r.corps, ["travail", "ordre"]);
+          const ordre = dit.ordre;
+          if (!Array.isArray(ordre) || ordre.some((x) => typeof x !== "string"))
+            throw new Refus("« ordre » est la liste des sous-travaux, dans l'ordre voulu.");
+          const s = ordonnerSousTravaux(db, typeof dit.travail === "string" ? dit.travail : "", ordre as string[]);
+          return { statut: 200, corps: { ordre: s.map((c) => c.id) } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/renommer") {
           const dit = seulement(r.corps, ["travail", "libelle"]);
@@ -1039,7 +1068,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           }
         }
         if (r.methode === "POST" && chemin === "/api/travail/exporter") {
-          const dit = seulement(r.corps, ["travail", "format", "style", "profil", "suite", "bibliographie", "index"]);
+          const dit = seulement(r.corps, ["travail", "format", "style", "profil", "suite", "bibliographie", "index", "sousTravaux"]);
           const format = dit.format === "latex" ? "latex" : dit.format === "docx" || dit.format === undefined ? "docx" : null;
           if (!format) throw new Refus("« format » vaut docx ou latex.");
           const nomStyle = typeof dit.style === "string" && dit.style ? dit.style : null;
@@ -1047,6 +1076,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             format, profil: leProfil(typeof dit.profil === "string" ? dit.profil : null),
             styleXml: await styleXml(nomStyle, null),
             suite: oui(dit, "suite"), bibliographie: oui(dit, "bibliographie"), index: oui(dit, "index"),
+            sousTravaux: oui(dit, "sousTravaux"),
           });
           // Le fichier part en base64 dans la réponse : la couture parle JSON, et un
           // chapitre exporté pèse quelques dizaines de kilooctets.
