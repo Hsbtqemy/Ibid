@@ -362,7 +362,8 @@ describe("l'écran : le même recueil, sans la ligne de commande", () => {
     assert.equal(compte(db), 0);
     // Les surlignages eux-mêmes ne repartent pas vers l'écran.
     assert.ok(!("surlignages" in (r.lecture as object)));
-    assert.deepEqual(r.parOuvrage, [{ ouvrage: LIVRE, surlignages: 1 }]);
+    assert.deepEqual(r.rapport.parOuvrage.map((o) => [o.ouvrage, o.surlignages, o.nouveaux]), [[LIVRE, 1, 1]]);
+    assert.equal(r.rapport.extraits, null, "les surlignages ne repartent que sur demande");
 
     const fait = await poster(db, kindle(), "langue=fr&ecrire=oui");
     assert.equal((fait.corps as Recueil).rapport.ecrit, true);
@@ -411,5 +412,77 @@ describe("l'écran : le même recueil, sans la ligne de commande", () => {
     await refus(new Uint8Array(readFileSync(await baseKobo("ecran-sans-texte", { sansText: true }))),
                 "ecrire=oui", /Bookmark/);
     assert.equal(compte(db), 0);
+  });
+});
+
+describe("l'annonce, ouvrage par ouvrage (écran 2)", () => {
+  const AUTRE = "Pensées (Pascal)";
+  const deux = () => new Uint8Array(Buffer.from(
+    entree(LIVRE, FR("4102-4104"), PASSAGE) +
+    entree(AUTRE, FR("10-12"), "Le cœur a ses raisons que la raison ne connaît point.") +
+    entree(AUTRE, FR("20-22"), "L'homme n'est qu'un roseau, le plus faible de la nature.")));
+  const poster = (db: ReturnType<typeof ouvrir>, params: Record<string, string>) =>
+    traiter(db, { methode: "POST", chemin: "/api/recueillir", parametres: new URLSearchParams(params), corps: deux() });
+
+  test("chaque ouvrage a sa ligne, et chaque colonne retombe sur son total", async (ctx) => {
+    const db = monter(ctx);
+    const r = (await poster(db, { langue: "fr" })).corps as Recueil;
+    assert.deepEqual(r.rapport.parOuvrage.map((o) => [o.ouvrage, o.surlignages, o.nouveaux, o.langue]),
+                     [[LIVRE, 1, 1, "fr"], [AUTRE, 2, 2, "fr"]]);
+    assert.equal(r.rapport.parOuvrage.reduce((n, o) => n + o.nouveaux, 0), r.rapport.nouveaux);
+    assert.ok(r.rapport.parOuvrage.every((o) => o.source.nouvelle), "aucune édition n'existe encore");
+    const ecrit = (await poster(db, { langue: "fr", ecrire: "oui" })).corps as Recueil;
+    assert.ok(ecrit.rapport.parOuvrage.every((o) => !o.source.nouvelle && o.source.edition),
+              "relue après l'écriture, la table ne dit plus « nouvelle »");
+    const encore = (await poster(db, { langue: "fr" })).corps as Recueil;
+    assert.deepEqual(encore.rapport.parOuvrage.map((o) => [o.inchanges, o.source.nouvelle]), [[1, false], [2, false]]);
+  });
+
+  test("une langue choisie pour un ouvrage l'emporte, et ne touche pas l'autre", async (ctx) => {
+    const db = monter(ctx);
+    const r = (await poster(db, { langue: "fr", langues: JSON.stringify({ [LIVRE]: "grc" }), ecrire: "oui" })).corps as Recueil;
+    assert.deepEqual(r.rapport.parOuvrage.map((o) => o.langue), ["grc", "fr"]);
+    const langues = db.prepare("SELECT language AS l, count(*) AS n FROM text_version GROUP BY language ORDER BY language")
+      .all().map((l) => [String(l.l), Number(l.n)]);
+    assert.deepEqual(langues, [["fr", 2], ["grc", 1]]);
+  });
+
+  test("la notice de Zotero est suggérée à part ; « Rattacher » y fait entrer, et le suivant s'en souvient", async (ctx) => {
+    const db = monter(ctx);
+    db.prepare("INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key) VALUES ('E1','Platon, La République, GF, 2002','users','0','ABCD2345')").run();
+    const vu = (await poster(db, { langue: "fr" })).corps as Recueil;
+    const ligne = vu.rapport.parOuvrage[0]!;
+    assert.deepEqual(ligne.suggestion, { edition: "E1", libelle: "Platon, La République, GF, 2002" });
+    assert.equal(ligne.source.nouvelle, true, "suggérée n'est pas appliquée");
+    await poster(db, { langue: "fr", rattacher: JSON.stringify({ [LIVRE]: "E1" }), ecrire: "oui" });
+    assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version WHERE edition_id = 'E1'").get() as { n: number }).n), 1);
+    const apres = (await poster(db, { langue: "fr" })).corps as Recueil;
+    assert.deepEqual(apres.rapport.parOuvrage[0]!.source, { edition: "E1", libelle: "Platon, La République, GF, 2002", deZotero: true, nouvelle: false });
+    assert.equal(apres.rapport.parOuvrage[0]!.suggestion, null, "déjà rattaché : plus rien à suggérer");
+  });
+
+  test("les surlignages d'un seul ouvrage, sur demande, et rien d'écrit", async (ctx) => {
+    const db = monter(ctx);
+    const r = (await poster(db, { extraits: AUTRE })).corps as Recueil;
+    assert.deepEqual(r.rapport.extraits!.map((e) => [e.issue, e.lieu]), [["nouveau", "p. 273"], ["nouveau", "p. 273"]]);
+    assert.match(r.rapport.extraits![1]!.texte, /roseau/);
+    assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n), 0);
+  });
+
+  test("ce qui ne désigne rien est refusé en le nommant", async (ctx) => {
+    const db = monter(ctx);
+    const refus = async (params: Record<string, string>, motif: RegExp) => {
+      const r = await poster(db, params);
+      assert.equal(r.statut, 400, JSON.stringify(r.corps));
+      assert.match((r.corps as { erreur: string }).erreur, motif);
+    };
+    await refus({ langues: "{pas du json" }, /pas du JSON/);
+    await refus({ langues: "[]" }, /attend un objet/);
+    await refus({ langues: JSON.stringify({ [LIVRE]: 3 }) }, /pas une chaîne/);
+    await refus({ langues: JSON.stringify({ "Un autre livre": "fr" }) }, /aucun ouvrage « Un autre livre »/);
+    await refus({ langues: JSON.stringify({ [LIVRE]: "fr_FR" }), ecrire: "oui" }, /La République/);
+    await refus({ rattacher: JSON.stringify({ [LIVRE]: "PASUNEEDITION" }), ecrire: "oui" }, /aucune édition/);
+    await refus({ extraits: "Un autre livre" }, /aucun ouvrage/);
+    assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n), 0);
   });
 });

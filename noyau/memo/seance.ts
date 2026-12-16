@@ -32,7 +32,10 @@ import { parVersion, type Trouvee } from "../modele/saisie.ts";
 import { reference } from "../rendu/formes.ts";
 import { espacer, isoler, enBloc } from "../rendu/typographie.ts";
 import type { Profil } from "../rendu/profils.ts";
-import { lire, dues, masque, Introuvable, CarteSansAncrage, type Mode } from "./cartes.ts";
+import {
+  lire, dues, masque, prochaineEcheance, passageDeLaCarte, Introuvable, CarteSansAncrage,
+  type Mode, type Filtre,
+} from "./cartes.ts";
 import { Refusable } from "../refus.ts";
 
 export class Perimee extends Refusable {}
@@ -251,10 +254,13 @@ export type Ecartee = { carte: string; mode: Mode; pourquoi: string };
  *  Rien n'est écrit au passage : on ne met pas une carte de côté à la place de
  *  l'utilisateur. On la nomme, avec ce qui lui manque, et on continue. */
 export function prochaine(db: DatabaseSync, maintenant: Date, profil: Profil,
-                          options: { mode?: Mode; fenetre?: number } = {}):
+                          options: { mode?: Mode; travail?: string; fenetre?: number } = {}):
     { presentation: Presentation | null; ecartees: Ecartee[] } {
   const ecartees: Ecartee[] = [];
-  for (const fiche of dues(db, maintenant, options.fenetre ?? 50, options.mode)) {
+  const filtre: Filtre = {
+    ...(options.mode ? { mode: options.mode } : {}), ...(options.travail ? { travail: options.travail } : {}),
+  };
+  for (const fiche of dues(db, maintenant, options.fenetre ?? 50, filtre)) {
     try {
       return { presentation: presenter(db, fiche.id, profil), ecartees };
     } catch (e) {
@@ -266,3 +272,21 @@ export function prochaine(db: DatabaseSync, maintenant: Date, profil: Profil,
   }
   return { presentation: null, ecartees };
 }
+
+/** Ce que la fin de séance annonce : quand tombe la prochaine carte, et où elle est.
+ *
+ *  Le lieu se dit comme la carte le dit : l'adresse dans l'œuvre quand le passage en a
+ *  une (« Il. I, 1–2 »), sinon la référence entière, sinon le début du texte — jamais un
+ *  identifiant. */
+export function echeanceSuivante(db: DatabaseSync, maintenant: Date, filtre: Filtre = {}):
+    { due: string; mode: Mode; lieu: string | null } | null {
+  const fiche = prochaineEcheance(db, maintenant, filtre);
+  if (!fiche) return null;
+  const passage = passageDeLaCarte(db, fiche.id);
+  const base = passage ? basesDu(db, passage)[0] : undefined;
+  const t = base ? parVersion(db, base) : null;
+  const debut = t ? (t.texte.length > 40 ? `${t.texte.slice(0, 40).trimEnd()}…` : t.texte) : null;
+  return { due: fiche.etat.due_at.toISOString(), mode: fiche.mode,
+           lieu: t ? (t.adresse || reference(t) || debut) : null };
+}
+
