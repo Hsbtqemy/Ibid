@@ -11,6 +11,17 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Les bibliothèques de groupe Zotero
+
+- **La recherche de livre à la saisie lit aussi tes groupes Zotero** : leurs notices
+  s'affichent avec le nom du groupe, et un groupe qui ne répond pas est nommé sous la
+  liste.
+- **Une notice de groupe entre comme telle** : Ibid retient maintenant si une notice
+  vient de ta bibliothèque personnelle ou d'un groupe (migration 032). Deux notices de
+  même clé, l'une à toi, l'autre au groupe, restent deux livres.
+- L'import et le recueil des annotations lisent toujours la seule bibliothèque
+  personnelle.
+
 ### L'écran Travaux
 
 - **Un écran pour chaque travail** (« Travaux » dans le bandeau et dans la barre du
