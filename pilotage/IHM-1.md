@@ -5,10 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la relecture gardée, commit `2d8ae47`, 16 décembre : migration 034,
-`collection_reading` (la dernière relecture d'un travail) et `collection_reading_verdict`
-(ce qu'on a tranché de l'approchant), tous deux sauvegardés. `/api/travail` rend la
-relecture ; `trancher` et `oublier-relecture` s'ajoutent. L'écran ne garde plus rien en session.
+**Arrêté sur** — l'import d'une bibliothèque de groupe, commit `9f18697`, 16 décembre :
+`importer --groupe ID` range les citations d'un groupe sous la portée « groups/ID »
+(origin_scope, état de synchronisation, annotations écartées) ; la bibliothèque
+personnelle garde son numéro nu. Disparition et `oublier --groupe` suivent la portée.
+Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et le lien
+`zotero://` d'une citation de groupe vise encore la bibliothèque personnelle (REN-1).
 
 ## Reste
 
@@ -147,7 +149,8 @@ relecture ; `trancher` et `oublier-relecture` s'ajoutent. L'écran ne garde plus
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base
 - [x] Notice Zotero : les bibliothèques de groupe — cherchées à la saisie ; le type est une colonne (migration 032)
-- [ ] Groupes Zotero : l'import et le recueil des annotations d'un groupe — ils ne lisent que la bibliothèque personnelle
+- [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
+- [ ] Groupes Zotero : le recueil depuis le greffon — il ne lit que la bibliothèque personnelle
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 
 ## Ce que la passe du 21 septembre a appris sur la couture

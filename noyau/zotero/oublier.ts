@@ -34,6 +34,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { oublierEtat } from "./etat.ts";
 import { supprimer } from "../modele/supprimer.ts";
 import { commencer } from "../modele/transaction.ts";
+import { lirePortee } from "./cache.ts";
 
 export type Bilan = {
   notices: number;
@@ -59,9 +60,13 @@ export function oublier(
   db: DatabaseSync, bibliotheque: string,
   options: { ecrire?: boolean; avecCitations?: boolean } = {},
 ): Bilan {
+  // `bibliotheque` est une portée : `2979700`, ou `groups/4321`. Les éditions et le cache
+  // portent le type et le numéro chacun dans sa colonne ; l'état de synchronisation, la
+  // portée entière.
+  const { type, id } = lirePortee(bibliotheque);
   const citations = compte(db, `
     SELECT count(*) AS n FROM text_version v JOIN edition e ON e.id = v.edition_id
-     WHERE e.zotero_library_type = 'users' AND e.zotero_library_id = ?`, bibliotheque);
+     WHERE e.zotero_library_type = ? AND e.zotero_library_id = ?`, type, id);
 
   // Une œuvre ne part que si elle ne sert plus à rien d'autre : aucun passage qui lui
   // survive, et aucune édition en dehors de celles qu'on retire.
@@ -72,7 +77,7 @@ export function oublier(
   // ressemble pas à ce qui va se passer ne sert à rien.
   const oeuvresSql = `
     SELECT w.id FROM work w
-     WHERE EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id AND e.zotero_library_type = 'users' AND e.zotero_library_id = ?)
+     WHERE EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id AND e.zotero_library_type = ? AND e.zotero_library_id = ?)
        AND NOT EXISTS (
              SELECT 1 FROM passage p
               WHERE p.work_id = w.id
@@ -81,15 +86,15 @@ export function oublier(
                                  WHERE v2.passage_id = p.id
                                    AND (v2.edition_id IS NULL
                                         OR v2.edition_id NOT IN (SELECT id FROM edition
-                                                                  WHERE zotero_library_type = 'users' AND zotero_library_id IS ?)))))
+                                                                  WHERE zotero_library_type = ? AND zotero_library_id IS ?)))))
        AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id
-                                             AND NOT (e.zotero_library_type IS 'users' AND e.zotero_library_id IS ?))`;
+                                             AND NOT (e.zotero_library_type IS ? AND e.zotero_library_id IS ?))`;
   const avec = options.avecCitations ? 1 : 0;
 
   const bilan: Bilan = {
-    notices: compte(db, "SELECT count(*) AS n FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?", bibliotheque),
-    editions: compte(db, "SELECT count(*) AS n FROM edition WHERE zotero_library_id = ?", bibliotheque),
-    oeuvres: db.prepare(oeuvresSql).all(bibliotheque, avec, bibliotheque, bibliotheque).length,
+    notices: compte(db, "SELECT count(*) AS n FROM zotero_item_cache WHERE zotero_library_type = ? AND zotero_library_id = ?", type, id),
+    editions: compte(db, "SELECT count(*) AS n FROM edition WHERE zotero_library_type = ? AND zotero_library_id = ?", type, id),
+    oeuvres: db.prepare(oeuvresSql).all(type, id, avec, type, id, type, id).length,
     citations,
     retenues: 0,
     synchro: compte(db, "SELECT count(*) AS n FROM zotero_sync_state WHERE zotero_library_id = ?", bibliotheque),
@@ -104,7 +109,7 @@ export function oublier(
   if (citations > 0) {
     const versions = db.prepare(`
       SELECT v.id FROM text_version v JOIN edition e ON e.id = v.edition_id
-       WHERE e.zotero_library_type = 'users' AND e.zotero_library_id = ?`).all(bibliotheque)
+       WHERE e.zotero_library_type = ? AND e.zotero_library_id = ?`).all(type, id)
       .map((l) => String((l as { id: unknown }).id));
     for (const v of versions) {
       const c = supprimer(db, v, { ecrire: true, raison: `bibliothèque ${bibliotheque} oubliée` });
@@ -119,12 +124,12 @@ export function oublier(
   try {
     // Recalculées ICI : les citations viennent de partir, donc des passages aussi, donc
     // des œuvres se sont libérées depuis le compte d'annonce.
-    const oeuvres = db.prepare(oeuvresSql).all(bibliotheque, 0, bibliotheque, bibliotheque)
+    const oeuvres = db.prepare(oeuvresSql).all(type, id, 0, type, id, type, id)
       .map((l) => String((l as { id: unknown }).id));
     bilan.oeuvres = oeuvres.length;
-    db.prepare("DELETE FROM edition WHERE zotero_library_type = 'users' AND zotero_library_id = ?").run(bibliotheque);
+    db.prepare("DELETE FROM edition WHERE zotero_library_type = ? AND zotero_library_id = ?").run(type, id);
     for (const w of oeuvres) db.prepare("DELETE FROM work WHERE id = ?").run(w);
-    db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?").run(bibliotheque);
+    db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_type = ? AND zotero_library_id = ?").run(type, id);
     oublierEtat(db, bibliotheque);
     transaction.valider();
   } catch (e) {
@@ -141,13 +146,21 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const args = process.argv.slice(2);
   const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "avec-citations", "bibliotheque", "ecrire"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "avec-citations", "bibliotheque", "groupe", "ecrire"],
     "l'oubli aurait visé une autre bibliothèque — et il détruit.");
   const arg = lecteur(args);
-  const bibliotheque = arg("bibliotheque");
+  const compteZ = arg("bibliotheque");
+  const groupe = arg("groupe");
+  if (compteZ && groupe) {
+    console.error("--bibliotheque et --groupe s'excluent : une commande oublie une bibliothèque.");
+    process.exit(2);
+  }
+  const { nomDeLaPortee } = await import("./cache.ts");
+  const bibliotheque = groupe ? nomDeLaPortee({ type: "groups", id: groupe }) : compteZ;
   if (!bibliotheque || drapeau(args, "help")) {
     console.error(
-      "usage : oublier --bibliotheque ID [--ecrire] [--base FICHIER]\n\n" +
+      "usage : oublier --bibliotheque ID [--ecrire] [--base FICHIER]\n" +
+      "        oublier --groupe ID [--ecrire] [--base FICHIER]\n\n" +
       "  Retire de la base les notices, éditions et œuvres d'une bibliothèque Zotero\n" +
       "  — par exemple une entrée sous un numéro fautif.\n\n" +
       "  Sans --ecrire, rien n'est touché : la commande dit ce qu'elle retirerait.\n" +
@@ -201,7 +214,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "",
       "Si ce numéro est le fautif et que tu as déjà réimporté sous le bon, ces citations",
       "existent en double : les supprimer avec la bibliothèque se demande par",
-      `    npm run oublier -- --bibliotheque ${bibliotheque} --avec-citations --ecrire`,
+      `    npm run oublier -- ${groupe ? `--groupe ${groupe}` : `--bibliotheque ${bibliotheque}`} --avec-citations --ecrire`,
     ].join("\n"));
     db.close();
     process.exit(1);

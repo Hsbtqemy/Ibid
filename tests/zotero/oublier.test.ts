@@ -216,3 +216,39 @@ describe("l'identité d'une citation importée porte sa bibliothèque", () => {
     assert.equal(db.prepare("SELECT origin_scope s FROM text_version").get()!.s, "2979700");
   });
 });
+
+describe("oublier un groupe", () => {
+  test("il ne retire que le groupe, même quand un compte porte le même numéro", (ctx) => {
+    const db = monter(ctx);
+    const perso = rapatrier(db, "4321", "web", notice("ABCD", "La République"));
+    const groupe = rapatrier(db, "4321", "web", notice("ABCD", "La République"), "groups");
+    assert.notEqual(perso.edition, groupe.edition);
+    ecrireCitation(db, "4321", "A1", citation, perso.edition);
+    db.prepare(`INSERT INTO zotero_sync_state (zotero_library_id, source, zotero_library_version, last_sync_at)
+                VALUES ('groups/4321', 'web', 3, 'now'), ('4321', 'web', 9, 'now')`).run();
+
+    const annonce = oublier(db, "groups/4321");
+    assert.equal(annonce.notices, 1);
+    assert.equal(annonce.editions, 1);
+    assert.equal(annonce.citations, 0, "la citation du compte n'est pas comptée au groupe");
+    assert.equal(annonce.synchro, 1);
+
+    const b = oublier(db, "groups/4321", { ecrire: true });
+    assert.equal(b.ecrit, true);
+    const restent = db.prepare("SELECT zotero_library_type AS t FROM edition").all().map((l) => l.t);
+    assert.deepEqual(restent, ["users"]);
+    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache WHERE zotero_library_type = 'users'").get()!.n, 1);
+    assert.equal(db.prepare("SELECT count(*) n FROM zotero_item_cache WHERE zotero_library_type = 'groups'").get()!.n, 0);
+    assert.deepEqual(db.prepare("SELECT zotero_library_id AS b FROM zotero_sync_state").all().map((l) => l.b), ["4321"]);
+    assert.equal(retrouver(db, "un passage surligné").length, 1);
+  });
+
+  test("il refuse tant qu'une citation du groupe en pend", (ctx) => {
+    const db = monter(ctx);
+    const groupe = rapatrier(db, "4321", "web", notice("ABCD", "La République"), "groups");
+    ecrireCitation(db, "groups/4321", "A1", citation, groupe.edition);
+    const b = oublier(db, "groups/4321", { ecrire: true });
+    assert.equal(b.citations, 1);
+    assert.equal(b.ecrit, false);
+  });
+});

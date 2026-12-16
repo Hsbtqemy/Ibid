@@ -823,3 +823,100 @@ describe("ce qu'une lecture permet de conclure sur ce qui manque", () => {
     assert.match(v.disparitionsNonComparees ?? "", /aucun item/);
   });
 });
+
+describe("une bibliothèque de groupe", () => {
+  /** La même bibliothèque, servie deux fois : un compte et un groupe qui portent le MÊME
+   *  numéro et les mêmes clés. C'est le pire cas — rien, à part le type, ne les distingue. */
+  const monterLesDeux = async (ctx: TestContext) => {
+    const perso = await zoteroDEssai(BIBLIOTHEQUE);
+    const groupe = await zoteroDEssai(BIBLIOTHEQUE);
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(async () => { await perso.arreter(); await groupe.arreter(); db.close(); });
+    return {
+      db,
+      perso: new ClientZotero({ bibliotheque: "1", baseLocale: perso.base }),
+      groupe: new ClientZotero({ bibliotheque: "1", type: "groups", baseLocale: groupe.base }),
+    };
+  };
+
+  test("ses citations se rangent sous groups/<id>, à côté de celles du compte", async (ctx) => {
+    const { db, perso, groupe } = await monterLesDeux(ctx);
+    await importer(db, perso, "1", { ecrire: true });
+    const r = await importer(db, groupe, "groups/1", { ecrire: true });
+    assert.equal(r.citations.creees, 3, "rien n'est pris pour une citation du compte");
+
+    assert.equal(retrouver(db, "μετα ταυτα").length, 2, "deux citations, une par bibliothèque");
+    const portees = db.prepare(`SELECT origin_scope AS p, count(*) AS n FROM text_version
+                                 GROUP BY origin_scope ORDER BY origin_scope`).all()
+      .map((l) => `${l.p}:${l.n}`);
+    assert.deepEqual(portees, ["1:3", "groups/1:3"]);
+    // La notice du groupe a son édition, typée, et non celle du compte.
+    const editions = db.prepare(`SELECT zotero_library_type AS t FROM edition
+                                  WHERE zotero_item_key = 'LIVRE' ORDER BY t`).all().map((l) => l.t);
+    assert.deepEqual(editions, ["groups", "users"]);
+    const versions = db.prepare(`SELECT DISTINCT e.zotero_library_type AS t FROM text_version v
+                                   JOIN edition e ON e.id = v.edition_id
+                                  WHERE v.origin_scope = 'groups/1'`).all().map((l) => l.t);
+    assert.deepEqual(versions, ["groups"], "une citation du groupe pend de l'édition du groupe");
+    // Chaque lecture a son compteur.
+    const etats = db.prepare("SELECT zotero_library_id AS b FROM zotero_sync_state ORDER BY b")
+      .all().map((l) => l.b);
+    assert.deepEqual(etats, ["1", "groups/1"]);
+
+    // Et la réimportation retrouve les siennes.
+    const encore = await importer(db, groupe, "groups/1", { ecrire: true });
+    assert.equal(encore.citations.creees, 0);
+    assert.equal(encore.citations.majes, 3);
+  });
+
+  test("une disparition dans le groupe ne marque pas la notice du compte", async (ctx) => {
+    const perso = await zoteroDEssai(BIBLIOTHEQUE);
+    const items = [...BIBLIOTHEQUE];
+    const groupe = await zoteroDEssai(items);
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(async () => { await perso.arreter(); await groupe.arreter(); db.close(); });
+    const cPerso = new ClientZotero({ bibliotheque: "1", baseLocale: perso.base });
+    const cGroupe = new ClientZotero({ bibliotheque: "1", type: "groups", baseLocale: groupe.base });
+    await importer(db, cPerso, "1", { ecrire: true });
+    await importer(db, cGroupe, "groups/1", { ecrire: true });
+
+    items.splice(0, 5); // le livre, son PDF et ses trois annotations
+    const r = await importer(db, cGroupe, "groups/1", { ecrire: true });
+    assert.deepEqual(r.disparues.map((d) => d.cle), ["LIVRE"]);
+    // Deux : la troisième citation du groupe vient du PDF sans notice.
+    assert.equal(r.disparues[0]!.citations, 2, "les citations du groupe, pas celles du compte");
+
+    const { disparus } = await import("../../noyau/zotero/disparition.ts");
+    assert.deepEqual(disparus(db, "1"), [], "la notice du compte n'a pas bougé");
+    assert.deepEqual(disparus(db, "groups/1").map((d) => d.cle), ["LIVRE"]);
+    assert.deepEqual(disparus(db).map((d) => d.cle), ["LIVRE"]);
+  });
+
+  test("une ligne d'avant la portée n'est adoptée que par le compte", async (ctx) => {
+    const { db, groupe } = await monterLesDeux(ctx);
+    // Une citation importée avant la migration 013 : portée vide. Avant elle, seule la
+    // bibliothèque personnelle s'importait ; un groupe qui l'adopterait la volerait.
+    db.prepare(`INSERT INTO passage (id) VALUES ('P0')`).run();
+    db.prepare(`INSERT INTO text_version (id, passage_id, role, language, text_raw, authority,
+                  origin, origin_key, origin_scope, is_base)
+                VALUES ('V0','P0','original','und','ancien texte','unpublished_other',
+                        'zotero_annotation','A1','',1)`).run();
+    const annonce = await importer(db, groupe, "groups/1");
+    assert.equal(annonce.citations.dejaLa, 0);
+    await importer(db, groupe, "groups/1", { ecrire: true });
+    const v0 = db.prepare("SELECT origin_scope AS p, text_raw AS t FROM text_version WHERE id = 'V0'").get()!;
+    assert.equal(v0.p, "", "la ligne ancienne garde sa portée vide");
+    assert.equal(v0.t, "ancien texte");
+  });
+
+  test("un groupe n'est pas un autre nom du compte", (ctx) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key,
+                  zotero_item_version, fields_json, fetched_at) VALUES ('29797','ABCD',1,'{}','now')`).run();
+    assert.deepEqual(autresBibliotheques(db, "groups/4321"), []);
+  });
+});

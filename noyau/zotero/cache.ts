@@ -21,6 +21,25 @@ export type Source = { edition: string; work: string; label: string };
  *  pas laquelle — un compte et un groupe se numérotent chacun de leur côté. */
 export type TypeDeBibliotheque = "users" | "groups";
 
+/** La PORTÉE d'une bibliothèque : le nom sous lequel la base range ce qui en vient —
+ *  `text_version.origin_scope`, `zotero_sync_state`, les annotations écartées.
+ *
+ *  La bibliothèque personnelle garde son numéro nu, `2979700`, comme avant que les
+ *  groupes existent ici : ses lignes n'ont pas à changer de nom. Un groupe s'écrit
+ *  `groups/4321`, comme dans le chemin de l'API, parce qu'un groupe et un compte se
+ *  numérotent chacun de leur côté et qu'un numéro nu les confondrait. Le cache et les
+ *  éditions, eux, portent le type dans sa propre colonne depuis la migration 032. */
+export type Portee = { type: TypeDeBibliotheque; id: string };
+
+export function nomDeLaPortee(p: Portee): string {
+  return p.type === "groups" ? `groups/${p.id}` : p.id;
+}
+
+export function lirePortee(nom: string): Portee {
+  const groupe = /^groups\/(.+)$/.exec(nom);
+  return groupe ? { type: "groups", id: groupe[1]! } : { type: "users", id: nom };
+}
+
 /** Le CSL-JSON d'un item, extrait de la réponse de Zotero et rendu prêt à stocker.
  *
  *  Trois choses mesurées sur une réponse réelle, et dont aucune ne se devinait :
@@ -165,7 +184,8 @@ function poser(
 /** Va chercher un item précis chez Zotero et le rapatrie. */
 export async function rapatrierParCle(
   db: DatabaseSync, client: LecteurZotero, bibliotheque: string, cleItem: string,
+  type: TypeDeBibliotheque = "users",
 ): Promise<Source> {
   const item = await client.item(cleItem);
-  return rapatrier(db, bibliotheque, await client.source(), item);
+  return rapatrier(db, bibliotheque, await client.source(), item, type);
 }
