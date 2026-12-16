@@ -614,6 +614,14 @@ body.coque {
 .coque .claim-carte button.claim:hover { text-decoration: underline; }
 .coque .claim-carte button.claim.vide { color: var(--texte-3); font-weight: 400; font-style: italic; }
 .claim-carte input { width: 100%; box-sizing: border-box; }
+.coque #titre-travail button.titre-travail { font: inherit; color: inherit; text-decoration: none; text-align: left; }
+.coque #titre-travail button.titre-travail:hover { text-decoration: underline; }
+#titre-travail input { font: inherit; width: 100%; max-width: 32rem; box-sizing: border-box; }
+.note-travail { margin: -.25rem 0 .75rem; max-width: 42rem; }
+.coque .note-travail button.note { color: var(--texte-2); text-decoration: none; text-align: left; white-space: pre-wrap; }
+.coque .note-travail button.note:hover { text-decoration: underline; }
+.coque .note-travail button.note.vide { color: var(--texte-3); font-style: italic; }
+.note-travail textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .texte-carte { font-size: 15.5px; line-height: 1.55; margin: 0 0 .35rem; }
 .source-carte { font-size: 12.5px; color: var(--texte-2); margin: 0; }
 .source-carte .sans-source { color: var(--ambre); }

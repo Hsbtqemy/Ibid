@@ -5,12 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'import d'une bibliothèque de groupe, commit `9f18697`, 16 décembre :
-`importer --groupe ID` range les citations d'un groupe sous la portée « groups/ID »
-(origin_scope, état de synchronisation, annotations écartées) ; la bibliothèque
-personnelle garde son numéro nu. Disparition et `oublier --groupe` suivent la portée.
-Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et le lien
-`zotero://` d'une citation de groupe vise encore la bibliothèque personnelle (REN-1).
+**Arrêté sur** — le nom et la note d'un travail, commit `bee1780`, 16 décembre :
+`renommerCollection` (un nom pris refuse ; le tri suit le nom s'il n'avait pas été choisi)
+et `noterCollection` ; `POST /api/travail/renommer` et `/api/travail/note`. Dans Travaux,
+le nom s'ouvre en champ au clic, la note s'affiche dessous et s'écrit en place.
 
 ## Reste
 
@@ -144,7 +142,7 @@ Le recueil depuis le greffon ne lit encore que la bibliothèque personnelle, et 
 - [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
 - [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
-- [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas
+- [x] Travaux : la note du travail et son renommage à l'écran — en place, au clic sur le nom et sous lui
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base

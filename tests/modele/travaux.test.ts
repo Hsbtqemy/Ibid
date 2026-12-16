@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import {
-  creerCollection, citer, contenu, ecarterUsage, ordonnerUsages, travaux, poserClaim, noterLaCopie,
+  creerCollection, citer, contenu, ecarterUsage, ordonnerUsages, travaux, poserClaim, noterLaCopie, renommerCollection,
 } from "../../noyau/modele/collections.ts";
 import { parCollection } from "../../noyau/modele/travail.ts";
 import { exporterLeTravail } from "../../noyau/rendu/exporter.ts";
@@ -152,5 +152,21 @@ describe("la dernière copie d'un usage", () => {
     for (const corps of [{ usage: "inconnu" }, { usage: u[0]!, quand: "hier" }])
       assert.equal((await traiter(db, { methode: "POST", chemin: "/api/travail/copiee",
         parametres: new URLSearchParams(), corps })).statut, 400);
+  });
+});
+
+describe("renommer un travail", () => {
+  test("la forme à trier suit le nom, sauf si elle avait été choisie", (ctx) => {
+    const db = ouvrir(":memory:");
+    migrer(db);
+    ctx.after(() => db.close());
+    const simple = creerCollection(db, "Chapitre II");
+    assert.equal(renommerCollection(db, simple.id, "Chapitre deux").sortLabel, "Chapitre deux");
+    const triee = creerCollection(db, "Chapitre III", { sortLabel: "chapitre 03" });
+    const r = renommerCollection(db, triee.id, "Chapitre trois");
+    assert.equal(r.label, "Chapitre trois");
+    assert.equal(r.sortLabel, "chapitre 03", "un tri posé exprès reste");
+    assert.throws(() => renommerCollection(db, triee.id, "Chapitre deux"), /déjà le nom/);
+    assert.equal(renommerCollection(db, triee.id, "Chapitre trois").label, "Chapitre trois", "le même nom n'est pas un conflit");
   });
 });

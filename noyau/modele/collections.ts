@@ -118,6 +118,33 @@ export function creerCollection(
   return collection(db, id);
 }
 
+/** Renomme une collection. Le nom est unique : en prendre un déjà porté refuse, plutôt
+ *  que de fondre deux travaux en un — ce serait mêler deux chapitres sans retour.
+ *
+ *  La forme à trier suit le nom quand elle n'était que lui ; une forme posée exprès
+ *  (« chapitre 02 » pour trier « chapitre II ») reste, puisqu'on l'a choisie. */
+export function renommerCollection(db: DatabaseSync, id: string, label: string): Collection {
+  const avant = collection(db, id);
+  const propre = label.trim();
+  if (!propre) throw new DejaPris("un travail sans nom n'en est pas un.");
+  if (propre === avant.label) return avant;
+  const autre = parLibelle(db, propre);
+  if (autre && autre.id !== id)
+    throw new DejaPris(`« ${propre} » est déjà le nom d'un autre travail.`);
+  const tri = avant.sortLabel === avant.label ? propre : avant.sortLabel;
+  db.prepare("UPDATE collection SET label = ?, sort_label = ? WHERE id = ?").run(propre, tri, id);
+  return collection(db, id);
+}
+
+/** Pose, change ou retire la note d'une collection. Vide, elle est retirée : une note
+ *  faite d'espaces n'en est pas une. */
+export function noterCollection(db: DatabaseSync, id: string, note: string | null): Collection {
+  collection(db, id);
+  const propre = note?.trim() || null;
+  db.prepare("UPDATE collection SET note = ? WHERE id = ?").run(propre, id);
+  return collection(db, id);
+}
+
 /** Les collections, dans l'ordre alphabétique d'une langue — trié après lecture, comme
  *  partout : SQLite ne sait pas collationner. */
 export function collections(db: DatabaseSync, langue = "fr"): Collection[] {
