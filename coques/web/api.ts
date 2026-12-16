@@ -33,7 +33,7 @@ import {
   liberer, promouvoir as rangerLeConcept, renommer as renommerConcept, supprimer as supprimerConcept,
 } from "../../noyau/modele/concepts.ts";
 import {
-  collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
+  collections, contenu, citer as citerDans, creerCollection, renommerCollection, noterCollection, usagesDe, retirerUsage,
   collection as collectionDe, ecarterUsage, noterLaCopie, ordonnerUsages, travaux, poserClaim,
 } from "../../noyau/modele/collections.ts";
 import { versionDeRepli } from "../../noyau/modele/travail.ts";
@@ -962,6 +962,20 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           if (!libelle) throw new Refus("un travail a besoin d'un nom.");
           const c = creerCollection(db, libelle);
           return { statut: 200, corps: { id: c.id, libelle: c.label } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/renommer") {
+          const dit = seulement(r.corps, ["travail", "libelle"]);
+          const c = renommerCollection(db, typeof dit.travail === "string" ? dit.travail : "",
+                                       typeof dit.libelle === "string" ? dit.libelle : "");
+          return { statut: 200, corps: { id: c.id, libelle: c.label } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/note") {
+          const dit = seulement(r.corps, ["travail", "note"]);
+          if (dit.note !== null && typeof dit.note !== "string")
+            throw new Refus("« note » est un texte, ou null pour la retirer.");
+          const c = noterCollection(db, typeof dit.travail === "string" ? dit.travail : "",
+                                    dit.note as string | null);
+          return { statut: 200, corps: { id: c.id, note: c.note } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/ecarter") {
           const dit = seulement(r.corps, ["usage", "ecarter"]);

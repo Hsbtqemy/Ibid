@@ -18,6 +18,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   choisie quand le document la désignait ; sinon son titre est cherché, à choisir
   soi-même.
 
+### Travaux : le nom et la note
+
+- **Renommer un travail** : un clic sur son nom l'ouvre en champ. Un nom déjà porté par
+  un autre travail est refusé, pour ne pas mêler deux chapitres.
+- **La note du travail** s'affiche sous son nom et s'écrit au même endroit : ce qu'on y
+  défend, ce qui reste à faire. Vidée, elle est retirée.
+
 ### Zotero : importer un groupe
 
 - **`npm run importer -- --groupe ID`** importe les annotations d'une bibliothèque de
