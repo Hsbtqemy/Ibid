@@ -76,7 +76,7 @@ import { notesDeLecture } from "../../noyau/zotero/notes.ts";
 import { chercherNotices, noticeChoisie, bibliothequeDeLaBase, bibliothequeEtProvenance } from "../../noyau/zotero/notices.ts";
 import {
   reglages, poserBibliothequeZotero, dossierDeSauvegarde, sauvegardesFaites, sauvegarderMaintenant,
-  restaurerDansUneBaseNeuve,
+  restaurerDansUneBaseNeuve, comptesDeLaBase,
 } from "../../noyau/modele/reglages.ts";
 import { cheminDemande } from "./bases.ts";
 import { homedir } from "node:os";
@@ -932,7 +932,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           const { dossier, parDefaut } = ouverte.chemin === ":memory:"
             ? { dossier: null, parDefaut: true } : dossierDeSauvegarde(db, ouverte.chemin);
           const faites = dossier ? sauvegardesFaites(dossier, ouverte.nom) : [];
-          const compte = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
+          const comptes = comptesDeLaBase(db);
           const z = bibliothequeEtProvenance(db);
           const { installation } = await import("../../noyau/rendu/styles.ts");
           const styles = installation();
@@ -940,16 +940,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           return { statut: 200, corps: {
             base: ouverte,
             sauvegarde: { dossier, parDefaut, derniere: faites[0] ?? null, nombre: faites.length },
-            recherche: { versions: compte("SELECT count(*) AS n FROM text_version"),
+            recherche: { versions: comptes.versions,
                          perimees: perimees(db), muettes: muettes(db) },
             zotero: {
               bibliotheque: z?.bibliotheque ?? null, provenance: z?.provenance ?? null,
               reglee: reglages(db).bibliothequeZotero,
-              editions: compte("SELECT count(*) AS n FROM edition WHERE zotero_item_key IS NOT NULL"),
-              annotations: compte("SELECT count(*) AS n FROM zotero_annotation"),
-              lectures: (db.prepare(`SELECT zotero_library_id AS bibliotheque, source, last_sync_at AS le
-                                       FROM zotero_sync_state ORDER BY last_sync_at DESC`).all() as Array<Record<string, unknown>>)
-                .map((l) => ({ bibliotheque: String(l.bibliotheque), source: String(l.source), le: String(l.le) })),
+              editions: comptes.editionsZotero, annotations: comptes.annotations, lectures: comptes.lectures,
             },
             lecture: e ? { nom: e.nom, langues: e.langues ?? [] } : null,
             styles: { dossier: styles?.dossier ?? null, nombre: styles?.styles.filter((x) => x.titre).length ?? 0 },

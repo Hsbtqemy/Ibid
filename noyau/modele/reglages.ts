@@ -57,6 +57,22 @@ export function dossierDeSauvegarde(db: DatabaseSync, base: string): { dossier: 
   return { dossier: join(dirname(resolve(base)), "sauvegardes"), parDefaut: true };
 }
 
+/** Ce que l'écran Base compte : les versions, et ce qui vient de Zotero. */
+export function comptesDeLaBase(db: DatabaseSync): {
+  versions: number; editionsZotero: number; annotations: number;
+  lectures: Array<{ bibliotheque: string; source: string; le: string }>;
+} {
+  const n = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
+  return {
+    versions: n("SELECT count(*) AS n FROM text_version"),
+    editionsZotero: n("SELECT count(*) AS n FROM edition WHERE zotero_item_key IS NOT NULL"),
+    annotations: n("SELECT count(*) AS n FROM zotero_annotation"),
+    lectures: (db.prepare(`SELECT zotero_library_id AS b, source, last_sync_at AS le
+                             FROM zotero_sync_state ORDER BY last_sync_at DESC`).all() as Array<Record<string, unknown>>)
+      .map((l) => ({ bibliotheque: String(l.b), source: String(l.source), le: String(l.le) })),
+  };
+}
+
 export type SauvegardeFaite = { fichier: string; le: string; octets: number };
 
 /** Les sauvegardes de cette base dans ce dossier, la plus récente d'abord. Lues sur le
