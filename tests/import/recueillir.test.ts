@@ -249,7 +249,7 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
 
   test("un ouvrage qui ressemble à une notice de Zotero est signalé, jamais rapproché", (ctx) => {
     const db = monter(ctx);
-    db.prepare("INSERT INTO edition (id, label, zotero_library_id, zotero_item_key) VALUES ('E1','Platon, La République, GF, 2002','0','ABCD2345')").run();
+    db.prepare("INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key) VALUES ('E1','Platon, La République, GF, 2002','users','0','ABCD2345')").run();
     const r = ecrireSurlignages(db, "kindle", P, versSurlignages(lireKindle(fichier)), { ecrire: true, langueParDefaut: "fr" });
     assert.deepEqual(r.connusDeZotero.map((z) => z.ouvrage), [LIVRE]);
     assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version WHERE edition_id = 'E1'").get() as { n: number }).n), 0);

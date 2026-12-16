@@ -179,7 +179,7 @@ export type LivreChoisi =
   | { genre: "nomme"; libelle: string };
 export function phraseDuLivre(choix: LivreChoisi | null, saisi?: string): string;
 export function titreDuGroupeZotero(n: number): string;
-export function precisionDeLaNotice(n: { auteurs: string; type: string }): string;
+export function precisionDeLaNotice(n: { auteurs: string; type: string; groupe?: string | null }): string;
 export function quandLisible(iso: string, maintenant?: Date): string;
 export function phraseDeLaSauvegarde(s: { derniere: { le: string } | null; nombre: number }, maintenant?: Date): string;
 export function phraseDeLIndex(r: { versions: number; perimees: number; muettes: number }): string;
@@ -188,6 +188,7 @@ export type UsageAffiche = { id: string; ecarteLe: string | null; texte: string 
 export function comptesDuTravail(usages: readonly UsageAffiche[]): { enJeu: number; ecartes: number; sansSource: number; sansTexte: number };
 export function avertissementDeLExport(c: { sansSource: number; sansTexte: number }): string;
 export function ordreApresDeplacement(usages: readonly UsageAffiche[], id: string, vers: number): string[];
+export function phraseDesGroupesMuets(noms: readonly string[] | undefined): string;
 
 export function sousLeTag(tags: ReadonlyArray<{ id: string; parent: string | null }>, id: string): Set<string>;
 export type LigneDeLArbre = { id: string; parent: string | null; enfants: boolean; ouvert: boolean };

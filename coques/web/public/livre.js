@@ -10,7 +10,7 @@
 // édition sans notice.
 
 import { appeler } from "/appel.js";
-import { tagCorrespond, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice } from "/vue.js";
+import { tagCorrespond, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, phraseDesGroupesMuets } from "/vue.js";
 
 const MONTRES = 6;
 const ATTENTE = 280;
@@ -35,7 +35,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
   const dit = document.getElementById("livre-dit");
   let editions = depart;
   /** @type {null | {genre: "base", edition: string, libelle: string, citations?: number}
-   *              | {genre: "zotero", cle: string, bibliotheque: string, libelle: string}
+   *              | {genre: "zotero", cle: string, bibliotheque: string, type: "users"|"groups", libelle: string}
    *              | {genre: "nomme", libelle: string}} */
   let choix = null;
   let zotero = { etat: "attente", requete: "" };
@@ -104,7 +104,10 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
         const autres = zotero.notices.filter((n) => !n.edition);
         lignes.push(...groupe(titreDuGroupeZotero(autres.length),
           ...autres.map((n, i) => option(`livre-z${i}`, n.libelle, precisionDeLaNotice(n),
-            () => choisir({ genre: "zotero", cle: n.cle, bibliotheque: zotero.bibliotheque, libelle: n.libelle })))));
+            () => choisir({ genre: "zotero", cle: n.cle, bibliotheque: n.bibliotheque ?? zotero.bibliotheque,
+              type: n.typeBibliotheque ?? "users", libelle: n.libelle })))));
+        const muets = phraseDesGroupesMuets(zotero.groupesMuets);
+        if (muets) lignes.push(element("li", { role: "presentation", classe: "reste-livre muet", texte: muets }));
       }
       lignes.push(...groupe("Pas dans Zotero",
         option("livre-m", `le nommer « ${q} » à la main…`, null, () => choisir({ genre: "nomme", libelle: q }))));
@@ -174,7 +177,8 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
     champs() {
       if (!choix) return {};
       if (choix.genre === "base") return { edition: choix.edition };
-      if (choix.genre === "zotero") return { zotero: choix.cle, "zotero-bibliotheque": choix.bibliotheque };
+      if (choix.genre === "zotero")
+        return { zotero: choix.cle, "zotero-bibliotheque": choix.bibliotheque, "zotero-type": choix.type ?? "users" };
       return { "livre-nomme": choix.libelle };
     },
     aUnLivre: () => !!choix,

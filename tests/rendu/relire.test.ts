@@ -271,8 +271,8 @@ describe("les ouvrages d'un document, et ce que la base en sait", () => {
     const { ulid } = await import("../../noyau/modele/id.ts");
     const { saisir } = await import("../../noyau/modele/saisie.ts");
     const edition = ulid();
-    db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                VALUES (?,?,?,?)`).run(edition, "Platon", "1", "AAA");
+    db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                VALUES (?,?,'users',?,?)`).run(edition, "Platon", "1", "AAA");
     saisir(db, { texte: "une citation à nous", langue: "fr", edition });
 
     const connu = rapprocher(

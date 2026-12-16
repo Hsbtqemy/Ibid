@@ -260,8 +260,8 @@ describe("la langue d'une citation importée", () => {
       db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key,
                     zotero_item_version, fields_json, fetched_at) VALUES ('1','K',1,?,'now')`)
         .run(JSON.stringify(champs));
-      db.prepare(`INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
-                  VALUES ('E','x','1','K')`).run();
+      db.prepare(`INSERT INTO edition (id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+                  VALUES ('E','x','users','1','K')`).run();
     };
     poser({ language: "Ancient Greek" });
     assert.equal(langueDe(db, "E"), "und");

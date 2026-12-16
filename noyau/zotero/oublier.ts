@@ -61,7 +61,7 @@ export function oublier(
 ): Bilan {
   const citations = compte(db, `
     SELECT count(*) AS n FROM text_version v JOIN edition e ON e.id = v.edition_id
-     WHERE e.zotero_library_id = ?`, bibliotheque);
+     WHERE e.zotero_library_type = 'users' AND e.zotero_library_id = ?`, bibliotheque);
 
   // Une œuvre ne part que si elle ne sert plus à rien d'autre : aucun passage qui lui
   // survive, et aucune édition en dehors de celles qu'on retire.
@@ -72,7 +72,7 @@ export function oublier(
   // ressemble pas à ce qui va se passer ne sert à rien.
   const oeuvresSql = `
     SELECT w.id FROM work w
-     WHERE EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id AND e.zotero_library_id = ?)
+     WHERE EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id AND e.zotero_library_type = 'users' AND e.zotero_library_id = ?)
        AND NOT EXISTS (
              SELECT 1 FROM passage p
               WHERE p.work_id = w.id
@@ -81,13 +81,13 @@ export function oublier(
                                  WHERE v2.passage_id = p.id
                                    AND (v2.edition_id IS NULL
                                         OR v2.edition_id NOT IN (SELECT id FROM edition
-                                                                  WHERE zotero_library_id IS ?)))))
+                                                                  WHERE zotero_library_type = 'users' AND zotero_library_id IS ?)))))
        AND NOT EXISTS (SELECT 1 FROM edition e WHERE e.work_id = w.id
-                                             AND e.zotero_library_id IS NOT ?)`;
+                                             AND NOT (e.zotero_library_type IS 'users' AND e.zotero_library_id IS ?))`;
   const avec = options.avecCitations ? 1 : 0;
 
   const bilan: Bilan = {
-    notices: compte(db, "SELECT count(*) AS n FROM zotero_item_cache WHERE zotero_library_id = ?", bibliotheque),
+    notices: compte(db, "SELECT count(*) AS n FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?", bibliotheque),
     editions: compte(db, "SELECT count(*) AS n FROM edition WHERE zotero_library_id = ?", bibliotheque),
     oeuvres: db.prepare(oeuvresSql).all(bibliotheque, avec, bibliotheque, bibliotheque).length,
     citations,
@@ -104,7 +104,7 @@ export function oublier(
   if (citations > 0) {
     const versions = db.prepare(`
       SELECT v.id FROM text_version v JOIN edition e ON e.id = v.edition_id
-       WHERE e.zotero_library_id = ?`).all(bibliotheque)
+       WHERE e.zotero_library_type = 'users' AND e.zotero_library_id = ?`).all(bibliotheque)
       .map((l) => String((l as { id: unknown }).id));
     for (const v of versions) {
       const c = supprimer(db, v, { ecrire: true, raison: `bibliothèque ${bibliotheque} oubliée` });
@@ -122,9 +122,9 @@ export function oublier(
     const oeuvres = db.prepare(oeuvresSql).all(bibliotheque, 0, bibliotheque, bibliotheque)
       .map((l) => String((l as { id: unknown }).id));
     bilan.oeuvres = oeuvres.length;
-    db.prepare("DELETE FROM edition WHERE zotero_library_id = ?").run(bibliotheque);
+    db.prepare("DELETE FROM edition WHERE zotero_library_type = 'users' AND zotero_library_id = ?").run(bibliotheque);
     for (const w of oeuvres) db.prepare("DELETE FROM work WHERE id = ?").run(w);
-    db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_id = ?").run(bibliotheque);
+    db.prepare("DELETE FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?").run(bibliotheque);
     oublierEtat(db, bibliotheque);
     transaction.valider();
   } catch (e) {

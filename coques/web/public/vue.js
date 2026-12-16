@@ -723,7 +723,18 @@ export function precisionDeLaNotice(n) {
   const genres = { book: "", bookSection: "chapitre", journalArticle: "article", thesis: "thèse",
     encyclopediaArticle: "article d'encyclopédie", manuscript: "manuscrit", webpage: "page web" };
   const genre = n.type in genres ? genres[n.type] : n.type;
-  return [n.auteurs, genre].filter(Boolean).join(" · ");
+  // Une notice de groupe le dit : deux exemplaires du même livre, l'un à soi et l'autre
+  // au séminaire, ne se distinguent pas autrement dans la liste.
+  return [n.auteurs, genre, n.groupe ? `groupe « ${n.groupe} »` : ""].filter(Boolean).join(" · ");
+}
+
+/** Les groupes Zotero qui n'ont pas répondu : la liste est incomplète, elle le dit. */
+export function phraseDesGroupesMuets(noms) {
+  if (!noms?.length) return "";
+  const liste = noms.map((n) => `« ${n} »`).join(", ");
+  return noms.length > 1
+    ? `les groupes ${liste} n'ont pas répondu : leurs notices manquent ici`
+    : `le groupe ${liste} n'a pas répondu : ses notices manquent ici`;
 }
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",

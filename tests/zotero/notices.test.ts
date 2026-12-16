@@ -36,13 +36,37 @@ const BIBLIOTHEQUE = [
 /** Un faux Zotero sur la boucle locale : il répond à la sonde, à la recherche et à
  *  l'item, et note chaque requête. `refuser` lui fait répondre 403, comme une API
  *  locale désactivée. */
-async function fauxZotero(ctx: TestContext, o: { refuser?: boolean } = {}) {
+type FauxGroupe = { id: string; nom: string; items: typeof BIBLIOTHEQUE; muet?: boolean };
+
+async function fauxZotero(ctx: TestContext, o: { refuser?: boolean; groupes?: FauxGroupe[] } = {}) {
   const vues: string[] = [];
   const serveur = createServer((req: IncomingMessage, res: ServerResponse) => {
     vues.push(req.url ?? "");
     if (o.refuser) { res.writeHead(403); res.end(); return; }
     const url = new URL(req.url!, "http://x");
     const entetes = { "Content-Type": "application/json", "Last-Modified-Version": "42" };
+    // Les groupes : leur liste sous le compte, puis chacun sous `/groups/<id>/`.
+    if (url.pathname === `/api/users/${BIB}/groups`) {
+      res.writeHead(o.groupes ? 200 : 404, entetes);
+      res.end(JSON.stringify((o.groupes ?? []).map((g) => ({ id: Number(g.id), data: { id: Number(g.id), name: g.nom } }))));
+      return;
+    }
+    const groupe = /^\/api\/groups\/(\d+)\//.exec(url.pathname);
+    if (groupe) {
+      const g = o.groupes?.find((x) => x.id === groupe[1]);
+      if (!g || g.muet) { res.writeHead(403); res.end(); return; }
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      if (url.pathname.endsWith("/items/top") || url.pathname.endsWith("/items")) {
+        res.writeHead(200, entetes);
+        res.end(JSON.stringify(g.items.filter((i) => !q || i.data.title.toLowerCase().includes(q))));
+        return;
+      }
+      const cle = decodeURIComponent(url.pathname.split("/").pop()?.split("?")[0] ?? "");
+      const item = g.items.find((i) => i.key === cle);
+      res.writeHead(item ? 200 : 404, entetes);
+      res.end(JSON.stringify(item ?? {}));
+      return;
+    }
     if (!url.pathname.startsWith(`/api/users/${BIB}/`)) { res.writeHead(400); res.end("bibliothèque"); return; }
     if (url.pathname.endsWith("/items/top") || url.pathname.endsWith("/items")) {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
@@ -212,5 +236,75 @@ describe("la recherche et l'enregistrement, par la couture", () => {
     const r = await citer(db, await portFerme(), { texte: "Un texte", zotero: "REP1932", "livre-nomme": "Folio" });
     assert.equal(r.statut, 400);
     assert.match(String((r.corps as { erreur: string }).erreur), /un seul livre/);
+  });
+});
+
+describe("les bibliothèques de groupe", () => {
+  // Le même numéro de clé dans la bibliothèque personnelle et dans un groupe : c'est le cas
+  // que la colonne de type existe pour séparer.
+  const SEMINAIRE: FauxGroupe = { id: "4321", nom: "Séminaire Platon", items: [
+    LIVRE("REP1932", "La République — exemplaire du séminaire", "Platon", "1932"),
+    LIVRE("LOIS1951", "Les Lois", "Platon", "1951"),
+  ] };
+  const citer = (db: ReturnType<typeof ouvrir>, base: string, corps: unknown) => traiter(db,
+    { methode: "POST", chemin: "/api/citer", parametres: new URLSearchParams(), corps },
+    { zotero: { baseLocale: base, bibliotheque: BIB } });
+
+  test("la recherche lit aussi les groupes, et chaque notice dit d'où elle vient", async (ctx) => {
+    const db = neuve(ctx);
+    const z = await fauxZotero(ctx, { groupes: [SEMINAIRE] });
+    const r = await chercherNotices(db, "république", { bibliotheque: BIB, baseLocale: z.base });
+    assert.equal(r.etat, "repond");
+    if (r.etat !== "repond") return;
+    assert.deepEqual(r.notices.map((n) => [n.typeBibliotheque, n.bibliotheque, n.cle, n.groupe]), [
+      ["users", BIB, "REP1932", null],
+      ["users", BIB, "REP2002", null],
+      ["groups", "4321", "REP1932", "Séminaire Platon"],
+    ]);
+    assert.equal(r.groupesMuets, undefined);
+  });
+
+  test("un groupe qui ne répond pas est nommé, et le reste de la liste est là", async (ctx) => {
+    const db = neuve(ctx);
+    const z = await fauxZotero(ctx, { groupes: [{ ...SEMINAIRE, muet: true }] });
+    const r = await chercherNotices(db, "république", { bibliotheque: BIB, baseLocale: z.base });
+    assert.equal(r.etat, "repond");
+    if (r.etat !== "repond") return;
+    assert.equal(r.notices.length, 2);
+    assert.deepEqual(r.groupesMuets, ["Séminaire Platon"]);
+  });
+
+  test("une notice de groupe entre sous son type, à part de la même clé personnelle", async (ctx) => {
+    const db = neuve(ctx);
+    const z = await fauxZotero(ctx, { groupes: [SEMINAIRE] });
+    for (const [type, bib] of [["groups", "4321"], ["users", BIB]] as const) {
+      const r = await citer(db, z.base, {
+        texte: `une citation de ${type}`, langue: "fr", zotero: "REP1932",
+        "zotero-bibliotheque": bib, "zotero-type": type,
+      });
+      assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    }
+    const editions = db.prepare(`SELECT zotero_library_type AS t, zotero_library_id AS b, label
+      FROM edition ORDER BY zotero_library_type`).all() as Array<{ t: string; b: string; label: string }>;
+    assert.deepEqual(editions.map((e) => [e.t, e.b]), [["groups", "4321"], ["users", BIB]]);
+    assert.match(editions[0]!.label, /séminaire/);
+    assert.equal(compter(db, "zotero_item_cache"), 2);
+
+    // Rechercher de nouveau : chaque notice retrouve SON édition, pas celle de l'autre.
+    const r = await chercherNotices(db, "république", { bibliotheque: BIB, baseLocale: z.base });
+    if (r.etat !== "repond") assert.fail(r.raison);
+    const deGroupe = r.notices.find((n) => n.typeBibliotheque === "groups")!;
+    const perso = r.notices.find((n) => n.typeBibliotheque === "users" && n.cle === "REP1932")!;
+    assert.ok(deGroupe.edition && perso.edition && deGroupe.edition !== perso.edition);
+  });
+
+  test("un type inconnu est refusé en phrase", async (ctx) => {
+    const db = neuve(ctx);
+    const z = await fauxZotero(ctx, { groupes: [SEMINAIRE] });
+    const r = await citer(db, z.base, {
+      texte: "x", langue: "fr", zotero: "REP1932", "zotero-bibliotheque": "4321", "zotero-type": "group",
+    });
+    assert.equal(r.statut, 400);
+    assert.match(JSON.stringify(r.corps), /type de bibliothèque Zotero inconnu/);
   });
 });

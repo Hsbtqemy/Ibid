@@ -16,6 +16,11 @@ import { commencer } from "../modele/transaction.ts";
 
 export type Source = { edition: string; work: string; label: string };
 
+/** Le type d'une bibliothèque Zotero, tel que l'API l'écrit dans ses chemins : la
+ *  bibliothèque personnelle d'un compte, ou celle d'un groupe. Un numéro seul ne dit
+ *  pas laquelle — un compte et un groupe se numérotent chacun de leur côté. */
+export type TypeDeBibliotheque = "users" | "groups";
+
 /** Le CSL-JSON d'un item, extrait de la réponse de Zotero et rendu prêt à stocker.
  *
  *  Trois choses mesurées sur une réponse réelle, et dont aucune ne se devinait :
@@ -47,11 +52,11 @@ export function extraireCsl(item: unknown): string | null {
 
 /** Ce que Zotero a dit de cet item en CSL-JSON, prêt pour le moteur. */
 export function csl(
-  db: DatabaseSync, bibliotheque: string, cleItem: string,
+  db: DatabaseSync, bibliotheque: string, cleItem: string, type: TypeDeBibliotheque = "users",
 ): Record<string, unknown> | null {
   const l = db.prepare(`SELECT csljson FROM zotero_item_cache
-                         WHERE zotero_library_id = ? AND zotero_item_key = ?`)
-    .get(bibliotheque, cleItem) as { csljson?: string | null } | undefined;
+                         WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`)
+    .get(type, bibliotheque, cleItem) as { csljson?: string | null } | undefined;
   if (!l?.csljson) return null;
   try { return JSON.parse(l.csljson) as Record<string, unknown>; } catch { return null; }
 }
@@ -100,6 +105,7 @@ export function rapatrier(
   // l'appelant l'a sous la main et que le jour où une divergence se mesurerait, c'est ici
   // qu'on voudrait la noter.
   db: DatabaseSync, bibliotheque: string, _source: Voie, item: unknown,
+  type: TypeDeBibliotheque = "users",
 ): Source {
   const brut = item as { key?: string; version?: number; data?: Record<string, unknown> };
   const cle = brut.key ?? String(brut.data?.key ?? "");
@@ -109,7 +115,7 @@ export function rapatrier(
 
   const transaction = commencer(db);
   try {
-    const posee = poser(db, bibliotheque, cle, brut, d, etiquette, item);
+    const posee = poser(db, type, bibliotheque, cle, brut, d, etiquette, item);
     transaction.valider();
     return posee;
   } catch (e) {
@@ -119,14 +125,15 @@ export function rapatrier(
 }
 
 function poser(
-  db: DatabaseSync, bibliotheque: string, cle: string,
+  db: DatabaseSync, type: TypeDeBibliotheque, bibliotheque: string, cle: string,
   brut: { version?: number }, d: Record<string, unknown>, etiquette: string, item: unknown,
 ): Source {
   db.prepare(`
     INSERT INTO zotero_item_cache
-      (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, csljson, fetched_at)
-    VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    ON CONFLICT (zotero_library_id, zotero_item_key) DO UPDATE
+      (zotero_library_type, zotero_library_id, zotero_item_key, zotero_item_version, fields_json,
+       csljson, fetched_at)
+    VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ON CONFLICT (zotero_library_type, zotero_library_id, zotero_item_key) DO UPDATE
        SET zotero_item_version = excluded.zotero_item_version,
            fields_json = excluded.fields_json,
            -- Un rapatriement qui n'a pas ramené de CSL-JSON ne doit pas effacer celui
@@ -135,12 +142,13 @@ function poser(
            fetched_at = excluded.fetched_at,
            -- Un item revenu n'est plus disparu.
            disappeared_at = NULL`)
-    .run(bibliotheque, cle, Number(brut.version ?? d.version ?? 0), JSON.stringify(d),
+    .run(type, bibliotheque, cle, Number(brut.version ?? d.version ?? 0), JSON.stringify(d),
          extraireCsl(item));
 
   const existante = db.prepare(
-    "SELECT id, work_id FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?")
-    .get(bibliotheque, cle) as { id?: string; work_id?: string } | undefined;
+    `SELECT id, work_id FROM edition
+      WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`)
+    .get(type, bibliotheque, cle) as { id?: string; work_id?: string } | undefined;
   if (existante?.id) {
     db.prepare("UPDATE edition SET label = ? WHERE id = ?").run(etiquette, existante.id);
     return { edition: existante.id, work: String(existante.work_id), label: etiquette };
@@ -149,8 +157,8 @@ function poser(
   const work = ulid(), edition = ulid();
   const titre = typeof d.title === "string" && d.title ? d.title : etiquette;
   db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)").run(work, titre, titre);
-  db.prepare(`INSERT INTO edition (id, work_id, label, zotero_library_id, zotero_item_key)
-              VALUES (?,?,?,?,?)`).run(edition, work, etiquette, bibliotheque, cle);
+  db.prepare(`INSERT INTO edition (id, work_id, label, zotero_library_type, zotero_library_id, zotero_item_key)
+              VALUES (?,?,?,?,?,?)`).run(edition, work, etiquette, type, bibliotheque, cle);
   return { edition, work, label: etiquette };
 }
 

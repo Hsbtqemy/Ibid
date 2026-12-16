@@ -363,6 +363,8 @@ export type Trouvee = {
    *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
    *  par citation rendue. */
   bibliotheque: string | null;
+  /** Personnelle (`users`) ou de groupe (`groups`) : le numéro seul ne le dit pas. */
+  typeBibliotheque: "users" | "groups" | null;
   cleItem: string | null;
   /** La typographie de cette version est déclarée figée : le rendu la laisse telle
    *  quelle. Pour un texte dont l'espacement EST le texte. */
@@ -413,6 +415,7 @@ const COLONNES = `
            (SELECT w.sort_title FROM passage p JOIN work w ON w.id = p.work_id
              WHERE p.id = v.passage_id) AS tri_oeuvre,
            e.label AS source, e.zotero_library_id AS bibliotheque,
+           e.zotero_library_type AS type_bibliotheque,
            e.zotero_item_key AS cle_item,
            -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
            -- chaque appel, et une jointure de plus serait une chose de plus à ne pas
@@ -437,6 +440,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   triOeuvre: l.tri_oeuvre as string | null,
   source: l.source as string | null,
   bibliotheque: l.bibliotheque as string | null,
+  typeBibliotheque: l.type_bibliotheque as "users" | "groups" | null,
   cleItem: l.cle_item as string | null,
   figee: l.figee === 1,
   aVerifier: l.a_verifier === 1,

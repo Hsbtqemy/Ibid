@@ -5,10 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les tags au clavier, commit `e0aaeda`, 16 décembre : l'arbre du thésaurus
-suit le motif « tree » de l'ARIA (flèches, début, fin, Entrée, nœuds repliables), et
-un tag se range sans souris : Ctrl+X le prend, Ctrl+V le pose sous le nœud qui a le
-focus, « Ranger à la racine » ou Échap. Même geste au noyau que le glisser.
+**Arrêté sur** — les bibliothèques de groupe Zotero, commit `4d2567c`, 16 décembre : migration
+032, `edition.zotero_library_type` et le type dans la clé du cache — tranché par Hugo,
+une colonne plutôt qu'un préfixe. La recherche de notice lit les groupes du compte et
+chacun en parallèle ; `/api/citer` prend `zotero-type`. L'import, la disparition et
+l'oubli restent à la bibliothèque personnelle.
 
 ## Reste
 
@@ -143,7 +144,8 @@ focus, « Ranger à la racine » ou Échap. Même geste au noyau que le glisser.
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base
-- [ ] Notice Zotero : les bibliothèques de groupe — seule la bibliothèque personnelle est cherchée
+- [x] Notice Zotero : les bibliothèques de groupe — cherchées à la saisie ; le type est une colonne (migration 032)
+- [ ] Groupes Zotero : l'import et le recueil des annotations d'un groupe — ils ne lisent que la bibliothèque personnelle
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 
 ## Ce que la passe du 21 septembre a appris sur la couture

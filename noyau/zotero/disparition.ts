@@ -37,7 +37,7 @@ export class LectureVide extends Refusable {}
 function decrire(db: DatabaseSync, bibliotheque: string, cles: readonly string[]): Disparition[] {
   return cles.map((cle) => {
     const e = db.prepare(
-      "SELECT id, label FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?")
+      "SELECT id, label FROM edition WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?")
       .get(bibliotheque, cle) as { id?: string; label?: string } | undefined;
     return {
       cle,
@@ -59,7 +59,7 @@ export function comparer(
   db: DatabaseSync, bibliotheque: string, vues: ReadonlySet<string>,
 ): { disparus: Disparition[]; revenus: string[] } {
   const enCache = db.prepare(
-    "SELECT zotero_item_key AS cle, disappeared_at AS disparu FROM zotero_item_cache WHERE zotero_library_id = ?")
+    "SELECT zotero_item_key AS cle, disappeared_at AS disparu FROM zotero_item_cache WHERE zotero_library_type = 'users' AND zotero_library_id = ?")
     .all(bibliotheque) as Array<{ cle: string; disparu: string | null }>;
 
   // La garde la plus importante du module. Une lecture qui ne rend rien — API coupée en
@@ -94,13 +94,13 @@ export function marquer(
   try {
     const perdu = db.prepare(`UPDATE zotero_item_cache
                                  SET disappeared_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                               WHERE zotero_library_id = ? AND zotero_item_key = ?`);
+                               WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?`);
     for (const d of bilan.disparus) perdu.run(bibliotheque, d.cle);
     // Le retour se lève ici, et pas seulement au rapatriement d'une notice : on ne
     // redemande que les notices dont on a besoin, donc un item revenu sans annotation
     // resterait marqué à tort.
     const revenu = db.prepare(`UPDATE zotero_item_cache SET disappeared_at = NULL
-                                WHERE zotero_library_id = ? AND zotero_item_key = ?`);
+                                WHERE zotero_library_type = 'users' AND zotero_library_id = ? AND zotero_item_key = ?`);
     for (const cle of bilan.revenus) revenu.run(bibliotheque, cle);
     transaction.valider();
   } catch (e) {
@@ -114,10 +114,10 @@ export function marquer(
 export function disparus(db: DatabaseSync, bibliotheque?: string): Disparition[] {
   const lignes = bibliotheque
     ? db.prepare(`SELECT zotero_library_id AS b, zotero_item_key AS cle FROM zotero_item_cache
-                   WHERE disappeared_at IS NOT NULL AND zotero_library_id = ?
+                   WHERE disappeared_at IS NOT NULL AND zotero_library_type = 'users' AND zotero_library_id = ?
                    ORDER BY zotero_item_key`).all(bibliotheque)
     : db.prepare(`SELECT zotero_library_id AS b, zotero_item_key AS cle FROM zotero_item_cache
-                   WHERE disappeared_at IS NOT NULL
+                   WHERE disappeared_at IS NOT NULL AND zotero_library_type = 'users'
                    ORDER BY zotero_library_id, zotero_item_key`).all();
   return lignes.flatMap((l) => {
     const r = l as { b: string; cle: string };

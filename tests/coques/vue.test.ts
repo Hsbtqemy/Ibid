@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, sousLeTag, toucheDansLArbre, phraseDuTagPris,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, sousLeTag, toucheDansLArbre, phraseDuTagPris,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -443,6 +443,10 @@ describe("le livre, à la saisie", () => {
     assert.equal(precisionDeLaNotice({ auteurs: "Platon", type: "book" }), "Platon");
     assert.equal(precisionDeLaNotice({ auteurs: "Vernant", type: "journalArticle" }), "Vernant · article");
     assert.equal(precisionDeLaNotice({ auteurs: "", type: "thesis" }), "thèse");
+    assert.equal(precisionDeLaNotice({ auteurs: "Loraux", type: "book", groupe: "Séminaire" }), "Loraux · groupe « Séminaire »");
+    assert.equal(phraseDesGroupesMuets([]), "");
+    assert.equal(phraseDesGroupesMuets(["Séminaire"]), "le groupe « Séminaire » n'a pas répondu : ses notices manquent ici");
+    assert.match(phraseDesGroupesMuets(["A", "B"]), /^les groupes « A », « B » n'ont pas répondu/);
   });
 });
 

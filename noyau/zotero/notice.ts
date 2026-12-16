@@ -11,6 +11,7 @@
 // l'ordre où elle a été écrite, plutôt que de s'intercaler au hasard d'une page tapée en
 // texte libre.
 
+import type { TypeDeBibliotheque } from "./cache.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 export type CitationDeNotice = {
@@ -32,7 +33,7 @@ export type CitationDeNotice = {
  *  `cle` est la clé de la NOTICE — l'item parent. Une pièce jointe ou une annotation
  *  remontent à leur notice avant d'appeler : c'est la notice qui porte l'édition. */
 export function citationsDeLaNotice(
-  db: DatabaseSync, bibliotheque: string, cle: string,
+  db: DatabaseSync, bibliotheque: string, cle: string, type: TypeDeBibliotheque = "users",
 ): CitationDeNotice[] {
   const lignes = db.prepare(`
     SELECT v.id, v.text_raw, v.language, v.role, v.locator, v.locator_kind,
@@ -40,9 +41,9 @@ export function citationsDeLaNotice(
       FROM edition e
       JOIN text_version v ON v.edition_id = e.id
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
-     WHERE e.zotero_library_id = ? AND e.zotero_item_key = ?
+     WHERE e.zotero_library_type = ? AND e.zotero_library_id = ? AND e.zotero_item_key = ?
      ORDER BY za.ordre IS NULL, za.ordre, v.created_at, v.id`)
-    .all(bibliotheque, cle) as Array<Record<string, string | null>>;
+    .all(type, bibliotheque, cle) as Array<Record<string, string | null>>;
   return lignes.map((l) => ({
     version: String(l.id),
     texte: String(l.text_raw),
