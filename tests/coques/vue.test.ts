@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -402,6 +402,7 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(ongletDeLaPage("/modifier.html"), "bibliotheque");
     assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
     assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
+    assert.equal(ongletDeLaPage("/travaux.html"), "travaux");
     for (const p of ["/importer.html", "/oceriser.html", "/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
     assert.equal(ongletDeLaPage("/inconnue.html"), null);
   });
@@ -470,5 +471,25 @@ describe("l'écran Base", () => {
     assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /ne peut pas chercher/);
     assert.equal(phraseDeLaBibliotheque({ bibliotheque: "2979700", provenance: "editions" }),
       "Bibliothèque 2979700 — celle d'où viennent les livres importés.");
+  });
+});
+
+describe("l'écran Travaux", () => {
+  const U = (id: string, o: { ecarteLe?: string; texte?: string | null; source?: string | null } = {}) =>
+    ({ id, ecarteLe: o.ecarteLe ?? null, texte: o.texte === undefined ? "t" : o.texte, source: o.source === undefined ? "s" : o.source });
+
+  test("les comptes ne regardent que les usages en jeu pour l'export", () => {
+    const c = comptesDuTravail([U("a"), U("b", { source: null }), U("c", { ecarteLe: "x", source: null }), U("d", { texte: null })]);
+    assert.deepEqual(c, { enJeu: 3, ecartes: 1, sansSource: 1, sansTexte: 1 });
+    assert.equal(avertissementDeLExport(c),
+      "1 citation n'a pas de source : elle sortira sans référence ; 1 usage n'a aucun texte à rendre et ne sera pas dans le document.");
+    assert.equal(avertissementDeLExport({ sansSource: 0, sansTexte: 0 }), "");
+  });
+
+  test("déplacer un usage en jeu garde les écartés à la fin", () => {
+    const us = [U("a"), U("x", { ecarteLe: "t" }), U("b"), U("c")];
+    assert.deepEqual(ordreApresDeplacement(us, "c", 0), ["c", "a", "b", "x"]);
+    assert.deepEqual(ordreApresDeplacement(us, "a", 9), ["b", "c", "a", "x"]);
+    assert.deepEqual(ordreApresDeplacement(us, "x", 0), ["a", "x", "b", "c"], "un écarté ne se déplace pas");
   });
 });

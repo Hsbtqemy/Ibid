@@ -30,6 +30,8 @@ export type Usage = {
   /** Les versions effectivement rendues, dans l'ordre. Vide : on retombe sur le texte
    *  de base du passage. */
   versions: string[];
+  /** Quand on l'a écarté du travail, ou null s'il est en jeu (migration 031). */
+  ecarteLe: string | null;
 };
 
 export class Introuvable extends Refusable {}
@@ -139,7 +141,7 @@ export function supprimerCollection(db: DatabaseSync, id: string): number {
 
 export function usage(db: DatabaseSync, id: string): Usage {
   const l = db.prepare(
-    "SELECT id, passage_id, collection_id, claim, context FROM passage_use WHERE id = ?")
+    "SELECT id, passage_id, collection_id, claim, context, set_aside_at FROM passage_use WHERE id = ?")
     .get(id) as Record<string, unknown> | undefined;
   if (!l) throw new Introuvable(`aucun usage ${id}`);
   const versions = db.prepare(
@@ -151,6 +153,7 @@ export function usage(db: DatabaseSync, id: string): Usage {
     claim: l.claim === null || l.claim === undefined ? null : String(l.claim),
     contexte: l.context === null || l.context === undefined ? null : String(l.context),
     versions,
+    ecarteLe: l.set_aside_at === null || l.set_aside_at === undefined ? null : String(l.set_aside_at),
   };
 }
 
@@ -257,11 +260,65 @@ export function retirerUsage(
   return r;
 }
 
-/** Ce qu'une collection contient : des usages, dans leur ordre de création. */
+/** Ce qu'une collection contient : des usages, dans l'ordre du travail — celui qu'on a
+ *  donné en les déplaçant, puis, pour ceux qu'on n'a jamais déplacés, l'ordre de
+ *  création. Les écartés y sont, avec leur date : c'est à l'appelant de dire s'il les
+ *  veut. */
 export function contenu(db: DatabaseSync, collectionId: string): Usage[] {
   collection(db, collectionId);
-  return db.prepare("SELECT id FROM passage_use WHERE collection_id = ? ORDER BY created_at, id")
+  return db.prepare(`SELECT id FROM passage_use WHERE collection_id = ?
+                      ORDER BY collection_rank IS NULL, collection_rank, created_at, id`)
     .all(collectionId).map((l) => usage(db, String((l as { id: unknown }).id)));
+}
+
+/** Écarte un usage de son travail, ou l'y reprend. Rien d'autre ne bouge : ni le passage,
+ *  ni le `claim`, ni les versions. */
+export function ecarterUsage(db: DatabaseSync, id: string, ecarter = true): Usage {
+  usage(db, id);
+  db.prepare(`UPDATE passage_use SET set_aside_at = ${ecarter ? "strftime('%Y-%m-%dT%H:%M:%fZ','now')" : "NULL"}
+               WHERE id = ?`).run(id);
+  return usage(db, id);
+}
+
+/** Les travaux, par libellé, avec ce qu'ils portent : les usages en jeu et les écartés. */
+export function travaux(db: DatabaseSync): Array<{ id: string; libelle: string; enJeu: number; ecartes: number }> {
+  const compte = db.prepare(
+    "SELECT count(*) AS n, count(set_aside_at) AS e FROM passage_use WHERE collection_id = ?");
+  return collections(db).map((c) => {
+    const n = compte.get(c.id) as { n: number; e: number };
+    return { id: c.id, libelle: c.label, enJeu: Number(n.n) - Number(n.e), ecartes: Number(n.e) };
+  });
+}
+
+/** Ce que la citation établit dans ce travail. Vide : rien d'établi encore. */
+export function poserClaim(db: DatabaseSync, id: string, claim: string | null): Usage {
+  usage(db, id);
+  db.prepare("UPDATE passage_use SET claim = ? WHERE id = ?").run(claim?.trim() || null, id);
+  return usage(db, id);
+}
+
+export class OrdreIncomplet extends Refusable {}
+
+/** Donne l'ordre des usages d'un travail. La liste doit être celle des usages du
+ *  travail, chacun une fois : un ordre partiel laisserait les autres à une place que
+ *  personne n'a choisie. */
+export function ordonnerUsages(db: DatabaseSync, collectionId: string, ordre: readonly string[]): Usage[] {
+  const la = contenu(db, collectionId).map((u) => u.id);
+  const donnes = new Set(ordre);
+  if (donnes.size !== ordre.length || la.length !== ordre.length || la.some((id) => !donnes.has(id)))
+    throw new OrdreIncomplet(
+      `l'ordre donné ne reprend pas exactement les ${la.length} usage(s) de ce travail, ` +
+      "chacun une fois : rien n'a été déplacé.");
+  const transaction = commencer(db);
+  try {
+    const poser = db.prepare("UPDATE passage_use SET collection_rank = ? WHERE id = ?");
+    ordre.forEach((id, rang) => poser.run(rang, id));
+    transaction.valider();
+  } catch (e) {
+    transaction.annuler();
+    throw e;
+  }
+  return contenu(db, collectionId);
 }
 
 /** Les usages qui n'appartiennent plus à aucun travail.

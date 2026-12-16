@@ -352,8 +352,7 @@ body.coque {
    chantier. Cachée au-dessus de 640 px. */
 .onglets { display: none; }
 @media (max-width: 640px) {
-  /* Cinq colonnes, le « + » dans la troisième : la place de Travaux, qui n'est pas encore
-     écrit, revient à la Bibliothèque, et le rond reste sous le pouce, au milieu. */
+  /* Cinq colonnes, le « + » dans la troisième, sous le pouce, au milieu. */
   .onglets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
     position: relative; z-index: 6; margin: 0; background: #FFFFFF; border-top: 1px solid #E4E1D9;
     padding: .25rem .5rem calc(.25rem + env(safe-area-inset-bottom)); font: 12px/1.2 Inter, system-ui, sans-serif; }
@@ -366,7 +365,6 @@ body.coque {
   .onglets .onglet { display: grid; place-items: center; min-height: 44px; padding: .2rem;
     border: 0; border-radius: 8px; background: none; color: #43474E; text-decoration: none;
     font: inherit; cursor: pointer; position: relative; }
-  .onglets [data-onglet="bibliotheque"] { grid-column: 1 / 3; }
   .onglets .onglet[aria-current="page"] { color: #1F4E8C; font-weight: 600; background: #E8EEF7; }
   .onglets .onglet.nouvelle { width: 48px; height: 48px; min-height: 48px; margin: 0 auto; padding: 0;
     border-radius: 50%; background: #1F4E8C; color: #FFFFFF; font-size: 26px; line-height: 1; font-weight: 400; }
@@ -589,3 +587,60 @@ body.coque {
 .cartes-base { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
 @media (max-width: 900px) { .cartes-base { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .page-base form.en-ligne input { width: 100%; } .page-base form.en-ligne label { flex: 1 1 100%; } }
+
+/* ─── Travaux (§7) : la liste à plat, les cartes dans l'ordre du document, l'export ─── */
+.coque > .travaux { grid-column: 2; min-height: 0; overflow-y: auto; display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0 1.4rem; padding: 1.2rem 1.8rem 2rem; }
+.laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); margin: 1rem .6rem .4rem; }
+.choix-travail { display: none; }
+.centre-travail { min-width: 0; }
+.centre-travail h1 { font-size: 22px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.titre-saisie #saisir-ici { margin-left: 0; }
+.vide-travail p { max-width: 38rem; color: var(--texte-2); }
+.onglets-travail { display: flex; gap: .3rem; border-bottom: 1px solid var(--filet); margin: 0 0 .5rem; }
+.coque .onglets-travail button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  color: var(--texte-2); padding: .4rem .7rem; margin-bottom: -1px; }
+.coque .onglets-travail button[aria-selected="true"] { border-bottom-color: var(--encre); color: var(--encre); font-weight: 600; }
+.cartes-usage { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.carte-usage { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6rem; align-items: start;
+  background: var(--surface); border: 1px solid var(--filet); border-radius: 12px; padding: .7rem .9rem; }
+.carte-usage.ecartee { grid-template-columns: minmax(0, 1fr); opacity: .85; }
+.carte-usage.glisse { opacity: .45; }
+.carte-usage.au-dessus { border-color: var(--encre); box-shadow: 0 -3px 0 var(--encre); }
+.carte-usage .poignee { cursor: grab; color: var(--texte-3); line-height: 0; padding-top: .25rem; }
+.corps-carte { min-width: 0; }
+.claim-carte { font-size: 15px; font-weight: 600; margin: 0 0 .35rem; }
+.coque .claim-carte button.claim { color: var(--texte-1); text-decoration: none; text-align: left; font-size: 15px; }
+.coque .claim-carte button.claim:hover { text-decoration: underline; }
+.coque .claim-carte button.claim.vide { color: var(--texte-3); font-weight: 400; font-style: italic; }
+.claim-carte input { width: 100%; box-sizing: border-box; }
+.texte-carte { font-size: 15.5px; line-height: 1.55; margin: 0 0 .35rem; }
+.source-carte { font-size: 12.5px; color: var(--texte-2); margin: 0; }
+.source-carte .sans-source { color: var(--ambre); }
+.lieu-carte { color: var(--lieu); }
+.carte-usage .a-verifier { display: inline-block; margin-top: .3rem; font-size: 12px; color: var(--ambre);
+  background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
+.gestes-carte { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin-top: .5rem; align-items: center; }
+.gestes-carte a { font-size: 13px; }
+.rien-ici { color: var(--texte-3); padding: 1rem 0; }
+.coque .panneau-export { margin: 0; position: sticky; top: 0; display: grid; gap: .5rem; }
+.panneau-export > label:not(.case) { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2); }
+.panneau-export .formats { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.panneau-export .formats legend { padding: 0; font-size: 12.5px; color: var(--texte-2); }
+.panneau-export .case { display: flex; gap: .4rem; align-items: baseline; font-size: 13px; }
+.panneau-export .discret, .panneau-export .fait, .panneau-export .alerte { margin: 0; }
+@media (max-width: 1100px) {
+  .coque > .travaux { grid-column: 1 / -1; }
+  .coque > .laterale#laterale { display: none; }
+  .choix-travail { display: flex; gap: .5rem; align-items: center; margin: 0 0 .8rem; color: var(--texte-2); font-size: 13px; }
+  .choix-travail select { flex: 1; max-width: 24rem; }
+}
+@media (max-width: 900px) {
+  .coque > .travaux { grid-template-columns: minmax(0, 1fr); }
+  .coque .panneau-export { position: static; margin-top: 1.2rem; }
+}
+@media (max-width: 640px) {
+  .coque > .travaux { padding: 1rem; }
+  .carte-usage { padding: .6rem .7rem; }
+}
+.centre-travail #dit { margin-top: .6rem; }

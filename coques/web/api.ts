@@ -34,8 +34,10 @@ import {
 } from "../../noyau/modele/concepts.ts";
 import {
   collections, contenu, citer as citerDans, creerCollection, usagesDe, retirerUsage,
-  collection as collectionDe,
+  collection as collectionDe, ecarterUsage, ordonnerUsages, travaux, poserClaim,
 } from "../../noyau/modele/collections.ts";
+import { versionDeRepli } from "../../noyau/modele/travail.ts";
+import { exporterLeTravail } from "../../noyau/rendu/exporter.ts";
 import {
   creer as creerConcept, affecter, retirer, conceptsDe,
 } from "../../noyau/modele/concepts.ts";
@@ -914,6 +916,87 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           if (estUnRefus(e)) throw new Refus((e as Error).message);
           throw e;
         }
+      }
+      return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
+    }
+
+    // ─── l'écran Travaux (spécification des écrans, §7) ────────────────────────
+    //
+    // Un travail est une collection : ses usages, dans l'ordre qu'on leur donne, en jeu ou
+    // écartés. La liste est À PLAT — l'emboîtement d'une thèse en chapitres est la
+    // question du contenant au-dessus de la collection, ouverte dans CON-1, et l'écran ne
+    // la tranche pas en dessinant un arbre.
+    if (r.methode === "GET" && chemin === "/api/travaux")
+      return { statut: 200, corps: { travaux: travaux(db) } };
+
+    if (chemin === "/api/travail" || chemin.startsWith("/api/travail/")) {
+      try {
+        if (r.methode === "GET" && chemin === "/api/travail") {
+          const c = collectionDe(db, p.get("id") ?? "");
+          const usages = contenu(db, c.id).map((u) => {
+            // La version que le document rendra : la première choisie, sinon le texte de
+            // base du passage — la même règle que `parCollection`.
+            const v = u.versions[0] ?? versionDeRepli(db, u.passage);
+            const t = v ? parVersion(db, v) : null;
+            return {
+              id: u.id, claim: u.claim, contexte: u.contexte, ecarteLe: u.ecarteLe,
+              version: t?.version ?? null, texte: t?.texte ?? null, langue: t?.langue ?? null,
+              sens: t && estDroiteAGauche(t.langue) ? "rtl" : "ltr",
+              source: t?.source ?? null, oeuvre: t?.titreOeuvre ?? null, adresse: t?.adresse ?? null,
+              page: t?.locator ?? null, aVerifier: t?.aVerifier ?? false,
+              versions: u.versions.length,
+            };
+          });
+          return { statut: 200, corps: { id: c.id, libelle: c.label, note: c.note, usages } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/creer") {
+          const dit = seulement(r.corps, ["libelle"]);
+          const libelle = typeof dit.libelle === "string" ? dit.libelle.trim() : "";
+          if (!libelle) throw new Refus("un travail a besoin d'un nom.");
+          const c = creerCollection(db, libelle);
+          return { statut: 200, corps: { id: c.id, libelle: c.label } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/ecarter") {
+          const dit = seulement(r.corps, ["usage", "ecarter"]);
+          const u = ecarterUsage(db, typeof dit.usage === "string" ? dit.usage : "", oui(dit, "ecarter"));
+          return { statut: 200, corps: { usage: u.id, ecarteLe: u.ecarteLe } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/ordonner") {
+          const dit = seulement(r.corps, ["travail", "ordre"]);
+          const ordre = dit.ordre;
+          if (!Array.isArray(ordre) || ordre.some((x) => typeof x !== "string"))
+            throw new Refus("« ordre » est la liste des usages du travail, dans l'ordre voulu.");
+          const u = ordonnerUsages(db, typeof dit.travail === "string" ? dit.travail : "", ordre as string[]);
+          return { statut: 200, corps: { ordre: u.map((x) => x.id) } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/claim") {
+          // Ce que la citation établit dans CE travail : le titre de sa carte.
+          const dit = seulement(r.corps, ["usage", "claim"]);
+          const u = poserClaim(db, typeof dit.usage === "string" ? dit.usage : "",
+                               typeof dit.claim === "string" ? dit.claim : null);
+          return { statut: 200, corps: { usage: u.id, claim: u.claim } };
+        }
+        if (r.methode === "POST" && chemin === "/api/travail/exporter") {
+          const dit = seulement(r.corps, ["travail", "format", "style", "profil", "suite", "bibliographie", "index"]);
+          const format = dit.format === "latex" ? "latex" : dit.format === "docx" || dit.format === undefined ? "docx" : null;
+          if (!format) throw new Refus("« format » vaut docx ou latex.");
+          const nomStyle = typeof dit.style === "string" && dit.style ? dit.style : null;
+          const e = await exporterLeTravail(db, typeof dit.travail === "string" ? dit.travail : "", {
+            format, profil: leProfil(typeof dit.profil === "string" ? dit.profil : null),
+            styleXml: await styleXml(nomStyle, null),
+            suite: oui(dit, "suite"), bibliographie: oui(dit, "bibliographie"), index: oui(dit, "index"),
+          });
+          // Le fichier part en base64 dans la réponse : la couture parle JSON, et un
+          // chapitre exporté pèse quelques dizaines de kilooctets.
+          return { statut: 200, corps: {
+            nom: e.nom, type: e.type, base64: Buffer.from(e.octets).toString("base64"),
+            phrase: e.phrase, avis: e.avis, sansTexte: e.sansTexte,
+            sansStyle: !nomStyle && (oui(dit, "suite") || oui(dit, "bibliographie")),
+          } };
+        }
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
       }
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }

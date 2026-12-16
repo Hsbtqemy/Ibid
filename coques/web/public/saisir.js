@@ -271,6 +271,16 @@ $("dossier").addEventListener("change", () => {
 
 $("avec-travail").addEventListener("change", () => { $("champs-travail").hidden = !$("avec-travail").checked; });
 
+/** Venue de l'écran Travaux (« + Nouvelle citation, ici ») : le travail est déjà nommé. */
+function travailDeLAdresse() {
+  const nom = new URLSearchParams(location.search).get("travail")?.trim();
+  if (!nom) return;
+  $("travail").value = nom;
+  $("avec-travail").checked = true;
+  $("champs-travail").hidden = false;
+}
+travailDeLAdresse();
+
 // ─── ce qui part au noyau ─────────────────────────────────────────────────────
 
 function demandeDeSaisie() {

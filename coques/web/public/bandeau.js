@@ -150,7 +150,8 @@ async function poserLesOnglets() {
   });
 
   const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
-    onglet("/", "Bibliothèque", "bibliotheque", courant), nouvelle, reviser, plus, feuille);
+    onglet("/", "Bibliothèque", "bibliotheque", courant), onglet("/travaux.html", "Travaux", "travaux", courant),
+    nouvelle, reviser, plus, feuille);
   document.body.append(barre);
   document.body.classList.add("avec-onglets");
 
