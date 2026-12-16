@@ -644,3 +644,14 @@ body.coque {
   .carte-usage { padding: .6rem .7rem; }
 }
 .centre-travail #dit { margin-top: .6rem; }
+
+/* ─── Tags : l'arbre au clavier ─── */
+.arbre-tags li[role="treeitem"] { outline: none; }
+.arbre-tags li[role="treeitem"] > .deplier { display: inline-block; width: 18px; vertical-align: middle; }
+.coque .arbre-tags button.deplier { padding: .1rem .2rem; }
+.arbre-tags li[aria-expanded="true"] > button.deplier svg { transform: rotate(90deg); }
+.arbre-tags li[role="treeitem"]:focus-visible > button.noeud { outline: 2px solid var(--encre); outline-offset: 1px; }
+.arbre-tags li.pris > button.noeud { outline: 2px dashed var(--ambre); outline-offset: 1px; }
+.tag-pris { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin-top: .6rem;
+  background: var(--ambre-fond); color: var(--ambre); border-radius: 8px; padding: .5rem .7rem; }
+.tag-pris p { margin: 0; flex: 1 1 100%; font-size: 13px; }

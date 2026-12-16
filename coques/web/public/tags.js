@@ -8,6 +8,7 @@
 
 import {
   phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag,
+  sousLeTag, toucheDansLArbre, phraseDuTagPris,
 } from "/vue.js";
 import { appeler } from "/appel.js";
 
@@ -37,6 +38,12 @@ let choisi = null;
 let tousLesLibres = false;
 /** Ce que le dernier geste a fait, dit dans le panneau. */
 let dernierMot = "";
+/** Les nœuds fermés de l'arbre. Tout est ouvert par défaut : on vient ranger, pas lire. */
+const fermes = new Set();
+/** Le nœud qui a le focus dans l'arbre (un seul à la fois, motif « tree » de l'ARIA). */
+let auClavier = null;
+/** Le tag pris au clavier (Ctrl+X), en attente d'un nœud où le poser (Ctrl+V). */
+let pris = null;
 
 const tag = (id) => tags.find((t) => t.id === id) ?? null;
 
@@ -45,7 +52,9 @@ async function geste(nom, corps, mot) {
   try {
     const r = await appeler(`/api/tags/${nom}`, {}, corps);
     dernierMot = mot(r);
+    const dansLArbre = $("arbre").contains(document.activeElement);
     await charger();
+    if (dansLArbre) focaliser(auClavier);
   } catch (e) { dire("alerte", e.message); }
 }
 
@@ -93,7 +102,10 @@ function cible(e, parent) {
 
 function boutonDeTag(t, classe) {
   return glissable(element("button", { type: "button", classe, "aria-pressed": String(choisi === t.id),
-    onclick: () => { choisi = t.id; dernierMot = ""; dessiner(); } },
+    "data-tag": classe === "noeud" ? null : t.id,
+    ...(classe === "noeud" ? { tabindex: "-1" } : {}),
+    onclick: () => { choisi = t.id; dernierMot = ""; if (classe === "noeud") auClavier = t.id; dessiner(); if (classe === "noeud") focaliser(t.id); },
+    onkeydown: (ev) => { if (classe !== "noeud") prendreOuPoser(ev, t.id); } },
     element("span", { classe: "libelle", texte: t.label }), " ",
     element("span", { classe: "nombre", texte: String(t.citations) })), t);
 }
@@ -106,16 +118,34 @@ function dessinerLArbre(requete) {
   for (const t of noeuds) if (!requete || tagCorrespond(t.label, requete)) {
     for (let x = t; x; x = x.parent ? tag(x.parent) : null) montre.add(x.id);
   }
-  const branche = (parent) => noeuds.filter((t) => t.parent === parent && montre.has(t.id)).map((t) => {
-    const enfants = branche(t.id);
-    return element("li", { role: "treeitem", "aria-expanded": enfants.length ? "true" : null },
+  // Chercher ouvre tout : un nœud fermé cacherait ce qu'on cherche.
+  const ouvert = (id) => Boolean(requete) || !fermes.has(id);
+  const visibles = [];
+  const branche = (parent, niveau, cache) => noeuds.filter((t) => t.parent === parent && montre.has(t.id)).map((t) => {
+    if (!cache) visibles.push(t.id);
+    const enfants = branche(t.id, niveau + 1, cache || !ouvert(t.id));
+    return element("li", {
+      role: "treeitem", "data-tag": t.id, "aria-level": String(niveau),
+      "aria-expanded": enfants.length ? String(ouvert(t.id)) : null,
+      "aria-selected": String(choisi === t.id), tabindex: "-1",
+      classe: pris === t.id ? "pris" : null,
+    },
+      enfants.length ? element("button", { type: "button", classe: "icone deplier", tabindex: "-1",
+        "aria-hidden": "true", title: ouvert(t.id) ? "replier" : "déplier",
+        onclick: () => { basculer(t.id); } }, chevron()) : element("span", { classe: "deplier" }),
       cible(boutonDeTag(t, "noeud"), t.id),
-      enfants.length ? element("ul", { role: "group" }, ...enfants) : null);
+      enfants.length ? element("ul", { role: "group", ...(ouvert(t.id) ? {} : { hidden: true }) }, ...enfants) : null);
   });
-  const racines = branche(null);
+  const racines = branche(null, 1, false);
+  // Un seul nœud dans l'ordre de tabulation : celui qu'on a quitté, sinon le premier.
+  if (!visibles.includes(auClavier)) auClavier = visibles.includes(choisi) ? choisi : visibles[0] ?? null;
   $("arbre").replaceChildren(...(racines.length ? racines
     : [element("li", { classe: "discret", texte: noeuds.length ? "aucun nœud ne correspond" : "le thésaurus est vide" })]));
+  $("arbre").querySelector(`li[data-tag="${auClavier}"]`)?.setAttribute("tabindex", "0");
   cible($("arbre"), null);
+  const t = pris ? tag(pris) : null;
+  $("pris").hidden = !t;
+  if (t) $("pris-dit").textContent = phraseDuTagPris(t.label);
   // Où poser un nouveau nœud.
   const s = $("noeud-parent");
   const garde = s.value;
@@ -136,6 +166,134 @@ function dessinerLesLibres(requete) {
 }
 
 $("libres-autres").addEventListener("click", () => { tousLesLibres = true; dessiner(); });
+
+// ─── l'arbre au clavier ───────────────────────────────────────────────────────
+//
+// Le glisser ne s'atteint pas sans souris ; le menu « rangé sous » du panneau le
+// remplaçait. L'arbre suit maintenant le motif « tree » de l'ARIA — flèches, début,
+// fin, Entrée — et un tag se déplace comme un fichier : Ctrl+X dessus, Ctrl+V sur le
+// nœud où le ranger. Le noyau reçoit le même geste que le glisser.
+
+/** Le chevron qui ouvre et ferme un nœud, dessiné (§16 : jamais un glyphe). */
+function chevron() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 10 10"); svg.setAttribute("width", "10"); svg.setAttribute("height", "10");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", "M3 2l4 3-4 3"); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor");
+  p.setAttribute("stroke-width", "1.5");
+  svg.append(p);
+  return svg;
+}
+
+function focaliser(id) {
+  const li = id ? $("arbre").querySelector(`li[data-tag="${id}"]`) : null;
+  if (!li) return;
+  for (const x of $("arbre").querySelectorAll('li[tabindex="0"]')) x.setAttribute("tabindex", "-1");
+  li.setAttribute("tabindex", "0");
+  li.focus();
+  auClavier = id;
+}
+
+function basculer(id) {
+  if (fermes.has(id)) fermes.delete(id); else fermes.add(id);
+  auClavier = id;
+  dessiner();
+  focaliser(id);
+}
+
+/** L'arbre tel qu'il se voit, de haut en bas, pour `toucheDansLArbre`. */
+function lignesVisibles() {
+  return [...$("arbre").querySelectorAll('li[role="treeitem"]')]
+    .filter((li) => !li.parentElement.closest("ul[hidden]"))
+    .map((li) => ({
+      id: li.dataset.tag,
+      parent: li.parentElement.closest('li[role="treeitem"]')?.dataset.tag ?? null,
+      enfants: li.hasAttribute("aria-expanded"),
+      ouvert: li.getAttribute("aria-expanded") === "true",
+    }));
+}
+
+/** Redessine sans perdre le focus : l'arbre et les pastilles sont refaits à neuf, et un
+ *  focus qui tombe sur la page renvoie le lecteur d'écran au début. */
+function redessinerSurPlace() {
+  const actif = document.activeElement;
+  const dansLArbre = $("arbre").contains(actif);
+  const libre = actif?.closest?.("#libres button[data-tag]")?.dataset.tag;
+  dessiner();
+  if (dansLArbre) focaliser(auClavier);
+  else if (libre) $("libres").querySelector(`button[data-tag="${libre}"]`)?.focus();
+}
+
+const commande = (ev) => (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey;
+
+/** Ctrl+X prend un tag ; Ctrl+V pose le tag pris sous `ici` ; Échap le repose. Rend
+ *  vrai quand la touche a été prise. */
+function prendreOuPoser(ev, ici) {
+  const k = ev.key.toLowerCase();
+  if (commande(ev) && k === "x" && ici) {
+    ev.preventDefault();
+    pris = ici;
+    dernierMot = "";
+    redessinerSurPlace();
+    return true;
+  }
+  if (commande(ev) && k === "v" && pris) {
+    ev.preventDefault();
+    poser(ici);
+    return true;
+  }
+  if (ev.key === "Escape" && pris) {
+    ev.preventDefault();
+    pris = null;
+    redessinerSurPlace();
+    return true;
+  }
+  return false;
+}
+
+/** Range le tag pris sous `parent` (ou à la racine), par le même geste que le glisser. */
+function poser(parent) {
+  const t = tag(pris);
+  if (!t) { pris = null; dessiner(); return; }
+  if (parent && sousLeTag(tags, t.id).has(parent)) {
+    dire("alerte", parent === t.id
+      ? `« ${t.label} » ne se range pas sous lui-même : aller à un autre nœud.`
+      : `« ${t.label} » ne se range pas sous « ${tag(parent)?.label} », qui est rangé sous lui.`);
+    return;
+  }
+  pris = null;
+  // Le focus suit le tag rangé : on voit où il est tombé, et on peut le reprendre.
+  auClavier = t.id;
+  if (parent) fermes.delete(parent);
+  void geste("ranger", { tag: t.id, ...(parent ? { parent } : {}) },
+    (r) => `« ${r.label} » rangé ${parent ? `sous « ${tag(parent)?.label} »` : "à la racine du thésaurus"}.`)
+    .then(() => { if (!tag(pris ?? "") && document.activeElement === document.body) focaliser(t.id); });
+}
+
+$("arbre").addEventListener("keydown", (ev) => {
+  const li = ev.target.closest?.('li[role="treeitem"]');
+  if (!li || ev.target !== li) return;
+  const id = li.dataset.tag;
+  if (prendreOuPoser(ev, id)) return;
+  if (ev.key === "Enter" || ev.key === " ") {
+    ev.preventDefault();
+    choisi = id; dernierMot = ""; auClavier = id;
+    dessiner(); focaliser(id);
+    return;
+  }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const r = toucheDansLArbre(lignesVisibles(), id, ev.key);
+  if (!r) return;
+  ev.preventDefault();
+  if ("focus" in r) focaliser(r.focus); else basculer(r.basculer);
+});
+$("arbre").addEventListener("focusin", (ev) => {
+  const li = ev.target.closest?.('li[role="treeitem"]');
+  if (li && ev.target === li) auClavier = li.dataset.tag;
+});
+$("poser-racine").addEventListener("click", () => poser(null));
+$("reposer").addEventListener("click", () => { pris = null; dessiner(); });
 
 // ─── le panneau du tag choisi ─────────────────────────────────────────────────
 
@@ -160,11 +318,7 @@ function dessinerLePanneau() {
 
   // Rangé sous : le thésaurus, sauf le tag lui-même et ce qui en descend — le noyau
   // refuserait la boucle, autant ne pas la proposer.
-  const enDessous = new Set([t.id]);
-  for (let change = true; change;) {
-    change = false;
-    for (const x of tags) if (x.parent && enDessous.has(x.parent) && !enDessous.has(x.id)) { enDessous.add(x.id); change = true; }
-  }
+  const enDessous = sousLeTag(tags, t.id);
   const sous = element("select", { "aria-label": "rangé sous" },
     new Option(t.nature === "free" ? "— tag libre, hors de l'arbre —" : "à la racine du thésaurus", "", false, !t.parent),
     ...(t.nature === "free" ? [new Option("à la racine du thésaurus", "@racine")] : []),
@@ -231,6 +385,7 @@ async function charger() {
   tags = r.tags;
   paires = r.approchant.paires;
   if (choisi && !tag(choisi)) choisi = null;
+  if (pris && !tag(pris)) pris = null;
   dessiner();
 }
 
