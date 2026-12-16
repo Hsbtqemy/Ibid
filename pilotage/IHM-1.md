@@ -5,7 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran Importer refait d'après la maquette, commit `80e2a71`, 16 décembre :
+**Arrêté sur** — l'écran Réviser refait d'après la maquette, commit `cac5db2`, 16 décembre :
+le compte par mode en tête, le filtre « travail » (calculé dans le noyau), la barre de
+progression, Espace et 1 à 4 au clavier, et la fin de séance qui dit quand tombe la
+suivante. Éprouvé dans un navigateur sans tête sur une base d'essai. Avant lui, l'écran
+Importer refait d'après la maquette, commit `80e2a71`, 16 décembre :
 cinq cartes, l'annonce en table ouvrage par ouvrage (langue par livre, « Rattacher » à la
 notice Zotero suggérée, surlignages d'un ouvrage dépliés), et Zotero relu depuis l'écran
 avec l'état « Zotero ne répond pas ». Éprouvé dans un navigateur sans tête, sur un faux
@@ -160,7 +164,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée ; ce qui manque est ci-dessous
 - [ ] Importer : la source « aucune · choisir… » — rattacher un ouvrage à n'importe quelle édition, pas seulement à la notice suggérée
 - [ ] Importer : relire un groupe Zotero depuis l'écran — la carte relit la bibliothèque de la base ; un groupe passe par le greffon ou `--groupe`
-- [ ] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
+- [x] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
+- [ ] Bandeau : la pastille des cartes dues sur « Réviser » à pleine largeur — elle n'existe que dans la barre d'onglets du téléphone
 - [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
 - [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
 

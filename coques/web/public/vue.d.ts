@@ -245,4 +245,12 @@ export function avisDeZotero(r: RelectureZotero): string[];
 export type EtatVide = { titre: string; phrase: string; detail?: string | null; action: string };
 export function etatDeZoteroFerme(inj: { constat: string; derniere: string | null }, maintenant?: Date): EtatVide;
 export function etatDuFichierRefuse(nom: string | null | undefined, message: string): EtatVide;
+// ─── l'écran Réviser ─────────────────────────────────────────────────────────
+export type EtatDeSeance = { total: number; parMode: Array<{ mode: string; libelle: string; dues: number }> };
+export function titreDeLaSeance(etat: EtatDeSeance): string;
+export function detailDeLaSeance(etat: EtatDeSeance): string;
+export function positionDeLaCarte(libelle: string, vues: number, restant: number): string;
+export function quandTombe(iso: string, maintenant?: Date): string;
+export function etatDeFinDeSeance(prochaine: { due: string; lieu: string | null } | null,
+  filtre?: { mode?: string; travail?: string }, maintenant?: Date): { titre: string; phrase: string; action: string };
 

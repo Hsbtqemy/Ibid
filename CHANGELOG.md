@@ -34,6 +34,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Un fichier que le recueil refuse (une base Kobo incomplète…) le dit sous un titre, avec
   la suite à donner et « Choisir le fichier… ».
 
+### Réviser refait d'après la maquette
+
+- **L'en-tête dit le compte** : « 12 cartes dues — texte à trous 9, thème → citation 3 »,
+  avec une barre de progression qui avance à chaque note.
+- **Filtrer par travail** : le menu « travail » ne garde que les cartes des passages que ce
+  travail cite (et, pour une carte de thème, son propre usage). À côté du filtre par mode.
+- **La carte** : le texte en grand, la référence dessous, et « texte à trous · 3 sur 12 ».
+  **Espace** retourne la carte, **1 à 4** la notent ; les boutons le rappellent.
+- **Fin de séance** : « Rien n'est dû. Prochaine carte demain matin : Rép. 514a », et
+  « Retour à la bibliothèque ».
+- La pastille de Réviser, dans la barre d'onglets du téléphone, suit la séance.
+
 ### Importer, Réviser et Océriser dans le bandeau commun
 
 - Ces trois écrans gardaient l'ancien bandeau (« citer · saisir · océriser… ») : on n'y
