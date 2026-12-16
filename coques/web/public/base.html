@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — Base et sauvegarde</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- BASE ET SAUVEGARDE (spécification des écrans, §9). Où est la base, quand elle a été
+     sauvegardée, et les quatre réglages qui la font marcher : la recherche, Zotero, la
+     lecture des pages, les styles. Un écran rare, qu'on ouvre depuis « Plus ». -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="/">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="/">Bibliothèque</a>
+    <a href="/importer.html">Importer</a>
+    <a href="/oceriser.html">Océriser</a>
+    <a href="/reviser.html">Réviser</a>
+    <a href="/base.html" aria-current="page">Base</a>
+  </nav>
+  <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
+</header>
+
+<main class="saisie">
+  <div class="formulaire-saisie page-base">
+    <div class="titre-saisie"><h1>Base et sauvegarde</h1></div>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <section class="cadre">
+      <h2 class="intitule-cadre">Cette base</h2>
+      <p class="chemin-base"><strong id="base-nom"></strong> <code id="base-chemin"></code></p>
+      <p class="discret">Ouverte par cet écran seul : un second écran sur ce fichier serait refusé.</p>
+    </section>
+
+    <section class="cadre mise-en-avant" aria-labelledby="titre-sauvegarde">
+      <h2 class="intitule-cadre" id="titre-sauvegarde">Sauvegarde</h2>
+      <p id="sauvegarde-etat" class="etat-sauvegarde"></p>
+      <form id="sauvegarder" class="en-ligne">
+        <label>vers <input id="sauvegarde-dossier" size="44" aria-describedby="sauvegarde-aide"></label>
+        <button class="plein">Sauvegarder maintenant</button>
+      </form>
+      <p class="discret" id="sauvegarde-aide">Un fichier JSON lisible, qu'un éditeur de texte ouvre : tes citations survivent à cet outil.</p>
+      <p class="fait" id="sauvegarde-dit" role="status"></p>
+      <details class="restaurer">
+        <summary>Restaurer une sauvegarde</summary>
+        <p class="discret">Toujours dans une base neuve, jamais par-dessus celle-ci. La base neuve s'ouvre ensuite à sa place.</p>
+        <form id="restaurer" class="grille-champs">
+          <label>la sauvegarde <input id="restaurer-depuis" list="sauvegardes-connues" placeholder="~/Recherche/sauvegardes/these-2026-12-12-18h02.json"></label>
+          <datalist id="sauvegardes-connues"></datalist>
+          <label>dans une base neuve <input id="restaurer-vers" placeholder="these-restauree"></label>
+          <div><button>Restaurer</button></div>
+        </form>
+        <p class="fait" id="restaurer-dit" role="status"></p>
+      </details>
+    </section>
+
+    <div class="cartes-base">
+      <section class="cadre">
+        <h2 class="intitule-cadre">Recherche</h2>
+        <p id="index-etat"></p>
+        <p><button type="button" id="indexer">Recalculer l'index</button></p>
+        <p class="fait" id="index-dit" role="status"></p>
+      </section>
+
+      <section class="cadre">
+        <h2 class="intitule-cadre">Zotero</h2>
+        <p id="zotero-etat"></p>
+        <form id="zotero" class="en-ligne">
+          <label>numéro de bibliothèque <input id="zotero-bibliotheque" inputmode="numeric" size="12" aria-describedby="zotero-aide"></label>
+          <button>Enregistrer</button>
+        </form>
+        <p class="discret" id="zotero-aide">Il se lit sur zotero.org/settings/keys. Vide : celui d'où viennent les livres importés.</p>
+        <p class="fait" id="zotero-dit" role="status"></p>
+        <ul id="zotero-lectures" class="lectures"></ul>
+      </section>
+
+      <section class="cadre">
+        <h2 class="intitule-cadre">Lecture des pages</h2>
+        <p id="lecture-etat"></p>
+      </section>
+
+      <section class="cadre">
+        <h2 class="intitule-cadre">Styles et profils</h2>
+        <p id="styles-etat"></p>
+        <p id="profils-etat" class="discret"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script type="module" src="/bandeau.js"></script>
+<script type="module" src="/base.js"></script>
+</body>
+</html>

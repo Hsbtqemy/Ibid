@@ -180,3 +180,7 @@ export type LivreChoisi =
 export function phraseDuLivre(choix: LivreChoisi | null, saisi?: string): string;
 export function titreDuGroupeZotero(n: number): string;
 export function precisionDeLaNotice(n: { auteurs: string; type: string }): string;
+export function quandLisible(iso: string, maintenant?: Date): string;
+export function phraseDeLaSauvegarde(s: { derniere: { le: string } | null; nombre: number }, maintenant?: Date): string;
+export function phraseDeLIndex(r: { versions: number; perimees: number; muettes: number }): string;
+export function phraseDeLaBibliotheque(z: { bibliotheque: string | null; provenance: string | null }): string;

@@ -49,7 +49,7 @@ import {
   versionner, versionsDe,
   type Role,
 } from "../../noyau/modele/versionner.ts";
-import { perimees, muettes, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
+import { perimees, muettes, indexer, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
   parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
   type Trouvee,
@@ -73,7 +73,14 @@ import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 import { notesDeLecture } from "../../noyau/zotero/notes.ts";
-import { chercherNotices, noticeChoisie, bibliothequeDeLaBase } from "../../noyau/zotero/notices.ts";
+import { chercherNotices, noticeChoisie, bibliothequeDeLaBase, bibliothequeEtProvenance } from "../../noyau/zotero/notices.ts";
+import {
+  reglages, poserBibliothequeZotero, dossierDeSauvegarde, sauvegardesFaites, sauvegarderMaintenant,
+  restaurerDansUneBaseNeuve,
+} from "../../noyau/modele/reglages.ts";
+import { cheminDemande } from "./bases.ts";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
 import {
   compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
@@ -907,6 +914,86 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           if (estUnRefus(e)) throw new Refus((e as Error).message);
           throw e;
         }
+      }
+      return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
+    }
+
+    // ─── l'écran Base et sauvegarde (spécification des écrans, §9) ─────────────
+    //
+    // Des gestes qui existaient au terminal — sauvegarder, restaurer, réindexer — et ce
+    // qu'il faut voir pour s'y fier : où est la base, quand elle a été sauvegardée pour la
+    // dernière fois, ce que l'index ne retrouve pas, quelle bibliothèque Zotero elle lit.
+    if (chemin === "/api/base" || chemin.startsWith("/api/base/")) {
+      const b = ctx.bases;
+      if (!b) throw new Refus("ce service ne sait pas où est sa base");
+      const ouverte = b.ouverte();
+      try {
+        if (r.methode === "GET" && chemin === "/api/base") {
+          const { dossier, parDefaut } = ouverte.chemin === ":memory:"
+            ? { dossier: null, parDefaut: true } : dossierDeSauvegarde(db, ouverte.chemin);
+          const faites = dossier ? sauvegardesFaites(dossier, ouverte.nom) : [];
+          const compte = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
+          const z = bibliothequeEtProvenance(db);
+          const { installation } = await import("../../noyau/rendu/styles.ts");
+          const styles = installation();
+          const e = ctx.executant;
+          return { statut: 200, corps: {
+            base: ouverte,
+            sauvegarde: { dossier, parDefaut, derniere: faites[0] ?? null, nombre: faites.length },
+            recherche: { versions: compte("SELECT count(*) AS n FROM text_version"),
+                         perimees: perimees(db), muettes: muettes(db) },
+            zotero: {
+              bibliotheque: z?.bibliotheque ?? null, provenance: z?.provenance ?? null,
+              reglee: reglages(db).bibliothequeZotero,
+              editions: compte("SELECT count(*) AS n FROM edition WHERE zotero_item_key IS NOT NULL"),
+              annotations: compte("SELECT count(*) AS n FROM zotero_annotation"),
+              lectures: (db.prepare(`SELECT zotero_library_id AS bibliotheque, source, last_sync_at AS le
+                                       FROM zotero_sync_state ORDER BY last_sync_at DESC`).all() as Array<Record<string, unknown>>)
+                .map((l) => ({ bibliotheque: String(l.bibliotheque), source: String(l.source), le: String(l.le) })),
+            },
+            lecture: e ? { nom: e.nom, langues: e.langues ?? [] } : null,
+            styles: { dossier: styles?.dossier ?? null, nombre: styles?.styles.filter((x) => x.titre).length ?? 0 },
+            profils: livres(),
+          } };
+        }
+        if (r.methode === "POST" && chemin === "/api/base/sauvegarder") {
+          const dit = seulement(r.corps ?? {}, ["dossier"]);
+          const dossier = typeof dit.dossier === "string" ? dit.dossier : undefined;
+          return { statut: 200, corps: sauvegarderMaintenant(db, ouverte.chemin, ouverte.nom, dossier ? { dossier } : {}) };
+        }
+        if (r.methode === "POST" && chemin === "/api/base/restaurer") {
+          const dit = seulement(r.corps, ["depuis", "vers"]);
+          const depuis = typeof dit.depuis === "string" ? dit.depuis.trim() : "";
+          if (!depuis) throw new Refus("aucune sauvegarde n'est désignée.");
+          // Le même contrôle que « Nouvelle base » : le nom se pose à côté de la base
+          // ouverte, reçoit `.ibid.db`, et ne doit désigner aucun fichier existant.
+          const vers = cheminDemande(typeof dit.vers === "string" ? dit.vers : "", { creer: true, aCoteDe: ouverte.chemin });
+          const deplie = depuis.replace(/^["']|["']$/g, "");
+          const source = deplie.startsWith("~/") ? join(homedir(), deplie.slice(2))
+            : isAbsolute(deplie) ? deplie
+            : resolve(ouverte.chemin === ":memory:" ? process.cwd() : dirname(ouverte.chemin), deplie);
+          const comptes = restaurerDansUneBaseNeuve(source, vers);
+          // Puis on l'ouvre : c'est ce qu'on voulait voir. La page se recharge, comme
+          // après tout changement de base.
+          b.changer(vers, false);
+          return { statut: 200, corps: { ouverte: b.ouverte(), passages: comptes.passage ?? 0 } };
+        }
+        if (r.methode === "POST" && chemin === "/api/base/indexer") {
+          seulement(r.corps ?? {}, []);
+          const ecrites = indexer(db);
+          return { statut: 200, corps: { ecrites, perimees: perimees(db), muettes: muettes(db) } };
+        }
+        if (r.methode === "POST" && chemin === "/api/base/zotero") {
+          const dit = seulement(r.corps, ["bibliotheque"]);
+          const id = typeof dit.bibliotheque === "string" ? dit.bibliotheque : null;
+          poserBibliothequeZotero(db, id);
+          const z = bibliothequeEtProvenance(db);
+          return { statut: 200, corps: { bibliotheque: z?.bibliotheque ?? null, provenance: z?.provenance ?? null,
+                                         reglee: reglages(db).bibliothequeZotero } };
+        }
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
       }
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }

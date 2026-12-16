@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -402,7 +402,7 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(ongletDeLaPage("/modifier.html"), "bibliotheque");
     assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
     assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
-    for (const p of ["/importer.html", "/oceriser.html", "/tags.html"]) assert.equal(ongletDeLaPage(p), "plus");
+    for (const p of ["/importer.html", "/oceriser.html", "/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
     assert.equal(ongletDeLaPage("/inconnue.html"), null);
   });
 
@@ -442,5 +442,33 @@ describe("le livre, à la saisie", () => {
     assert.equal(precisionDeLaNotice({ auteurs: "Platon", type: "book" }), "Platon");
     assert.equal(precisionDeLaNotice({ auteurs: "Vernant", type: "journalArticle" }), "Vernant · article");
     assert.equal(precisionDeLaNotice({ auteurs: "", type: "thesis" }), "thèse");
+  });
+});
+
+describe("l'écran Base", () => {
+  const maintenant = new Date(2026, 11, 16, 9, 30);
+  test("une date se lit à l'heure du poste, et l'année seulement si elle change", () => {
+    assert.equal(quandLisible(new Date(2026, 11, 16, 8, 5).toISOString(), maintenant), "aujourd'hui, 8 h 05");
+    assert.equal(quandLisible(new Date(2026, 11, 12, 18, 2).toISOString(), maintenant), "12 décembre, 18 h 02");
+    assert.equal(quandLisible(new Date(2025, 0, 3, 7, 0).toISOString(), maintenant), "3 janvier 2025, 7 h 00");
+  });
+
+  test("jamais sauvegardée se dit franchement", () => {
+    assert.equal(phraseDeLaSauvegarde({ derniere: null, nombre: 0 }, maintenant), "Aucune sauvegarde de cette base dans ce dossier.");
+    assert.equal(phraseDeLaSauvegarde({ derniere: { le: new Date(2026, 11, 12, 18, 2).toISOString() }, nombre: 3 }, maintenant),
+      "Dernière : 12 décembre, 18 h 02 · 3 sauvegardes dans ce dossier");
+  });
+
+  test("l'index dit ce qui manque, puis ce qui est muet", () => {
+    assert.equal(phraseDeLIndex({ versions: 0, perimees: 0, muettes: 0 }), "Aucune citation encore.");
+    assert.equal(phraseDeLIndex({ versions: 9, perimees: 0, muettes: 0 }), "À jour : chaque citation se retrouve par ses mots.");
+    assert.equal(phraseDeLIndex({ versions: 9, perimees: 2, muettes: 1 }),
+      "2 citations pas encore indexées : une recherche ne les trouverait pas · 1 citation ne se retrouve par aucun mot.");
+  });
+
+  test("la bibliothèque dit d'où elle vient", () => {
+    assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /ne peut pas chercher/);
+    assert.equal(phraseDeLaBibliotheque({ bibliotheque: "2979700", provenance: "editions" }),
+      "Bibliothèque 2979700 — celle d'où viennent les livres importés.");
   });
 });

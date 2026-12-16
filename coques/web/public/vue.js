@@ -674,7 +674,7 @@ export function ongletDeLaPage(chemin) {
   if (page === "" || page === "index" || page === "modifier") return "bibliotheque";
   if (page === "saisir") return "saisie";
   if (page === "reviser") return "reviser";
-  if (page === "importer" || page === "oceriser" || page === "tags") return "plus";
+  if (page === "importer" || page === "oceriser" || page === "tags" || page === "base") return "plus";
   return null;
 }
 
@@ -723,4 +723,48 @@ export function precisionDeLaNotice(n) {
     encyclopediaArticle: "article d'encyclopédie", manuscript: "manuscrit", webpage: "page web" };
   const genre = n.type in genres ? genres[n.type] : n.type;
   return [n.auteurs, genre].filter(Boolean).join(" · ");
+}
+
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+  "septembre", "octobre", "novembre", "décembre"];
+
+/** « 12 décembre, 18 h 02 », ou « aujourd'hui, 18 h 02 » — à l'heure du poste qui
+ *  regarde. L'année ne se dit que si elle n'est pas celle-ci. */
+export function quandLisible(iso, maintenant = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  const memeJour = d.toDateString() === maintenant.toDateString();
+  if (memeJour) return `aujourd'hui, ${heure}`;
+  const annee = d.getFullYear() === maintenant.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MOIS[d.getMonth()]}${annee}, ${heure}`;
+}
+
+/** Ce que l'encadré de sauvegarde dit en premier. Jamais sauvegardée se dit franchement :
+ *  c'est le seul état de cet écran qui doive inquiéter. */
+export function phraseDeLaSauvegarde(s, maintenant = new Date()) {
+  if (!s.derniere) return "Aucune sauvegarde de cette base dans ce dossier.";
+  const autres = s.nombre > 1 ? ` · ${s.nombre} sauvegardes dans ce dossier` : "";
+  return `Dernière : ${quandLisible(s.derniere.le, maintenant)}${autres}`;
+}
+
+/** L'état de l'index, en une phrase : ce qui manque d'abord, ce qui est muet ensuite. */
+export function phraseDeLIndex(r) {
+  const parts = [];
+  if (r.perimees) parts.push(`${r.perimees} citation${r.perimees > 1 ? "s" : ""} pas encore indexée${r.perimees > 1 ? "s" : ""} : une recherche ne les trouverait pas`);
+  if (r.muettes) parts.push(`${r.muettes} citation${r.muettes > 1 ? "s" : ""} ne se retrouve${r.muettes > 1 ? "nt" : ""} par aucun mot`);
+  if (!parts.length) return r.versions ? "À jour : chaque citation se retrouve par ses mots." : "Aucune citation encore.";
+  return parts.join(" · ") + ".";
+}
+
+/** D'où vient la bibliothèque Zotero que la base lit. */
+export function phraseDeLaBibliotheque(z) {
+  if (!z.bibliotheque) return "Aucune bibliothèque connue : la recherche de notice à la saisie ne peut pas chercher.";
+  const d = {
+    environnement: "donnée par la variable IBID_ZOTERO_BIBLIOTHEQUE",
+    reglage: "donnée ici",
+    editions: "celle d'où viennent les livres importés",
+    synchronisation: "celle de la dernière lecture",
+  }[z.provenance] ?? "";
+  return `Bibliothèque ${z.bibliotheque}${d ? ` — ${d}` : ""}.`;
 }
