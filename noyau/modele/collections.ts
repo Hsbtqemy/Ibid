@@ -19,7 +19,21 @@ import { base } from "../typo/langue.ts";
 import { commencer } from "./transaction.ts";
 import { Refusable } from "../refus.ts";
 
-export type Collection = { id: string; label: string; sortLabel: string; note: string | null };
+export type Collection = {
+  id: string; label: string; sortLabel: string; note: string | null;
+  /** Le travail qui le porte — la thèse d'un chapitre —, ou null à la racine (migration 035). */
+  parent: string | null;
+  /** Son rang parmi ses frères, ou null s'il n'a jamais été déplacé. */
+  rang: number | null;
+};
+
+/** Un travail tel que l'arbre le montre : à sa place, avec le chemin qui le nomme. */
+export type NoeudDeTravail = Collection & {
+  /** 0 à la racine. L'arbre est rendu à plat, dans l'ordre où il se lit. */
+  profondeur: number;
+  /** Les libellés de la racine jusqu'à lui, inclus : « Thèse › Chapitre I ». */
+  chemin: string[];
+};
 
 export type Usage = {
   id: string;
@@ -39,23 +53,121 @@ export type Usage = {
 export class Introuvable extends Refusable {}
 export class DejaPris extends Refusable {}
 export class HorsDuPassage extends Refusable {}
+export class Ambigu extends Refusable {}
+export class CycleRefuse extends Refusable {}
+export class TravailPorteur extends Refusable {}
+
+/** Ce qui sépare les étages d'un chemin, comme pour les dossiers : « Thèse › Chapitre I ».
+ *  `>` se lit aussi, parce que `›` ne se tape pas. */
+export const SEPARATEUR = " › ";
+const COUPURE = /\s*[›>]\s*/;
 
 // ─── collections ──────────────────────────────────────────────────────────────
 
 export function collection(db: DatabaseSync, id: string): Collection {
-  const l = db.prepare("SELECT id, label, sort_label, note FROM collection WHERE id = ?")
+  const l = db.prepare("SELECT id, label, sort_label, note, parent_id, sibling_rank FROM collection WHERE id = ?")
     .get(id) as Record<string, unknown> | undefined;
   if (!l) throw new Introuvable(`aucune collection ${id}`);
   return { id: String(l.id), label: String(l.label), sortLabel: String(l.sort_label),
-           note: l.note === null || l.note === undefined ? null : String(l.note) };
+           note: l.note === null || l.note === undefined ? null : String(l.note),
+           parent: l.parent_id === null || l.parent_id === undefined ? null : String(l.parent_id),
+           rang: l.sibling_rank === null || l.sibling_rank === undefined ? null : Number(l.sibling_rank) };
 }
 
-/** La collection qui porte ce libellé, ou rien. Le libellé est ce que l'humain tape ;
- *  l'identifiant est ce que la base retient. */
-export function parLibelle(db: DatabaseSync, label: string): Collection | null {
-  const l = db.prepare("SELECT id FROM collection WHERE label = ?").get(label.trim()) as
+/** Le travail de ce nom directement sous ce parent (`null` : à la racine), ou rien. */
+export function enfantNomme(db: DatabaseSync, parent: string | null, label: string): Collection | null {
+  const l = (parent === null
+    ? db.prepare("SELECT id FROM collection WHERE parent_id IS NULL AND label = ?").get(label.trim())
+    : db.prepare("SELECT id FROM collection WHERE parent_id = ? AND label = ?").get(parent, label.trim())) as
     { id?: string } | undefined;
   return l?.id ? collection(db, String(l.id)) : null;
+}
+
+/** La collection que ce libellé nomme, ou rien. Le libellé est ce que l'humain tape ;
+ *  l'identifiant est ce que la base retient.
+ *
+ *  Depuis que les travaux s'emboîtent (migration 035), un nom n'est unique qu'entre
+ *  frères : deux thèses ont chacune leur « Chapitre I ». Un CHEMIN (« Thèse › Chapitre I »)
+ *  se lit donc aussi, de la racine ; et un nom nu porté deux fois REFUSE en donnant les
+ *  chemins, plutôt que d'en choisir un — ranger dans le chapitre de l'autre thèse ne se
+ *  verrait qu'à l'export. */
+export function parLibelle(db: DatabaseSync, label: string): Collection | null {
+  const propre = label.trim();
+  const etages = propre.split(COUPURE).filter(Boolean);
+  if (etages.length > 1) {
+    let ici: Collection | null = null;
+    for (const nom of etages) {
+      ici = enfantNomme(db, ici ? ici.id : null, nom);
+      if (!ici) return null;
+    }
+    return ici;
+  }
+  const ids = db.prepare("SELECT id FROM collection WHERE label = ?").all(propre)
+    .map((l) => String((l as { id: unknown }).id));
+  if (ids.length > 1) throw new Ambigu(
+    `« ${propre} » nomme ${ids.length} travaux :\n` +
+    ids.map((id) => `  ${cheminDuTravail(db, id).join(SEPARATEUR)}`).sort().join("\n") +
+    "\nDonner le chemin entier, par exemple « Thèse › Chapitre I ».");
+  return ids[0] ? collection(db, ids[0]) : null;
+}
+
+/** Le travail et tous ceux qui pendent de lui, à toute profondeur. */
+export function descendantsDuTravail(db: DatabaseSync, id: string): string[] {
+  return db.prepare(`
+    WITH RECURSIVE sous(id) AS (
+      SELECT id FROM collection WHERE id = ?
+      UNION
+      SELECT c.id FROM collection c JOIN sous s ON c.parent_id = s.id
+    )
+    SELECT id FROM sous`)
+    .all(id).map((l) => String((l as { id: unknown }).id));
+}
+
+/** Les libellés de la racine jusqu'au travail, inclus. */
+export function cheminDuTravail(db: DatabaseSync, id: string): string[] {
+  const chemin: string[] = [];
+  const vus = new Set<string>();
+  for (let ici: string | null = id; ici && !vus.has(ici);) {
+    vus.add(ici);
+    const c = collection(db, ici);
+    chemin.unshift(c.label);
+    ici = c.parent;
+  }
+  return chemin;
+}
+
+/** Les frères dans l'ordre où ils se lisent : ceux qu'on a déplacés à leur rang, puis
+ *  les autres dans l'ordre alphabétique de leur forme à trier. */
+function ordonnerFreres(freres: Collection[], langue: string): Collection[] {
+  const alpha = trier(freres, langue, (c) => c.sortLabel);
+  return [...alpha.filter((c) => c.rang !== null).sort((a, b) => a.rang! - b.rang!),
+          ...alpha.filter((c) => c.rang === null)];
+}
+
+/** L'arbre des travaux, à plat, dans l'ordre où il se lit : chaque travail suivi de ses
+ *  sous-travaux. */
+export function arbreDesTravaux(db: DatabaseSync, langue = "fr"): NoeudDeTravail[] {
+  const tous = db.prepare("SELECT id FROM collection").all()
+    .map((l) => collection(db, String((l as { id: unknown }).id)));
+  const enfants = new Map<string | null, Collection[]>();
+  for (const c of tous) enfants.set(c.parent, [...(enfants.get(c.parent) ?? []), c]);
+  const rendu: NoeudDeTravail[] = [];
+  const descendre = (parent: string | null, profondeur: number, avant: string[]) => {
+    for (const c of ordonnerFreres(enfants.get(parent) ?? [], langue)) {
+      const chemin = [...avant, c.label];
+      rendu.push({ ...c, profondeur, chemin });
+      descendre(c.id, profondeur + 1, chemin);
+    }
+  };
+  descendre(null, 0, []);
+  return rendu;
+}
+
+/** Les sous-travaux directs, dans leur ordre. */
+export function sousTravaux(db: DatabaseSync, id: string, langue = "fr"): Collection[] {
+  const ids = db.prepare("SELECT id FROM collection WHERE parent_id = ?").all(id)
+    .map((l) => collection(db, String((l as { id: unknown }).id)));
+  return ordonnerFreres(ids, langue);
 }
 
 /** La collection que cette désignation vise, sans ambiguïté.
@@ -77,11 +189,13 @@ export function designerCollection(db: DatabaseSync, designation: string): Colle
   // une version dont l'auteur venait de dire qu'elle n'en avait pas.
   if (!propre) throw new Introuvable(
     "aucune collection n'est désignée : la désignation est vide.");
+  // Un nom porté par deux travaux refuse ici, en donnant leurs chemins : un fragment
+  // n'y changerait rien.
   const exact = parLibelle(db, propre);
   if (exact) return exact;
   try { return collection(db, propre); } catch (e) { if (!(e instanceof Introuvable)) throw e; }
   const cherche = propre.toLocaleLowerCase();
-  const vues = collections(db).filter((c) => c.label.toLocaleLowerCase().includes(cherche));
+  const vues = arbreDesTravaux(db).filter((c) => c.label.toLocaleLowerCase().includes(cherche));
   if (vues.length === 1) return vues[0]!;
   if (!vues.length) throw new Introuvable(
     `aucune collection ne répond à « ${propre} ».\n` +
@@ -89,17 +203,37 @@ export function designerCollection(db: DatabaseSync, designation: string): Colle
     '  En créer une : npm run ranger -- --dans "chapitre II" --trouve "…"');
   throw new Introuvable(
     `« ${propre} » désigne ${vues.length} collections :\n` +
-    vues.map((c) => `  ${c.label}`).join("\n") +
-    "\nEn donner le libellé entier.");
+    vues.map((c) => `  ${c.chemin.join(SEPARATEUR)}`).join("\n") +
+    "\nEn donner le libellé entier, ou le chemin.");
 }
 
-/** Crée une collection, ou rend celle qui porte déjà ce libellé. */
+/** Crée une collection, ou rend celle qui porte déjà ce libellé.
+ *
+ *  Sans `parent`, le nom se cherche partout — un « Chapitre II » rangé sous une thèse est
+ *  celui qu'on vise en tapant « Chapitre II », et en créer un second à la racine serait
+ *  l'erreur que la question n'a pas posée —, et un chemin (« Thèse › Chapitre I ») crée
+ *  ce qui manque, étage par étage. Avec `parent` (null : la racine), le nom se cherche
+ *  parmi ses enfants seulement : c'est le geste « nouveau sous-travail ». */
 export function creerCollection(
-  db: DatabaseSync, label: string, o: { note?: string; sortLabel?: string } = {},
+  db: DatabaseSync, label: string, o: { note?: string; sortLabel?: string; parent?: string | null } = {},
 ): Collection {
   const propre = label.trim();
   if (!propre) throw new DejaPris("une collection sans libellé n'en est pas une");
-  const deja = parLibelle(db, propre);
+  const etages = propre.split(COUPURE).filter(Boolean);
+  if (etages.length > 1 || (etages.length === 1 && etages[0] !== propre)) {
+    if (!etages.length) throw new DejaPris("une collection sans libellé n'en est pas une");
+    // Un chemin : chaque étage est un travail, créé s'il manque. Seul le dernier reçoit
+    // la note et la forme à trier.
+    let parent: string | null = o.parent ?? null;
+    if (o.parent === undefined) {
+      const deja = parLibelle(db, etages.join(SEPARATEUR));
+      if (deja) return creerCollection(db, deja.label, { ...o, parent: deja.parent });
+    }
+    etages.slice(0, -1).forEach((nom) => { parent = creerCollection(db, nom, { parent }).id; });
+    return creerCollection(db, etages[etages.length - 1]!, { ...o, parent });
+  }
+  if (o.parent) collection(db, o.parent);
+  const deja = o.parent === undefined ? parLibelle(db, propre) : enfantNomme(db, o.parent, propre);
   if (deja) {
     // La MÊME règle que pour un concept et pour une œuvre : une forme à trier donnée
     // s'applique, même sur une ligne déjà là. Les trois posaient la même question et y
@@ -113,8 +247,8 @@ export function creerCollection(
   }
 
   const id = ulid();
-  db.prepare("INSERT INTO collection (id, label, sort_label, note) VALUES (?,?,?,?)")
-    .run(id, propre, (o.sortLabel ?? propre).trim() || propre, o.note ?? null);
+  db.prepare("INSERT INTO collection (id, parent_id, label, sort_label, note) VALUES (?,?,?,?,?)")
+    .run(id, o.parent ?? null, propre, (o.sortLabel ?? propre).trim() || propre, o.note ?? null);
   return collection(db, id);
 }
 
@@ -128,9 +262,12 @@ export function renommerCollection(db: DatabaseSync, id: string, label: string):
   const propre = label.trim();
   if (!propre) throw new DejaPris("un travail sans nom n'en est pas un.");
   if (propre === avant.label) return avant;
-  const autre = parLibelle(db, propre);
+  if (COUPURE.test(propre))
+    throw new DejaPris("« › » sépare les étages d'un chemin : un nom de travail ne le porte pas.");
+  // Unique entre frères seulement : deux thèses ont chacune leur « Chapitre I ».
+  const autre = enfantNomme(db, avant.parent, propre);
   if (autre && autre.id !== id)
-    throw new DejaPris(`« ${propre} » est déjà le nom d'un autre travail.`);
+    throw new DejaPris(`« ${propre} » est déjà le nom d'un autre travail${avant.parent ? ` dans « ${collection(db, avant.parent).label} »` : ""}.`);
   const tri = avant.sortLabel === avant.label ? propre : avant.sortLabel;
   db.prepare("UPDATE collection SET label = ?, sort_label = ? WHERE id = ?").run(propre, tri, id);
   return collection(db, id);
@@ -159,11 +296,59 @@ export function collections(db: DatabaseSync, langue = "fr"): Collection[] {
  *  Ce qui contient ne détruit pas ce qu'il contenait — c'est le raisonnement de
  *  l'invariant 5, appliqué entre nos propres tables. */
 export function supprimerCollection(db: DatabaseSync, id: string): number {
-  collection(db, id);
+  const c = collection(db, id);
+  // Le schéma le refuserait aussi (RESTRICT), mais en erreur de contrainte.
+  const sous = sousTravaux(db, id);
+  if (sous.length) throw new TravailPorteur(
+    `« ${c.label} » porte ${sous.length} sous-travail(aux) — ${sous.map((x) => x.label).join(", ")} : ` +
+    "les déplacer ou les supprimer d'abord.");
   const detaches = Number((db.prepare(
     "SELECT count(*) AS n FROM passage_use WHERE collection_id = ?").get(id) as { n: number }).n);
   db.prepare("DELETE FROM collection WHERE id = ?").run(id);
   return detaches;
+}
+
+/** Range un travail sous un autre, ou à la racine (`null`). Ses usages et ses
+ *  sous-travaux le suivent : rien ne pointe un chemin, tout pointe un identifiant.
+ *
+ *  Le cycle long ne se voit d'aucune contrainte de table, il se refuse donc ici ; un frère
+ *  du même nom à l'arrivée se refuse en phrase. Le rang est remis à zéro : il ne voulait
+ *  rien dire parmi les nouveaux frères. */
+export function deplacerCollection(db: DatabaseSync, id: string, parent: string | null): Collection {
+  const c = collection(db, id);
+  if (parent) {
+    const p = collection(db, parent);
+    if (parent === id) throw new CycleRefuse("un travail ne peut pas être son propre parent.");
+    if (descendantsDuTravail(db, id).includes(parent))
+      throw new CycleRefuse(`« ${p.label} » est rangé dans « ${c.label} » : l'y mettre fermerait une boucle.`);
+  }
+  if (parent === c.parent) return c;
+  const autre = enfantNomme(db, parent, c.label);
+  if (autre && autre.id !== id)
+    throw new DejaPris(`il y a déjà un travail « ${c.label} » ${parent ? `dans « ${collection(db, parent).label} »` : "à la racine"}.`);
+  db.prepare("UPDATE collection SET parent_id = ?, sibling_rank = NULL WHERE id = ?").run(parent, id);
+  return collection(db, id);
+}
+
+/** Donne l'ordre des sous-travaux d'un travail — les chapitres d'une thèse. La liste doit
+ *  les reprendre tous, chacun une fois, comme pour les usages. */
+export function ordonnerSousTravaux(db: DatabaseSync, parent: string, ordre: readonly string[]): Collection[] {
+  const la = sousTravaux(db, parent).map((c) => c.id);
+  const donnes = new Set(ordre);
+  if (donnes.size !== ordre.length || la.length !== ordre.length || la.some((id) => !donnes.has(id)))
+    throw new OrdreIncomplet(
+      `l'ordre donné ne reprend pas exactement les ${la.length} sous-travail(aux) de ce travail, ` +
+      "chacun une fois : rien n'a été déplacé.");
+  const transaction = commencer(db);
+  try {
+    const poser = db.prepare("UPDATE collection SET sibling_rank = ? WHERE id = ?");
+    ordre.forEach((id, rang) => poser.run(rang, id));
+    transaction.valider();
+  } catch (e) {
+    transaction.annuler();
+    throw e;
+  }
+  return sousTravaux(db, parent);
 }
 
 // ─── l'acte de citer ──────────────────────────────────────────────────────────
@@ -318,13 +503,19 @@ export function noterLaCopie(db: DatabaseSync, id: string): Usage {
   return usage(db, id);
 }
 
-/** Les travaux, par libellé, avec ce qu'ils portent : les usages en jeu et les écartés. */
-export function travaux(db: DatabaseSync): Array<{ id: string; libelle: string; enJeu: number; ecartes: number }> {
+/** Les travaux, dans l'ordre de leur arbre, avec ce qu'ils portent EN PROPRE : les usages
+ *  en jeu et les écartés. Ceux de ses sous-travaux ne s'y ajoutent pas — une thèse qui
+ *  afficherait la somme de ses chapitres compterait deux fois chaque citation à l'écran. */
+export function travaux(db: DatabaseSync): Array<{
+  id: string; libelle: string; parent: string | null; profondeur: number; chemin: string[];
+  enJeu: number; ecartes: number;
+}> {
   const compte = db.prepare(
     "SELECT count(*) AS n, count(set_aside_at) AS e FROM passage_use WHERE collection_id = ?");
-  return collections(db).map((c) => {
+  return arbreDesTravaux(db).map((c) => {
     const n = compte.get(c.id) as { n: number; e: number };
-    return { id: c.id, libelle: c.label, enJeu: Number(n.n) - Number(n.e), ecartes: Number(n.e) };
+    return { id: c.id, libelle: c.label, parent: c.parent, profondeur: c.profondeur, chemin: c.chemin,
+             enJeu: Number(n.n) - Number(n.e), ecartes: Number(n.e) };
   });
 }
 
@@ -413,8 +604,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const args = process.argv.slice(2);
   const { baseOuSortir, baseDemandee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE, OPTIONS_DU_TEXTE } = await import("./entree.ts");
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DU_TEXTE, "claim", "contenu", "contexte", "dans", "ecrire", "langue",
-     "liste", "note", "retirer", "supprimer", "tri-langue", "trouve", "usages", "version"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, ...OPTIONS_DU_TEXTE, "claim", "contenu", "contexte", "dans", "deplacer", "ecrire", "langue",
+     "liste", "note", "retirer", "sous", "supprimer", "tri-langue", "trouve", "usages", "version"],
     "l'usage serait entré sans ce qu'il porte, et la commande aurait dit que tout allait bien.");
   const arg = lecteur(args);
   const base = baseDemandee(arg("base"));
@@ -426,7 +617,10 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "        ranger --contenu \"chapitre II\"\n\n" +
       "  Une collection contient des USAGES, pas des citations : la même citation\n" +
       "  rangée dans deux travaux y porte deux claim distincts, sans être copiée.\n\n" +
-      "  --dans LIBELLÉ          la collection (créée si elle manque)\n" +
+      "  --dans LIBELLÉ          la collection (créée si elle manque) ; un chemin\n" +
+      "                          « Thèse › Chapitre I » désigne un sous-travail\n" +
+      "  --sous LIBELLÉ          avec --dans seul : créer le travail sous celui-ci\n" +
+      "  --deplacer LIBELLÉ      le ranger sous --sous LIBELLÉ, ou à la racine (--sous \"\")\n" +
       "  --trouve \"mots\"         la citation à ranger\n" +
       "  --version IDENTIFIANT   la même, désignée sans ambiguïté\n" +
       "  --claim \"...\"           ce qu'elle sert à établir ICI\n" +
@@ -452,7 +646,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     .get(passage) as { text_raw?: string } | undefined)?.text_raw ?? "—");
 
   const exigerCollection = (label: string) => {
-    const c = parLibelle(db, label);
+    let c: Collection | null = null;
+    try { c = parLibelle(db, label); }
+    catch (e) { if (!(e instanceof Ambigu)) throw e; console.error((e as Error).message); fin(1); }
     if (!c) { console.error(`Aucune collection « ${label} ».`); fin(1); }
     return c!.id;
   };
@@ -462,8 +658,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const supprime = arg("supprimer");
   const retire = arg("retirer");
   const langue = arg("langue");
+  const deplace = arg("deplacer");
+  const sous = arg("sous");
 
-  if (retire) {
+  if (deplace) {
+    if (sous === undefined) { console.error("--deplacer veut --sous LIBELLÉ, ou --sous \"\" pour la racine."); fin(2); }
+    const id = exigerCollection(deplace);
+    const parent = sous!.trim() ? exigerCollection(sous!) : null;
+    try {
+      const c = deplacerCollection(db, id, parent);
+      console.log(`« ${c.label} » est maintenant ${parent ? `dans « ${cheminDuTravail(db, parent).join(SEPARATEUR)} »` : "à la racine"}.`);
+    } catch (e) {
+      if (!(e instanceof Refusable)) throw e;
+      console.error((e as Error).message); fin(1);
+    }
+    fin();
+  } else if (retire) {
     // L'usage AVANT le geste : après, il n'y a plus rien à lire, et le texte qu'on
     // affiche est celui de la citation, qui reste.
     let u;
@@ -491,6 +701,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else if (supprime) {
     const id = exigerCollection(supprime);
     const dedans = contenu(db, id);
+    const portes = sousTravaux(db, id);
+    if (portes.length) {
+      console.error(`« ${supprime} » porte ${portes.length} sous-travail(aux) : ${portes.map((c) => c.label).join(", ")}.\n` +
+        "Les déplacer (--deplacer … --sous …) ou les supprimer d'abord.");
+      fin(1);
+    }
     if (!drapeau(args, "ecrire")) {
       console.log(`« ${supprime} » contient ${dedans.length} usage(s).`);
       console.log("Ils survivraient, détachés : un claim est du travail, il ne meurt pas");
@@ -504,21 +720,27 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   } else if (dans) {
     const trouve = arg("trouve"), version = arg("version");
     if (!trouve && !version) {
-      const c = creerCollection(db, dans, { note: arg("note") });
-      console.log(`« ${c.label} » existe. Y ranger une citation : --dans "${c.label}" --trouve "…"`);
+      const parent = sous?.trim() ? exigerCollection(sous) : undefined;
+      let c: Collection;
+      try { c = creerCollection(db, dans, { note: arg("note"), ...(parent ? { parent } : {}) }); }
+      catch (e) { if (!(e instanceof Refusable)) throw e; console.error((e as Error).message); fin(1); }
+      const nom = cheminDuTravail(db, c!.id).join(SEPARATEUR);
+      console.log(`« ${nom} » existe. Y ranger une citation : --dans "${nom}" --trouve "…"`);
       fin();
     }
     let d;
     try { d = designer(db, { trouve, version }, (m) => console.error(`${m}\n`)); }
     catch (e) { console.error(expliquer(e)); fin(1); }
-    const c = creerCollection(db, dans);
+    let c: Collection;
+    try { c = creerCollection(db, dans); }
+    catch (e) { if (!(e instanceof Refusable)) throw e; console.error((e as Error).message); fin(1); }
     const u = citer(db, {
-      passage: d!.passage, collection: c.id, claim: arg("claim"), contexte: arg("contexte"),
+      passage: d!.passage, collection: c!.id, claim: arg("claim"), contexte: arg("contexte"),
       // La version désignée est rendue explicitement : l'usage dit quel texte il cite,
       // et c'est lui qui porte la page (invariant 3).
       versions: [d!.version],
     });
-    console.log(`Rangée dans « ${c.label} » : ${court(d!.texte)}`);
+    console.log(`Rangée dans « ${c!.label} » : ${court(d!.texte)}`);
     if (u.claim) console.log(`  elle y établit : ${u.claim}`);
     const autres = usagesDe(db, d!.passage).filter((x) => x.id !== u.id);
     // Le dire ici, c'est montrer la propriété plutôt que la promettre : la citation
@@ -568,11 +790,11 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const triLangue = arg("tri-langue") || "fr";
     const plainte = avertirEtiquette(triLangue);
     if (plainte) console.error(`${plainte}\n`);
-    const liste = collections(db, triLangue);
+    const liste = arbreDesTravaux(db, triLangue);
     if (!liste.length) { console.log("Aucune collection. En créer une : ranger --dans \"chapitre II\""); fin(); }
     for (const c of liste) {
       const n = contenu(db, c.id).length;
-      console.log(`  ${c.label}  (${n} usage${n > 1 ? "s" : ""})${c.note ? `  — ${c.note}` : ""}`);
+      console.log(`  ${"  ".repeat(c.profondeur)}${c.label}  (${n} usage${n > 1 ? "s" : ""})${c.note ? `  — ${c.note}` : ""}`);
     }
     // Un usage détaché ne se voit dans aucune collection : le taire ferait croire à une
     // liste exhaustive de ce que contient la base (invariant 7).

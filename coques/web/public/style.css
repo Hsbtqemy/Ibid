@@ -654,6 +654,20 @@ body.coque {
 .coque .note-travail button.note:hover { text-decoration: underline; }
 .coque .note-travail button.note.vide { color: var(--texte-3); font-style: italic; }
 .note-travail textarea { width: 100%; box-sizing: border-box; font: inherit; }
+/* Les travaux emboîtés (migration 035) : l'ariane vers la thèse, la liste des chapitres,
+   le geste « ranger sous ». Discret : la plupart des travaux n'ont ni parent ni enfants. */
+.ariane-travail { font-size: 13px; color: var(--texte-2); margin: 0 0 .25rem; }
+.coque .ariane-travail button.lien { font-size: inherit; color: var(--texte-2); }
+.ariane-travail .separateur { color: var(--texte-3); }
+.sous-travaux { margin: 0 0 1rem; max-width: 42rem; }
+.sous-travaux .sous-titre { font-size: 13px; font-weight: 600; color: var(--texte-2); margin: 0 0 .3rem; }
+.sous-travaux ol { margin: 0 0 .4rem; padding-left: 1.3rem; }
+.sous-travaux li { margin: .15rem 0; font-size: 14px; }
+.sous-travaux li .gestes-carte { display: inline-flex; gap: .6rem; margin-left: .6rem; }
+.nouveau-sous-travail { display: flex; gap: .4rem; margin: 0 0 .4rem; }
+.nouveau-sous-travail input { flex: 1; max-width: 20rem; }
+.ranger-sous { font-size: 12.5px; color: var(--texte-3); }
+.coque .ranger-sous select { width: auto; }
 .texte-carte { font-size: 15.5px; line-height: 1.55; margin: 0 0 .35rem; }
 .source-carte { font-size: 12.5px; color: var(--texte-2); margin: 0; }
 .source-carte .sans-source { color: var(--ambre); }
@@ -668,6 +682,7 @@ body.coque {
 .panneau-export .formats { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .panneau-export .formats legend { padding: 0; font-size: 12.5px; color: var(--texte-2); }
 .panneau-export .case { display: flex; gap: .4rem; align-items: baseline; font-size: 13px; }
+.panneau-export .case input { flex: none; }
 .panneau-export .discret, .panneau-export .fait, .panneau-export .alerte { margin: 0; }
 @media (max-width: 1100px) {
   .coque > .travaux { grid-column: 1 / -1; }

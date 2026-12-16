@@ -11,7 +11,7 @@
 // Cette fonction n'appartient donc à aucun des deux : elle les joint.
 
 import type { DatabaseSync } from "node:sqlite";
-import { contenu } from "./collections.ts";
+import { contenu, sousTravaux, type Usage } from "./collections.ts";
 import { parVersion, type Trouvee } from "./saisie.ts";
 
 /** Ce qu'un TRAVAIL cite, dans l'ordre de ses usages. */
@@ -44,11 +44,22 @@ export function versionDeRepli(db: DatabaseSync, passage: string): string | null
   return l?.id === undefined || l.id === null ? null : String(l.id);
 }
 
-export function parCollection(db: DatabaseSync, collectionId: string): Citees {
+/** Les usages d'un travail, et, sur demande, ceux de ses sous-travaux à la suite : une
+ *  thèse rend d'abord ce qu'elle tient en propre, puis chaque chapitre dans l'ordre des
+ *  chapitres, à toute profondeur. Le choix de mettre la thèse en tête est celui d'un
+ *  document qu'on lit : ce qu'aucun chapitre n'a pris encore est l'introduction ou le
+ *  reste, et le mettre à la fin le ferait passer pour une conclusion. */
+function usagesDuDocument(db: DatabaseSync, collectionId: string, avecSousTravaux: boolean): Usage[] {
+  const ici = contenu(db, collectionId);
+  if (!avecSousTravaux) return ici;
+  return [...ici, ...sousTravaux(db, collectionId).flatMap((c) => usagesDuDocument(db, c.id, true))];
+}
+
+export function parCollection(db: DatabaseSync, collectionId: string, o: { sousTravaux?: boolean } = {}): Citees {
   const trouvees: Trouvee[] = [];
   const sansTexte: string[] = [];
   // Un usage ÉCARTÉ n'est pas dans le document : c'est ce qu'écarter veut dire.
-  for (const u of contenu(db, collectionId).filter((x) => !x.ecarteLe)) {
+  for (const u of usagesDuDocument(db, collectionId, Boolean(o.sousTravaux)).filter((x) => !x.ecarteLe)) {
     const repli = u.versions.length ? null : versionDeRepli(db, u.passage);
     const versions = u.versions.length ? u.versions : repli ? [repli] : [];
     const avant = trouvees.length;

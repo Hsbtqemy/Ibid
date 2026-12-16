@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les états vides de la Bibliothèque, commit `086196b`, 16 décembre (PR
+**Arrêté sur** — les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
+séparée vers `dev`) : la décision de CON-1 portée dans Travaux et dans la barre latérale
+de la Bibliothèque. Vérifié dans un navigateur sans tête ; la passe de Hugo reste à faire
+(zone « Travaux » de `qa/refonte.md`). Avant eux, les états vides de la Bibliothèque, commit `086196b`, 16 décembre (PR
 séparée vers `dev`) : base vide, dossier vide, recherche sans résultat avec graphie grecque
 proposée par le noyau, alerte d'index avec son bouton. Vérifiés à l'écran dans un
 navigateur sans tête ; la passe de Hugo reste à faire (zone « Bibliothèque, liste » de
@@ -157,7 +160,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
 - [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
 - [x] Travaux : « en saisir une citation » préremplit le travail et le livre absent — la notice si le document la désigne, sinon le titre à chercher
-- [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
+- [x] Travaux : les travaux emboîtés (thèse › chapitre) — liste en arbre, ariane, « + Sous-travail », « ranger sous », chapitres ordonnables, export avec les sous-travaux
+- [ ] Travaux : glisser un travail sur un autre dans la liste pour l'y ranger — aujourd'hui par le menu « ranger sous »
 - [x] Travaux : la note du travail et son renommage à l'écran — en place, au clic sur le nom et sous lui
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous

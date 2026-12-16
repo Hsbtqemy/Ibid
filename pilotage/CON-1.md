@@ -5,7 +5,10 @@ statut: interrompu
 
 # CON-1 — finir de concevoir Ibid
 
-**Arrêté sur** — le parcours écrit et le glossaire complété, commit `71216c0`, 16 octobre :
+**Arrêté sur** — les travaux emboîtés, commit `dbca83c`, 16 décembre : Hugo a choisi,
+parmi trois formes (travaux emboîtables, un « projet » au-dessus, rester à plat), celle
+des dossiers. Un nom n'est plus unique dans la base mais entre frères ; une thèse garde
+ses propres citations et peut s'exporter avec ses chapitres à la suite. Avant lui, le parcours écrit et le glossaire complété, commit `71216c0`, 16 octobre :
 un passage suivi de la base vide au document compilé, chaque commande lancée avant d'être
 écrite — ce qui a montré `migrer` cassé depuis le 19 septembre (`d30524f`). Avant lui,
 l'édition en texte libre tranchée et bâtie, commits `85c2688` et
@@ -39,7 +42,8 @@ longtemps à `0 commit` sans que ce soit un retard.
 - [x] Une porte pour une édition nommée en texte libre : OUI — l'arbitrage se répondait
       seul, le schéma la prévoyait depuis la migration 015 et le refus qu'on lisait le
       démentait. `npm run editions`, et le jeu d'essai n'écrit plus de SQL
-- [ ] Trancher s'il existe un contenant au-dessus de la collection : une thèse est plusieurs chapitres, et rien ne les rassemble
+- [x] Trancher s'il existe un contenant au-dessus de la collection — LES TRAVAUX S'EMBOÎTENT, comme les dossiers ; tranché par Hugo le 16 décembre, migration 035, commit `dbca83c`
+- [ ] Ce qu'un index locorum devient quand une thèse s'exporte entière : un seul index pour tous les chapitres aujourd'hui, à éprouver sur une vraie thèse
 - [ ] Trancher si une carte de mémorisation pend du passage ou de la version — les deux publics partagent le passage, pas le texte
 - [ ] Trancher ce qu'un index locorum devient quand la même collection sert deux documents
 

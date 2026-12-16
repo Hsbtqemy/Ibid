@@ -82,7 +82,8 @@ async function garnir() {
   datalist("auteurs-connus", auteurs.map((a) => a.nom));
   datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
   datalist("tags-connus", concepts.map((c) => c.label));
-  datalist("travaux-connus", cols.map((c) => c.label));
+  // Le chemin entier : deux thèses ont chacune leur « Chapitre I ».
+  datalist("travaux-connus", cols.map((c) => (c.chemin ?? [c.label]).join(" › ")));
   dossiersConnus = arbre.dossiers;
   // Le dossier où l'on se trouvait est prérempli : on vient de la Bibliothèque, ouverte
   // sur lui, et la citation qu'on ajoute est pour lui.

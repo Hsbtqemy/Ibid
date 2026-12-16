@@ -9,7 +9,7 @@
 </head>
 <!-- TRAVAUX (spécification des écrans, §7). L'espace d'un chapitre ou d'un article : ce
      qu'on compte citer, dans l'ordre, ce qu'on a écarté, et le document qu'on exporte.
-     La liste des travaux est à plat : leur emboîtement est ouvert dans CON-1. -->
+     Les travaux s'emboîtent : une thèse porte ses chapitres (migration 035). -->
 <body class="coque">
 
 <header class="bandeau">
@@ -41,15 +41,25 @@
     <p class="alerte" id="alerte" role="alert" hidden></p>
     <div id="vide" class="vide-travail" hidden>
       <h1>Travaux</h1>
-      <p>Un travail est un chapitre, un article, un exposé : ce qu'on compte y citer, dans l'ordre. Le créer à gauche, puis y ranger des citations depuis la Bibliothèque ou en les saisissant.</p>
+      <p>Un travail est un chapitre, un article, un exposé : ce qu'on compte y citer, dans l'ordre. Le créer à gauche, puis y ranger des citations depuis la Bibliothèque ou en les saisissant. Une thèse est un travail qui porte ses chapitres.</p>
     </div>
     <div id="travail" hidden>
+      <nav class="ariane-travail" id="ariane-travail" aria-label="travail parent" hidden></nav>
       <div class="titre-saisie">
         <h1 id="titre-travail"></h1>
         <a class="bouton" href="/" title="choisir des citations, puis « Ranger dans un travail »">+ Depuis la bibliothèque</a>
         <a class="bouton" id="saisir-ici" href="/saisir.html">+ Nouvelle citation, ici</a>
       </div>
       <div id="note-travail" class="note-travail"></div>
+      <section class="sous-travaux" id="sous-travaux" aria-labelledby="titre-sous-travaux">
+        <h2 class="sous-titre" id="titre-sous-travaux">Sous-travaux</h2>
+        <ol id="liste-sous-travaux"></ol>
+        <form id="nouveau-sous-travail" class="nouveau-sous-travail">
+          <input id="nom-sous-travail" placeholder="+ Sous-travail (un chapitre…)" aria-label="nom du sous-travail">
+          <button>Créer</button>
+        </form>
+        <label class="ranger-sous">ranger sous <select id="parent-travail"></select></label>
+      </section>
       <div class="document-travail">
         <p id="relu" class="discret">Relire le document de ce travail range ce qui y est déjà cité dans « Citées ».</p>
         <label class="bouton fichier">Relire un .docx… <input type="file" id="docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
@@ -86,6 +96,7 @@
     <label class="case"><input type="checkbox" id="suite" checked> « Ibid. » d'une note à la suivante</label>
     <label class="case"><input type="checkbox" id="index"> index des passages cités</label>
     <label class="case"><input type="checkbox" id="bibliographie"> bibliographie</label>
+    <label class="case" id="case-sous-travaux" hidden><input type="checkbox" id="avec-sous-travaux" checked> <span id="libelle-sous-travaux"></span></label>
     <p class="discret">Le style décide où va la référence : en note de bas de page pour un style à notes, dans le texte pour un style auteur-date. Les pages de l'index se calculent dans Word (F9).</p>
     <p class="alerte" id="export-avertir" hidden></p>
     <button class="plein" id="exporter"></button>

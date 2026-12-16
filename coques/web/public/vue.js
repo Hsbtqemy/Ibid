@@ -1043,6 +1043,28 @@ export function avertissementDeLExport(c) {
   return dits.length ? dits.join(" ; ") + "." : "";
 }
 
+/** Où un travail peut aller : à la racine, ou sous tout travail hors de sa propre branche
+ *  — le ranger sous un de ses chapitres fermerait une boucle, et le noyau le refuserait.
+ *  Chaque cible se nomme par son chemin entier : deux « Chapitre I » ne se distinguent
+ *  que par là. `liste` est celle de /api/travaux, dans l'ordre de l'arbre. */
+export function ciblesDuDeplacement(liste, id) {
+  const moi = liste.find((t) => t.id === id);
+  const prefixe = moi ? (moi.chemin ?? [moi.libelle]) : null;
+  const dansLaBranche = (t) => prefixe && (t.chemin ?? [t.libelle]).length >= prefixe.length &&
+    prefixe.every((x, i) => (t.chemin ?? [t.libelle])[i] === x);
+  return [{ id: "", nom: "à la racine" },
+    ...liste.filter((t) => !dansLaBranche(t)).map((t) => ({ id: t.id, nom: (t.chemin ?? [t.libelle]).join(" › ") }))];
+}
+
+/** Le libellé de la case qui met les chapitres dans le document de la thèse, ou rien
+ *  quand le travail n'en porte pas. */
+export function caseDesSousTravaux(sous) {
+  if (!sous?.length) return null;
+  const n = sous.reduce((t, x) => t + (x.enJeu ?? 0), 0);
+  return `avec ${sous.length === 1 ? "son sous-travail" : `ses ${sous.length} sous-travaux`}` +
+    (n ? ` (${n} citation${n > 1 ? "s" : ""} de plus)` : "") + ", à la suite";
+}
+
 /** Le nouvel ordre d'un travail quand on déplace un usage EN JEU : les écartés gardent la
  *  fin, dans leur ordre. `vers` est l'index d'arrivée parmi les usages en jeu. */
 export function ordreApresDeplacement(usages, id, vers) {

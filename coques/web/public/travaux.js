@@ -5,14 +5,14 @@
 // reprend, on écrit ce qu'ils établissent, et on exporte le document. Tout geste est un
 // appel au noyau ; l'ordre, l'écart et l'export y sont tenus.
 //
-// La liste des travaux est À PLAT. L'emboîtement d'une thèse en chapitres est la question
-// du contenant au-dessus de la collection, ouverte dans CON-1 : la dessiner ici la
-// trancherait.
+// Les travaux s'emboîtent (migration 035, tranché le 16 décembre) : une thèse porte ses
+// chapitres, et garde ses propres citations. La liste se lit dans l'ordre de l'arbre ;
+// l'export d'une thèse peut prendre ses chapitres à la suite.
 
 import {
   comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
   partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
-  marqueDeCopie, presseCitation, adresseDeSaisie,
+  marqueDeCopie, presseCitation, adresseDeSaisie, ciblesDuDeplacement, caseDesSousTravaux,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -58,16 +58,21 @@ let onglet = "jeu";
 
 function dessinerLaListe() {
   const ul = $("liste-travaux");
-  ul.replaceChildren(...liste.map((t) => element("li", {},
-    element("button", {
+  ul.replaceChildren(...liste.map((t) => {
+    const b = element("button", {
       type: "button", "aria-current": travail?.id === t.id ? "true" : "false",
       onclick: () => void ouvrir(t.id),
     }, element("span", { classe: "libelle", texte: t.libelle }),
-       element("span", { classe: "nombre", texte: String(t.enJeu), title: t.ecartes ? `${t.ecartes} écartée(s)` : null })))));
+       element("span", { classe: "nombre", texte: String(t.enJeu), title: t.ecartes ? `${t.ecartes} écartée(s)` : null }));
+    // Le retrait des dossiers, au même pas : un chapitre sous sa thèse.
+    if (t.profondeur) b.style.paddingLeft = `${0.6 + t.profondeur * 0.9}rem`;
+    return element("li", {}, b);
+  }));
   if (!liste.length) ul.append(element("li", { classe: "rien", texte: "aucun travail encore" }));
-  // Sous 1 100 px, la liste devient un menu au-dessus du titre (§3.4).
+  // Sous 1 100 px, la liste devient un menu au-dessus du titre (§3.4) : chaque travail
+  // par son chemin, puisque le retrait ne s'y dessine pas.
   const s = $("choix-travail");
-  s.replaceChildren(...liste.map((t) => new Option(`${t.libelle} · ${t.enJeu}`, t.id)));
+  s.replaceChildren(...liste.map((t) => new Option(`${(t.chemin ?? [t.libelle]).join(" › ")} · ${t.enJeu}`, t.id)));
   if (travail) s.value = travail.id;
 }
 
@@ -99,7 +104,8 @@ function dessinerLeTravail() {
   if (!travail) return;
   dessinerLeTitre();
   dessinerLaNote();
-  $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
+  dessinerLaPlace();
+  $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(nomEntier())}`;
   const c = comptesDuTravail(travail.usages);
   const relue = relecture();
   const part = partageDesUsages(travail.usages, relue);
@@ -186,8 +192,9 @@ function dessinerLeTitre() {
           const r = await appeler("/api/travail/renommer", {}, { travail: travail.id, libelle: nom });
           travail.libelle = r.libelle;
           dire("alerte", "");
-          $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
           await chargerLaListe();
+          travail.chemin = liste.find((t) => t.id === travail.id)?.chemin ?? [travail.libelle];
+          $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(nomEntier())}`;
         } catch (x) { dire("alerte", x.message); }
       }
       dessinerLeTitre();
@@ -292,6 +299,74 @@ async function ecarter(id, oui) {
   } catch (x) { dire("dit", x.message); }
 }
 
+// ─── la place dans l'arbre ────────────────────────────────────────────────────
+
+/** Le chemin entier du travail ouvert : c'est lui qu'on passe à la saisie, puisque deux
+ *  thèses peuvent avoir chacune leur « Chapitre I ». */
+const nomEntier = () => (travail.chemin ?? [travail.libelle]).join(" › ");
+
+/** L'ariane vers la thèse, la liste des chapitres et le geste « ranger sous ». */
+function dessinerLaPlace() {
+  const chemin = travail.chemin ?? [travail.libelle];
+  const ancetres = liste.filter((t) => chemin.length > 1 && (t.chemin ?? []).length < chemin.length &&
+    (t.chemin ?? []).every((x, i) => chemin[i] === x));
+  $("ariane-travail").hidden = !ancetres.length;
+  $("ariane-travail").replaceChildren(...ancetres.flatMap((t) => [
+    element("button", { type: "button", classe: "lien", texte: t.libelle, onclick: () => void ouvrir(t.id) }),
+    element("span", { classe: "separateur", "aria-hidden": "true", texte: " › " })]));
+
+  const sous = travail.sousTravaux ?? [];
+  $("titre-sous-travaux").textContent = sous.length ? `Sous-travaux · ${sous.length}` : "Sous-travaux";
+  $("liste-sous-travaux").replaceChildren(...sous.map((x, i) => element("li", {},
+    element("button", { type: "button", classe: "lien", texte: x.libelle, onclick: () => void ouvrir(x.id) }),
+    element("span", { classe: "discret", texte: ` · ${x.enJeu} citation${x.enJeu > 1 ? "s" : ""}${x.sousTravaux ? ` · ${x.sousTravaux} sous-travail(aux)` : ""}` }),
+    sous.length > 1 ? element("span", { classe: "gestes-carte" },
+      i > 0 ? element("button", { type: "button", classe: "lien", texte: "monter",
+        "aria-label": `monter « ${x.libelle} »`, onclick: () => void ordonnerSous(i, i - 1) }) : null,
+      i < sous.length - 1 ? element("button", { type: "button", classe: "lien", texte: "descendre",
+        "aria-label": `descendre « ${x.libelle} »`, onclick: () => void ordonnerSous(i, i + 1) }) : null) : null)));
+
+  const cibles = ciblesDuDeplacement(liste, travail.id);
+  $("parent-travail").replaceChildren(...cibles.map((c) => new Option(c.nom, c.id)));
+  $("parent-travail").value = travail.parent ?? "";
+}
+
+async function ordonnerSous(de, vers) {
+  const ordre = travail.sousTravaux.map((x) => x.id);
+  const [x] = ordre.splice(de, 1);
+  ordre.splice(vers, 0, x);
+  try {
+    await appeler("/api/travail/ordonner-sous-travaux", {}, { travail: travail.id, ordre });
+    await chargerLaListe();
+    await ouvrir(travail.id);
+    document.querySelector(`#liste-sous-travaux li:nth-child(${vers + 1}) .gestes-carte button`)?.focus();
+  } catch (e) { dire("alerte", e.message); }
+}
+
+$("nouveau-sous-travail").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nom = $("nom-sous-travail").value.trim();
+  if (!nom || !travail) return;
+  try {
+    const r = await appeler("/api/travail/creer", {}, { libelle: nom, parent: travail.id });
+    $("nom-sous-travail").value = "";
+    await chargerLaListe();
+    await ouvrir(r.id);
+  } catch (x) { dire("alerte", x.message); }
+});
+
+$("parent-travail").addEventListener("change", async () => {
+  if (!travail) return;
+  try {
+    await appeler("/api/travail/deplacer", {}, { travail: travail.id, parent: $("parent-travail").value || null });
+    await chargerLaListe();
+    await ouvrir(travail.id);
+  } catch (x) {
+    dire("alerte", x.message);
+    $("parent-travail").value = travail.parent ?? "";
+  }
+});
+
 // ─── exporter ─────────────────────────────────────────────────────────────────
 
 const format = () => document.querySelector("input[name=format]:checked").value;
@@ -300,7 +375,12 @@ function dessinerLExport(c) {
   dire("export-avertir", avertissementDeLExport(c));
   const nom = `${travail.libelle.replace(/[\\/:*?"<>|]+/g, "-")}.${format() === "docx" ? "docx" : "tex"}`;
   $("exporter").textContent = `Exporter ${nom}`;
-  $("exporter").disabled = !c.enJeu;
+  const libelle = caseDesSousTravaux(travail.sousTravaux);
+  $("case-sous-travaux").hidden = !libelle;
+  $("libelle-sous-travaux").textContent = libelle ?? "";
+  const avecSous = !!libelle && $("avec-sous-travaux").checked &&
+    travail.sousTravaux.some((x) => x.enJeu || x.sousTravaux);
+  $("exporter").disabled = !c.enJeu && !avecSous;
 }
 
 // ─── copier pour citer ────────────────────────────────────────────────────────
@@ -361,7 +441,7 @@ function dessinerLaRelecture(r, peutEtre) {
   $("titre-absentes").textContent = `Citées dans le document, absentes d'Ibid · ${absentes.length}`;
   $("liste-absentes").replaceChildren(...absentes.map((a) => element("li", {},
     element("span", { texte: `${a.titre} — cité ${a.citations} fois · ` }),
-    element("a", { href: adresseDeSaisie(travail.libelle, a), texte: "en saisir une citation" }))));
+    element("a", { href: adresseDeSaisie(nomEntier(), a), texte: "en saisir une citation" }))));
 }
 
 async function trancher(usage, ou) {
@@ -404,6 +484,7 @@ $("exporter").addEventListener("click", async () => {
     const r = await appeler("/api/travail/exporter", {}, {
       travail: travail.id, format: format(), style: $("style").value, profil: $("profil").value,
       suite: $("suite").checked, index: $("index").checked, bibliographie: $("bibliographie").checked,
+      sousTravaux: !$("case-sous-travaux").hidden && $("avec-sous-travaux").checked,
     });
     const octets = Uint8Array.from(atob(r.base64), (ch) => ch.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([octets], { type: r.type }));
@@ -417,6 +498,7 @@ $("exporter").addEventListener("click", async () => {
     dire("export-dit", dits.join("\n"));
   } catch (x) { dire("export-dit", x.message); }
 });
+$("avec-sous-travaux").addEventListener("change", () => travail && dessinerLExport(comptesDuTravail(travail.usages)));
 for (const r of document.querySelectorAll("input[name=format]"))
   r.addEventListener("change", () => travail && dessinerLExport(comptesDuTravail(travail.usages)));
 
