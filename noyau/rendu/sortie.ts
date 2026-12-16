@@ -284,7 +284,8 @@ export async function monter(
     const signet = signetDeCitation ? signetDeCitation(rang + 1) : null;
     if (signet)
       cites.push({
-        passage: t.passage, libelle: t.adresse, tri: t.tri,
+        // Le libellé NU : l'index range déjà sous l'œuvre, l'abréviation y serait redite.
+        passage: t.passage, libelle: t.adresseNue, tri: t.tri,
         chemins: cheminsDe!(db, t.passage, o.niveaux ?? ["oeuvre"]),
         apercu: t.texte.length > 60 ? `${t.texte.slice(0, 59)}…` : t.texte,
         signet,

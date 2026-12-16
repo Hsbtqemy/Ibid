@@ -5,7 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran Réviser refait d'après la maquette, commit `cac5db2`, 16 décembre :
+**Arrêté sur** — l'abréviation d'une œuvre devant le lieu, commit `59d2541`, 16 décembre :
+« Rép. 514 a » dans la liste, la fiche, le reçu et la référence copiée sans style ; l'index
+des passages cités garde le lieu nu. Avant lui, l'écran Réviser refait d'après la maquette, commit `cac5db2`, 16 décembre :
 le compte par mode en tête, le filtre « travail » (calculé dans le noyau), la barre de
 progression, Espace et 1 à 4 au clavier, et la fin de séance qui dit quand tombe la
 suivante. Éprouvé dans un navigateur sans tête sur une base d'essai. Avant lui, l'écran
@@ -167,7 +169,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
 - [ ] Bandeau : la pastille des cartes dues sur « Réviser » à pleine largeur — elle n'existe que dans la barre d'onglets du téléphone
 - [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
-- [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
+- [x] Œuvre : l'abréviation s'écrit devant le lieu (« Rép. 514 a ») et dans la référence copiée sans style — jamais deux fois ; l'index des passages cités garde le lieu nu
+- [ ] Œuvre : avec un style CSL, la référence copiée ne porte pas le lieu dans l'œuvre du tout — CSL ne connaît que la page ; à trancher avec REN
 
 ## Ce que la passe du 21 septembre a appris sur la couture
 

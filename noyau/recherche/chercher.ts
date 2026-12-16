@@ -46,6 +46,7 @@ import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 import { encoderIntervalle } from "../modele/locus.ts";
 import { verifierVocabulaire } from "../modele/saisie.ts";
 import { Refusable } from "../refus.ts";
+import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
@@ -451,8 +452,11 @@ export function chercher(
   // savoir change la lecture : la citation est là dans deux langues.
   const combien = db.prepare(
     `SELECT count(*) AS n ${DE(fold)} WHERE ${sql} AND v.passage_id = ?`);
+  // Le passage se lit dans la ligne du locus, pas dans un second paramètre : `?1` répété
+  // est refusé par node:sqlite 22.18 (« column index out of range »).
   const adresseDe = db.prepare(
-    "SELECT label FROM locus WHERE passage_id = ? ORDER BY is_preferred DESC LIMIT 1");
+    `SELECT l.label, ${sqlAbreviation("l.passage_id")} AS abreviation FROM locus l
+      WHERE l.passage_id = ? ORDER BY l.is_preferred DESC LIMIT 1`);
   const sourceDe = db.prepare("SELECT label FROM edition WHERE id = ?");
   const baseDe = db.prepare(
     "SELECT id, text_raw, language FROM text_version WHERE passage_id = ? AND is_base = 1");
@@ -468,7 +472,10 @@ export function chercher(
       langue: String(l.language),
       locator: txt(l.locator),
       typeLocator: txt(l.locator_kind),
-      adresse: txt((adresseDe.get(passage) as { label?: string } | undefined)?.label),
+      adresse: (() => {
+        const a = adresseDe.get(passage) as { label?: string; abreviation?: string | null } | undefined;
+        return abreger(txt(a?.label), a?.abreviation ?? null);
+      })(),
       source: edition
         ? txt((sourceDe.get(edition) as { label?: string } | undefined)?.label)
         : null,
