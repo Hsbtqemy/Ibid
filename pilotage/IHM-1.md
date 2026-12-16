@@ -5,103 +5,11 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la page d'une œuvre, commits `f14191d` et `eb2706b`, 15 décembre :
-l'écran 12 de la spécification, comme un mode de la Bibliothèque quand le lieu est une
-œuvre. Migration 029 : abréviation, système par défaut, autres noms (`work_alias`) et
-découpage (`work_division`, bornes encodées comme des clés de tri). Chaque citation
-tombe dans la division qui contient sa clé ; sans découpage, le premier rang d'un
-système hiérarchique fait le groupe, sinon un seul groupe dans l'ordre du texte. La frise
-place les traits par une valeur approchée de la clé — elle place, elle n'ordonne pas.
-Conduit dans Chromium : frise, livre ouvert depuis la frise, en regard, abréviation,
-« + un livre », fiche et lot dans les groupes, retour à toute la base. Avant elle, la
-page des tags, commits `20499bc` et `8ad3de1`, 15 décembre :
-l'écran 11 de la spécification (`tags.html`). Fusionner deux tags est une transaction
-qui ne perd rien : affectations, sous-nœuds, couleur Zotero et recherches sauvegardées
-passent sur le tag gardé. Les paires qui se ressemblent (même forme pliée, ou l'une
-contenue mot pour mot dans l'autre) sont approchantes et s'affichent à part ; « ce sont
-deux tags » se garde (migration 028, `concept_distinct`, sauvegardée). Glisser un tag
-libre dans l'arbre le range ; un nœud redevient libre s'il ne porte rien. Conduit dans
-Chromium : distincts, fusion, glisser, rendre libre, filtre, retrait annoncé, « voir la
-citation » qui ouvre la Bibliothèque sur le tag. La page d'une œuvre suit dans sa propre
-PR. Avant elle, modifier une citation, commits `606405c` et `a47f389`, 15 décembre :
-l'écran 10 de la spécification (`modifier.html`). Une section par version, celle qu'on
-corrige ouverte : texte, langue, rôle, « à vérifier », gel typographique. L'encadré « Ce
-que Zotero avait donné » (ou la liseuse) montre la différence mot à mot quand le texte
-en diffère, avec « revenir à ce texte ». Le bandeau ambre annonce les cartes à trous dont
-le masque tient sur le texte d'aujourd'hui. La page se modifie par livre, dans « Où ça
-se trouve » (invariant 3) ; une position EPUB ne se retape pas en page. Le décompte de la
-barre du bas compare l'état chargé à l'état courant (`changementsDeLaModif`), et
-l'enregistrement est une transaction (`noyau/modele/modifier.ts`, `/api/modifier`). La
-Bibliothèque retient son lieu pour la session, pour que « ‹ Platon » ramène dans Platon.
-Conduit dans Chromium : correction sous une carte, page, tag, note, retour, encadré
-Zotero, suppression annoncée. Avant lui, agir sur plusieurs citations, commits `c73d940` et `ba32280`, 15 décembre :
-l'écran 9 de la spécification. Cases dans la table, case d'en-tête à trois états,
-Maj-clic, barre bleue « N cochées sur T », et le panneau du lot à la place de la fiche.
-Chaque geste est une route `/api/lot/*` et une transaction (`noyau/modele/lot.ts`) :
-tags et dossiers avec leur part, travail, « à vérifier », copie dans l'ordre du texte,
-suppression annoncée et bloquée en entier par un seul usage. Tant que des lignes sont
-cochées, un clic sur une ligne la coche au lieu d'ouvrir la fiche. Conduit dans Chromium,
-à 1440 et 800 px. Au passage : `aVerifier()` ne voyait pas la marque posée à la main
-(un `?` pour deux paramètres). Avant lui, ce que la saisie propose sans l'appliquer,
-commits `c63ae32` et `2d37d69`, 15 décembre : les défauts d'un copier-coller depuis un PDF (césure, retours dans une
-phrase de prose, espaces doubles, ligatures), réparés seulement sur demande ; la langue
-proposée par l'écriture ou les mots ; le doublon probable sur la clé de repli, sous un
-filet pointillé, hors de tout compte. Les retours ne se proposent que si la ligne médiane
-fait au moins 55 signes, pour ne jamais joindre des vers. Conduit dans Chromium. Avant
-eux, la saisie refaite, commits `5a97a23` et `8d6bf3a`, 15 décembre :
-l'écran 3 de la spécification, en mode « je tape le texte ». Texte pleine largeur qui
-grandit, traduction tout de suite, « Où ça se trouve », « Classer », aperçu pour citer,
-barre collée en bas. Tout part en une transaction : `/api/citer` pose aussi la traduction,
-les tags, les dossiers, l'usage et la note, et l'aperçu écrit, rend puis annule. « À
-vérifier » se pose à la main (migration 027, `text_version.needs_review_at`). Conduit dans
-Chromium : arrivée par un dossier, aperçu, enregistrer et continuer, refus d'une adresse
-incomplète, vue « À vérifier ». Avant elle, la Bibliothèque, commits `0af7e7c` et
-`bc10164`, 15 décembre : la page
-d'accueil devient l'écran 1 de la spécification. Bandeau, barre latérale (Toute la base,
-Non classées, dossiers, Parcourir, Travaux, Vues), table avec lieu, texte, langues et tags,
-fiche à droite. Le noyau liste maintenant toute la base quand on la demande en toutes
-lettres (`tout`), et range la liste dans l'ordre du texte ou par ajout récent. La fiche
-montre chaque version avec son livre et sa page. Les bascules « texte entier » et « en
-regard » se retiennent pour la session. Conduit dans Chromium : listes, tri, fiche, en
-regard, copie, ranger, tag, version, travail. Les intitulés de la barre latérale restent
-sans petites capitales : `style.test.ts` interdit à la feuille de toucher à la casse, et
-cette règle passe avant la maquette. Avant elle, le changement de base depuis le bandeau,
-commit `2935577`, 15 décembre : le service change de base sur place, même adresse et même jeton, et le verrou passe d'une
-base à l'autre. Bases récentes hors des bases, chemin écrit ou collé pour en ouvrir une
-autre — un navigateur ne donne pas le chemin d'un fichier choisi. Conduit dans Chromium,
-refus d'une base tenue ailleurs compris. Hugo a retenu cette option le 15 décembre ; elle tranche aussi la case « base ailleurs
-que dans le dossier courant ». Avant lui,
-les dossiers, commit `5626f25`, 14 décembre : le premier chantier de
-la refonte. Le noyau les tient (migration 026, `noyau/modele/dossiers.ts`, la commande
-`dossiers`), la recherche les prend avec ou sans leurs sous-dossiers, et l'écran montre
-l'arbre au-dessus de la recherche, avec « Toute la base » et « Non classées ». Conduit dans
-Chromium : créer, ranger depuis une citation, compter, supprimer en deux temps. La barre
-latérale de la maquette attend la Bibliothèque. Avant eux, la page « importer », commit `710d972`, 13 décembre : un
-`My Clippings.txt` ou une base Kobo se choisit à l'écran, la couture annonce ce qui
-entrerait, et « Faire entrer » écrit. Le même fichier repart au second appel ; le service
-ne garde rien entre les deux. Conduite dans un vrai navigateur : annonce, écriture,
-reprise sans doublon, refus d'une base tronquée. Avant elle, l'écran piloté dans un navigateur pour la première fois, commit
-`ec85102`, 23 septembre : les champs ajoutés la veille n'avaient jamais été exécutés, et
-un refus partagé avec le terminal nommait une option de ligne de commande à qui regarde un
-formulaire. En parallèle, et fusionné depuis une autre session : les usages sous la
-citation et le retrait en deux temps, commit `5690600`, 22 septembre — l'écran savait
-ranger et ne savait ni montrer où, ni défaire —, puis le traducteur aux trois portes de
-l'écran, commit `3b8d156`, dans la foulée de la porte que MOD-4 venait d'ouvrir. Avant
-eux, le refus fait type, commit `b53bfb2`, 22 septembre : une langue mal
-écrite depuis l'écran faisait SORTIR le service au lieu de répondre, parce que chaque
-route énumérait les erreurs qu'elle sait rendre lisibles. Avant lui, la liste des sources
-dédoublée et sa phrase fausse, commit `7e4c2a5`,
-22 septembre : `editions()` existait en double, et « aucune n'est rapatriée » ne nommait
-plus qu'une des deux issues. Avant elle, la passe adverse sur la couture, commit `bd93fe4`,
-21 septembre :
-chaque route déclare les champs qu'elle lit, un booléen se dit par oui ou par non, et le
-rôle d'une version se contrôle dans le noyau plutôt qu'à une porte sur deux. Avant elle,
-les trois gestes qui restaient au terminal, commit `a921f45`,
-21 septembre : ranger une citation dans un travail, la classer sous un thème, lui ajouter
-une version. Le dernier n'était pas faisable avant `versionner`, écrit le matin même.
-Avant eux, l'écran d'océrisation, commit `df46a54`. Reste l'arbitrage sur la base ailleurs
-que dans le dossier courant, le choix d'un navigateur pour éprouver un écran, et l'import
-depuis l'écran — qui attend IMP-1.
+**Arrêté sur** — la barre d'onglets sur téléphone, commit `d572ece`, 16 décembre :
+§3.5 de la spécification, posée par `bandeau.js` sur chaque écran (coque ou non) et
+montrée à 640 px et moins. Bibliothèque · ( + ) · Réviser · Plus ; la pastille vient de
+`/api/memo/etat` ; « Plus » ouvre Importer, Océriser, Tags. Travaux et l'écran Base
+n'existent pas encore : la place de Travaux revient à la Bibliothèque, Base attend.
 
 ## Reste
 
@@ -225,7 +133,8 @@ depuis l'écran — qui attend IMP-1.
 - [ ] Œuvre : « pas de traduction · l'ajouter » et « leur donner une adresse, une à une » — attendent un geste d'adresse dans « Modifier »
 - [ ] Œuvre : « + un livre de cette œuvre », « Exporter l'index de cette œuvre », « Apprendre le livre VII »
 - [ ] Barre latérale : « Auteurs et œuvres › Platon › La République » en arbre — aujourd'hui deux listes
-- [ ] La barre d'onglets sur téléphone
+- [x] La barre d'onglets sur téléphone — ce qui manque est ci-dessous
+- [ ] Onglets : « Travaux » dans la barre et « Base et sauvegarde » dans « Plus » — attendent leurs écrans
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [ ] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie`
 
