@@ -11,6 +11,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Travaux : relire le document
+
+- **« Relire un .docx… »** dans un travail : Ibid lit les références Zotero du document
+  et range ce qui y est déjà cité dans un onglet **« Citées »**. Une citation compte
+  comme citée quand le document cite son livre à sa page.
+- **« Peut-être citées — à confirmer »** : le document cite le livre, mais à une autre
+  page. Ces citations restent à part, hors des comptes, jusqu'à ce qu'on dise « C'est
+  elle » ou « Ce n'est pas elle ».
+- **« Citées dans le document, absentes d'Ibid »** : les livres que le document cite et
+  dont Ibid n'a encore aucune citation.
+- Le document n'est pas gardé ; la relecture vaut pour la session.
+
 ### Les bibliothèques de groupe Zotero
 
 - **La recherche de livre à la saisie lit aussi tes groupes Zotero** : leurs notices
