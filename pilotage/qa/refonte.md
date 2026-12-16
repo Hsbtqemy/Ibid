@@ -138,6 +138,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Ajouter une division (« Livre VII », de 514 a à 541 b) la fait apparaître comme groupe ; la retirer la fait disparaître
 - [ ] « Ses livres » liste les livres de l'œuvre avec leur compte ; « Dans mes travaux » dit où elle est citée
 
+- [ ] Œuvre : poser l'abréviation « Rép. » ; dans la Bibliothèque, une citation au lieu « 514 a » montre « Rép. 514 a », et une au lieu « Rép. 514a » ne le double pas
+- [ ] Œuvre : « Copier » une citation de cette œuvre sans style — la référence collée porte « Rép. 514 a »
+
 ### Travaux
 
 - [ ] « + Nouveau travail » le crée et l'ouvre ; cliquer son nom permet de le renommer, et la note s'écrit dessous
