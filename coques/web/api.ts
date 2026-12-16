@@ -54,7 +54,7 @@ import {
   parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
   type Trouvee,
 } from "../../noyau/modele/saisie.ts";
-import { editions } from "../../noyau/modele/editions.ts";
+import { editions, nommerEdition } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
@@ -73,6 +73,8 @@ import { monter } from "../../noyau/rendu/sortie.ts";
 import { estDroiteAGauche } from "../../noyau/rendu/typographie.ts";
 import { annoncerLocator } from "../../noyau/rendu/formes.ts";
 import { notesDeLecture } from "../../noyau/zotero/notes.ts";
+import { chercherNotices, noticeChoisie, bibliothequeDeLaBase } from "../../noyau/zotero/notices.ts";
+import { rapatrier } from "../../noyau/zotero/cache.ts";
 import {
   compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
 } from "../../noyau/memo/cartes.ts";
@@ -113,7 +115,24 @@ export type Contexte = {
     changer(chemin: string, creer: boolean): void;
     oublier(chemin: string): void;
   };
+  /** Où joindre Zotero pour la recherche de notice. Absent : l'API locale à son adresse
+   *  ordinaire, et la bibliothèque que la base connaît. Les essais y mettent un faux. */
+  zotero?: { baseLocale?: string; bibliotheque?: string | null };
 };
+
+/** Les notices déjà demandées à Zotero pendant ce service, par clé. L'aperçu de la
+ *  saisie se recalcule à chaque frappe : sans ce relais, chaque lettre retournait
+ *  chercher la même notice. Borné, et vidé avec le service. */
+const NOTICES_VUES = new Map<string, unknown>();
+async function laNotice(bibliotheque: string, cle: string, ctx: Contexte): Promise<unknown> {
+  const k = `${bibliotheque}/${cle}`;
+  if (NOTICES_VUES.has(k)) return NOTICES_VUES.get(k);
+  const item = await noticeChoisie(bibliotheque, cle,
+    ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {});
+  if (NOTICES_VUES.size >= 32) NOTICES_VUES.delete(NOTICES_VUES.keys().next().value!);
+  NOTICES_VUES.set(k, item);
+  return item;
+}
 
 
 /** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
@@ -278,6 +297,7 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
  *  l'un d'eux annule tout — une citation n'entre pas à moitié classée. */
 function poserLaSuite(
   db: DatabaseSync, pose: { passage: string; version: string }, dit: Record<string, unknown>,
+  livreDuTexte: string | null = null,
 ): { traduction: string | null; tags: string[]; dossiers: string[]; usage: string | null } {
   const chaines = (nom: string): string[] => {
     const v = dit[nom];
@@ -288,13 +308,17 @@ function poserLaSuite(
   };
   let traduction: string | null = null;
   if (dit.traduction !== undefined && dit.traduction !== null) {
-    const t = seulement(dit.traduction, ["texte", "langue", "page", "edition", "traducteur", "traducteur-tri"]);
+    const t = seulement(dit.traduction, ["texte", "langue", "page", "edition", "meme-livre", "traducteur", "traducteur-tri"]);
     const mot = (n: string) => (typeof t[n] === "string" ? (t[n] as string).trim() : "");
+    // « le même livre » (édition bilingue) se dit par un drapeau, et non en recopiant
+    // l'identifiant du livre du texte : quand ce livre est une notice de Zotero ou un nom
+    // donné à la main, il n'a pas encore d'identifiant au moment où l'écran envoie.
+    const memeLivre = oui(t, "meme-livre") && livreDuTexte ? livreDuTexte : "";
     // Une traduction vide est une case dépliée et laissée blanche : rien à poser.
     if (mot("texte")) {
       traduction = versionner(db, {
         passage: pose.passage, texte: mot("texte"), langue: mot("langue"),
-        ...(mot("edition") ? { edition: mot("edition") } : {}),
+        ...(mot("edition") || memeLivre ? { edition: mot("edition") || memeLivre } : {}),
         ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
         ...(mot("traducteur") ? { traducteur: mot("traducteur"), traducteurTri: mot("traducteur-tri") || null } : {}),
         derivedeDe: pose.version,
@@ -989,16 +1013,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "GET" && chemin === "/api/saisie") {
       // CE QUI A DÉJÀ ÉTÉ RAPATRIÉ, et ce que nous avons nommé nous-mêmes — rien
-      // d'autre. Invariant 4 : Zotero fait foi, nous en tenons un cache daté en lecture
-      // seule, et rapatrier demande le réseau, donc reste une commande. Un écran qui
-      // irait chercher chez Zotero au moment de saisir échangerait « l'écran s'ouvre et
-      // fonctionne sans aucun accès au réseau » contre une commodité.
+      // d'autre. Cette route ne va jamais chez Zotero : l'écran s'ouvre et fonctionne
+      // sans aucun accès au réseau. La recherche de notice, seule à s'en servir quand il
+      // répond, a sa route à part (`/api/zotero/notices`, tranché le 14 décembre).
       //
       // La liste ne sort que ce que le formulaire lit : une réponse qui porte plus que
       // ce qu'on lui demande finit par être lue pour autre chose.
       return { statut: 200, corps: {
         systemes: systemes(db),
-        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle })),
+        // Le nombre de citations, que la liste des livres montre à côté de chacun.
+        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle, citations: e.versions })),
         // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
         // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
         roles: [...ROLES],
@@ -1006,6 +1030,17 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // traductions personnelles » est un rôle ET une autorité.
         autorites: [...AUTORITES],
       } };
+    }
+
+    // LA RECHERCHE DE NOTICE, sur une route à part (tranché le 14 décembre) : `/api/saisie`
+    // reste lisible hors ligne, et c'est ici seulement que l'écran attend Zotero. Elle
+    // répond toujours 200 : Zotero fermé n'est pas une erreur, c'est un état qui se dit.
+    if (r.methode === "GET" && chemin === "/api/zotero/notices") {
+      const z = ctx.zotero ?? {};
+      return { statut: 200, corps: await chercherNotices(db, p.get("q") ?? "", {
+        ...(z.baseLocale ? { baseLocale: z.baseLocale } : {}),
+        ...("bibliotheque" in z ? { bibliotheque: z.bibliotheque ?? null } : {}),
+      }) };
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
@@ -1018,6 +1053,10 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
                                       "a-verifier", "note", "tags", "dossiers",
                                       "travail", "claim", "traduction",
                                       "apercu", "profil", "style",
+                                      // Le livre, quand il n'est pas encore dans la
+                                      // base : une notice de Zotero à rapatrier, ou un
+                                      // nom donné à la main.
+                                      "zotero", "zotero-bibliotheque", "livre-nomme",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -1029,7 +1068,25 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         return typeof v === "string" ? v : undefined;
       };
       const texte = champ("texte") ?? "";
-      const edition = champ("edition") || undefined;
+      const cleZotero = champ("zotero")?.trim() || undefined;
+      const livreNomme = champ("livre-nomme")?.trim() || undefined;
+      if ([champ("edition"), cleZotero, livreNomme].filter(Boolean).length > 1)
+        throw new Refus("un seul livre à la fois : un livre de la base, une notice de " +
+                        "Zotero, ou un nom donné à la main.");
+      // LE RÉSEAU AVANT L'ÉCRITURE : la notice se demande ici, hors de toute transaction.
+      // Si Zotero s'est fermé entre la recherche et l'enregistrement, rien n'est écrit
+      // et la phrase dit quoi faire — jamais une citation à moitié posée.
+      const bibliothequeZotero = cleZotero
+        ? (champ("zotero-bibliotheque")?.trim() || ctx.zotero?.bibliotheque || bibliothequeDeLaBase(db))
+        : null;
+      if (cleZotero && !bibliothequeZotero)
+        throw new Refus("cette notice ne dit pas de quelle bibliothèque Zotero elle vient.");
+      let notice: unknown = null;
+      if (cleZotero) {
+        try { notice = await laNotice(bibliothequeZotero!, cleZotero, ctx); }
+        catch (e) { if (estUnRefus(e)) throw new Refus((e as Error).message); throw e; }
+      }
+      let edition = champ("edition") || undefined;
       const titre = champ("oeuvre")?.trim() || undefined;
       const nomAuteur = champ("auteur")?.trim() || undefined;
       // L'ÉCRAN NE DEMANDAIT NI L'ŒUVRE NI L'AUTEUR, que la ligne de commande demande
@@ -1047,6 +1104,11 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const oeuvre = titre
           ? oeuvreDeTitre(db, titre, champ("oeuvre-tri")?.trim() || undefined)
           : undefined;
+        // Rapatriée DANS la transaction : une citation refusée ne laisse pas derrière
+        // elle une édition sans passage. Le cache, l'édition et la citation entrent
+        // ensemble, ou rien.
+        if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice).edition;
+        else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
         if (oeuvre && nomAuteur)
           auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);
         const pose = saisir(db, {
@@ -1068,7 +1130,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           ...(oui(dit, "a-verifier") ? { aVerifier: true } : {}),
           ...(champ("note")?.trim() ? { note: champ("note")!.trim() } : {}),
         });
-        const suite = poserLaSuite(db, pose, dit);
+        const suite = poserLaSuite(db, pose, dit, edition ?? null);
         // L'APERÇU : tout est écrit, rendu, puis annulé. Le rendu voit donc exactement ce
         // que l'enregistrement donnerait — l'œuvre, l'adresse, la page —, sans qu'une
         // seule ligne reste. Une seconde façon de composer la référence sans écrire aurait

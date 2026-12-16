@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -419,5 +419,28 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(libelleDeReviser(0), "Réviser, rien n'est dû");
     assert.equal(libelleDeReviser(1), "Réviser, 1 carte due");
     assert.equal(libelleDeReviser(240), "Réviser, 240 cartes dues");
+  });
+});
+
+describe("le livre, à la saisie", () => {
+  test("chaque sorte de livre dit ce que l'enregistrement en fera", () => {
+    assert.equal(phraseDuLivre(null), "");
+    assert.match(phraseDuLivre(null, "Folio"), /« Folio » n'est pas choisi .* sans livre/);
+    assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 3 }), "dans Ibid · 3 citations");
+    assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 0 }), "dans Ibid · aucune citation encore");
+    assert.match(phraseDuLivre({ genre: "zotero", cle: "K", bibliotheque: "1", libelle: "x" }), /à l'enregistrement/);
+    assert.match(phraseDuLivre({ genre: "nomme", libelle: "x" }), /sans notice/);
+  });
+
+  test("le groupe Zotero compte les AUTRES notices", () => {
+    assert.equal(titreDuGroupeZotero(0), "Dans Zotero · aucune autre notice");
+    assert.equal(titreDuGroupeZotero(1), "Dans Zotero · 1 autre notice");
+    assert.equal(titreDuGroupeZotero(3), "Dans Zotero · 3 autres notices");
+  });
+
+  test("une notice se précise par qui et par son genre, quand ce n'est pas un livre", () => {
+    assert.equal(precisionDeLaNotice({ auteurs: "Platon", type: "book" }), "Platon");
+    assert.equal(precisionDeLaNotice({ auteurs: "Vernant", type: "journalArticle" }), "Vernant · article");
+    assert.equal(precisionDeLaNotice({ auteurs: "", type: "thesis" }), "thèse");
   });
 });
