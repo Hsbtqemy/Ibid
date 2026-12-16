@@ -18,7 +18,7 @@
 
 import {
   lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
-  phraseDesDefauts, ligneDuDoublon,
+  phraseDesDefauts, ligneDuDoublon, livreDeLAdresse,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
@@ -73,6 +73,7 @@ async function garnir() {
   // Le livre : ceux que la base tient déjà, les notices de Zotero quand il répond, ou un
   // nom donné à la main (voir `livre.js`).
   livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
+  livre.poser(livreDeLAdresse(location.search));
   $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));

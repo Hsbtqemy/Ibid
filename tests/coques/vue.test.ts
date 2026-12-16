@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -582,5 +582,26 @@ describe("la marque de copie", () => {
       { texte: "copiée le 12 déc., pas encore dans le document", absente: true });
     assert.equal(marqueDeCopie("2026-12-12T09:00:00", apres, true, m)!.absente, false);
     assert.equal(marqueDeCopie("2026-12-14T09:00:00", apres, false, m)!.absente, false, "relue avant la copie : on ne sait pas");
+  });
+});
+
+describe("saisir une citation d'un ouvrage absent d'Ibid", () => {
+  test("l'adresse porte le travail, le titre et la notice, et la saisie les relit", () => {
+    const a = adresseDeSaisie("Chapitre II", { titre: "Les Lois", uri: { type: "groups", bibliotheque: "4321", cle: "LOIS1951" } });
+    assert.match(a, /^\/saisir\.html\?/);
+    const q = new URLSearchParams(a.split("?")[1]);
+    assert.equal(q.get("travail"), "Chapitre II");
+    assert.deepEqual(livreDeLAdresse(a.split("?")[1]!),
+      { genre: "zotero", cle: "LOIS1951", bibliotheque: "4321", type: "groups", libelle: "Les Lois" });
+  });
+
+  test("sans URI, le titre seul : à chercher, pas à prendre pour choisi", () => {
+    const a = adresseDeSaisie("Chapitre II", { titre: "Mimésis" });
+    assert.equal(new URLSearchParams(a.split("?")[1]).get("zotero"), null);
+    assert.deepEqual(livreDeLAdresse(a.split("?")[1]!), { genre: "titre", libelle: "Mimésis" });
+    assert.equal(livreDeLAdresse("?travail=x"), null);
+    // Un type inconnu ne passe pas pour un groupe.
+    assert.equal(livreDeLAdresse("?zotero=K&zotero-bibliotheque=1&zotero-type=autre")?.genre, "zotero");
+    assert.equal((livreDeLAdresse("?zotero=K&zotero-bibliotheque=1&zotero-type=autre") as { type: string }).type, "users");
   });
 });

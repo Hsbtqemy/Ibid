@@ -12,7 +12,7 @@
 import {
   comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
   partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
-  marqueDeCopie, presseCitation,
+  marqueDeCopie, presseCitation, adresseDeSaisie,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -289,7 +289,7 @@ function dessinerLaRelecture(r, peutEtre) {
   $("titre-absentes").textContent = `Citées dans le document, absentes d'Ibid · ${absentes.length}`;
   $("liste-absentes").replaceChildren(...absentes.map((a) => element("li", {},
     element("span", { texte: `${a.titre} — cité ${a.citations} fois · ` }),
-    element("a", { href: `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`, texte: "en saisir une citation" }))));
+    element("a", { href: adresseDeSaisie(travail.libelle, a), texte: "en saisir une citation" }))));
 }
 
 async function trancher(usage, ou) {
