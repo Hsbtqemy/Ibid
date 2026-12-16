@@ -588,6 +588,38 @@ body.coque {
 @media (max-width: 900px) { .cartes-base { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .page-base form.en-ligne input { width: 100%; } .page-base form.en-ligne label { flex: 1 1 100%; } }
 
+/* ─── Réviser (§8) : le compte par mode, les filtres, la progression, la carte ─── */
+.page-reviser { max-width: 860px; margin: 0 auto; padding-bottom: 2rem; }
+.tete-seance { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.2rem; margin-bottom: .7rem; }
+.tete-seance h1 { font-size: 22px; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
+.tete-seance .detail-seance { font-size: 15px; font-weight: 400; color: var(--texte-2); }
+.filtres-seance { display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin: 0 0 0 auto; }
+.filtres-seance label { display: inline-flex; gap: .35rem; align-items: center; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+.coque .filtres-seance select { width: auto; max-width: 14rem; }
+.progression { height: 6px; border-radius: 3px; background: var(--lateral); overflow: hidden; margin: 0 0 1.2rem; }
+.progression span { display: block; height: 100%; background: var(--encre); transition: width .25s ease; }
+.coque .carte-revision { background: var(--surface); border: 1px solid var(--filet); border-radius: 12px;
+  padding: 1.6rem 1.8rem 1.2rem; }
+.carte-revision .face { margin: 0; }
+.carte-revision .face .citation { font-family: var(--serif); font-size: 21px; line-height: 1.55; margin: 0 0 .6rem; }
+.carte-revision .face .theme { font-family: var(--serif); font-size: 19px; margin: 0 0 .6rem; }
+.carte-revision .face .reference { color: var(--texte-2); opacity: 1; font-size: 13.5px; margin: 0 0 .4rem; }
+.carte-revision .verso { border-top: 1px solid var(--filet); margin-top: 1rem; padding-top: 1rem; }
+.carte-revision .position-carte { color: var(--texte-3); font-size: 12.5px; margin: 1rem 0 0; font-variant-numeric: tabular-nums; }
+.carte-revision .gestes-carte, .carte-revision .notes-carte { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 0; }
+.coque .carte-revision button.note { border: 1px solid var(--filet-lateral); border-radius: 8px; opacity: 1;
+  padding: .45rem .9rem; margin: 0; min-width: 6.5rem; }
+.carte-revision kbd { font: 11px/1 var(--texte); color: var(--texte-3); border: 1px solid var(--filet); border-radius: 4px;
+  padding: .1rem .3rem; margin-left: .35rem; background: var(--fond); }
+.carte-revision .plein kbd { color: inherit; background: transparent; border-color: rgb(255 255 255 / .45); }
+.carte-revision .fait { margin: .6rem 0 0; }
+@media (max-width: 640px) {
+  .filtres-seance { margin-left: 0; }
+  .coque .carte-revision { padding: 1.1rem 1rem 1rem; }
+  .carte-revision kbd { display: none; }
+  .coque .carte-revision button.note { flex: 1 1 40%; min-height: 44px; }
+}
+
 /* ─── Travaux (§7) : la liste à plat, les cartes dans l'ordre du document, l'export ─── */
 .coque > .travaux { grid-column: 2; min-height: 0; overflow-y: auto; display: grid;
   grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0 1.4rem; padding: 1.2rem 1.8rem 2rem; }
@@ -681,6 +713,38 @@ body.coque {
 .carte-usage .copiee { display: inline-block; margin: .3rem 0 0 .5rem; font-size: 12px; color: var(--texte-3); }
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
 
+/* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
+.page-importer { max-width: 1220px; }
+.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
+.coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
+.sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
+.sources .cadre p { margin: 0 0 .5rem; }
+.sources .cadre p:last-child { margin: auto 0 0; padding-top: .3rem; }
+.sources .en-ligne { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; }
+.sources .nom-liseuse { display: inline-flex; gap: .3rem; align-items: center; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+.annonce { margin-top: 1.4rem; }
+.tete-annonce { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
+.tete-annonce h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.tete-annonce .compte { margin: 0 0 0 auto; color: var(--texte-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.table-annonce tbody tr { cursor: default; }
+.table-annonce .nombre { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-annonce .col-ouvrage { font-weight: 500; font-size: 14px; color: var(--texte-1); min-width: 12rem; }
+.table-annonce .col-ouvrage button.lien { font-size: 12.5px; font-weight: 400; }
+.table-annonce .col-source { min-width: 14rem; font-size: 13px; }
+.table-annonce tfoot th, .table-annonce tfoot td { border-top: 1px solid var(--filet); font-size: 12.5px;
+  color: var(--texte-2); padding: .5rem .7rem; font-variant-numeric: tabular-nums; }
+.table-annonce tfoot td.nombre { text-align: right; }
+.coque .approchant.suggestion { margin: .35rem 0 0; padding: .3rem .55rem; font-size: 12.5px; color: var(--texte-2);
+  display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; }
+.table-annonce .extraits td { background: var(--teinte); }
+.table-annonce .extraits ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .5rem; }
+.table-annonce .extraits .citation { font-size: 15px; margin: 0; }
+.table-annonce .extraits .note { font-size: 12.5px; color: var(--texte-2); margin: .1rem 0 0; }
+.lecture-du-fichier { margin-top: .8rem; }
+.lecture-du-fichier summary { cursor: pointer; color: var(--encre); font-size: 13px; }
+.lecture-du-fichier dl { font-size: 12.5px; }
+.page-importer .barre-du-bas { margin-top: 1.4rem; }
+
 /* ─── États vides et erreurs (§11) : un titre qui nomme, une phrase, un ou deux boutons ─── */
 .etat-vide { margin: 1.4rem 0; padding: 1.4rem 1.6rem; background: var(--surface); border: 1px solid var(--filet);
   border-radius: 12px; max-width: 40rem; }
@@ -688,6 +752,10 @@ body.coque {
 .etat-vide p { margin: 0 0 .6rem; color: var(--texte-2); }
 .etat-vide p:last-child { margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .etat-vide .discret { white-space: pre-wrap; }
+.table-annonce tbody th, .table-annonce tbody td { vertical-align: top; }
+.table-annonce tbody th { padding: .65rem .7rem; border-bottom: 1px solid var(--filet); text-align: left; }
+.table-annonce tbody tr:last-child th { border-bottom: 0; }
+.table-annonce td input { width: 5.5rem; box-sizing: border-box; }
 .coque .etat-index { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .6rem .9rem; }
 .etat-index p { margin: 0; flex: 1 1 22rem; }
 .etat-index strong { font-weight: 600; }

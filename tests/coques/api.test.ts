@@ -365,6 +365,39 @@ describe("réviser depuis l'écran", () => {
     }
   });
 
+  test("le filtre « travail » restreint la séance aux passages qu'il cite (écran 5)", async (ctx) => {
+    const { db } = avecDesCartes(ctx);
+    // Un second passage, hors de tout travail, avec sa carte.
+    const autre = saisir(db, { texte: "ἀπείκασον", langue: "grc" });
+    creerCloze(db, autre.version, [{ debut: 0, fin: 3 }]);
+    const chapitre = collections(db).find((c) => c.label === "chapitre II")!;
+    const tout = corps(await traiter(db, q("/api/memo/etat")));
+    assert.equal(tout.total, 4);
+    const c = corps(await traiter(db, q("/api/memo/etat", `travail=${chapitre.id}`))) as unknown as
+      { total: number; travaux: Array<{ libelle: string; dues: number }>; prochaine: unknown };
+    assert.equal(c.total, 3, "le passage hors du travail n'y est pas");
+    assert.deepEqual(c.travaux.map((t) => [t.libelle, t.dues]), [["chapitre II", 3]]);
+    assert.equal(c.prochaine, null, "il reste du dû : rien à annoncer");
+    const carte = (await traiter(db, q("/api/memo/carte", `travail=${chapitre.id}&mode=cloze`))).corps as
+      { carte: { recto: Array<{ texte: string }> } };
+    assert.match(carte.carte.recto[0]!.texte, /ταῦτα/, "la carte vient du travail, pas de l'autre passage");
+    const refus = await traiter(db, q("/api/memo/etat", "travail=PASUNTRAVAIL"));
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /aucun travail/);
+  });
+
+  test("rien n'est dû : l'état dit quand tombe la suivante, et où", async (ctx) => {
+    const { db, cloze, theme, source } = avecDesCartes(ctx);
+    for (const carte of [cloze, theme, source])
+      await traiter(db, { methode: "POST", chemin: "/api/memo/repondre", parametres: new URLSearchParams(),
+                          corps: { carte, note: 4 } });
+    const c = corps(await traiter(db, q("/api/memo/etat"))) as unknown as
+      { total: number; prochaine: { due: string; lieu: string } };
+    assert.equal(c.total, 0);
+    assert.ok(new Date(c.prochaine.due).getTime() > Date.now());
+    assert.equal(c.prochaine.lieu, "Rép. 514a", "l'adresse dans l'œuvre, comme la carte la dit");
+  });
+
   test("une carte cassée est enjambée et NOMMÉE, pas tue", async (ctx) => {
     const { db, theme } = avecDesCartes(ctx);
     db.prepare("UPDATE passage_use SET claim = NULL WHERE id = (SELECT use_id FROM card_claim WHERE card_id = ?)")

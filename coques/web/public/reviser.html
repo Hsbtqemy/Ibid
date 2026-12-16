@@ -7,8 +7,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<!-- RÉVISER (spécification des écrans, §8). Pas encore refait d'après la maquette :
-     il prend la coquille commune — bandeau, barre d'onglets — et garde sa séance. -->
+<!-- RÉVISER (spécification des écrans, §8) : apprendre ses citations. En tête le compte
+     par mode, les filtres « mode » et « travail », la barre de progression ; puis la
+     carte, qu'on retourne à Espace et qu'on note de 1 à 4. Tout ce qui décide — l'ordre,
+     le recto, l'échéance — vient du noyau. -->
 <body class="coque">
 
 <header class="bandeau">
@@ -26,33 +28,40 @@
 </header>
 
 <main class="saisie">
-  <div class="formulaire-saisie page-ancienne">
-    <div class="titre-saisie"><h1>Réviser</h1></div>
-    <p id="etat" class="discret">…</p>
+  <div class="formulaire-saisie page-reviser">
+    <div class="tete-seance">
+      <h1><span id="titre-seance">Réviser</span> <span class="detail-seance" id="detail-seance"></span></h1>
+      <form id="seance" class="filtres-seance">
+        <label>mode <select id="mode"><option value="">tous</option></select></label>
+        <label>travail <select id="travail"><option value="">tous</option></select></label>
+        <label>profil <select id="profils"></select></label>
+      </form>
+    </div>
+    <div class="progression" id="progression" role="progressbar" aria-label="séance" aria-valuemin="0" hidden><span></span></div>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
 
-<p class="alerte" id="alerte" hidden></p>
+    <section id="carte" class="carte-revision" hidden aria-live="polite">
+      <div id="recto" class="face"></div>
+      <div id="verso" class="face verso" hidden></div>
+      <p class="position-carte" id="position"></p>
+      <p class="gestes-carte">
+        <button type="button" class="plein" id="retourner" aria-keyshortcuts="Space">Retourner <kbd>Espace</kbd></button>
+      </p>
+      <p class="notes-carte" id="notes" hidden>
+        <button type="button" class="note" data-note="1" aria-keyshortcuts="1">encore <kbd>1</kbd></button>
+        <button type="button" class="note" data-note="2" aria-keyshortcuts="2">difficile <kbd>2</kbd></button>
+        <button type="button" class="note" data-note="3" aria-keyshortcuts="3">bien <kbd>3</kbd></button>
+        <button type="button" class="note" data-note="4" aria-keyshortcuts="4">facile <kbd>4</kbd></button>
+      </p>
+      <p class="fait" id="note-dite" role="status"></p>
+    </section>
 
-<form id="seance">
-  <label>mode <select id="mode"><option value="">tous</option></select></label>
-  <label>profil <select id="profils"></select></label>
-</form>
-
-<section id="carte" hidden>
-  <p class="discret" id="mode-de-la-carte"></p>
-  <div id="recto" class="face"></div>
-  <p><button type="button" id="retourner">Retourner</button></p>
-  <div id="verso" class="face verso" hidden></div>
-  <p id="notes" hidden>
-    <button type="button" class="note" data-note="1">Encore</button>
-    <button type="button" class="note" data-note="2">Difficile</button>
-    <button type="button" class="note" data-note="3">Bien</button>
-    <button type="button" class="note" data-note="4">Facile</button>
-  </p>
-</section>
-
-<p id="fini" class="compte" hidden></p>
-<div id="ecartees" class="alerte" hidden></div>
-
+    <section class="etat-vide" id="fini" role="status" hidden>
+      <h2 id="fini-titre"></h2>
+      <p id="fini-phrase"></p>
+      <p><a class="bouton" href="/" id="fini-action"></a></p>
+    </section>
+    <div id="ecartees" class="alerte" hidden></div>
   </div>
 </main>
 

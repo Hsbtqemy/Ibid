@@ -78,3 +78,42 @@ describe("la page d'une œuvre", () => {
     assert.equal(valeurDeCle("00000003"), 3);
   });
 });
+
+describe("l'abréviation de l'œuvre, devant le lieu", () => {
+  test("elle s'écrit devant un lieu qui ne la porte pas, et jamais deux fois", async (ctx) => {
+    const { abreger } = await import("../../noyau/modele/oeuvres.ts");
+    assert.equal(abreger("514 a", "Rép."), "Rép. 514 a");
+    assert.equal(abreger("Rép. 514a", "Rép."), "Rép. 514a", "déjà là : rien ne s'ajoute");
+    assert.equal(abreger("Rep. 514a", "Rép."), "Rep. 514a", "comparés pliés, casse et accents à part");
+    assert.equal(abreger("514 a", null), "514 a");
+    assert.equal(abreger("514 a", "  "), "514 a");
+    assert.equal(abreger(null, "Rép."), null);
+    void ctx;
+  });
+
+  test("le lieu de la liste, la référence copiée et le reçu la portent ; l'index des passages cités non", async (ctx) => {
+    const db = monter(ctx);
+    const rep = oeuvreDeTitre(db, "La République", "République, La");
+    const ed = nommerEdition(db, "Les Belles Lettres 1932", rep);
+    const s = saisir(db, { texte: "ἡ σπηλαιώδης οἴκησις", langue: "grc", oeuvre: rep, edition: ed,
+                           locator: "273", typeLocator: "page",
+                           adresse: { systeme: "stephanus", libelle: "514 a", debut: [514, "a"] } });
+    const { parVersion, recu } = await import("../../noyau/modele/saisie.ts");
+    const { reference } = await import("../../noyau/rendu/formes.ts");
+    const { chercher } = await import("../../noyau/recherche/chercher.ts");
+    const { indexer } = await import("../../noyau/modele/indexer.ts");
+    assert.equal(parVersion(db, s.version)!.adresse, "514 a", "sans abréviation, le libellé tel quel");
+
+    decrireOeuvre(db, rep, { abreviation: "Rép." });
+    const t = parVersion(db, s.version)!;
+    assert.equal(t.adresse, "Rép. 514 a");
+    assert.equal(t.adresseNue, "514 a");
+    assert.equal(reference(t), "Les Belles Lettres 1932, Rép. 514 a, p. 273");
+    assert.equal(recu(db, s).adresse, "Rép. 514 a");
+    indexer(db);
+    const r = chercher(db, { oeuvres: [rep] });
+    assert.equal(r.trouvailles[0]!.adresse, "Rép. 514 a");
+    // Le libellé enregistré n'a pas bougé : c'est une forme d'affichage.
+    assert.equal((db.prepare("SELECT label FROM locus WHERE passage_id = ?").get(s.passage) as { label: string }).label, "514 a");
+  });
+});

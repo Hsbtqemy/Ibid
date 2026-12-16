@@ -165,14 +165,20 @@ export type Recueil = {
   rapport: RapportLiseuse;
   /** Les citations déjà en base sous l'ancienne forme d'un surlignage étendu depuis. */
   anciens: number;
-  /** Combien de surlignages par ouvrage, dans l'ordre du fichier. */
-  parOuvrage: Array<{ ouvrage: string; surlignages: number }>;
 };
 
 /** Annoncer, ou écrire. Le défaut n'écrit rien : c'est la demande qui le dit. */
 export function recueillir(
   db: DatabaseSync, lu: Lecture,
-  o: { nom?: string; langue?: string; ecrire: boolean },
+  o: {
+    nom?: string; langue?: string; ecrire: boolean;
+    /** Une langue par ouvrage, choisie dans l'annonce. */
+    langues?: Readonly<Record<string, string>>;
+    /** Une édition par ouvrage : « Rattacher » à la notice que l'annonce suggère. */
+    rattacher?: Readonly<Record<string, string>>;
+    /** L'ouvrage dont on veut voir les surlignages avant d'écrire. */
+    extraits?: string;
+  },
 ): Recueil {
   // La langue « und », non déterminée, est le défaut honnête : un Kindle ne la dit jamais,
   // et en mettre une au hasard ferait plier le texte selon des règles qui ne sont pas
@@ -180,13 +186,28 @@ export function recueillir(
   const langue = o.langue?.trim() || "und";
   const plainte = plainteDeLangue(langue);
   if (plainte) throw new RecueilRefuse(plainte);
+  const ouvrages = new Set(lu.surlignages.map((s) => s.ouvrage));
+  const langues: Record<string, string> = {};
+  for (const [ouv, l] of Object.entries(o.langues ?? {})) {
+    if (!ouvrages.has(ouv)) throw new RecueilRefuse(`aucun ouvrage « ${ouv} » dans ce fichier.`);
+    const propre = l.trim();
+    if (!propre) continue;
+    const p = plainteDeLangue(propre);
+    if (p) throw new RecueilRefuse(`${ouv} : ${p}`);
+    langues[ouv] = propre;
+  }
+  const existe = db.prepare("SELECT 1 FROM edition WHERE id = ?");
+  for (const [ouv, e] of Object.entries(o.rattacher ?? {})) {
+    if (!ouvrages.has(ouv)) throw new RecueilRefuse(`aucun ouvrage « ${ouv} » dans ce fichier.`);
+    if (!existe.get(e)) throw new RecueilRefuse(`aucune édition ${e} dans cette base, pour « ${ouv} ».`);
+  }
+  if (o.extraits !== undefined && !ouvrages.has(o.extraits))
+    throw new RecueilRefuse(`aucun ouvrage « ${o.extraits} » dans ce fichier.`);
   const laPortee = portee(lu.appareil, o.nom ?? lu.appareil);
-  const rapport = ecrireSurlignages(db, lu.appareil, laPortee, lu.surlignages,
-    { ecrire: o.ecrire, langueParDefaut: langue });
-  const parOuvrage = new Map<string, number>();
-  for (const x of lu.surlignages) parOuvrage.set(x.ouvrage, (parOuvrage.get(x.ouvrage) ?? 0) + 1);
-  return {
-    portee: laPortee, langue, rapport, anciens: dejaEnBase(db, laPortee, lu.remplaces),
-    parOuvrage: [...parOuvrage].map(([ouvrage, surlignages]) => ({ ouvrage, surlignages })),
-  };
+  const rapport = ecrireSurlignages(db, lu.appareil, laPortee, lu.surlignages, {
+    ecrire: o.ecrire, langueParDefaut: langue, langues,
+    ...(o.rattacher ? { rattacher: o.rattacher } : {}),
+    ...(o.extraits !== undefined ? { extraits: o.extraits } : {}),
+  });
+  return { portee: laPortee, langue, rapport, anciens: dejaEnBase(db, laPortee, lu.remplaces) };
 }

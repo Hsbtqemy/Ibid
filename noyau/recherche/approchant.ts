@@ -13,6 +13,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
+import { abreger } from "../modele/oeuvres.ts";
 
 export type Doublon = {
   version: string;
@@ -38,7 +39,7 @@ export function doublonsProbables(db: DatabaseSync, texte: string, limite = 3): 
   const echappe = (s: string) => s.replace(/[\\%_]/g, "\\$&");
   const lignes = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw, v.language, v.origin, v.created_at, f.fold_key,
-           e.label AS source, w.title AS oeuvre,
+           e.label AS source, w.title AS oeuvre, w.abbreviation AS abreviation,
            (SELECT label FROM locus WHERE passage_id = v.passage_id ORDER BY is_preferred DESC LIMIT 1) AS adresse
       FROM text_version_fold f
       JOIN text_version v ON v.id = f.version_id
@@ -53,7 +54,7 @@ export function doublonsProbables(db: DatabaseSync, texte: string, limite = 3): 
   const nul = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return lignes.map((l) => ({
     version: String(l.id), passage: String(l.passage_id), texte: String(l.text_raw),
-    langue: String(l.language), adresse: nul(l.adresse), source: nul(l.source), oeuvre: nul(l.oeuvre),
+    langue: String(l.language), adresse: abreger(nul(l.adresse), nul(l.abreviation)), source: nul(l.source), oeuvre: nul(l.oeuvre),
     origine: String(l.origin), creeeLe: String(l.created_at),
     raison: String(l.fold_key).includes(debut) ? "mêmes premiers mots" : "texte contenu dans l'autre",
   }));

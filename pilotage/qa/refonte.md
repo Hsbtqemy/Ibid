@@ -20,8 +20,7 @@ lot, fusion de tags, suppression) se jouent sur une copie. Avant de commencer :
 **Ce qu'elle ne couvre pas** : ce que `IHM-1.md` donne encore pour ouvert — glisser une
 citation sur un dossier, Provenance et Livres dans « Parcourir », les vues Sans source,
 À réunir et Entrées cette semaine, « Apprendre », le travail en cours, le mode photo dans
-la saisie, Importer et Réviser d'après la maquette, les
-travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
+la saisie, les travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
 
 Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer la zone
 « Téléphone » à 390 px (outils de développement du navigateur, mode appareil).
@@ -143,6 +142,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Ajouter une division (« Livre VII », de 514 a à 541 b) la fait apparaître comme groupe ; la retirer la fait disparaître
 - [ ] « Ses livres » liste les livres de l'œuvre avec leur compte ; « Dans mes travaux » dit où elle est citée
 
+- [ ] Œuvre : poser l'abréviation « Rép. » ; dans la Bibliothèque, une citation au lieu « 514 a » montre « Rép. 514 a », et une au lieu « Rép. 514a » ne le double pas
+- [ ] Œuvre : « Copier » une citation de cette œuvre sans style — la référence collée porte « Rép. 514 a »
+
 ### Travaux
 
 - [ ] « + Nouveau travail » le crée et l'ouvre ; cliquer son nom permet de le renommer, et la note s'écrit dessous
@@ -168,7 +170,19 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 - [ ] Les trois écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
 - [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
+- [ ] Importer : choisir un fichier suffit — la table montre un ouvrage par ligne, et la somme de la colonne « Entreraient » est le compte du haut
+- [ ] Importer : changer la langue d'un ouvrage, écrire, puis ouvrir une de ses citations — elle porte cette langue, l'autre ouvrage non
+- [ ] Importer : un ouvrage qui ressemble à une notice Zotero montre la suggestion en pointillé ; « Rattacher » change la source ; écrites, ses citations sont dans ce livre de Zotero
+- [ ] Importer : « voir les N » déplie les surlignages d'un ouvrage, avec leur page et leur note ; rien n'est écrit
+- [ ] Importer, Zotero ouvert : « Voir ce qui entrerait » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la carte se date
+- [ ] Importer, Zotero fermé : « Zotero ne répond pas », avec « Réessayer » ; la Bibliothèque reste lisible
+- [ ] Importer : un fichier qui n'est pas une liseuse (une image renommée en .sqlite) donne un titre, « Rien n'a été écrit dans Ibid » et « Choisir le fichier… »
 - [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante
+- [ ] Réviser : l'en-tête dit « N cartes dues — texte à trous …, thème → citation … », et la barre avance à chaque note
+- [ ] Réviser : les touches 1 à 4 notent une carte retournée ; dans un menu, Espace ne retourne rien
+- [ ] Réviser : choisir un travail ne garde que ses cartes — le compte baisse, et une citation hors du travail ne se présente plus
+- [ ] Réviser : la séance finie dit « Rien n'est dû » et quand tombe la prochaine carte, avec son adresse ; « Retour à la bibliothèque » y mène
+- [ ] Réviser, à 390 px : la pastille de l'onglet Réviser baisse à chaque note
 
 ### Téléphone
 
