@@ -6,10 +6,10 @@
 // formule vit dans `vue.js`, qui s'éprouve sans navigateur.
 
 import {
-  presseCitation, phraseDeLEtat, alerteDIndex, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
+  presseCitation, phraseDeLEtat, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, suivante, nomDOrigine, precisionDuDossier,
+  arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
   phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe,
 } from "/vue.js";
@@ -103,7 +103,7 @@ async function poserLesFacettes() {
   $("etat").textContent = phraseDeLEtat(etat);
   // Visible à l'écran, et pas seulement en console : une liste incomplète donnée pour
   // entière est ce que l'invariant 7 interdit.
-  dire("index", alerteDIndex(etat));
+  montrerLIndex(etat);
   dire("muettes", phraseDesMuettes(etat));
 
   for (const c of concepts) $("tags").append(new Option(`${c.label} (${c.citations})`, c.id));
@@ -372,6 +372,7 @@ let numero = 0;
 async function chercher(suite = false) {
   // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
   const oeuvre = lieu.type === "oeuvre";
+  if (!suite) { $("vide").hidden = true; document.querySelector(".outils").hidden = false; }
   $("oeuvre").hidden = !oeuvre;
   $("bibliotheque").classList.toggle("en-oeuvre", oeuvre);
   $("defile").hidden = oeuvre;
@@ -398,12 +399,17 @@ async function chercher(suite = false) {
     const r = await appeler(`/api/chercher?${q}`);
     if (moi !== numero) return;
     total = r.total;
+    suggestionVue = r.suggestion ?? null;
     for (const t of r.trouvailles) $("lignes").append(ligne(t));
     montrees += r.trouvailles.length;
-    $("compte").textContent = total === 0 && Object.values(criteres()).every((v) => !v)
-      ? phraseDuLieuVide(lieu)
-      : phraseDuCompteDuLieu(total, montrees, reglages.ordre);
-    dire("alerte", r.avertissement);
+    const vide = suite ? null : etatDeLaListeVide({
+      lieu, total, texte: criteres().texte, suggestion: r.suggestion,
+      filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
+    });
+    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees, reglages.ordre)
+      : vide.titre ? "" : vide.phrase;
+    montrerLeVide(vide?.titre ? vide : null);
+    dire("alerte", avertissementSansIndex(r.avertissement, !$("index").hidden));
     const apres = suivante(r, depuis);
     $("suite").hidden = apres === null;
     if (apres !== null) { depuis = apres; $("suite").textContent = libelleDeLaSuite(total, montrees, PAGE); }
@@ -415,6 +421,70 @@ async function chercher(suite = false) {
     $("compte").textContent = "";
     dire("alerte", e.message);
   }
+}
+
+// ─── les états vides (§11) ───────────────────────────────────────────────────
+
+/** L'index en retard : au-dessus de la liste, avec sa manœuvre en bouton. */
+function montrerLIndex(etat) {
+  const e = etatDeLIndex(etat);
+  $("index").hidden = !e;
+  if (!e) return;
+  $("index-titre").textContent = e.titre;
+  $("index-phrase").textContent = e.phrase;
+  $("indexer").textContent = e.action;
+}
+
+$("indexer").addEventListener("click", async () => {
+  $("indexer").disabled = true;
+  try {
+    await appeler("/api/base/indexer", {}, {});
+    montrerLIndex(await appeler("/api/etat"));
+    void chercher();
+  } catch (e) {
+    dire("alerte", e.message);
+  } finally {
+    $("indexer").disabled = false;
+  }
+});
+
+const GESTES_DU_VIDE = {
+  graphie: (s) => { $("mots").value = s.texte; void chercher(); },
+  partout: () => choisir({ type: "tout" }),
+  "sans-filtres": () => {
+    for (const el of $("filtres").querySelectorAll("select, input")) {
+      if (el.type === "checkbox") el.checked = false; else el.value = "";
+    }
+    void chercher();
+  },
+  "supprimer-dossier": async (_s, bouton) => {
+    // Deux clics, comme dans la barre latérale : le premier annonce, le second écrit.
+    const r = await gesteSurLeDossier("supprimer", { dossier: lieu.id, ...(bouton.dataset.annonce ? { ecrire: true } : {}) });
+    if (!r) return;
+    if (r.ecrit) { choisir({ type: "tout" }); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
+    dire("vide-dit", phraseDeLaSuppression(r));
+    if (r.sousDossiers) { bouton.disabled = true; return; }
+    bouton.dataset.annonce = "1";
+    bouton.textContent = "Confirmer la suppression";
+  },
+};
+
+let suggestionVue = null;
+function montrerLeVide(e) {
+  $("vide").hidden = !e;
+  $("defile").hidden = !!e || lieu.type === "oeuvre";
+  // Les réglages d'affichage ne règlent rien sur une liste vide.
+  document.querySelector(".outils").hidden = !!e;
+  dire("vide-dit", null);
+  if (!e) return;
+  $("vide-titre").textContent = e.titre;
+  $("vide-phrase").textContent = e.phrase;
+  $("vide-gestes").replaceChildren(...e.actions.map((a) => {
+    if (a.href) return element("a", { classe: a.plein ? "bouton plein" : "bouton", href: a.href, texte: a.libelle });
+    const b = element("button", { type: "button", classe: a.plein ? "plein" : "", texte: a.libelle });
+    b.addEventListener("click", () => GESTES_DU_VIDE[a.geste](suggestionVue, b));
+    return b;
+  }));
 }
 
 /** Les langues effectivement présentes, tirées de ce qui répond. */
@@ -1192,7 +1262,7 @@ async function chercherDansLOeuvre() {
     marquerLaChoisie();
     majSelection();
     montrerCetteOeuvre();
-    dire("alerte", r.avertissement);
+    dire("alerte", avertissementSansIndex(r.avertissement, !$("index").hidden));
   } catch (e) {
     if (moi !== numeroOeuvre) return;
     $("compte").textContent = "";

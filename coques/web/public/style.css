@@ -680,3 +680,14 @@ body.coque {
 #absentes .liste-relue li + li { border-top-style: solid; }
 .carte-usage .copiee { display: inline-block; margin: .3rem 0 0 .5rem; font-size: 12px; color: var(--texte-3); }
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
+
+/* ─── États vides et erreurs (§11) : un titre qui nomme, une phrase, un ou deux boutons ─── */
+.etat-vide { margin: 1.4rem 0; padding: 1.4rem 1.6rem; background: var(--surface); border: 1px solid var(--filet);
+  border-radius: 12px; max-width: 40rem; }
+.etat-vide h2 { font-size: 18px; font-weight: 600; margin: 0 0 .4rem; }
+.etat-vide p { margin: 0 0 .6rem; color: var(--texte-2); }
+.etat-vide p:last-child { margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.etat-vide .discret { white-space: pre-wrap; }
+.coque .etat-index { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .6rem .9rem; }
+.etat-index p { margin: 0; flex: 1 1 22rem; }
+.etat-index strong { font-weight: 600; }
