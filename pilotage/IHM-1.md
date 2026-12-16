@@ -5,12 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — l'écran Base et sauvegarde, commit `be92fa6`, 16 décembre : l'écran 6
-(§9), `base.html`. Migration 030 : `base_setting` (numéro de bibliothèque Zotero, dossier
-des sauvegardes), sauvegardée avec le reste. `noyau/modele/reglages.ts` : sauvegarder
-maintenant, lister les sauvegardes du dossier, restaurer dans une base neuve (nom
-provisoire, puis renommée). Routes `/api/base` et `/api/base/{sauvegarder,restaurer,indexer,zotero}`.
-La recherche de notice lit le réglage après la variable d'environnement.
+**Arrêté sur** — l'écran Travaux, commit `08c6944`, 16 décembre : l'écran 5 (§7),
+`travaux.html`. Migration 031 : `passage_use.set_aside_at` et `collection_rank`.
+`collections.ts` écarte, ordonne (l'ordre doit nommer exactement les usages du travail)
+et pose le claim ; `rendu/exporter.ts` exporte le travail en .docx ou .tex, sans les
+écartées. Routes `/api/travaux`, `/api/travail` et `/api/travail/{creer,ecarter,ordonner,claim,exporter}`.
+La liste des travaux est à plat : l'emboîtement reste à CON-1.
 
 ## Reste
 
@@ -135,9 +135,13 @@ La recherche de notice lit le réglage après la variable d'environnement.
 - [ ] Œuvre : « + un livre de cette œuvre », « Exporter l'index de cette œuvre », « Apprendre le livre VII »
 - [ ] Barre latérale : « Auteurs et œuvres › Platon › La République » en arbre — aujourd'hui deux listes
 - [x] La barre d'onglets sur téléphone — ce qui manque est ci-dessous
-- [ ] Onglets : « Travaux » dans la barre — attend son écran (« Base et sauvegarde » est dans « Plus »)
+- [x] Onglets : « Travaux » dans la barre — entre Bibliothèque et le (+)
 - [x] L'écran Base et sauvegarde — l'écran 6 ; ce qui manque est ci-dessous
 - [ ] Base : « Les voir » sous les citations muettes, « relire les annotations » Zotero et « Ajouter un style .csl… » — l'écran montre, il ne lance pas encore ces trois gestes
+- [x] L'écran Travaux — l'écran 5, liste à plat ; ce qui manque est ci-dessous
+- [ ] Travaux : la relecture d'un .docx — « Citées », « Peut-être citée — à confirmer » à part, « absentes d'Ibid », date de la dernière copie
+- [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
+- [ ] Travaux : la note du travail et son renommage à l'écran — le noyau les a, l'écran ne les montre pas
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui
 - [x] La recherche de notice Zotero à la saisie, sur une route à part de `/api/saisie` — ce qui manque est ci-dessous
 - [x] Notice Zotero : une base qui n'a jamais rien importé reçoit son numéro de bibliothèque à l'écran Base
