@@ -813,3 +813,45 @@ export function ordreApresDeplacement(usages, id, vers) {
   enJeu.splice(Math.max(0, Math.min(vers, enJeu.length)), 0, id);
   return [...enJeu, ...ecartes];
 }
+
+/** Le tag et tout ce qui descend de lui dans le thésaurus : là où on ne peut pas le
+ *  ranger sans faire une boucle, que le noyau refuserait. */
+export function sousLeTag(tags, id) {
+  const dessous = new Set([id]);
+  for (let change = true; change;) {
+    change = false;
+    for (const x of tags) if (x.parent && dessous.has(x.parent) && !dessous.has(x.id)) { dessous.add(x.id); change = true; }
+  }
+  return dessous;
+}
+
+/** Le clavier dans l'arbre des tags, au sens du motif « tree » de l'ARIA. `lignes` est
+ *  l'arbre tel qu'il se voit, de haut en bas : `{id, parent, enfants, ouvert}`. Rend
+ *  `{focus}` pour aller ailleurs, `{basculer}` pour ouvrir ou fermer un nœud, ou `null`
+ *  quand la touche ne fait rien ici. */
+export function toucheDansLArbre(lignes, id, touche) {
+  const i = lignes.findIndex((l) => l.id === id);
+  if (i < 0) return lignes.length ? { focus: lignes[0].id } : null;
+  const l = lignes[i];
+  switch (touche) {
+    case "ArrowDown": return i + 1 < lignes.length ? { focus: lignes[i + 1].id } : null;
+    case "ArrowUp": return i > 0 ? { focus: lignes[i - 1].id } : null;
+    case "Home": return { focus: lignes[0].id };
+    case "End": return { focus: lignes[lignes.length - 1].id };
+    case "ArrowRight":
+      if (!l.enfants) return null;
+      if (!l.ouvert) return { basculer: l.id };
+      return lignes[i + 1]?.parent === l.id ? { focus: lignes[i + 1].id } : null;
+    case "ArrowLeft":
+      if (l.enfants && l.ouvert) return { basculer: l.id };
+      return l.parent && lignes.some((x) => x.id === l.parent) ? { focus: l.parent } : null;
+    default: return null;
+  }
+}
+
+/** Ce que l'écran dit quand un tag est pris au clavier, et quand il ne peut pas tomber
+ *  là où on le pose. */
+export function phraseDuTagPris(label) {
+  return `« ${label} » est pris : aller au nœud où le ranger, puis Ctrl+V (⌘V sur Mac) ; ` +
+    "« Ranger à la racine » le pose en haut de l'arbre ; Échap le repose.";
+}

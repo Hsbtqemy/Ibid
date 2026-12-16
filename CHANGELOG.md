@@ -22,6 +22,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - L'import et le recueil des annotations lisent toujours la seule bibliothèque
   personnelle.
 
+### Les tags au clavier
+
+- **L'arbre des tags se parcourt au clavier** : les flèches montent, descendent,
+  ouvrent et ferment les nœuds ; Entrée choisit un tag.
+- **Ranger un tag sans souris** : Ctrl+X (⌘X sur Mac) prend un tag, dans l'arbre ou parmi
+  les tags libres, et Ctrl+V le pose sous le nœud choisi. « Ranger à la racine » le
+  pose en haut de l'arbre, et Échap annule.
+
 ### L'écran Travaux
 
 - **Un écran pour chaque travail** (« Travaux » dans le bandeau et dans la barre du

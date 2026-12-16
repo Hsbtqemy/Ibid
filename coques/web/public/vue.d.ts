@@ -189,3 +189,9 @@ export function comptesDuTravail(usages: readonly UsageAffiche[]): { enJeu: numb
 export function avertissementDeLExport(c: { sansSource: number; sansTexte: number }): string;
 export function ordreApresDeplacement(usages: readonly UsageAffiche[], id: string, vers: number): string[];
 export function phraseDesGroupesMuets(noms: readonly string[] | undefined): string;
+
+export function sousLeTag(tags: ReadonlyArray<{ id: string; parent: string | null }>, id: string): Set<string>;
+export type LigneDeLArbre = { id: string; parent: string | null; enfants: boolean; ouvert: boolean };
+export function toucheDansLArbre(lignes: readonly LigneDeLArbre[], id: string | null, touche: string):
+  { focus: string } | { basculer: string } | null;
+export function phraseDuTagPris(label: string): string;

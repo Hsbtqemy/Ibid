@@ -126,7 +126,7 @@ l'oubli restent à la bibliothèque personnelle.
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
-- [ ] Tags : le glisser au clavier — le menu « rangé sous » le remplace, l'arbre n'a pas encore les flèches
+- [x] Tags : le glisser au clavier — Ctrl+X sur un tag, Ctrl+V sur un nœud ; l'arbre a les flèches
 - [x] La page d'une œuvre — l'écran 12 ; ce qui manque est ci-dessous
 - [ ] Œuvre : les autres noms servent aussi à la recherche — ils sont enregistrés, pas encore cherchés
 - [ ] Œuvre : « ou aller à « 518 » », « tout déplier », « les 32 autres du livre VII »
