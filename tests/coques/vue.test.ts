@@ -607,3 +607,32 @@ describe("saisir une citation d'un ouvrage absent d'Ibid", () => {
     assert.equal((livreDeLAdresse("?zotero=K&zotero-bibliotheque=1&zotero-type=autre") as { type: string }).type, "users");
   });
 });
+
+describe("l'écran Réviser (écran 5)", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("l'en-tête dit le compte, puis le détail par mode", () => {
+    const e = { total: 12, parMode: [{ mode: "cloze", libelle: "texte à trous", dues: 9 },
+                                     { mode: "claim_to_quote", libelle: "thème → citation", dues: 3 }] };
+    assert.equal(v.titreDeLaSeance(e), "12 cartes dues");
+    assert.equal(v.detailDeLaSeance(e), "texte à trous 9, thème → citation 3");
+    assert.equal(v.titreDeLaSeance({ total: 0, parMode: [] }), "Réviser");
+    assert.equal(v.detailDeLaSeance({ total: 1, parMode: [e.parMode[0]!] }), "");
+  });
+
+  test("« 3 sur 12 » compte ce qu'on a vu et ce qui reste", () => {
+    assert.equal(v.positionDeLaCarte("texte à trous", 2, 10), "texte à trous · 3 sur 12");
+    assert.equal(v.positionDeLaCarte("texte à trous", 0, 1), "texte à trous · 1 sur 1");
+  });
+
+  test("la prochaine carte se dit comme on la dirait", () => {
+    const maintenant = new Date(2026, 11, 16, 18, 0);
+    assert.equal(v.quandTombe(new Date(2026, 11, 17, 8, 10).toISOString(), maintenant), "demain matin");
+    assert.equal(v.quandTombe(new Date(2026, 11, 17, 20, 0).toISOString(), maintenant), "demain soir");
+    assert.equal(v.quandTombe(new Date(2026, 11, 16, 18, 40).toISOString(), maintenant), "aujourd'hui, 18 h 40");
+    assert.equal(v.quandTombe(new Date(2026, 11, 24, 9, 0).toISOString(), maintenant), "le 24 décembre");
+    const fin = v.etatDeFinDeSeance({ due: new Date(2026, 11, 17, 8, 10).toISOString(), lieu: "Il. I, 1–2" }, {}, maintenant);
+    assert.equal(fin.titre, "Rien n'est dû");
+    assert.equal(fin.phrase, "Prochaine carte demain matin : Il. I, 1–2.");
+    assert.equal(v.etatDeFinDeSeance(null, { travail: "T" }).titre, "Rien n'est dû dans ce travail");
+  });
+});

@@ -118,6 +118,49 @@ export function phraseDesDues(etat) {
   return `${combien} — ${etat.parMode.map((m) => `${m.libelle} ${m.dues}`).join(", ")}.`;
 }
 
+/** L'en-tête de Réviser (écran 5) : le compte en titre, le détail par mode à côté. */
+export function titreDeLaSeance(etat) {
+  // Rien de dû : le titre ne le redit pas, l'état de fin de séance le dit en dessous.
+  if (!etat.total) return "Réviser";
+  return `${etat.total} carte${etat.total > 1 ? "s" : ""} due${etat.total > 1 ? "s" : ""}`;
+}
+export function detailDeLaSeance(etat) {
+  if (!etat.parMode || etat.parMode.length < 2) return "";
+  return etat.parMode.map((m) => `${m.libelle} ${m.dues}`).join(", ");
+}
+
+/** « texte à trous · 3 sur 12 » : où l'on en est. Le total est ce qu'on a déjà vu plus
+ *  ce qui reste dû — une carte notée « encore » revient, et le total grandit avec elle. */
+export function positionDeLaCarte(libelle, vues, restant) {
+  return `${libelle} · ${vues + 1} sur ${vues + Math.max(restant, 1)}`;
+}
+
+/** Quand tombe la prochaine carte, comme on le dirait : « demain matin », « aujourd'hui,
+ *  18 h 40 », « le 14 décembre ». */
+export function quandTombe(iso, maintenant = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const jour = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ecart = Math.round((jour(d) - jour(maintenant)) / 86_400_000);
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  if (ecart <= 0) return `aujourd'hui, ${heure}`;
+  if (ecart === 1) return d.getHours() < 12 ? "demain matin" : d.getHours() < 18 ? "demain après-midi" : "demain soir";
+  const annee = d.getFullYear() === maintenant.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `le ${d.getDate()} ${MOIS[d.getMonth()]}${annee}`;
+}
+
+/** Écran 8 : la séance finie. Le titre nomme la situation, la phrase dit la suite. */
+export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date()) {
+  const ici = filtre.travail ? " dans ce travail" : filtre.mode ? " dans ce mode" : "";
+  return {
+    titre: `Rien n'est dû${ici}`,
+    phrase: prochaine
+      ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
+      : "Aucune carte n'attend : elles se créent pour l'instant par « npm run reviser ».",
+    action: "Retour à la bibliothèque",
+  };
+}
+
 /** Les quatre notes, par leur mot. L'ordre numérique est celui de FSRS, et il compte :
  *  la formule se sert de `note - 3`. */
 export function libelleDeLaNote(note) {

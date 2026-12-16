@@ -157,11 +157,16 @@ async function poserLesOnglets() {
 
   // La pastille vient après : la barre ne doit pas attendre le compte pour exister, et un
   // service qui ne répond pas laisse Réviser sans pastille plutôt que sans onglet.
-  try {
-    const { total } = await appeler("/api/memo/etat");
+  const poser = (total) => {
     pastille.textContent = pastilleDesDues(total);
     pastille.hidden = !pastille.textContent;
     reviser.setAttribute("aria-label", libelleDeReviser(total));
+  };
+  // Réviser annonce chaque note : la pastille suit la séance au lieu de garder le compte
+  // de l'ouverture de la page.
+  document.addEventListener("ibid:dues", (e) => poser(e.detail));
+  try {
+    poser((await appeler("/api/memo/etat")).total);
   } catch { /* sans compte, sans pastille */ }
 }
 

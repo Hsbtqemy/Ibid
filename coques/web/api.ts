@@ -91,7 +91,7 @@ import { rapatrier } from "../../noyau/zotero/cache.ts";
 import {
   compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
 } from "../../noyau/memo/cartes.ts";
-import { prochaine, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
+import { prochaine, echeanceSuivante, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
   from "../../noyau/memo/seance.ts";
 import { reglage, ReglageIllisible } from "../../noyau/memo/reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, type Note } from "../../noyau/memo/fsrs.ts";
@@ -1145,15 +1145,40 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     // dans `noyau/memo/` : la coque demande la carte suivante, la retourne, et rapporte
     // la note. Elle ne choisit ni l'ordre, ni le moment, ni ce qui s'affiche au recto.
 
+    // Le travail restreint la séance aux passages qu'il cite (écran 5, filtre « travail »).
+    // Un identifiant qui ne désigne aucun travail est refusé : ignoré, il rendrait la
+    // séance entière en laissant croire qu'elle est filtrée.
+    const travailDeLaSeance = (): string | undefined => {
+      const t = p.get("travail")?.trim();
+      if (!t) return undefined;
+      if (!db.prepare("SELECT 1 FROM collection WHERE id = ?").get(t))
+        throw new Refus(`aucun travail ne porte l'identifiant ${t}`);
+      return t;
+    };
+
     if (r.methode === "GET" && chemin === "/api/memo/etat") {
       const maintenant = new Date();
+      const travail = travailDeLaSeance();
+      const mode = p.get("mode");
+      if (mode && !Object.hasOwn(LIBELLES, mode))
+        throw new Refus(`mode inconnu : ${mode}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
+      const filtre = { ...(travail ? { travail } : {}), ...(mode ? { mode: mode as Mode } : {}) };
+      const total = compterDues(db, maintenant, filtre);
       return {
         statut: 200,
         corps: {
-          total: compterDues(db, maintenant),
+          total,
+          // Le compte par mode suit le travail, pas le mode : c'est lui qui garnit le menu.
           parMode: TOUS_LES_MODES
-            .map((m) => ({ mode: m, libelle: LIBELLES[m], dues: compterDues(db, maintenant, m) }))
+            .map((m) => ({ mode: m, libelle: LIBELLES[m],
+                           dues: compterDues(db, maintenant, { ...(travail ? { travail } : {}), mode: m }) }))
             .filter((x) => x.dues > 0),
+          // Les travaux qui ont quelque chose de dû, pour le menu « travail ».
+          travaux: collections(db)
+            .map((c) => ({ id: c.id, libelle: c.label, dues: compterDues(db, maintenant, { travail: c.id }) }))
+            .filter((c) => c.dues > 0 || c.id === travail),
+          // Rien n'est dû : quand tombe la suivante, et où (« Rien n'est dû », écran 8).
+          prochaine: total ? null : echeanceSuivante(db, maintenant, filtre),
         },
       };
     }
@@ -1165,8 +1190,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         throw new Refus(`mode inconnu : ${mode}. Attendu : ${TOUS_LES_MODES.join(" · ")}`);
       // `prochaine` enjambe ce qui ne se présente pas et le NOMME : une carte cassée ne
       // doit pas éteindre la séance, et l'écran doit pouvoir dire laquelle.
+      const travail = travailDeLaSeance();
       const { presentation, ecartees } = prochaine(db, new Date(), regles,
-                                                   mode ? { mode: mode as Mode } : {});
+        { ...(mode ? { mode: mode as Mode } : {}), ...(travail ? { travail } : {}) });
       return {
         statut: 200,
         corps: {

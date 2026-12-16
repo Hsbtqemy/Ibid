@@ -188,21 +188,64 @@ export function lire(db: DatabaseSync, carte: string): Fiche {
  *  `limite` est obligatoire et c'est délibéré : une séance est bornée, et un appelant
  *  qui demande « tout » sur dix mille cartes n'en affichera jamais dix mille. */
 export function dues(db: DatabaseSync, maintenant: Date, limite: number,
-                     mode?: Mode): Fiche[] {
-  const sql = `${COLONNES} WHERE suspended_at IS NULL AND due_at <= ?`
-    + (mode ? " AND mode = ?" : "") + " ORDER BY due_at LIMIT ?";
-  const args: unknown[] = mode
-    ? [maintenant.toISOString(), mode, limite]
-    : [maintenant.toISOString(), limite];
-  return db.prepare(sql).all(...args as never[])
+                     filtre?: Mode | Filtre): Fiche[] {
+  const f = leFiltre(filtre);
+  const sql = `${COLONNES} WHERE suspended_at IS NULL AND due_at <= ?${f.sql} ORDER BY due_at LIMIT ?`;
+  return db.prepare(sql).all(...[maintenant.toISOString(), ...f.args, limite] as never[])
     .map((l) => enFiche(l as Record<string, unknown>));
 }
 
-export function compterDues(db: DatabaseSync, maintenant: Date, mode?: Mode): number {
-  const sql = "SELECT count(*) AS n FROM card WHERE suspended_at IS NULL AND due_at <= ?"
-    + (mode ? " AND mode = ?" : "");
-  const args = mode ? [maintenant.toISOString(), mode] : [maintenant.toISOString()];
-  return Number((db.prepare(sql).get(...args as never[]) as { n: number }).n);
+export function compterDues(db: DatabaseSync, maintenant: Date, filtre?: Mode | Filtre): number {
+  const f = leFiltre(filtre);
+  const sql = `SELECT count(*) AS n FROM card WHERE suspended_at IS NULL AND due_at <= ?${f.sql}`;
+  return Number((db.prepare(sql).get(...[maintenant.toISOString(), ...f.args] as never[]) as { n: number }).n);
+}
+
+/** Ce qui restreint une séance : un mode, un travail, ou les deux.
+ *
+ *  Une carte est « dans un travail » quand le passage qu'elle interroge y est cité — par
+ *  n'importe lequel de ses usages. Une carte de thème, elle, est l'usage même : elle n'est
+ *  dans le travail que si CET usage y est. Un même passage cité dans deux chapitres fait
+ *  donc réviser son texte dans les deux, et le thème de chacun dans le sien. */
+export type Filtre = { mode?: Mode; travail?: string };
+
+const DANS_LE_TRAVAIL = `
+  id IN (
+    SELECT cc.card_id FROM card_cloze cc JOIN text_version v ON v.id = cc.version_id
+      JOIN passage_use u ON u.passage_id = v.passage_id WHERE u.collection_id = ?
+    UNION SELECT cs.card_id FROM card_source cs JOIN text_version v ON v.id = cs.version_id
+      JOIN passage_use u ON u.passage_id = v.passage_id WHERE u.collection_id = ?
+    UNION SELECT cl.card_id FROM card_claim cl JOIN passage_use u ON u.id = cl.use_id
+      WHERE u.collection_id = ?
+    UNION SELECT cf.card_id FROM card_confrontation cf
+      JOIN passage_use u ON u.passage_id = cf.passage_id WHERE u.collection_id = ?)`;
+
+function leFiltre(filtre?: Mode | Filtre): { sql: string; args: string[] } {
+  const f: Filtre = typeof filtre === "string" ? { mode: filtre } : filtre ?? {};
+  const sql: string[] = [], args: string[] = [];
+  if (f.mode) { sql.push(" AND mode = ?"); args.push(f.mode); }
+  if (f.travail) { sql.push(` AND ${DANS_LE_TRAVAIL}`); args.push(f.travail, f.travail, f.travail, f.travail); }
+  return { sql: sql.join(""), args };
+}
+
+/** La prochaine carte qui tombera, après `maintenant` : ce que la fin de séance annonce.
+ *  Les suspendues n'y sont pas — elles ne tomberont pas tant qu'on ne les reprend pas. */
+export function prochaineEcheance(db: DatabaseSync, maintenant: Date, filtre?: Mode | Filtre): Fiche | null {
+  const f = leFiltre(filtre);
+  const l = db.prepare(`${COLONNES} WHERE suspended_at IS NULL AND due_at > ?${f.sql} ORDER BY due_at LIMIT 1`)
+    .get(...[maintenant.toISOString(), ...f.args] as never[]) as Record<string, unknown> | undefined;
+  return l ? enFiche(l) : null;
+}
+
+/** Le passage qu'une carte interroge, quel que soit son mode. */
+export function passageDeLaCarte(db: DatabaseSync, carte: string): string | null {
+  const l = db.prepare(`
+    SELECT v.passage_id AS p FROM card_cloze c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?1
+    UNION ALL SELECT v.passage_id FROM card_source c JOIN text_version v ON v.id = c.version_id WHERE c.card_id = ?1
+    UNION ALL SELECT u.passage_id FROM card_claim c JOIN passage_use u ON u.id = c.use_id WHERE c.card_id = ?1
+    UNION ALL SELECT passage_id FROM card_confrontation WHERE card_id = ?1
+    LIMIT 1`).get(carte) as { p?: string } | undefined;
+  return l?.p ?? null;
 }
 
 /** Répondre. L'état de la carte et la ligne de journal s'écrivent ensemble : les deux
