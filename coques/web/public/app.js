@@ -11,6 +11,7 @@ import {
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
+  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -369,6 +370,20 @@ function dessinerLAriane() {
 
 let numero = 0;
 async function chercher(suite = false) {
+  // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
+  const oeuvre = lieu.type === "oeuvre";
+  $("oeuvre").hidden = !oeuvre;
+  $("bibliotheque").classList.toggle("en-oeuvre", oeuvre);
+  $("defile").hidden = oeuvre;
+  if (!oeuvre) { ficheOeuvre = null; $("groupes").replaceChildren(); $("oeuvre-auteur").textContent = ""; montrerCetteOeuvre(); }
+  if (oeuvre && !suite) {
+    ++numero;
+    $("lignes").replaceChildren();
+    $("suite").hidden = true;
+    dessinerLAriane();
+    $("oeuvre-auteur").textContent = "";
+    return chercherDansLOeuvre();
+  }
   // Un clic rapide sur deux lieux : seule la dernière réponse s'affiche.
   const moi = ++numero;
   depuis = suite ? depuis : 0;
@@ -429,7 +444,8 @@ function ligne(t) {
 
   const texte = element("td", { classe: "col-texte" },
     texteCite("original", original),
-    traduction ? texteCite("traduction", traduction) : null,
+    // En regard, une version qui manque se dit en clair dans sa colonne.
+    traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
   const { montres, reste } = tagsDeLaLigne(t.tags);
@@ -467,7 +483,7 @@ function ligne(t) {
 }
 
 function marquerLaChoisie() {
-  for (const tr of $("lignes").children) tr.setAttribute("aria-selected", String(tr.dataset.version === choisie));
+  for (const tr of lignesAffichees()) tr.setAttribute("aria-selected", String(tr.dataset.version === choisie));
 }
 
 // ─── les outils ───────────────────────────────────────────────────────────────
@@ -475,6 +491,8 @@ function marquerLaChoisie() {
 function appliquerLesReglages() {
   const b = $("bibliotheque");
   b.classList.toggle("texte-entier", reglages.texteEntier);
+  b.classList.toggle("lignes-en-regard", reglages.enRegard);
+  $("en-regard-lignes").setAttribute("aria-pressed", String(reglages.enRegard));
   $("texte-entier").setAttribute("aria-pressed", String(reglages.texteEntier));
   b.dataset.traductions = reglages.traductions;
   for (const c of ["lieu", "langues", "tags", "oeuvre", "livre"])
@@ -484,6 +502,13 @@ function appliquerLesReglages() {
   for (const i of document.querySelectorAll("input[name=ordre]")) i.checked = i.value === reglages.ordre;
 }
 
+// « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
+// droite, même corps. Le même réglage que celui de la fiche — c'est la même lecture.
+$("en-regard-lignes").addEventListener("click", () => {
+  reglages.enRegard = !reglages.enRegard;
+  retenir("enRegard", reglages.enRegard);
+  appliquerLesReglages();
+});
 $("texte-entier").addEventListener("click", () => {
   reglages.texteEntier = !reglages.texteEntier;
   retenir("texteEntier", reglages.texteEntier);
@@ -514,10 +539,12 @@ function fermerLaFiche() {
   $("fiche").replaceChildren();
   cote();
   marquerLaChoisie();
+  montrerCetteOeuvre();
 }
 
 /** La colonne de droite existe si la fiche ou le panneau du lot est ouvert. */
-const cote = () => $("bibliotheque").classList.toggle("avec-fiche", !$("fiche").hidden || !$("lot").hidden);
+const cote = () => $("bibliotheque").classList.toggle("avec-fiche",
+  !$("fiche").hidden || !$("lot").hidden || !$("cette-oeuvre").hidden);
 
 async function ouvrirLaFiche(version) {
   choisie = version;
@@ -532,6 +559,7 @@ async function ouvrirLaFiche(version) {
 function dessinerLaFiche(f) {
   const aside = $("fiche");
   aside.hidden = false;
+  $("cette-oeuvre").hidden = true;
   $("bibliotheque").classList.add("avec-fiche");
   aside.classList.toggle("en-regard", reglages.enRegard);
 
@@ -792,7 +820,8 @@ let derniereCase = null;
 /** Ce que le dernier geste a fait : le panneau se redessine, la phrase reste. */
 let dernierMot = "";
 
-const lignesAffichees = () => [...$("lignes").children];
+/** Les lignes à l'écran : la table, ou les groupes de la page d'une œuvre. */
+const lignesAffichees = () => [...document.querySelectorAll(".centre tbody tr[data-version]")];
 
 function cocher(version, oui, plage) {
   const lignes = lignesAffichees().map((tr) => tr.dataset.version);
@@ -855,6 +884,7 @@ function fermerLeLot() {
   $("lot").replaceChildren();
   dernierMot = "";
   cote();
+  montrerCetteOeuvre();
 }
 
 $("cocher-page").addEventListener("change", () => {
@@ -983,6 +1013,7 @@ async function dessinerLeLot() {
     } catch (e) { dire("alerte", e.message); }
   });
 
+  $("cette-oeuvre").hidden = true;
   aside.replaceChildren(...[
     tete,
     element("h3", { texte: "Tags" }),
@@ -999,6 +1030,174 @@ async function dessinerLeLot() {
   ].filter(Boolean));
   aside.hidden = false;
   cote();
+}
+
+// ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
+//
+// Quand le lieu est une œuvre, la colonne centrale montre ses citations dans l'ordre du
+// texte, groupées par livre, sous la frise de l'œuvre. Les lignes sont celles de la
+// Bibliothèque — même `ligne()`, mêmes cases, même fiche — : seule la mise en groupes
+// change. Les groupes viennent du noyau (`/api/oeuvre`), les lignes de `/api/chercher`.
+
+/** Ce que le noyau sait de l'œuvre ouverte. */
+let ficheOeuvre = null;
+/** Ce que le dernier geste sur l'œuvre a fait : le panneau se redessine, la phrase reste. */
+let motOeuvre = "";
+
+const enTete = () => element("thead", {}, element("tr", {},
+  element("th", { classe: "col-case", scope: "col" }),
+  ...[["col-lieu", "lieu"], ["col-texte", "texte"], ["col-langues", "langues"], ["col-tags", "tags"],
+      ["col-oeuvre", "auteur et œuvre"], ["col-livre", "livre"]]
+    .map(([c, t]) => element("th", { classe: c, scope: "col", texte: t }))));
+
+/** La frise : un trait par citation placée, les livres en bandes, le livre ouvert
+ *  surligné. Une image pour l'œil, une phrase pour le lecteur d'écran. */
+function dessinerLaFrise(f) {
+  const div = $("frise");
+  if (!f.frise) { div.replaceChildren(); div.hidden = true; return; }
+  div.hidden = false;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 1000 46");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", phraseDeLaFrise(f));
+  const rect = (x, y, w, h, classe) => {
+    const r = document.createElementNS(ns, "rect");
+    for (const [k, v] of Object.entries({ x, y, width: Math.max(w, 1.5), height: h })) r.setAttribute(k, String(v));
+    r.setAttribute("class", classe);
+    return r;
+  };
+  svg.append(rect(0, 18, 1000, 10, "fond"));
+  f.frise.divisions.forEach((d, i) => svg.append(rect(d.de * 1000, 16, (d.a - d.de) * 1000, 14, `livre ${i % 2 ? "pair" : "impair"}`)));
+  for (const m of f.frise.marques) svg.append(rect(m.position * 1000 - 0.75, 8, 1.5, 30, "marque"));
+  // Les libellés des livres sont des boutons : un livre de la frise mène à son groupe.
+  const libelles = element("div", { classe: "libelles" }, ...f.frise.divisions.map((d, i) =>
+    element("button", { type: "button", classe: "lien", style: `left:${((d.de + d.a) / 2) * 100}%`,
+      texte: d.libelle.replace(/^(livre|chant|book)\s+/i, ""), title: d.libelle,
+      onclick: () => ouvrirLeGroupe(f.divisions[i].id) })));
+  div.replaceChildren(element("p", { classe: "sous-titre", texte: "Où tombent mes citations" }), svg, libelles);
+}
+
+function ouvrirLeGroupe(division) {
+  const d = document.querySelector(`details.groupe[data-division="${division}"]`);
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function dessinerLesGroupes(f, trouvailles) {
+  const parPassage = new Map(trouvailles.map((t) => [t.passage, t]));
+  const groupe = (libelle, passages, o = {}) => {
+    const lignes = passages.map((p) => parPassage.get(p)).filter(Boolean);
+    if (!lignes.length) return null;
+    const corps = element("tbody", {}, ...lignes.map((t) => ligne(t)));
+    return element("details", { classe: `groupe${o.ambre ? " sans-adresse" : ""}`, "data-division": o.division ?? null,
+      open: o.ouvert ? true : null },
+      element("summary", {}, element("strong", { texte: libelle }), element("span", { classe: "discret", texte: ` · ${o.precision ?? ""}${o.precision ? " · " : ""}${lignes.length}` })),
+      element("div", { classe: "defile" }, element("table", { classe: "table" }, enTete(), corps)));
+  };
+  const blocs = f.groupes.map((g, i) => groupe(g.libelle ?? "Dans l'ordre du texte",
+    g.passages, { division: g.division, ouvert: i === 0, precision: etendueDuGroupe(g) }));
+  blocs.push(groupe("Sans adresse", f.sansAdresse, { ambre: true, ouvert: !f.groupes.length,
+    precision: "ces citations ne s'ordonnent pas" }));
+  $("groupes").replaceChildren(...blocs.filter(Boolean));
+  if (!blocs.some(Boolean)) $("groupes").append(element("p", { classe: "discret", texte: "aucune citation ne répond" }));
+}
+
+/** Le panneau « Cette œuvre », quand ni fiche ni lot ne tiennent la colonne de droite. */
+function montrerCetteOeuvre() {
+  const aside = $("cette-oeuvre");
+  const f = ficheOeuvre;
+  if (!f || lieu.type !== "oeuvre" || !$("fiche").hidden || !$("lot").hidden) { aside.hidden = true; cote(); return; }
+  const dit = element("p", { classe: "fait", role: "status", texte: motOeuvre });
+  motOeuvre = "";
+  const decrire = async (corps) => {
+    try {
+      ficheOeuvre = await appeler("/api/oeuvre/decrire", {}, { oeuvre: f.id, ...corps });
+      motOeuvre = "Enregistré.";
+      montrerCetteOeuvre();
+    } catch (e) { dire("alerte", e.message); }
+  };
+  const abreviation = element("input", { size: "8", value: f.abreviation ?? "", placeholder: "Rép.", "aria-label": "abréviation" });
+  abreviation.addEventListener("change", () => void decrire({ abreviation: abreviation.value }));
+  const noms = element("input", { value: f.autresNoms.join(", "), placeholder: "Politeia, Πολιτεία", "aria-label": "autres noms" });
+  noms.addEventListener("change", () => void decrire({ "autres-noms": noms.value.split(",").map((x) => x.trim()).filter(Boolean) }));
+
+  // Le découpage : un livre par ligne, avec ses bornes ; « + un livre » en pose un.
+  const libelle = element("input", { size: "9", placeholder: "Livre VII", "aria-label": "nom du livre" });
+  const de = element("input", { size: "6", placeholder: "514 a", "aria-label": "de" });
+  const a = element("input", { size: "6", placeholder: "541 b", "aria-label": "à" });
+  const diviser = element("form", { classe: "en-ligne", onsubmit: async (ev) => {
+    ev.preventDefault();
+    if (!f.systeme) { dire("alerte", "Aucune citation de cette œuvre n'a d'adresse : le système du découpage n'est pas connu."); return; }
+    try {
+      ficheOeuvre = await appeler("/api/oeuvre/diviser", {}, { oeuvre: f.id, systeme: f.systeme.id, libelle: libelle.value, de: de.value, a: a.value });
+      await chercher();
+    } catch (e) { dire("alerte", e.message); }
+  } }, libelle, de, a, element("button", { texte: "+ un livre" }));
+  const divisions = element("ul", { classe: "usages" }, ...f.divisions.map((d) => element("li", {},
+    d.libelle, " ",
+    element("button", { type: "button", classe: "icone", "aria-label": `retirer ${d.libelle} du découpage`,
+      onclick: async () => {
+        try { ficheOeuvre = await appeler("/api/oeuvre/retirer-division", {}, { oeuvre: f.id, division: d.id }); await chercher(); }
+        catch (e) { dire("alerte", e.message); }
+      } }, icone("croix")))));
+
+  aside.replaceChildren(...[
+    element("header", { classe: "tete" }, element("h2", { texte: "Cette œuvre" })),
+    element("dl", { classe: "proprietes" },
+      element("dt", { texte: "auteur" }), element("dd", { texte: f.auteurs.join(", ") || "—" }),
+      element("dt", { texte: "abrégée" }), element("dd", {}, abreviation),
+      element("dt", { texte: "autres noms" }), element("dd", {}, noms),
+      element("dt", { texte: "découpée en" }), element("dd", {},
+        element("p", { classe: "discret", texte: f.systeme ? `livres · ${f.systeme.libelle}` : "aucun système d'adresse" }),
+        divisions, diviser)),
+    element("p", { classe: "sous-titre", texte: "Ses livres" }),
+    f.livres.length ? element("ul", { classe: "usages" }, ...f.livres.map((l) =>
+      element("li", { texte: `${l.libelle} · ${l.citations} · ${l.zotero ? "Zotero" : "pas dans Zotero"}` })))
+      : element("p", { classe: "discret", texte: "aucun livre nommé" }),
+    element("p", { classe: "sous-titre", texte: "Dans mes travaux" }),
+    f.travaux.length ? element("ul", { classe: "usages" }, ...f.travaux.map((t) =>
+      element("li", { texte: `${t.libelle} · ${t.citations} ${t.citations > 1 ? "citées" : "citée"}` })))
+      : element("p", { classe: "discret", texte: "citée dans aucun travail" }),
+    dit,
+  ]);
+  aside.hidden = false;
+  cote();
+}
+
+let numeroOeuvre = 0;
+async function chercherDansLOeuvre() {
+  const moi = ++numeroOeuvre;
+  dire("alerte", null);
+  $("compte").textContent = "…";
+  try {
+    const [f, premier] = await Promise.all([appeler("/api/oeuvre", { id: lieu.id }), appeler(`/api/chercher?${parametres()}`)]);
+    // Toute l'œuvre d'un coup : elle se lit en groupes, pas en pages.
+    let r = premier;
+    if (premier.total > premier.trouvailles.length) {
+      const q = parametres();
+      q.set("page", String(premier.total));
+      r = await appeler(`/api/chercher?${q}`);
+    }
+    if (moi !== numeroOeuvre || lieu.type !== "oeuvre") return;
+    ficheOeuvre = f;
+    total = r.total;
+    $("oeuvre-auteur").textContent = f.auteurs.join(", ");
+    $("compte").textContent = phraseDeLOeuvre(f);
+    dessinerLaFrise(f);
+    dessinerLesGroupes(f, r.trouvailles);
+    poserLesLangues(r.trouvailles);
+    marquerLaChoisie();
+    majSelection();
+    montrerCetteOeuvre();
+    dire("alerte", r.avertissement);
+  } catch (e) {
+    if (moi !== numeroOeuvre) return;
+    $("compte").textContent = "";
+    dire("alerte", e.message);
+  }
 }
 
 // ─── mise en marche ───────────────────────────────────────────────────────────

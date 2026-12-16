@@ -73,6 +73,7 @@
 <main class="bibliotheque" id="bibliotheque">
   <section class="centre">
     <button type="button" class="ouvrir-laterale" id="ouvrir-laterale" aria-controls="laterale" aria-expanded="false">Dossiers</button>
+    <p class="auteur-de-l-oeuvre" id="oeuvre-auteur"></p>
     <p class="ariane" id="ariane"></p>
 
     <form id="recherche" class="recherche" role="search">
@@ -119,6 +120,7 @@
         <label><input type="radio" name="ordre" value="recent"> ajout récent</label>
       </span>
       <button type="button" class="bascule" id="texte-entier" aria-pressed="false">texte entier</button>
+      <button type="button" class="bascule" id="en-regard-lignes" aria-pressed="false">en regard</button>
       <details class="colonnes" id="colonnes">
         <summary>colonnes</summary>
         <div class="menu">
@@ -131,13 +133,20 @@
       </details>
     </div>
 
+    <!-- LA PAGE D'UNE ŒUVRE (§15) : ses citations dans l'ordre du texte, groupées par livre,
+         et la frise de l'œuvre. Elle remplace la table quand le lieu est une œuvre. -->
+    <section class="page-oeuvre" id="oeuvre" hidden>
+      <div class="frise" id="frise"></div>
+      <div id="groupes"></div>
+    </section>
+
     <p class="selection" id="selection" role="status" hidden>
       <strong id="selection-compte"></strong>
       <span class="sep" aria-hidden="true"> · </span><button type="button" class="lien" id="cocher-tout"></button>
       <span class="sep" aria-hidden="true"> · </span><button type="button" class="lien" id="decocher-tout">tout décocher</button>
     </p>
 
-    <div class="defile">
+    <div class="defile" id="defile">
     <table class="table" id="table">
       <thead><tr>
         <th class="col-case" scope="col"><input type="checkbox" id="cocher-page" aria-label="cocher les lignes affichées"></th>
@@ -156,6 +165,7 @@
 
   <aside class="fiche" id="fiche" aria-label="fiche de la citation" hidden></aside>
   <aside class="fiche lot" id="lot" aria-label="citations cochées" hidden></aside>
+  <aside class="fiche cette-oeuvre" id="cette-oeuvre" aria-label="cette œuvre" hidden></aside>
 </main>
 
 <script type="module" src="/bandeau.js"></script>

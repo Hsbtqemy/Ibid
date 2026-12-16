@@ -12,6 +12,7 @@ import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
+import { oeuvreDeTitre } from "../../noyau/modele/oeuvres.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
 import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer, collections } from "../../noyau/modele/collections.ts";
@@ -1414,5 +1415,25 @@ describe("la page des tags, par la couture", () => {
     const n = lu(await geste(db, "creer", { nom: "poésie" }));
     assert.equal(n.nature, "thesaurus");
     assert.equal(lu(await geste(db, "ranger", { tag: a.id, parent: n.id })).parent, n.id);
+  });
+});
+
+describe("la page d'une œuvre, par la couture", () => {
+  const lu = (r: Reponse) => r.corps as Record<string, any>;
+  const geste = (db: ReturnType<typeof ouvrir>, g: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin: `/api/oeuvre/${g}`, parametres: new URLSearchParams(), corps });
+
+  test("décrire, diviser, retirer ; ce qui est à l'envers est refusé", async (ctx) => {
+    const db = neuve(ctx);
+    const oeuvre = oeuvreDeTitre(db, "La République");
+    saisir(db, { texte: "τὸν ἥλιον", langue: "grc", oeuvre,
+      adresse: { systeme: "stephanus", libelle: "Rép. 516b", debut: [516, "b"] } });
+    assert.equal(lu(await geste(db, "decrire", { oeuvre, abreviation: "Rép.", "autres-noms": ["Politeia"] })).abreviation, "Rép.");
+    const f = lu(await geste(db, "diviser", { oeuvre, systeme: "stephanus", libelle: "Livre VII", de: "514 a", a: "541 b" }));
+    assert.deepEqual(f.groupes.map((g: any) => g.libelle), ["Livre VII"]);
+    assert.equal((await geste(db, "diviser", { oeuvre, systeme: "stephanus", libelle: "Livre X", de: "621 d", a: "595 a" })).statut, 400);
+    const apres = lu(await geste(db, "retirer-division", { oeuvre, division: f.divisions[0].id }));
+    assert.equal(apres.divisions.length, 0);
+    assert.equal((await traiter(db, q("/api/oeuvre", "id=inconnue"))).statut, 400);
   });
 });

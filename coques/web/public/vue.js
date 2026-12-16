@@ -638,3 +638,29 @@ export function phraseDuTag(t) {
   const heritees = t.citations - t.directes;
   return heritees > 0 ? `${c}, dont ${heritees} par ses sous-tags` : c;
 }
+
+// ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
+
+/** « 115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux ». */
+export function phraseDeLOeuvre(f) {
+  const n = (x, un, des) => `${x} ${x > 1 ? des : un}`;
+  const sans = f.citations - f.placees;
+  const morceaux = [n(f.citations, "citation", "citations")];
+  if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans adresse`
+    : f.citations > 1 ? "toutes placées dans le texte" : "placée dans le texte");
+  if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "travail", "travaux")}`);
+  return morceaux.join(" · ");
+}
+
+/** Ce que la frise dit au lecteur d'écran, qui ne la voit pas. */
+export function phraseDeLaFrise(f) {
+  const livres = f.divisions.length ? `, découpée en ${f.divisions.length} ${f.divisions.length > 1 ? "livres" : "livre"}` : "";
+  return `Où tombent mes citations : ${f.frise.marques.length} ${f.frise.marques.length > 1 ? "citations placées" : "citation placée"}` +
+    ` dans l'œuvre${f.systeme ? ` (${f.systeme.libelle})` : ""}${livres}.`;
+}
+
+/** « Rép. 514a–Rép. 541b », l'étendue d'un groupe, de sa première à sa dernière citation. */
+export function etendueDuGroupe(g) {
+  if (!g.premiere) return "";
+  return g.premiere === g.derniere ? g.premiere : `${g.premiere}–${g.derniere}`;
+}
