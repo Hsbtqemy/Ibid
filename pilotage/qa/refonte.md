@@ -164,6 +164,11 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Les trois écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
 - [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
 - [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante
+- [ ] Réviser : l'en-tête dit « N cartes dues — texte à trous …, thème → citation … », et la barre avance à chaque note
+- [ ] Réviser : les touches 1 à 4 notent une carte retournée ; dans un menu, Espace ne retourne rien
+- [ ] Réviser : choisir un travail ne garde que ses cartes — le compte baisse, et une citation hors du travail ne se présente plus
+- [ ] Réviser : la séance finie dit « Rien n'est dû » et quand tombe la prochaine carte, avec son adresse ; « Retour à la bibliothèque » y mène
+- [ ] Réviser, à 390 px : la pastille de l'onglet Réviser baisse à chaque note
 
 ### Téléphone
 

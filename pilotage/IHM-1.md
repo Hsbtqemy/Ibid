@@ -5,7 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le recueil d'un groupe depuis le greffon, commit `ec19ce8`, 16 décembre :
+**Arrêté sur** — l'écran Réviser refait d'après la maquette, commit `cac5db2`, 16 décembre :
+le compte par mode en tête, le filtre « travail » (calculé dans le noyau), la barre de
+progression, Espace et 1 à 4 au clavier, et la fin de séance qui dit quand tombe la
+suivante. Éprouvé dans un navigateur sans tête sur une base d'essai. L'écran Importer est
+sur une autre branche, PR 42. Avant lui, le recueil d'un groupe depuis le greffon,
+commit `ec19ce8`, 16 décembre :
 le recueil lit la bibliothèque sélectionnée dans Zotero (`bibliothequeVisee`, par
 `Libraries.get().libraryType` et `Groups.getGroupIDFromLibraryID`) et range un groupe sous
 « groups/ID ». Éprouvé sur le faux Zotero seulement : les deux appels de Zotero restent à
@@ -153,7 +158,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
 - [ ] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée
-- [ ] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
+- [x] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
+- [ ] Bandeau : la pastille des cartes dues sur « Réviser » à pleine largeur — elle n'existe que dans la barre d'onglets du téléphone
 - [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
 - [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
 
