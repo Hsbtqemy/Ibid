@@ -680,3 +680,47 @@ body.coque {
 #absentes .liste-relue li + li { border-top-style: solid; }
 .carte-usage .copiee { display: inline-block; margin: .3rem 0 0 .5rem; font-size: 12px; color: var(--texte-3); }
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
+
+/* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
+.page-importer { max-width: 1220px; }
+.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
+.coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
+.sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
+.sources .cadre p { margin: 0 0 .5rem; }
+.sources .cadre p:last-child { margin: auto 0 0; padding-top: .3rem; }
+.sources .en-ligne { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; }
+.sources .nom-liseuse { display: inline-flex; gap: .3rem; align-items: center; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+.annonce { margin-top: 1.4rem; }
+.tete-annonce { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
+.tete-annonce h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.tete-annonce .compte { margin: 0 0 0 auto; color: var(--texte-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.table-annonce tbody tr { cursor: default; }
+.table-annonce .nombre { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-annonce .col-ouvrage { font-weight: 500; font-size: 14px; color: var(--texte-1); min-width: 12rem; }
+.table-annonce .col-ouvrage button.lien { font-size: 12.5px; font-weight: 400; }
+.table-annonce .col-source { min-width: 14rem; font-size: 13px; }
+.table-annonce tfoot th, .table-annonce tfoot td { border-top: 1px solid var(--filet); font-size: 12.5px;
+  color: var(--texte-2); padding: .5rem .7rem; font-variant-numeric: tabular-nums; }
+.table-annonce tfoot td.nombre { text-align: right; }
+.coque .approchant.suggestion { margin: .35rem 0 0; padding: .3rem .55rem; font-size: 12.5px; color: var(--texte-2);
+  display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; }
+.table-annonce .extraits td { background: var(--teinte); }
+.table-annonce .extraits ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .5rem; }
+.table-annonce .extraits .citation { font-size: 15px; margin: 0; }
+.table-annonce .extraits .note { font-size: 12.5px; color: var(--texte-2); margin: .1rem 0 0; }
+.lecture-du-fichier { margin-top: .8rem; }
+.lecture-du-fichier summary { cursor: pointer; color: var(--encre); font-size: 13px; }
+.lecture-du-fichier dl { font-size: 12.5px; }
+.page-importer .barre-du-bas { margin-top: 1.4rem; }
+
+/* ─── États vides et erreurs (§11) : un titre qui nomme, une phrase, un ou deux boutons ─── */
+.etat-vide { margin: 1.4rem 0; padding: 1.4rem 1.6rem; background: var(--surface); border: 1px solid var(--filet);
+  border-radius: 12px; max-width: 40rem; }
+.etat-vide h2 { font-size: 18px; font-weight: 600; margin: 0 0 .4rem; }
+.etat-vide p { margin: 0 0 .6rem; color: var(--texte-2); }
+.etat-vide p:last-child { margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.etat-vide .discret { white-space: pre-wrap; }
+.table-annonce tbody th, .table-annonce tbody td { vertical-align: top; }
+.table-annonce tbody th { padding: .65rem .7rem; border-bottom: 1px solid var(--filet); text-align: left; }
+.table-annonce tbody tr:last-child th { border-bottom: 0; }
+.table-annonce td input { width: 5.5rem; box-sizing: border-box; }

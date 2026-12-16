@@ -5,7 +5,12 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le recueil d'un groupe depuis le greffon, commit `ec19ce8`, 16 décembre :
+**Arrêté sur** — l'écran Importer refait d'après la maquette, commit `80e2a71`, 16 décembre :
+cinq cartes, l'annonce en table ouvrage par ouvrage (langue par livre, « Rattacher » à la
+notice Zotero suggérée, surlignages d'un ouvrage dépliés), et Zotero relu depuis l'écran
+avec l'état « Zotero ne répond pas ». Éprouvé dans un navigateur sans tête, sur un faux
+Zotero seulement pour la relecture. Avant lui, le recueil d'un groupe depuis le greffon,
+commit `ec19ce8`, 16 décembre :
 le recueil lit la bibliothèque sélectionnée dans Zotero (`bibliothequeVisee`, par
 `Libraries.get().libraryType` et `Groups.getGroupIDFromLibraryID`) et range un groupe sous
 « groups/ID ». Éprouvé sur le faux Zotero seulement : les deux appels de Zotero restent à
@@ -152,7 +157,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
-- [ ] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée
+- [x] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée ; ce qui manque est ci-dessous
+- [ ] Importer : la source « aucune · choisir… » — rattacher un ouvrage à n'importe quelle édition, pas seulement à la notice suggérée
+- [ ] Importer : relire un groupe Zotero depuis l'écran — la carte relit la bibliothèque de la base ; un groupe passe par le greffon ou `--groupe`
 - [ ] Réviser refait d'après la maquette — l'écran 5 : compte par mode, filtre par travail, barre de progression
 - [ ] États vides et erreurs — l'écran 8 : « Cette base est vide » avec ses boutons, et la recherche sans résultat qui propose la graphie grecque (calculée dans le noyau) ; aujourd'hui « Aucune citation. »
 - [ ] Œuvre : l'abréviation enregistrée ne sert encore nulle part — ni au lieu (« Rép. 514 a »), ni à la référence copiée
