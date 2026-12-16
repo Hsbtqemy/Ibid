@@ -205,3 +205,9 @@ export function phraseDuPeutEtre(p: { page: string | null; lieuxDuDocument: stri
 export function phraseDeLaRelecture(r: { champs: number; illisibles: number; signets: number }): string;
 export function marqueDeCopie(copieeLe: string | null, relecture: { quand?: string } | null, citee: boolean, maintenant?: Date):
   { texte: string; absente: boolean } | null;
+export function adresseDeSaisie(travail: string,
+  absente: { titre?: string; uri?: { type: "users" | "groups"; bibliotheque: string; cle: string } } | null): string;
+export function livreDeLAdresse(recherche: string):
+  | { genre: "zotero"; cle: string; bibliotheque: string; type: "users" | "groups"; libelle: string }
+  | { genre: "titre"; libelle: string }
+  | null;

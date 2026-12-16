@@ -910,3 +910,35 @@ export function marqueDeCopie(copieeLe, relecture, citee, maintenant = new Date(
     absente: Boolean(relueApres && !citee),
   };
 }
+
+/** L'adresse de la saisie pour un ouvrage que le document cite et qu'Ibid n'a pas encore.
+ *
+ *  Le travail est nommé, comme pour « + Nouvelle citation, ici ». Le livre l'est aussi :
+ *  par sa notice Zotero quand le document en portait l'URI — la saisie la prend alors pour
+ *  choisie —, sinon par son seul titre, que la saisie pose dans le champ pour qu'on
+ *  choisisse soi-même. Un titre ne suffit pas à désigner une notice. */
+export function adresseDeSaisie(travail, absente) {
+  const q = new URLSearchParams({ travail });
+  if (absente?.titre) q.set("livre", absente.titre);
+  const u = absente?.uri;
+  if (u?.cle && u.bibliotheque) {
+    q.set("zotero", u.cle);
+    q.set("zotero-bibliotheque", u.bibliotheque);
+    q.set("zotero-type", u.type === "groups" ? "groups" : "users");
+  }
+  return `/saisir.html?${q}`;
+}
+
+/** Ce que l'adresse de la saisie dit du livre : une notice Zotero choisie, un titre à
+ *  chercher, ou rien. Le pendant d'`adresseDeSaisie`, lu par la saisie. */
+export function livreDeLAdresse(recherche) {
+  const q = new URLSearchParams(recherche);
+  const titre = q.get("livre")?.trim() ?? "";
+  const cle = q.get("zotero")?.trim();
+  const bibliotheque = q.get("zotero-bibliotheque")?.trim();
+  if (cle && bibliotheque)
+    return { genre: "zotero", cle, bibliotheque,
+             type: q.get("zotero-type") === "groups" ? "groups" : "users",
+             libelle: titre || cle };
+  return titre ? { genre: "titre", libelle: titre } : null;
+}

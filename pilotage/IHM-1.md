@@ -5,10 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le nom et la note d'un travail, commit `bee1780`, 16 décembre :
-`renommerCollection` (un nom pris refuse ; le tri suit le nom s'il n'avait pas été choisi)
-et `noterCollection` ; `POST /api/travail/renommer` et `/api/travail/note`. Dans Travaux,
-le nom s'ouvre en champ au clic, la note s'affiche dessous et s'écrit en place.
+**Arrêté sur** — le livre absent prérempli à la saisie, commit `a906a75`, 16 décembre :
+le lien « en saisir une citation » des absentes d'Ibid porte le titre et, quand le
+document donnait l'URI, la notice Zotero (`adresseDeSaisie` / `livreDeLAdresse` dans
+`vue.js`) ; `livre.js` la prend pour choisie, ou cherche le titre seul.
 
 ## Reste
 
@@ -140,7 +140,7 @@ le nom s'ouvre en champ au clic, la note s'affiche dessous et s'écrit en place.
 - [x] Travaux : la relecture d'un .docx — « Citées », « Peut-être citées — à confirmer » à part, « absentes d'Ibid »
 - [x] Travaux : « copiée le 12 déc., pas encore dans le document » — migration 033, posée par « copier pour citer » sur la carte ; une copie depuis la Bibliothèque ne dit pas pour quel travail
 - [x] Travaux : garder la relecture au-delà de la session, et « C'est elle » en base — migration 034
-- [ ] Travaux : « en saisir une citation » préremplit le travail, pas encore le livre absent
+- [x] Travaux : « en saisir une citation » préremplit le travail et le livre absent — la notice si le document la désigne, sinon le titre à chercher
 - [ ] Travaux : les travaux emboîtés (thèse › chapitre) — attend CON-1, le contenant au-dessus de la collection
 - [x] Travaux : la note du travail et son renommage à l'écran — en place, au clic sur le nom et sous lui
 - [x] Trancher si la saisie interroge Zotero en direct — OUI, quand Zotero répond ; l'écran reste utilisable sans lui

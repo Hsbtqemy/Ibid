@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Travaux : saisir un ouvrage absent
+
+- **« en saisir une citation »**, à côté d'un ouvrage que le document cite et qu'Ibid
+  n'a pas, ouvre la saisie avec le travail ET le livre : la notice Zotero est déjà
+  choisie quand le document la désignait ; sinon son titre est cherché, à choisir
+  soi-même.
+
 ### Travaux : le nom et la note
 
 - **Renommer un travail** : un clic sur son nom l'ouvre en champ. Un nom déjà porté par
