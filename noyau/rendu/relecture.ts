@@ -10,13 +10,16 @@
 // même page. Ce qui s'en approche — même notice, autre page ou pas de page — se présente à
 // part, « peut-être citée, à confirmer », et n'entre dans aucun compte.
 //
-// Rien n'est écrit : ni dans la base, ni dans le document. La relecture est un regard.
+// `relireLeTravail` n'écrit rien : c'est un regard. Ce qu'il a vu se GARDE ensuite, à part
+// (`garderLaRelecture`, migration 034) — le document lui-même, jamais.
 
 import type { DatabaseSync } from "node:sqlite";
 import { contenu } from "../modele/collections.ts";
 import { versionDeRepli } from "../modele/travail.ts";
 import { parVersion } from "../modele/saisie.ts";
 import { relire, ouvrages, rapprocher, lireUri, type Uri } from "./relire.ts";
+import { commencer } from "../modele/transaction.ts";
+import { Refusable } from "../refus.ts";
 
 export type PeutEtreCitee = {
   usage: string;
@@ -101,4 +104,72 @@ export function relireLeTravail(db: DatabaseSync, collectionId: string, octets: 
     champs: releve.citations.length, illisibles: releve.illisibles, signets: releve.signetsZotero,
     citees, peutEtre, absentes,
   };
+}
+
+// ─── la relecture gardée ──────────────────────────────────────────────────────
+
+export type RelectureGardee = RelectureDuTravail & {
+  nom: string;
+  quand: string;
+  /** Les usages « peut-être cités » qu'on a dits cités, et ceux qu'on a dits non. */
+  confirmees: string[];
+  refusees: string[];
+};
+
+/** Garde la relecture d'un travail, à la place de la précédente et de ses verdicts. */
+export function garderLaRelecture(
+  db: DatabaseSync, collectionId: string, nom: string, r: RelectureDuTravail,
+): RelectureGardee {
+  const t = commencer(db);
+  try {
+    db.prepare("DELETE FROM collection_reading WHERE collection_id = ?").run(collectionId);
+    db.prepare(`INSERT INTO collection_reading
+        (collection_id, document_name, field_count, unreadable_count, bookmark_count, result_json)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(collectionId, nom.trim() || "document", r.champs, r.illisibles, r.signets,
+        JSON.stringify({ citees: r.citees, peutEtre: r.peutEtre, absentes: r.absentes }));
+    t.valider();
+  } catch (e) { t.annuler(); throw e; }
+  return relectureGardee(db, collectionId)!;
+}
+
+/** La dernière relecture gardée de ce travail, ou `null`. */
+export function relectureGardee(db: DatabaseSync, collectionId: string): RelectureGardee | null {
+  const l = db.prepare(`SELECT document_name AS nom, read_at AS quand, field_count AS champs,
+      unreadable_count AS illisibles, bookmark_count AS signets, result_json AS r
+      FROM collection_reading WHERE collection_id = ?`).get(collectionId) as
+    { nom: string; quand: string; champs: number; illisibles: number; signets: number; r: string } | undefined;
+  if (!l) return null;
+  const r = JSON.parse(l.r) as Pick<RelectureDuTravail, "citees" | "peutEtre" | "absentes">;
+  const verdicts = db.prepare("SELECT use_id AS u, verdict AS v FROM collection_reading_verdict WHERE collection_id = ?")
+    .all(collectionId) as Array<{ u: string; v: string }>;
+  return {
+    nom: l.nom, quand: l.quand, champs: l.champs, illisibles: l.illisibles, signets: l.signets,
+    citees: r.citees ?? [], peutEtre: r.peutEtre ?? [], absentes: r.absentes ?? [],
+    confirmees: verdicts.filter((x) => x.v === "cited").map((x) => x.u),
+    refusees: verdicts.filter((x) => x.v === "not_cited").map((x) => x.u),
+  };
+}
+
+export class RelectureAbsente extends Refusable {}
+
+/** Tranche un usage « peut-être cité » : il l'est, ou il ne l'est pas. Seul l'approchant
+ *  de la relecture gardée se tranche — un usage qu'elle donne pour cité, ou qu'elle n'a
+ *  pas rapproché, n'a rien à trancher. */
+export function trancherLApprochant(
+  db: DatabaseSync, collectionId: string, usage: string, citee: boolean,
+): RelectureGardee {
+  const g = relectureGardee(db, collectionId);
+  if (!g) throw new RelectureAbsente("ce travail n'a pas de relecture : relire son document d'abord.");
+  if (!g.peutEtre.some((p) => p.usage === usage))
+    throw new RelectureAbsente("cette citation n'est pas parmi les « peut-être citées » de la dernière relecture.");
+  db.prepare(`INSERT INTO collection_reading_verdict (collection_id, use_id, verdict) VALUES (?, ?, ?)
+      ON CONFLICT (collection_id, use_id) DO UPDATE SET verdict = excluded.verdict,
+         decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`)
+    .run(collectionId, usage, citee ? "cited" : "not_cited");
+  return relectureGardee(db, collectionId)!;
+}
+
+/** Oublie la relecture gardée, et ses verdicts. */
+export function oublierLaRelecture(db: DatabaseSync, collectionId: string): void {
+  db.prepare("DELETE FROM collection_reading WHERE collection_id = ?").run(collectionId);
 }

@@ -13,7 +13,7 @@ import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
 import { docx } from "../../noyau/rendu/docx.ts";
 import { codeDeChamp } from "../../noyau/rendu/champ.ts";
-import { relireLeTravail, lieuComparable } from "../../noyau/rendu/relecture.ts";
+import { relireLeTravail, lieuComparable, garderLaRelecture, relectureGardee, trancherLApprochant } from "../../noyau/rendu/relecture.ts";
 import { traiter } from "../../coques/web/api.ts";
 
 const neuve = (ctx: TestContext) => {
@@ -125,5 +125,59 @@ describe("la relecture par la couture", () => {
     assert.match(JSON.stringify(pasUnDocx.corps), /document Word/);
     assert.equal((await relire(db, t.c.id, new Uint8Array([1]), "&ecrire=oui")).statut, 400);
     assert.equal((await relire(db, "inconnu", new Uint8Array([1]))).statut, 400);
+  });
+});
+
+describe("la relecture gardée", () => {
+  const poste = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
+    traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+  const docRep = () => docx([
+    { html: "un", langue: "fr", note: "Rép.", champ: champ(1, URI("users", "2979700", "REP1932"), "La République", "274") },
+    { html: "deux", langue: "fr", note: "Rép.", champ: champ(2, URI("users", "2979700", "REP1932"), "La République", "280") },
+  ]);
+
+  test("relire la garde ; /api/travail la rend ; trancher et oublier passent la couture", async (ctx) => {
+    const db = neuve(ctx);
+    const t = travail(db);
+    const r = await traiter(db, { methode: "POST", chemin: "/api/travail/relire",
+      parametres: new URLSearchParams(`travail=${t.c.id}&nom=chapitre-II.docx`), corps: docRep() });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+
+    const lu = async () => (await traiter(db, { methode: "GET", chemin: "/api/travail",
+      parametres: new URLSearchParams(`id=${t.c.id}`) })).corps as { relecture: { nom: string; citees: string[]; peutEtre: Array<{ usage: string }>; confirmees: string[]; refusees: string[] } | null };
+    const g = (await lu()).relecture!;
+    assert.equal(g.nom, "chapitre-II.docx");
+    assert.deepEqual(g.citees, [t.a274]);
+    assert.deepEqual(g.peutEtre.map((p) => p.usage), [t.a275]);
+
+    assert.equal((await poste(db, "/api/travail/trancher", { travail: t.c.id, usage: t.a275, citee: true })).statut, 200);
+    assert.deepEqual((await lu()).relecture!.confirmees, [t.a275]);
+    // On revient sur sa décision : le verdict se remplace, il ne s'ajoute pas.
+    await poste(db, "/api/travail/trancher", { travail: t.c.id, usage: t.a275, citee: false });
+    assert.deepEqual([(await lu()).relecture!.confirmees, (await lu()).relecture!.refusees], [[], [t.a275]]);
+
+    // Ce qui n'est pas de l'approchant ne se tranche pas, et un verdict se dit.
+    assert.equal((await poste(db, "/api/travail/trancher", { travail: t.c.id, usage: t.a274, citee: true })).statut, 400);
+    assert.equal((await poste(db, "/api/travail/trancher", { travail: t.c.id, usage: t.a275 })).statut, 400);
+
+    // Relire de nouveau emporte les verdicts.
+    await traiter(db, { methode: "POST", chemin: "/api/travail/relire",
+      parametres: new URLSearchParams(`travail=${t.c.id}&nom=v2.docx`), corps: docRep() });
+    assert.deepEqual([(await lu()).relecture!.nom, (await lu()).relecture!.refusees], ["v2.docx", []]);
+
+    assert.equal((await poste(db, "/api/travail/oublier-relecture", { travail: t.c.id })).statut, 200);
+    assert.equal((await lu()).relecture, null);
+    assert.equal((await poste(db, "/api/travail/trancher", { travail: t.c.id, usage: t.a275, citee: true })).statut, 400,
+      "sans relecture, rien à trancher");
+  });
+
+  test("supprimer un usage emporte son verdict", (ctx) => {
+    const db = neuve(ctx);
+    const t = travail(db);
+    garderLaRelecture(db, t.c.id, "x.docx", relireLeTravail(db, t.c.id, docRep()));
+    trancherLApprochant(db, t.c.id, t.a275, true);
+    db.prepare("DELETE FROM passage_use_version WHERE use_id = ?").run(t.a275);
+    db.prepare("DELETE FROM passage_use WHERE id = ?").run(t.a275);
+    assert.deepEqual(relectureGardee(db, t.c.id)!.confirmees, []);
   });
 });
