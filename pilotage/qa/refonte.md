@@ -1,0 +1,175 @@
+---
+passe: Les écrans refaits
+chantier: IHM-1
+duree: 60 min
+derniere: 2026-12-16
+---
+
+# QA — les écrans de la refonte
+
+La passe des écrans refaits d'après la maquette du 14 décembre
+(`docs/2026-12-14-ecrans.md`), PR 19 à 41. `cheminement.md` décrit encore les quatre
+onglets d'avant (citer, saisir, océriser, réviser) : celle-ci la complète, écran par
+écran, sans la remplacer pour le trajet de la source au texte cité.
+
+**Sur une base d'essai d'abord, puis sur la vraie.** Les gestes qui écrivent (dossiers,
+lot, fusion de tags, suppression) se jouent sur une copie. Avant de commencer :
+`npm run sauvegarder -- --vers avant-qa.json`, puis ouvrir la copie avec
+`npm start -- --base essai.db`.
+
+**Ce qu'elle ne couvre pas** : ce que `IHM-1.md` donne encore pour ouvert — glisser une
+citation sur un dossier, Provenance et Livres dans « Parcourir », les vues Sans source,
+À réunir et Entrées cette semaine, « Apprendre », le travail en cours, le mode photo dans
+la saisie, Importer et Réviser d'après la maquette, les états vides de l'écran 8, les
+travaux emboîtés (CON-1). Une case qui manque pour ceux-là n'est pas un oubli.
+
+Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer la zone
+« Téléphone » à 390 px (outils de développement du navigateur, mode appareil).
+
+### Ouvrir et bandeau
+
+- [ ] `npm start` imprime une adresse avec un jeton ; l'ouvrir donne la Bibliothèque sur « Toute la base », avec son total
+- [ ] Le bandeau est le même sur les neuf écrans : logo, bouton de base, Bibliothèque · Travaux · Importer · Océriser · Réviser · Base, « + Nouvelle citation » à droite
+- [ ] L'entrée de l'écran courant est surlignée, et une seule
+- [ ] Le logo « ibid. » ramène à la Bibliothèque depuis n'importe quel écran
+- [ ] Couper le réseau puis recharger : chaque écran s'ouvre, polices comprises
+
+### Changer de base
+
+- [ ] Le bouton « base … » ouvre la liste : la base ouverte en tête avec son chemin, puis « Ouvrir une autre base… » et « Nouvelle base… »
+- [ ] « Nouvelle base… » avec un nom crée une base vide et l'ouvre sur place ; la Bibliothèque affiche 0
+- [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
+- [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
+- [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
+
+### Bibliothèque, barre latérale et dossiers
+
+- [ ] « Toute la base » et « Non classées » portent chacune un compte, et la somme se vérifie à la main sur une petite base
+- [ ] « + Nouveau dossier » à la racine, puis un sous-dossier dedans : l'arbre se replie, chaque dossier porte son compte
+- [ ] Deux dossiers de même nom au même étage sont refusés ; à deux étages différents, acceptés
+- [ ] Ranger une citation dans un sous-dossier depuis sa fiche : le compte du sous-dossier ET celui du parent montent de 1
+- [ ] Décocher « avec les sous-dossiers » sur le parent : la citation du sous-dossier disparaît de la liste, le compte suit
+- [ ] Supprimer un dossier non vide : l'annonce dit combien de citations perdent ce rangement ; après, les citations sont toujours dans « Toute la base »
+- [ ] Un dossier qui porte un sous-dossier ne se supprime pas d'un geste
+- [ ] « Parcourir › Auteurs » et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
+- [ ] « Parcourir › Tags » liste les tags avec leur compte, et « ranger et fusionner les tags… » mène à la page des tags
+- [ ] « Travaux » liste les travaux avec leur compte ; un clic filtre la liste sur ce travail
+- [ ] « Vues › À vérifier » montre les lectures non relues ET les citations marquées à la main
+
+### Bibliothèque, liste
+
+- [ ] La ligne de compte dit « N citations — toutes, dans l'ordre du texte » et N est le nombre de lignes une fois tout déplié
+- [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
+- [ ] Chercher « psyche » trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
+- [ ] « traductions » : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
+- [ ] « trier » : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
+- [ ] « texte entier » coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
+- [ ] « colonnes » : décocher langues puis tags les retire de la table, et le choix tient au rechargement
+- [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
+- [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
+- [ ] « à vérifier » s'affiche en ambre sous le texte concerné
+
+### Bibliothèque, fiche
+
+- [ ] Cliquer une ligne ouvre la fiche à droite et surligne la ligne en bleu pâle
+- [ ] En tête : le lieu en rouge, l'œuvre et l'auteur, « modifier »
+- [ ] Chaque version montre SON livre et SA page ; une traduction d'un autre livre montre l'autre livre et l'autre page
+- [ ] « en regard » met l'original et la traduction côte à côte ; passer à une autre citation garde la bascule
+- [ ] La fiche dit entrée par, dossiers, tags, citée dans ; ajouter un tag depuis la fiche le fait apparaître dans la liste sans recharger
+- [ ] « Copier pour citer » puis coller dans Word : le texte typographié et sa référence, guillemets et insécables compris
+- [ ] La flèche du bouton propose l'original, la traduction, les deux ; « les deux » colle les deux versions
+- [ ] « Ranger dans un travail » range la citation ; elle apparaît dans « À exploiter » du travail
+- [ ] Cocher « à reprendre au livre » la fait entrer dans la vue « À vérifier »
+
+### Plusieurs citations
+
+- [ ] Cocher une case fait apparaître la barre bleue « 1 cochée sur N » et remplace la fiche par le panneau du lot
+- [ ] Maj-clic sur une seconde case coche toute la plage entre les deux
+- [ ] La case d'en-tête montre un tiret quand la sélection est partielle, et « cocher les N » coche tout
+- [ ] Le panneau donne chaque tag avec sa part (« 1 sur 2 ») ; « retirer » l'enlève des seules citations cochées
+- [ ] « ajouter un tag aux N » le pose sur toutes ; la liste le montre aussitôt
+- [ ] Ranger le lot dans un dossier, puis dans un travail : les comptes de la barre latérale suivent
+- [ ] « Marquer « à vérifier » » marque toutes les cochées
+- [ ] « Copier les N pour citer » colle les citations dans l'ordre du texte, une par paragraphe
+- [ ] « Supprimer les N… » annonce d'abord, dit si des usages dans un travail sont touchés, et n'écrit qu'au second clic
+
+### Nouvelle citation
+
+- [ ] La zone de texte grandit avec le texte et garde les retours à la ligne
+- [ ] Coller un texte de PDF avec un mot coupé en fin de ligne : un bandeau ambre le signale, avec réparer · voir où · laisser tel quel
+- [ ] « réparer » corrige AVANT d'enregistrer ; « laisser tel quel » enregistre le texte exact
+- [ ] Coller du grec polytonique : une langue reconnue est proposée, jamais appliquée seule
+- [ ] Saisir les premiers mots d'une citation déjà dans la base : un encadré pointillé « approchant » la signale, hors de tout compte
+- [ ] Le champ « livre » propose les livres déjà dans Ibid avec leur nombre de citations, puis Zotero, puis « le nommer à la main »
+- [ ] Zotero fermé : le groupe Zotero dit qu'il ne répond pas, et la saisie reste possible
+- [ ] Choisir une notice Zotero : la citation enregistrée porte ce livre, et la notice n'est rapatriée qu'à l'enregistrement
+- [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
+- [ ] « Ajouter la traduction tout de suite » : la traduction entre avec son livre et sa page, dans la même citation
+- [ ] Tags, dossiers, « la ranger dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
+- [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
+- [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte
+- [ ] « + Nouvelle citation, ici » depuis un travail préremplit ce travail
+
+### Modifier une citation
+
+- [ ] « modifier » depuis la fiche ouvre une section par version, celle qu'on corrige ouverte
+- [ ] Corriger le texte d'une version ne change que cette version ; la Bibliothèque montre la correction
+- [ ] Sur une annotation Zotero corrigée : « Ce que Zotero avait donné » montre la différence, et « revenir à ce texte » la défait
+- [ ] Corriger un texte qu'une carte de révision masque : le bandeau ambre dit que la carte sera à refaire
+- [ ] « garder la typographie telle quelle » : copiée, la version n'est plus retouchée par le profil
+- [ ] La barre du bas compte les changements (« 2 changements : le texte grec, un tag ») ; Annuler n'écrit rien
+- [ ] « Supprimer cette citation… » annonce d'abord, dit si elle est citée dans un travail
+
+### Tags
+
+- [ ] « éducation » et « education » apparaissent dans l'encadré pointillé « se ressemblent », avec leurs comptes
+- [ ] « fusionner » : les citations de l'un passent à l'autre, le compte est la somme, l'absorbé disparaît
+- [ ] « ce sont deux tags » : la paire ne revient plus, même après rechargement
+- [ ] Créer un nœud de thésaurus, y glisser un tag libre : il passe dans l'arbre, ses citations ne bougent pas
+- [ ] Au clavier : Ctrl+X sur un tag, Ctrl+V sur un nœud le range ; les flèches parcourent l'arbre
+- [ ] Le panneau d'un tag : renommer, ranger sous, le rendre libre ; « retirer ce tag des N citations… » ne supprime aucune citation
+
+### Page d'une œuvre
+
+- [ ] En tête : l'auteur, le titre, le nombre de citations
+- [ ] Les citations se groupent par livre (après « découpée en ») et, dedans, dans l'ordre du texte
+- [ ] La frise « Où tombent mes citations » place un trait par citation, dans l'ordre
+- [ ] « Cette œuvre » : l'abréviation et les autres noms s'enregistrent et tiennent au rechargement
+- [ ] Ajouter une division (« Livre VII », de 514 a à 541 b) la fait apparaître comme groupe ; la retirer la fait disparaître
+- [ ] « Ses livres » liste les livres de l'œuvre avec leur compte ; « Dans mes travaux » dit où elle est citée
+
+### Travaux
+
+- [ ] « + Nouveau travail » le crée et l'ouvre ; cliquer son nom permet de le renommer, et la note s'écrit dessous
+- [ ] « À exploiter » liste les usages avec leur claim ; glisser une carte change l'ordre, et l'ordre tient au rechargement
+- [ ] « Écarter » une carte la fait passer dans « Écartées », avec le compte de chaque onglet
+- [ ] « Relire un .docx… » avec un chapitre aux champs Zotero : « Citées » apparaît avec ce que le document cite
+- [ ] Les correspondances incertaines vivent à part, en pointillé, « à confirmer » et hors des comptes ; « C'est elle » la range dans Citées
+- [ ] « absentes d'Ibid » liste les ouvrages cités sans citation ; « en saisir une citation » ouvre la saisie avec le travail et le livre
+- [ ] Copier une citation depuis sa carte : « copiée le …, pas encore dans le document » s'affiche jusqu'à la relecture suivante
+- [ ] Fermer puis relancer le service : la relecture est toujours là, avec son heure
+- [ ] Exporter en .docx avec un style Zotero : le fichier s'ouvre dans Word, références en note ; F9 remplit les pages de l'index
+- [ ] Exporter en .tex : le fichier se compile avec LuaLaTeX
+
+### Base et sauvegarde
+
+- [ ] L'écran dit le fichier ouvert et la date de la dernière sauvegarde
+- [ ] « Sauvegarder maintenant » écrit le fichier, et la date se met à jour
+- [ ] « Restaurer une sauvegarde » restaure dans une base NEUVE ; la base ouverte n'est pas touchée
+- [ ] La carte Recherche dit l'état de l'index ; « Recalculer l'index » le remet à jour
+- [ ] La carte Zotero accepte un numéro de bibliothèque pour une base qui n'a jamais rien importé
+
+### Importer, Réviser, Océriser
+
+- [ ] Les trois écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
+- [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
+- [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante
+
+### Téléphone
+
+- [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Travaux · (+) · Réviser · Plus
+- [ ] Le « + » central ouvre la saisie ; « Plus » ouvre Importer, Océriser, Tags, Base et sauvegarde
+- [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
+- [ ] Bibliothèque : la barre latérale est cachée, le bouton « Dossiers » l'ouvre ; la colonne des tags a disparu
+- [ ] Cliquer une citation : la fiche passe sous la liste, et aucun champ ne déborde de l'écran
+- [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets
