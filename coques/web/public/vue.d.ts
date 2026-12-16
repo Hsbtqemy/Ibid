@@ -170,3 +170,6 @@ export function phraseDuTag(t: { citations: number; directes: number }): string;
 export function phraseDeLOeuvre(f: { citations: number; placees: number; travaux?: readonly unknown[] }): string;
 export function phraseDeLaFrise(f: { divisions: readonly unknown[]; systeme: { libelle: string } | null; frise: { marques: readonly unknown[] } }): string;
 export function etendueDuGroupe(g: { premiere: string | null; derniere: string | null }): string;
+export function ongletDeLaPage(chemin: string): "bibliotheque" | "saisie" | "reviser" | "plus" | null;
+export function pastilleDesDues(total: number): string;
+export function libelleDeReviser(total: number): string;

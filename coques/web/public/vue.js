@@ -664,3 +664,29 @@ export function etendueDuGroupe(g) {
   if (!g.premiere) return "";
   return g.premiere === g.derniere ? g.premiere : `${g.premiere}–${g.derniere}`;
 }
+
+/** L'onglet de la barre du téléphone qui correspond à la page (spécification des écrans,
+ *  §3.5). Les écrans rangés sous « Plus » allument « Plus » : sans quoi, sur Importer, la
+ *  barre ne dirait plus du tout où l'on est. La modification d'une citation reste sous la
+ *  Bibliothèque, d'où on l'ouvre et où l'on revient. */
+export function ongletDeLaPage(chemin) {
+  const page = String(chemin).replace(/^\/+/, "").replace(/\.html$/, "");
+  if (page === "" || page === "index" || page === "modifier") return "bibliotheque";
+  if (page === "saisir") return "saisie";
+  if (page === "reviser") return "reviser";
+  if (page === "importer" || page === "oceriser" || page === "tags") return "plus";
+  return null;
+}
+
+/** La pastille de Réviser : rien quand rien n'est dû — une pastille à zéro serait une
+ *  alarme pour rien —, et « 99+ » au-delà, que la barre reste lisible sous le pouce. */
+export function pastilleDesDues(total) {
+  if (!Number.isInteger(total) || total <= 0) return "";
+  return total > 99 ? "99+" : String(total);
+}
+
+/** Ce que la pastille dit à qui ne la voit pas. */
+export function libelleDeReviser(total) {
+  if (!Number.isInteger(total) || total <= 0) return "Réviser, rien n'est dû";
+  return `Réviser, ${total} carte${total > 1 ? "s" : ""} due${total > 1 ? "s" : ""}`;
+}
