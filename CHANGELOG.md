@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### La barre d'onglets sur téléphone
+
+- **Sur un écran de 640 px ou moins**, la navigation du haut cède la place à une barre
+  en bas : Bibliothèque, un rond « + » pour une nouvelle citation, Réviser avec le
+  nombre de cartes dues, et « Plus », qui ouvre Importer, Océriser et Tags. Elle est là
+  sur chaque écran, et l'onglet de la page où l'on est ressort.
+
 ### La page d'une œuvre
 
 - **Une œuvre se lit dans l'ordre du texte** : choisie sous Parcourir › Œuvres, elle
