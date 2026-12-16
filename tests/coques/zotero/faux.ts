@@ -143,12 +143,18 @@ export type FauxItem = ItemZotero & {
   parentItem: FauxItem | false;
 };
 
-export function fauxZotero(items: ItemApi[], compte: number | false = 2979700) {
+/** Un groupe, tel que Zotero le tient : son numéro LOCAL de bibliothèque, son numéro sur
+ *  zotero.org, son nom, et ses items — qui peuvent porter les mêmes clés que ceux de la
+ *  bibliothèque personnelle. */
+export type FauxGroupe = { libraryID: number; id: number; nom: string; items: ItemApi[] };
+
+export function fauxZotero(items: ItemApi[], compte: number | false = 2979700, groupe?: FauxGroupe) {
   const parCle = new Map<string, FauxItem>();
-  const faire = (i: ItemApi): FauxItem => {
+  const duGroupe = new Map<string, FauxItem>();
+  const faire = (i: ItemApi, libraryID = 1, voisins = parCle): FauxItem => {
     const t = String(i.data.itemType);
     const it: FauxItem = {
-      key: i.key, version: i.version,
+      key: i.key, version: i.version, libraryID,
       toJSON: () => ({ ...i.data, key: i.key, version: i.version }),
       isRegularItem: () => !["attachment", "note", "annotation"].includes(t),
       isAttachment: () => t === "attachment",
@@ -156,18 +162,28 @@ export function fauxZotero(items: ItemApi[], compte: number | false = 2979700) {
       isNote: () => t === "note",
       get parentItem() {
         const p = i.data.parentItem;
-        return typeof p === "string" ? parCle.get(p) ?? false : false;
+        return typeof p === "string" ? voisins.get(p) ?? false : false;
       },
     };
     return it;
   };
   for (const i of items) parCle.set(i.key, faire(i));
+  for (const i of groupe?.items ?? []) duGroupe.set(i.key, faire(i, groupe!.libraryID, duGroupe));
+  const de = (bib: number) => bib === 1 ? parCle : groupe && bib === groupe.libraryID ? duGroupe : null;
   return {
-    parCle,
-    Libraries: { userLibraryID: 1, get: (id: number) => id === 1 ? { libraryVersion: 42 } : false as const },
+    parCle, duGroupe,
+    Libraries: {
+      userLibraryID: 1,
+      get: (id: number) => id === 1 ? { libraryVersion: 42, libraryType: "user", name: "Ma bibliothèque" }
+        : groupe && id === groupe.libraryID ? { libraryVersion: 7, libraryType: "group", name: groupe.nom }
+        : false as const,
+    },
+    Groups: {
+      getGroupIDFromLibraryID: (id: number) => groupe && id === groupe.libraryID ? groupe.id : false as const,
+    },
     Items: {
-      getAll: async (bib: number) => bib === 1 ? [...parCle.values()] : [],
-      getByLibraryAndKeyAsync: async (_b: number, cle: string) => parCle.get(cle) ?? false as const,
+      getAll: async (bib: number) => [...(de(bib)?.values() ?? [])],
+      getByLibraryAndKeyAsync: async (b: number, cle: string) => de(b)?.get(cle) ?? false as const,
     },
     Users: { getCurrentUserID: () => compte },
     Utilities: {

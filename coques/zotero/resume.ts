@@ -13,9 +13,13 @@ import type { Rapport } from "../../noyau/zotero/importer.ts";
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n === 1 ? un : plusieurs}`;
 
-export function resumer(r: Rapport, anciennes: string[] = []): string {
+/** `groupe` : le nom du groupe lu, ou `null` pour la bibliothèque personnelle. Le recueil
+ *  lit la bibliothèque sélectionnée dans Zotero ; le dire en tête évite de faire entrer
+ *  un groupe en croyant faire entrer la sienne. */
+export function resumer(r: Rapport, anciennes: string[] = [], groupe: string | null = null): string {
   const c = r.citations;
   const l: string[] = [];
+  if (groupe !== null) l.push(`Groupe « ${groupe || "sans nom"} »`, "");
   if (r.ecrit) {
     l.push(`${pluriel(c.creees, "citation est entrée", "citations sont entrées")} dans Ibid, ` +
       `${pluriel(c.majes, "a été mise à jour", "ont été mises à jour")}.`);
@@ -23,7 +27,8 @@ export function resumer(r: Rapport, anciennes: string[] = []): string {
       l.push(`${pluriel(c.preservees, "citation corrigée", "citations corrigées")} dans Ibid ` +
         "garde son texte.");
   } else {
-    l.push(`${pluriel(r.annotations, "annotation lue", "annotations lues")} dans ta bibliothèque.`);
+    l.push(`${pluriel(r.annotations, "annotation lue", "annotations lues")} ` +
+      `${groupe !== null ? "dans ce groupe" : "dans ta bibliothèque"}.`);
     const nouvelles = c.total - c.dejaLa;
     const docs = pluriel(r.sources, "document", "documents");
     if (!c.dejaLa)

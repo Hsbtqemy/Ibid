@@ -17,7 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 import { assembler, construire, manifeste, MISES_A_JOUR, ZOTERO_MAX, ZOTERO_MIN } from "../../../coques/zotero/construire.ts";
 import { lireZip } from "../../../noyau/rendu/zip.ts";
 import { verrouiller, DejaOuverte } from "../../../coques/web/verrou.ts";
-import { connexionMoz, fauxZotero, BIBLIOTHEQUE, type FausseConnexion } from "./faux.ts";
+import { connexionMoz, fauxZotero, BIBLIOTHEQUE, type FausseConnexion, type FauxGroupe } from "./faux.ts";
 import { dossierTemporaire } from "../../temporaire.ts";
 
 const BOOTSTRAP = readFileSync(join(import.meta.dirname, "../../../coques/zotero/paquet/bootstrap.js"), "utf8");
@@ -43,9 +43,11 @@ function element(nom: string): Faux {
 const texte = (e: Faux): string => [e.textContent ?? "", ...e.enfants.map(texte)].join(" ").trim();
 
 /** Un Zotero entier, faux, et le contexte où le greffon s'exécute. */
-function monter(options: { compte?: number | false; confirmer?: boolean } = {}) {
+function monter(options: { compte?: number | false; confirmer?: boolean; groupe?: FauxGroupe } = {}) {
   const dossier = dossierTemporaire("ibid-greffon-");
-  const z = fauxZotero(BIBLIOTHEQUE, options.compte ?? 2979700);
+  const z = fauxZotero(BIBLIOTHEQUE, options.compte ?? 2979700, options.groupe);
+  // La bibliothèque sélectionnée dans le panneau de Zotero ; l'essai la change.
+  const selection = { libraryID: 1 };
   const sections: Array<Record<string, any>> = [];
   const menus: Array<Record<string, any>> = [];
   const dits: string[] = [];
@@ -62,6 +64,7 @@ function monter(options: { compte?: number | false; confirmer?: boolean } = {}) 
       File: { pathToFile: (chemin: string) => ({ chemin }) },
       Prefs: { get: () => "" },
       getMainWindow: () => fenetre,
+      getActiveZoteroPane: () => ({ getSelectedLibraryID: () => selection.libraryID }),
       getMainWindows: () => [fenetre],
       debug: () => {},
       logError: (e: unknown) => { dits.push(`ERREUR ${(e as Error).stack}`); },
@@ -108,7 +111,7 @@ function monter(options: { compte?: number | false; confirmer?: boolean } = {}) 
   const appeler = (nom: string, arg: unknown) =>
     (vm.runInContext(nom, ctx) as (a: unknown) => unknown)(arg);
   const base = join(dossier, "ibid.db");
-  return { ctx, z, dossier, base, sections, menus, dits, demandes, connexions, ftl, appeler };
+  return { ctx, z, dossier, base, sections, menus, dits, demandes, connexions, ftl, appeler, selection };
 }
 
 async function demarrer(m: ReturnType<typeof monter>) {
@@ -120,10 +123,11 @@ async function cliquer(m: ReturnType<typeof monter>) {
   m.menus[0]!.menus[0].onCommand({ target: {} });
   for (let i = 0; i < 200 && !m.dits.length; i++) await new Promise((r) => setTimeout(r, 5));
 }
-async function afficher(m: ReturnType<typeof monter>, cle: string) {
+async function afficher(m: ReturnType<typeof monter>, cle: string, duGroupe = false) {
   const corps = element("div");
   let resume = "";
-  await m.sections[0]!.onAsyncRender({ body: corps, item: m.z.parCle.get(cle), setSectionSummary: (s: string) => { resume = s; } });
+  const item = (duGroupe ? m.z.duGroupe : m.z.parCle).get(cle);
+  await m.sections[0]!.onAsyncRender({ body: corps, item, setSectionSummary: (s: string) => { resume = s; } });
   return { corps, resume };
 }
 
@@ -214,6 +218,36 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
     try {
       assert.equal(relue.prepare("SELECT count(*) AS n FROM text_version").get()!.n, 3,
         "la base écrite par le greffon se lit par node:sqlite, donc par les commandes");
+    } finally { relue.close(); }
+  });
+
+  test("un groupe sélectionné dans Zotero se recueille sous son nom, à côté de la bibliothèque", async () => {
+    const groupe = { libraryID: 5, id: 4321, nom: "Séminaire Platon",
+                     items: BIBLIOTHEQUE.filter((i) => i.key !== "A2") };
+    const m = monter({ groupe });
+    await demarrer(m);
+    m.selection.libraryID = 5;
+    await cliquer(m);
+    assert.match(m.demandes[0]!, /^Groupe « Séminaire Platon »\n\n3 annotations lues dans ce groupe/, m.demandes[0]);
+    assert.match(m.dits[0]!, /^Groupe « Séminaire Platon »\n\n2 citations sont entrées/, m.dits[0]);
+
+    // La bibliothèque personnelle, ensuite : ses citations sont NEUVES — les mêmes clés
+    // dans un groupe ne sont pas les siennes.
+    m.selection.libraryID = 1;
+    m.dits.length = 0;
+    await cliquer(m);
+    assert.match(m.demandes[1]!, /^4 annotations lues dans ta bibliothèque\.\n3 deviendraient des citations/, m.demandes[1]);
+
+    // Le panneau montre, sous chaque exemplaire, ses propres citations.
+    assert.equal((await afficher(m, "LIVRE", true)).resume, "1");
+    assert.equal((await afficher(m, "LIVRE")).resume, "2");
+    await m.appeler("shutdown", {});
+
+    const relue = new DatabaseSync(m.base);
+    try {
+      const portees = relue.prepare(`SELECT origin_scope AS p, count(*) AS n FROM text_version
+                                       GROUP BY origin_scope ORDER BY origin_scope`).all().map((l) => `${l.p}:${l.n}`);
+      assert.deepEqual(portees, ["2979700:3", "groups/4321:2"]);
     } finally { relue.close(); }
   });
 
