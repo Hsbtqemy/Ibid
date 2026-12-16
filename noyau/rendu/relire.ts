@@ -95,7 +95,10 @@ export function ouvrages(r: Releve): Ouvrage[] {
   const par = new Map<string, Ouvrage>();
   for (const c of r.citations)
     for (const i of c.items) {
-      const uri = (i.uris ?? []).map(lireUri).find((u) => u) ?? undefined;
+      // Les `uris` quand Zotero les a écrites ; sinon l'`id`, où nos propres exports
+      // mettent l'URI de la notice (c'est l'`id` du CSL-JSON que Zotero nous a rendu).
+      const uri = (i.uris ?? []).map(lireUri).find((u) => u)
+        ?? (typeof i.id === "string" ? lireUri(i.id) : null) ?? undefined;
       const d = i.itemData ?? {};
       const titre = String(d.title ?? d["container-title"] ?? `(sans titre, id ${String(i.id)})`);
       const cle = uri ? `${uri.type}/${uri.bibliotheque}/${uri.cle}` : `titre:${titre}`;
@@ -113,14 +116,14 @@ export function ouvrages(r: Releve): Ouvrage[] {
  *  pas rapproché du tout, et c'est le bon défaut — le rapprocher par son titre créerait
  *  des correspondances fausses que personne ne viendrait vérifier. */
 export function rapprocher(liste: readonly Ouvrage[], db: DatabaseSync): Ouvrage[] {
-  const edition = db.prepare(
-    "SELECT id FROM edition WHERE zotero_library_id = ? AND zotero_item_key = ?");
+  const edition = db.prepare(`SELECT id FROM edition
+    WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`);
   const compte = db.prepare("SELECT count(*) AS n FROM text_version WHERE edition_id = ?");
   return liste.map((o) => {
     // Sans URI, on n'a rien demandé à la base : `connue` reste indéterminé, et le relevé
     // dit à part que rien ne rapproche cet ouvrage.
     if (!o.uri) return o;
-    const l = edition.get(o.uri.bibliotheque, o.uri.cle) as { id?: string } | undefined;
+    const l = edition.get(o.uri.type, o.uri.bibliotheque, o.uri.cle) as { id?: string } | undefined;
     if (!l?.id) return { ...o, connue: false };
     const n = (compte.get(l.id) as { n: number }).n;
     return { ...o, edition: l.id, enBase: n, connue: true };

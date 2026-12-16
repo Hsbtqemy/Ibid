@@ -114,7 +114,11 @@ const IMAGE_MAX = 25 * 1024 * 1024;
  *  tient tout le catalogue de l'appareil et pas seulement les surlignages. Deux cents
  *  mégaoctets laissent passer les deux, et gardent une borne. */
 const LISEUSE_MAX = 200 * 1024 * 1024;
-const EN_OCTETS = new Map([["/api/ocr/lire", IMAGE_MAX], ["/api/recueillir", LISEUSE_MAX]]);
+/** Le plafond d'un DOCUMENT de travail, relu pour ses références. Un chapitre avec ses
+ *  images pèse quelques mégaoctets ; une thèse entière, illustrée, quelques dizaines. */
+const DOCUMENT_MAX = 50 * 1024 * 1024;
+const EN_OCTETS = new Map([["/api/ocr/lire", IMAGE_MAX], ["/api/recueillir", LISEUSE_MAX],
+                           ["/api/travail/relire", DOCUMENT_MAX]]);
 
 export class CorpsTropGros extends Error {}
 

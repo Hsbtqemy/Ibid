@@ -195,3 +195,11 @@ export type LigneDeLArbre = { id: string; parent: string | null; enfants: boolea
 export function toucheDansLArbre(lignes: readonly LigneDeLArbre[], id: string | null, touche: string):
   { focus: string } | { basculer: string } | null;
 export function phraseDuTagPris(label: string): string;
+export type RelectureRetenue = {
+  citees: string[]; confirmees?: string[]; refusees?: string[];
+  peutEtre: Array<{ usage: string; page: string | null; lieuxDuDocument: string[] }>;
+};
+export function partageDesUsages<U extends { id: string; ecarteLe: string | null }>(usages: readonly U[], relecture: RelectureRetenue | null):
+  { jeu: U[]; citees: U[]; ecartes: U[]; peutEtre: RelectureRetenue["peutEtre"] };
+export function phraseDuPeutEtre(p: { page: string | null; lieuxDuDocument: string[] }): string;
+export function phraseDeLaRelecture(r: { champs: number; illisibles: number; signets: number }): string;

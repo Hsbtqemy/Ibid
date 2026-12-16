@@ -9,8 +9,11 @@
 // du contenant au-dessus de la collection, ouverte dans CON-1 : la dessiner ici la
 // trancherait.
 
-import { comptesDuTravail, avertissementDeLExport, ordreApresDeplacement } from "/vue.js";
-import { appeler } from "/appel.js";
+import {
+  comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
+  partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
+} from "/vue.js";
+import { appeler, envoyerDesOctets } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
 const dire = (id, texte) => { const n = $(id); n.textContent = texte ?? ""; n.hidden = !texte; };
@@ -96,24 +99,35 @@ function dessinerLeTravail() {
   $("titre-travail").textContent = travail.libelle;
   $("saisir-ici").href = `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`;
   const c = comptesDuTravail(travail.usages);
-  $("onglet-jeu").textContent = `À exploiter · ${c.enJeu}`;
+  const relue = relecture();
+  const part = partageDesUsages(travail.usages, relue);
+  if (!relue && onglet === "citees") onglet = "jeu";
+  $("onglet-jeu").textContent = `À exploiter · ${part.jeu.length}`;
+  $("onglet-citees").textContent = `Citées · ${part.citees.length}`;
+  $("onglet-citees").hidden = !relue;
   $("onglet-ecartes").textContent = `Écartées · ${c.ecartes}`;
-  $("onglet-jeu").setAttribute("aria-selected", String(onglet === "jeu"));
-  $("onglet-ecartes").setAttribute("aria-selected", String(onglet === "ecartes"));
-  $("aide-ordre").hidden = onglet !== "jeu" || c.enJeu < 2;
-  const montres = travail.usages.filter((u) => (onglet === "jeu") === !u.ecarteLe);
-  $("cartes").replaceChildren(...montres.map((u, i) => carte(u, i, montres.length)));
+  for (const o of ["jeu", "citees", "ecartes"]) $(`onglet-${o}`).setAttribute("aria-selected", String(onglet === o));
+  // L'ordre se règle sur TOUT ce qui est en jeu : sous une relecture, l'onglet n'en
+  // montre qu'une partie, et monter une carte d'un cran y sauterait des cartes cachées.
+  const ordonnable = onglet === "jeu" && !relue;
+  $("aide-ordre").hidden = !ordonnable || c.enJeu < 2;
+  const montres = part[onglet];
+  $("cartes").replaceChildren(...montres.map((u, i) => carte(u, i, montres.length, ordonnable)));
   if (!montres.length)
-    $("cartes").append(element("li", { classe: "rien-ici", texte: onglet === "jeu"
-      ? "Rien à exploiter : ranger des citations dans ce travail depuis la Bibliothèque, ou en saisir une ici."
-      : "Aucune citation écartée." }));
+    $("cartes").append(element("li", { classe: "rien-ici", texte: {
+      jeu: relue ? "Tout ce qui est en jeu est déjà cité dans le document." :
+        "Rien à exploiter : ranger des citations dans ce travail depuis la Bibliothèque, ou en saisir une ici.",
+      citees: "Le document ne cite encore aucune citation de ce travail.",
+      ecartes: "Aucune citation écartée." }[onglet] }));
+  dessinerLaRelecture(relue, part.peutEtre);
   dessinerLExport(c);
 }
 
-function carte(u, rang, combien) {
-  const enJeu = !u.ecarteLe;
+function carte(u, rang, combien, ordonnable = true) {
+  const enJeu = !u.ecarteLe && ordonnable;
+  const ecartee = !!u.ecarteLe;
   const lieu = [u.oeuvre, u.adresse, u.page ? `p. ${u.page}` : null].filter(Boolean).join(", ");
-  const li = element("li", { classe: enJeu ? "carte-usage" : "carte-usage ecartee", "data-usage": u.id, draggable: enJeu ? "true" : null },
+  const li = element("li", { classe: ecartee ? "carte-usage ecartee" : enJeu ? "carte-usage" : "carte-usage fixe", "data-usage": u.id, draggable: enJeu ? "true" : null },
     enJeu ? element("span", { classe: "poignee", title: "glisser pour déplacer" }, poignee()) : null,
     element("div", { classe: "corps-carte" },
       titreDeCarte(u),
@@ -129,8 +143,8 @@ function carte(u, rang, combien) {
           "aria-label": `monter « ${u.claim ?? u.texte?.slice(0, 30) ?? ""} »`, onclick: () => void deplacer(u.id, rang - 1) }) : null,
         enJeu && rang < combien - 1 ? element("button", { type: "button", classe: "lien", texte: "descendre",
           onclick: () => void deplacer(u.id, rang + 1) }) : null,
-        element("button", { type: "button", classe: "lien", texte: enJeu ? "écarter" : "reprendre",
-          onclick: () => void ecarter(u.id, enJeu) }),
+        element("button", { type: "button", classe: "lien", texte: ecartee ? "reprendre" : "écarter",
+          onclick: () => void ecarter(u.id, !ecartee) }),
         u.version ? element("a", { href: `/modifier.html?version=${u.version}&depuis=${encodeURIComponent("/travaux.html")}`, texte: "modifier la citation" }) : null)));
   if (enJeu) {
     li.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/plain", u.id); li.classList.add("glisse"); });
@@ -211,6 +225,70 @@ function dessinerLExport(c) {
   $("exporter").disabled = !c.enJeu;
 }
 
+// ─── la relecture du document ─────────────────────────────────────────────────
+//
+// Le document n'est pas gardé : ce que sa relecture a trouvé l'est, pour la session, avec
+// ce qu'on a confirmé ou écarté de l'approchant. Relire de nouveau repart de zéro.
+
+const CLE_RELECTURE = (id) => `ibid.relecture.${id}`;
+
+function relecture() {
+  if (!travail) return null;
+  try { return JSON.parse(sessionStorage.getItem(CLE_RELECTURE(travail.id)) ?? "null"); } catch { return null; }
+}
+function retenir(r) {
+  try { sessionStorage.setItem(CLE_RELECTURE(travail.id), JSON.stringify(r)); } catch { /* la session seule */ }
+}
+
+function dessinerLaRelecture(r, peutEtre) {
+  $("relu").replaceChildren(...(r
+    ? ["document : ", element("strong", { texte: r.nom }), ` · relu ${quandLisible(r.quand)} · ${phraseDeLaRelecture(r)} · `,
+       // Sous une relecture, l'ordre ne se règle pas (l'onglet ne montre qu'une partie de
+       // ce qui est en jeu) : la laisser de côté rend les poignées.
+       element("button", { type: "button", classe: "lien", texte: "oublier cette relecture",
+         onclick: () => { sessionStorage.removeItem(CLE_RELECTURE(travail.id)); onglet = "jeu"; dessinerLeTravail(); } })]
+    : ["Relire le document de ce travail range ce qui y est déjà cité dans « Citées »."]));
+  const usage = (id) => travail.usages.find((u) => u.id === id);
+  $("peut-etre").hidden = !peutEtre.length;
+  $("liste-peut-etre").replaceChildren(...peutEtre.map((p) => {
+    const u = usage(p.usage);
+    return element("li", {},
+      element("p", { classe: "citation", lang: u?.langue, texte: u?.claim ?? u?.texte ?? "" }),
+      element("p", { classe: "discret", texte: `${u?.source ?? ""} — ${phraseDuPeutEtre(p)}` }),
+      element("p", { classe: "gestes-carte" },
+        element("button", { type: "button", texte: "C'est elle", onclick: () => trancher(p.usage, "confirmees") }),
+        element("button", { type: "button", texte: "Ce n'est pas elle", onclick: () => trancher(p.usage, "refusees") })));
+  }));
+  const absentes = r?.absentes ?? [];
+  $("absentes").hidden = !absentes.length;
+  $("titre-absentes").textContent = `Citées dans le document, absentes d'Ibid · ${absentes.length}`;
+  $("liste-absentes").replaceChildren(...absentes.map((a) => element("li", {},
+    element("span", { texte: `${a.titre} — cité ${a.citations} fois · ` }),
+    element("a", { href: `/saisir.html?travail=${encodeURIComponent(travail.libelle)}`, texte: "en saisir une citation" }))));
+}
+
+function trancher(usage, ou) {
+  const r = relecture();
+  if (!r) return;
+  r[ou] = [...new Set([...(r[ou] ?? []), usage])];
+  retenir(r);
+  dessinerLeTravail();
+}
+
+$("docx").addEventListener("change", async () => {
+  const f = $("docx").files?.[0];
+  if (!f || !travail) return;
+  dire("alerte", "");
+  $("relu").textContent = `on relit ${f.name}…`;
+  try {
+    const r = await envoyerDesOctets("/api/travail/relire", new Uint8Array(await f.arrayBuffer()), { travail: travail.id });
+    retenir({ ...r, nom: f.name, quand: new Date().toISOString(), confirmees: [], refusees: [] });
+    onglet = r.citees.length ? "citees" : "jeu";
+  } catch (x) { dire("alerte", x.message); }
+  $("docx").value = "";
+  dessinerLeTravail();
+});
+
 $("exporter").addEventListener("click", async () => {
   dire("export-dit", "…");
   try {
@@ -237,6 +315,7 @@ for (const r of document.querySelectorAll("input[name=format]"))
 
 $("onglet-jeu").addEventListener("click", () => { onglet = "jeu"; dessinerLeTravail(); });
 $("onglet-ecartes").addEventListener("click", () => { onglet = "ecartes"; dessinerLeTravail(); });
+$("onglet-citees").addEventListener("click", () => { onglet = "citees"; dessinerLeTravail(); });
 $("choix-travail").addEventListener("change", () => void ouvrir($("choix-travail").value));
 
 $("nouveau-travail").addEventListener("submit", async (ev) => {

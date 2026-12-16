@@ -37,6 +37,8 @@ import {
   collection as collectionDe, ecarterUsage, ordonnerUsages, travaux, poserClaim,
 } from "../../noyau/modele/collections.ts";
 import { versionDeRepli } from "../../noyau/modele/travail.ts";
+import { relireLeTravail } from "../../noyau/rendu/relecture.ts";
+import { ArchiveIllisible } from "../../noyau/rendu/zip.ts";
 import { exporterLeTravail } from "../../noyau/rendu/exporter.ts";
 import {
   creer as creerConcept, affecter, retirer, conceptsDe,
@@ -977,6 +979,23 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           const u = poserClaim(db, typeof dit.usage === "string" ? dit.usage : "",
                                typeof dit.claim === "string" ? dit.claim : null);
           return { statut: 200, corps: { usage: u.id, claim: u.claim } };
+        }
+        // Le document du travail, envoyé tel quel (comme une photo à océriser) : relu,
+        // jamais gardé. Ce qui est cité, ce qui l'est peut-être, ce qui manque à Ibid.
+        if (r.methode === "POST" && chemin === "/api/travail/relire") {
+          const hors = [...new Set(p.keys())].filter((k) => k !== "travail");
+          if (hors.length) throw new Refus(`champ inconnu : ${hors.join(", ")}\nCelui que cette demande lit : travail`);
+          const c = collectionDe(db, p.get("travail") ?? "");
+          const octets = r.corps;
+          if (!(octets instanceof Uint8Array) || octets.length === 0)
+            throw new Refus("aucun document reçu : choisir le .docx du travail.");
+          try {
+            return { statut: 200, corps: relireLeTravail(db, c.id, octets) };
+          } catch (e) {
+            if (e instanceof ArchiveIllisible)
+              throw new Refus(`ce fichier ne se lit pas comme un document Word (.docx) — ${(e as Error).message}`);
+            throw e;
+          }
         }
         if (r.methode === "POST" && chemin === "/api/travail/exporter") {
           const dit = seulement(r.corps, ["travail", "format", "style", "profil", "suite", "bibliographie", "index"]);

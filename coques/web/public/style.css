@@ -655,3 +655,18 @@ body.coque {
 .tag-pris { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin-top: .6rem;
   background: var(--ambre-fond); color: var(--ambre); border-radius: 8px; padding: .5rem .7rem; }
 .tag-pris p { margin: 0; flex: 1 1 100%; font-size: 13px; }
+
+/* ─── Travaux : la relecture du document ─── */
+.document-travail { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin: -.3rem 0 .8rem; }
+.document-travail #relu { margin: 0; flex: 1 1 18rem; }
+.coque label.fichier { display: inline-block; border: 1px solid var(--filet-lateral); border-radius: 6px;
+  padding: .3rem .65rem; background: var(--surface); font-size: 13px; cursor: pointer; }
+.coque label.fichier:hover { border-color: var(--encre); }
+.coque label.fichier:focus-within { outline: 2px solid var(--encre); outline-offset: 2px; }
+.coque label.fichier input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.carte-usage.fixe { grid-template-columns: minmax(0, 1fr); }
+.liste-relue { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.liste-relue li { margin: 0; }
+.liste-relue li + li { border-top: 1px dashed var(--filet); padding-top: .6rem; }
+.liste-relue p { margin: 0 0 .2rem; }
+#absentes .liste-relue li + li { border-top-style: solid; }

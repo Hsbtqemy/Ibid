@@ -855,3 +855,39 @@ export function phraseDuTagPris(label) {
   return `« ${label} » est pris : aller au nœud où le ranger, puis Ctrl+V (⌘V sur Mac) ; ` +
     "« Ranger à la racine » le pose en haut de l'arbre ; Échap le repose.";
 }
+
+/** Les usages d'un travail, partagés selon la dernière relecture de son document.
+ *  « Citées » : ce que la relecture a reconnu (même notice, même lieu) et ce qu'on a
+ *  confirmé soi-même. « Peut-être » : l'approchant, hors des comptes, tant qu'on ne l'a
+ *  ni confirmé ni écarté. Une écartée reste écartée, citée ou non. */
+export function partageDesUsages(usages, relecture) {
+  const confirmees = new Set(relecture?.confirmees ?? []);
+  const refusees = new Set(relecture?.refusees ?? []);
+  const citees = new Set([...(relecture?.citees ?? []), ...confirmees]);
+  const enJeu = usages.filter((u) => !u.ecarteLe);
+  return {
+    jeu: enJeu.filter((u) => !citees.has(u.id)),
+    citees: enJeu.filter((u) => citees.has(u.id)),
+    ecartes: usages.filter((u) => u.ecarteLe),
+    peutEtre: (relecture?.peutEtre ?? []).filter((p) => !confirmees.has(p.usage) && !refusees.has(p.usage)
+      && enJeu.some((u) => u.id === p.usage)),
+  };
+}
+
+/** « La page 275 dans Ibid ; le document cite p. 274, 280 » — ce qui rapproche et ce qui
+ *  sépare, pour qu'on tranche. */
+export function phraseDuPeutEtre(p) {
+  const ici = p.page ? `p. ${p.page} dans Ibid` : "sans page dans Ibid";
+  const la = p.lieuxDuDocument.length
+    ? `le document cite ${p.lieuxDuDocument.join(", ")}`
+    : "le document cite ce livre sans page";
+  return `${ici} ; ${la}`;
+}
+
+/** Ce que la relecture a trouvé, en une ligne. */
+export function phraseDeLaRelecture(r) {
+  const dits = [`${r.champs} référence${r.champs > 1 ? "s" : ""} Zotero dans le document`];
+  if (r.illisibles) dits.push(`${r.illisibles} illisible${r.illisibles > 1 ? "s" : ""}`);
+  if (r.signets) dits.push(`${r.signets} rangée${r.signets > 1 ? "s" : ""} en signets, que la relecture ne lit pas`);
+  return dits.join(" · ");
+}
