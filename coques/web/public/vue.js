@@ -891,3 +891,22 @@ export function phraseDeLaRelecture(r) {
   if (r.signets) dits.push(`${r.signets} rangée${r.signets > 1 ? "s" : ""} en signets, que la relecture ne lit pas`);
   return dits.join(" · ");
 }
+
+/** Les mois abrégés selon l'usage typographique français. */
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** La marque d'une carte copiée : quand, et — si le document a été relu APRÈS la copie et
+ *  ne la cite pas — qu'elle n'y est pas encore. Une relecture plus ancienne que la copie
+ *  ne dit rien du document d'aujourd'hui : elle se tait. */
+export function marqueDeCopie(copieeLe, relecture, citee, maintenant = new Date()) {
+  if (!copieeLe) return null;
+  const d = new Date(copieeLe);
+  if (Number.isNaN(d.getTime())) return null;
+  const memeJour = d.toDateString() === maintenant.toDateString();
+  const quand = memeJour ? "aujourd'hui" : `le ${d.getDate()} ${MOIS_COURTS[d.getMonth()]}`;
+  const relueApres = relecture?.quand && new Date(relecture.quand) >= d;
+  return {
+    texte: relueApres && !citee ? `copiée ${quand}, pas encore dans le document` : `copiée ${quand}`,
+    absente: Boolean(relueApres && !citee),
+  };
+}

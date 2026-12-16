@@ -12,6 +12,7 @@
 import {
   comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
   partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
+  marqueDeCopie, presseCitation,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -112,7 +113,9 @@ function dessinerLeTravail() {
   const ordonnable = onglet === "jeu" && !relue;
   $("aide-ordre").hidden = !ordonnable || c.enJeu < 2;
   const montres = part[onglet];
-  $("cartes").replaceChildren(...montres.map((u, i) => carte(u, i, montres.length, ordonnable)));
+  const citees = new Set(part.citees.map((u) => u.id));
+  $("cartes").replaceChildren(...montres.map((u, i) => carte(u, i, montres.length, ordonnable,
+    marqueDeCopie(u.copieeLe, relue, citees.has(u.id)))));
   if (!montres.length)
     $("cartes").append(element("li", { classe: "rien-ici", texte: {
       jeu: relue ? "Tout ce qui est en jeu est déjà cité dans le document." :
@@ -123,7 +126,7 @@ function dessinerLeTravail() {
   dessinerLExport(c);
 }
 
-function carte(u, rang, combien, ordonnable = true) {
+function carte(u, rang, combien, ordonnable = true, copie = null) {
   const enJeu = !u.ecarteLe && ordonnable;
   const ecartee = !!u.ecarteLe;
   const lieu = [u.oeuvre, u.adresse, u.page ? `p. ${u.page}` : null].filter(Boolean).join(", ");
@@ -137,12 +140,15 @@ function carte(u, rang, combien, ordonnable = true) {
       element("p", { classe: "source-carte" },
         u.source ? element("span", { texte: u.source }) : element("span", { classe: "sans-source", texte: "sans source" }),
         lieu ? element("span", { classe: "lieu-carte", texte: ` · ${lieu}` }) : null,
-        u.aVerifier ? element("span", { classe: "a-verifier", texte: "à vérifier" }) : null),
+        u.aVerifier ? element("span", { classe: "a-verifier", texte: "à vérifier" }) : null,
+        copie ? element("span", { classe: copie.absente ? "copiee absente" : "copiee", texte: copie.texte }) : null),
       element("div", { classe: "gestes-carte" },
         enJeu && rang > 0 ? element("button", { type: "button", classe: "lien", texte: "monter",
           "aria-label": `monter « ${u.claim ?? u.texte?.slice(0, 30) ?? ""} »`, onclick: () => void deplacer(u.id, rang - 1) }) : null,
         enJeu && rang < combien - 1 ? element("button", { type: "button", classe: "lien", texte: "descendre",
           onclick: () => void deplacer(u.id, rang + 1) }) : null,
+        u.version && !ecartee ? element("button", { type: "button", classe: "lien", texte: "copier pour citer",
+          onclick: (ev) => void copier(u, ev.currentTarget) }) : null,
         element("button", { type: "button", classe: "lien", texte: ecartee ? "reprendre" : "écarter",
           onclick: () => void ecarter(u.id, !ecartee) }),
         u.version ? element("a", { href: `/modifier.html?version=${u.version}&depuis=${encodeURIComponent("/travaux.html")}`, texte: "modifier la citation" }) : null)));
@@ -223,6 +229,33 @@ function dessinerLExport(c) {
   const nom = `${travail.libelle.replace(/[\\/:*?"<>|]+/g, "-")}.${format() === "docx" ? "docx" : "tex"}`;
   $("exporter").textContent = `Exporter ${nom}`;
   $("exporter").disabled = !c.enJeu;
+}
+
+// ─── copier pour citer ────────────────────────────────────────────────────────
+//
+// La même copie que la Bibliothèque — HTML et texte, avec la référence du style choisi
+// dans le panneau d'export —, et la date en plus : c'est elle qui permet de dire, à la
+// relecture suivante, qu'une citation copiée n'est pas encore dans le document.
+
+async function copier(u, bouton) {
+  dire("alerte", "");
+  try {
+    const q = new URLSearchParams({ version: u.version, profil: $("profil").value });
+    if ($("style").value) q.set("style", $("style").value);
+    const { rendus, avis } = await appeler(`/api/rendu?${q}`);
+    const formes = rendus.map(presseCitation);
+    await navigator.clipboard.write([new ClipboardItem({
+      "text/html": new Blob([formes.map((x) => x["text/html"]).join("\n")], { type: "text/html" }),
+      "text/plain": new Blob([formes.map((x) => x["text/plain"]).join("\n\n")], { type: "text/plain" }),
+    })]);
+    const r = await appeler("/api/travail/copiee", {}, { usage: u.id });
+    u.copieeLe = r.copieeLe;
+    dessinerLeTravail();
+    if (avis.length) dire("alerte", avis.map((a) => a.message).join("\n\n"));
+  } catch (x) {
+    dire("alerte", x.message);
+    if (bouton) bouton.focus();
+  }
 }
 
 // ─── la relecture du document ─────────────────────────────────────────────────

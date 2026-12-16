@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, sousLeTag, toucheDansLArbre, phraseDuTagPris,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -565,5 +565,22 @@ describe("le travail relu", () => {
     assert.equal(phraseDuPeutEtre(peutEtre[1]!), "sans page dans Ibid ; le document cite ce livre sans page");
     assert.equal(phraseDeLaRelecture({ champs: 1, illisibles: 0, signets: 0 }), "1 référence Zotero dans le document");
     assert.match(phraseDeLaRelecture({ champs: 3, illisibles: 1, signets: 2 }), /3 références.*1 illisible.*2 rangées en signets/);
+  });
+});
+
+describe("la marque de copie", () => {
+  const m = new Date("2026-12-16T10:00:00");
+  test("quand, en abrégé typographique", () => {
+    assert.equal(marqueDeCopie(null, null, false, m), null);
+    assert.equal(marqueDeCopie("2026-12-12T09:00:00", null, false, m)!.texte, "copiée le 12 déc.");
+    assert.equal(marqueDeCopie("2026-06-03T09:00:00", null, false, m)!.texte, "copiée le 3 juin");
+    assert.equal(marqueDeCopie("2026-12-16T08:00:00", null, false, m)!.texte, "copiée aujourd'hui");
+  });
+  test("« pas encore dans le document » seulement si la relecture est postérieure à la copie", () => {
+    const apres = { quand: "2026-12-13T09:00:00" };
+    assert.deepEqual(marqueDeCopie("2026-12-12T09:00:00", apres, false, m),
+      { texte: "copiée le 12 déc., pas encore dans le document", absente: true });
+    assert.equal(marqueDeCopie("2026-12-12T09:00:00", apres, true, m)!.absente, false);
+    assert.equal(marqueDeCopie("2026-12-14T09:00:00", apres, false, m)!.absente, false, "relue avant la copie : on ne sait pas");
   });
 });
