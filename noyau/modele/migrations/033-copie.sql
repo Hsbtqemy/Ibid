@@ -1,0 +1,11 @@
+-- IHM-1 — la dernière copie d'un usage.
+--
+-- L'écran Travaux (spécification des écrans, §7) marque une carte « copiée le 12 déc.,
+-- pas encore dans le document » : on a copié la citation depuis Ibid pour la coller dans
+-- le chapitre, et la relecture du document ne l'y trouve pas. Il faut donc savoir QUAND
+-- on l'a copiée. Une date, la dernière : l'historique des copies n'apprendrait rien de
+-- plus à l'écran.
+--
+-- Posée par le geste « copier » de la carte, et par lui seul. Copier une citation depuis
+-- la Bibliothèque ne dit pas pour quel travail on la copie.
+ALTER TABLE passage_use ADD COLUMN copied_at TEXT;

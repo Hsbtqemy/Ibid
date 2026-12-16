@@ -203,3 +203,5 @@ export function partageDesUsages<U extends { id: string; ecarteLe: string | null
   { jeu: U[]; citees: U[]; ecartes: U[]; peutEtre: RelectureRetenue["peutEtre"] };
 export function phraseDuPeutEtre(p: { page: string | null; lieuxDuDocument: string[] }): string;
 export function phraseDeLaRelecture(r: { champs: number; illisibles: number; signets: number }): string;
+export function marqueDeCopie(copieeLe: string | null, relecture: { quand?: string } | null, citee: boolean, maintenant?: Date):
+  { texte: string; absente: boolean } | null;

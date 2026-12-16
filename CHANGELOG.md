@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Travaux : la dernière copie
+
+- **« copier pour citer »** sur chaque carte d'un travail : la citation part dans le
+  presse-papier avec sa référence, et Ibid note quand (migration 033).
+- La carte dit **« copiée le 12 déc. »**, et **« pas encore dans le document »** quand
+  une relecture faite depuis ne l'y trouve pas.
+
 ### Travaux : relire le document
 
 - **« Relire un .docx… »** dans un travail : Ibid lit les références Zotero du document
