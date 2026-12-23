@@ -150,11 +150,11 @@ body.coque {
    L'encre s'éclaircit, donc ce qui s'écrit dessus s'assombrit. */
 :root[data-theme="sombre"] { color-scheme: dark; }
 :root[data-theme="sombre"] body.coque {
-  --fond: #1A1917; --surface: #23221F; --filet: #35332F; --lateral: #1F1E1B; --filet-lateral: #4A4741;
-  --teinte: #2C2A27; --encre: #93B7EA; --encre-survol: #B0CBF1; --choisi: #26344A; --selection: #2C4060;
-  --texte-1: #EBE8E1; --texte-2: #C4C0B7; --texte-3: #A19D94; --lieu: #E59A86;
+  --fond: #0B0B0C; --surface: #161618; --filet: #2C2C30; --lateral: #101012; --filet-lateral: #4B4B52;
+  --teinte: #202023; --encre: #9CC2FF; --encre-survol: #BDD6FF; --choisi: #1B2E4C; --selection: #24406A;
+  --texte-1: #F5F5F6; --texte-2: #CFCFD4; --texte-3: #A6A6AE; --lieu: #FF9E8A;
   --ambre-fond: #3B2E15; --ambre: #EBC27A; --erreur: #F0938A;
-  --sur-encre: #14202F; --survol: #292724; --filet-approchant: #6F6B63;
+  --sur-encre: #0B1828; --survol: #1C1C1F; --filet-approchant: #707078;
   --retrait-fond: #45211E; --retrait: #F3B4AD; --ajout-fond: #1E3A27; --ajout: #A6DBB5;
   --frise-impair: #2C3646; --frise-pair: #37455A;
   --survol-lateral: rgb(255 255 255 / .06); --sur-encre-doux: rgb(20 32 47 / .65); --ombre: rgb(0 0 0 / .5);
