@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
+**Arrêté sur** — la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
+23 décembre (PR séparée vers `dev`). Avant elle, les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
 séparée vers `dev`) : la décision de CON-1 portée dans Travaux et dans la barre latérale
 de la Bibliothèque. Vérifié dans un navigateur sans tête ; la passe de Hugo reste à faire
 (zone « Travaux » de `qa/refonte.md`). Avant eux, les états vides de la Bibliothèque, commit `086196b`, 16 décembre (PR
@@ -180,6 +181,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Erreurs de l'écran 8 hors Importer (base déjà ouverte, base introuvable) — à reprendre d'après la maquette ; Zotero fermé et fichier refusé sont faits dans Importer
 - [ ] Le compte du bas de la barre latérale (« 0 dossier(s) ») ne suit pas la création d'un dossier avant rechargement
 - [x] Œuvre : l'abréviation s'écrit devant le lieu (« Rép. 514 a ») et dans la référence copiée sans style — jamais deux fois ; l'index des passages cités garde le lieu nu
+- [x] La passe `qa/refonte.md` jouée au navigateur sur une base d'essai le 23 décembre, et ses défauts repris — les cases de la passe restent à Hugo
+- [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
+- [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone
 - [ ] Œuvre : avec un style CSL, la référence copiée ne porte pas le lieu dans l'œuvre du tout — CSL ne connaît que la page ; à trancher avec REN
 
 ## Ce que la passe du 21 septembre a appris sur la couture
