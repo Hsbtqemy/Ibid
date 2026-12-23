@@ -32,6 +32,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Les rôles, les autorités et les profils portent leur nom français ; les textes trop pâles
   sont plus lisibles.
 - Océriser : deux textes trop petits sont agrandis.
+- **Au doigt**, les boutons et les champs du téléphone font 44 px de haut, et la page ne
+  s'agrandit plus à chaque saisie dans Safari ; à la souris, plus aucune petite cible
+  isolée sous 24 px.
+- **Au lecteur d'écran**, la Bibliothèque a un titre, et les cartes de Travaux comme
+  l'arbre des tags s'annoncent pour ce qu'ils sont.
 
 ### Une thèse porte ses chapitres
 

@@ -55,6 +55,25 @@ describe("les écrans étroits", () => {
   });
 });
 
+describe("ce que l'audit d'accessibilité a fait tenir", () => {
+  const PUBLIC = join(import.meta.dirname, "..", "..", "coques", "web", "public");
+
+  test("une couleur s'écrit une fois, dans le bloc des variables", () => {
+    const debut = STYLE.indexOf("body.coque {");
+    const hors = STYLE.slice(0, debut) + STYLE.slice(STYLE.indexOf("}", debut));
+    assert.deepEqual(hors.match(/#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])/g) ?? [], []);
+  });
+
+  test("chaque écran a un titre de premier rang", () => {
+    for (const f of readdirSync(PUBLIC).filter((x) => x.endsWith(".html")))
+      assert.match(readFileSync(join(PUBLIC, f), "utf8"), /<h1\b/, f);
+  });
+
+  test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {
+    assert.match(STYLE, /\.coque textarea \{ font-size: 16px; \}/);
+  });
+});
+
 describe("les fichiers de l'écran", () => {
   test("ils se parsent tous, sans qu'il faille un navigateur pour l'apprendre", () => {
     // `vue.js` est le seul que les essais importent — les autres touchent au DOM et ne

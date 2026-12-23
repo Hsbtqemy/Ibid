@@ -69,12 +69,14 @@
         <label class="bouton fichier">Relire un .docx… <input type="file" id="docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
       </div>
       <div class="onglets-travail" role="tablist" aria-label="usages">
-        <button type="button" role="tab" id="onglet-jeu" aria-selected="true" aria-controls="cartes"></button>
-        <button type="button" role="tab" id="onglet-citees" aria-selected="false" aria-controls="cartes" hidden></button>
-        <button type="button" role="tab" id="onglet-ecartes" aria-selected="false" aria-controls="cartes"></button>
+        <button type="button" role="tab" id="onglet-jeu" aria-selected="true" aria-controls="panneau-usages"></button>
+        <button type="button" role="tab" id="onglet-citees" aria-selected="false" aria-controls="panneau-usages" hidden></button>
+        <button type="button" role="tab" id="onglet-ecartes" aria-selected="false" aria-controls="panneau-usages"></button>
       </div>
       <p class="discret" id="aide-ordre">L'ordre des cartes est celui du document : les glisser par leur poignée, ou les monter et descendre au clavier.</p>
-      <ol id="cartes" class="cartes-usage" role="tabpanel"></ol>
+      <div id="panneau-usages" role="tabpanel" aria-label="usages">
+        <ol id="cartes" class="cartes-usage"></ol>
+      </div>
       <p class="fait" id="dit" role="status"></p>
       <section class="approchant" id="peut-etre" hidden aria-labelledby="titre-peut-etre">
         <h2 class="sous-titre" id="titre-peut-etre">Peut-être citées — à confirmer, hors des comptes</h2>
