@@ -135,6 +135,7 @@ body.coque {
   --sur-encre: #FFFFFF; --survol: #FAF9F6; --filet-approchant: #A9A59B;
   --retrait-fond: #FBE3E1; --retrait: #8C1D18; --ajout-fond: #DFF3E4; --ajout: #1D5B2C;
   --frise-impair: #E3E8F0; --frise-pair: #D2DBE8;
+  --survol-lateral: rgb(255 255 255 / .55); --sur-encre-doux: rgb(255 255 255 / .6); --ombre: rgb(0 0 0 / .14);
   --interface: Inter, var(--texte);
   --serif: "Noto Serif", "Noto Serif Hebrew", var(--citation);
   color-scheme: light;
@@ -143,6 +144,21 @@ body.coque {
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   height: 100vh; overflow: hidden;
   scrollbar-color: var(--filet-lateral) transparent;
+}
+/* Le sombre : les mêmes noms, d'autres valeurs, et rien d'autre dans la feuille n'en sait
+   rien. `apparence.js` pose `data-theme`, d'après le système ou le choix de l'écran Base.
+   L'encre s'éclaircit, donc ce qui s'écrit dessus s'assombrit. */
+:root[data-theme="sombre"] { color-scheme: dark; }
+:root[data-theme="sombre"] body.coque {
+  --fond: #1A1917; --surface: #23221F; --filet: #35332F; --lateral: #1F1E1B; --filet-lateral: #4A4741;
+  --teinte: #2C2A27; --encre: #93B7EA; --encre-survol: #B0CBF1; --choisi: #26344A; --selection: #2C4060;
+  --texte-1: #EBE8E1; --texte-2: #C4C0B7; --texte-3: #A19D94; --lieu: #E59A86;
+  --ambre-fond: #3B2E15; --ambre: #EBC27A; --erreur: #F0938A;
+  --sur-encre: #14202F; --survol: #292724; --filet-approchant: #6F6B63;
+  --retrait-fond: #45211E; --retrait: #F3B4AD; --ajout-fond: #1E3A27; --ajout: #A6DBB5;
+  --frise-impair: #2C3646; --frise-pair: #37455A;
+  --survol-lateral: rgb(255 255 255 / .06); --sur-encre-doux: rgb(20 32 47 / .65); --ombre: rgb(0 0 0 / .5);
+  color-scheme: dark;
 }
 .coque :focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; border-radius: 4px; }
 .coque ::selection { background: var(--selection); }
@@ -193,8 +209,8 @@ body.coque {
 .laterale .entrees li { margin: 0; }
 .laterale .entrees button { display: flex; width: 100%; align-items: baseline; gap: .4rem; border: 0;
   background: none; text-align: left; padding: .28rem .6rem; border-radius: 6px; color: var(--texte-1); font-size: 13.5px; }
-.laterale .entrees button:hover { background: rgb(255 255 255 / .55); }
-.laterale .entrees button[aria-current="true"] { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+.laterale .entrees button:hover { background: var(--survol-lateral); }
+.laterale .entrees button[aria-current="true"] { background: var(--surface); box-shadow: 0 1px 3px var(--ombre);
   font-weight: 600; }
 .laterale .libelle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .laterale .nombre { color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -203,12 +219,13 @@ body.coque {
 /* Les intitulés de rubrique. Ni capitales ni petites capitales posées par la feuille : la
    règle du dépôt (`tests/coques/style.test.ts`) interdit à la CSS de toucher à la casse et à
    l'espacement, et elle prime sur la maquette. Le poids et la couleur les distinguent. */
+/* Une image de fond ne lit pas les variables : ce gris moyen se voit sur les deux modes. */
 .laterale summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem;
   font-size: 12px; color: var(--texte-2); padding: .2rem .6rem .2rem 1.4rem; font-weight: 600;
   /* Le chevron, dessiné en SVG et non un glyphe (§16). */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%2343474E' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat .5rem center / 11px; }
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat .5rem center / 11px; }
 .laterale details[open] > summary {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2343474E' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .laterale summary::-webkit-details-marker { display: none; }
 .laterale .sous-rubrique summary { font-size: 13px; font-weight: 500; padding-left: 2rem; background-position: 1.1rem center; }
 .laterale .sous-rubrique .entrees button { padding-left: 1.6rem; }
@@ -241,7 +258,7 @@ body.coque {
 .outils .colonnes summary { cursor: pointer; list-style: none; border: 1px solid var(--filet-lateral);
   border-radius: 6px; padding: .2rem .6rem; background: var(--surface); }
 .outils .colonnes .menu, .menu-copie .menu { position: absolute; z-index: 3; background: var(--surface);
-  border: 1px solid var(--filet); border-radius: 8px; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .12);
+  border: 1px solid var(--filet); border-radius: 8px; box-shadow: 0 .3rem 1rem var(--ombre);
   padding: .5rem .8rem; display: grid; gap: .3rem; min-width: 11rem; }
 
 /* La table : lieu en rubrique, le texte, les langues, les tags. */
@@ -314,7 +331,7 @@ body.coque {
 .fiche .scinde { display: inline-flex; position: relative; }
 .fiche .scinde > button { border-radius: 6px 0 0 6px; }
 .menu-copie > summary { list-style: none; cursor: pointer; background: var(--encre); color: var(--sur-encre); height: 100%;
-  box-sizing: border-box; padding: .3rem .45rem; border-radius: 0 6px 6px 0; border-left: 1px solid rgb(255 255 255 / .35);
+  box-sizing: border-box; padding: .3rem .45rem; border-radius: 0 6px 6px 0; border-left: 1px solid var(--sur-encre-doux);
   display: flex; align-items: center; }
 .menu-copie > summary::-webkit-details-marker { display: none; }
 .menu-copie .menu { left: 0; top: 2.2rem; min-width: 15rem; }
@@ -333,7 +350,7 @@ body.coque {
 @media (max-width: 1000px) {
   .coque > .laterale { display: none; }
   .coque > .laterale.ouverte { display: block; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
-    width: 280px; box-shadow: 0 0 2rem rgb(0 0 0 / .2); }
+    width: 280px; box-shadow: 0 0 2rem var(--ombre); }
   .coque > .bibliotheque { grid-column: 1 / -1; }
   .ouvrir-laterale { display: inline-block; margin-bottom: .6rem; }
 }
@@ -378,7 +395,7 @@ body.coque {
     line-height: 1.1rem; text-align: center; box-sizing: border-box; }
   .onglets .feuille { position: absolute; right: .5rem; bottom: calc(100% + .4rem); min-width: 12rem;
     display: grid; background: var(--surface); border: 1px solid var(--filet); border-radius: 12px;
-    box-shadow: 0 .4rem 1.6rem rgb(0 0 0 / .16); padding: .3rem; }
+    box-shadow: 0 .4rem 1.6rem var(--ombre); padding: .3rem; }
   .onglets .feuille[hidden] { display: none; }
   .onglets .feuille a { display: block; min-height: 44px; line-height: 44px; padding: 0 .9rem; border-radius: 8px;
     color: var(--texte-1); text-decoration: none; font-size: 15px; }
@@ -432,7 +449,7 @@ body.coque {
 .livres li { margin: 0; }
 .livres { position: absolute; z-index: 8; top: 100%; left: 0; right: 0; margin: .2rem 0 0; padding: .3rem;
   list-style: none; max-height: 22rem; overflow-y: auto; background: var(--surface);
-  border: 1px solid var(--filet-lateral); border-radius: 10px; box-shadow: 0 .5rem 1.6rem rgb(0 0 0 / .14); }
+  border: 1px solid var(--filet-lateral); border-radius: 10px; box-shadow: 0 .5rem 1.6rem var(--ombre); }
 .livres .groupe-livre { font-size: 11.5px; font-weight: 600; color: var(--texte-3); padding: .45rem .5rem .15rem; }
 .livres .groupe-livre:not(:first-child) { border-top: 1px solid var(--filet); margin-top: .25rem; }
 .livres .option-livre { display: grid; gap: .05rem; padding: .35rem .5rem; border-radius: 6px; cursor: pointer;
@@ -488,7 +505,7 @@ body.coque {
 /* La barre bleue : ce qu'on a coché, et les deux gestes qui changent la sélection entière. */
 .selection { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .3rem; margin: 0 0 .6rem;
   padding: .45rem .8rem; border-radius: 8px; background: var(--encre); color: var(--sur-encre); font-size: 13px; }
-.selection .sep { color: rgb(255 255 255 / .6); }
+.selection .sep { color: var(--sur-encre-doux); }
 .coque .selection button.lien { color: var(--sur-encre); text-decoration: underline; }
 .lot h2 { margin: 0; font-size: 19px; font-weight: 600; }
 .lot h3 { margin: 1rem 0 .4rem; font-size: 13px; font-weight: 600; color: var(--texte-2); }
@@ -615,7 +632,7 @@ body.coque {
   padding: .45rem .9rem; margin: 0; min-width: 6.5rem; }
 .carte-revision kbd { font: 11px/1 var(--texte); color: var(--texte-3); border: 1px solid var(--filet); border-radius: 4px;
   padding: .1rem .3rem; margin-left: .35rem; background: var(--fond); }
-.carte-revision .plein kbd { color: inherit; background: transparent; border-color: rgb(255 255 255 / .45); }
+.carte-revision .plein kbd { color: inherit; background: transparent; border-color: var(--sur-encre-doux); }
 .carte-revision .fait { margin: .6rem 0 0; }
 @media (max-width: 640px) {
   .filtres-seance { margin-left: 0; }
@@ -827,3 +844,4 @@ body.coque {
   .onglets .onglet { font-size: 11px; }
   .onglets .onglet.nouvelle { font-size: 26px; }
 }
+.choix-apparence { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }

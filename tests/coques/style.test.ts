@@ -58,10 +58,54 @@ describe("les écrans étroits", () => {
 describe("ce que l'audit d'accessibilité a fait tenir", () => {
   const PUBLIC = join(import.meta.dirname, "..", "..", "coques", "web", "public");
 
+  /** Les variables de couleur d'un bloc, par leur nom. */
+  const bloc = (selecteur: string) => {
+    const debut = STYLE.indexOf(`${selecteur} {`);
+    assert.ok(debut >= 0, selecteur);
+    const texte = STYLE.slice(debut, STYLE.indexOf("}", debut) + 1);
+    return { texte, couleurs: new Map([...texte.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6}|rgb\([^)]*\))/g)].map((m) => [m[1]!, m[2]!])) };
+  };
+  const clair = bloc("\nbody.coque");
+  const sombre = bloc(':root[data-theme="sombre"] body.coque');
+
   test("une couleur s'écrit une fois, dans le bloc des variables", () => {
-    const debut = STYLE.indexOf("body.coque {");
-    const hors = STYLE.slice(0, debut) + STYLE.slice(STYLE.indexOf("}", debut));
+    const hors = STYLE.replace(clair.texte, "").replace(sombre.texte, "");
     assert.deepEqual(hors.match(/#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])/g) ?? [], []);
+  });
+
+  test("le sombre redonne une valeur à chaque couleur du clair", () => {
+    // Une variable oubliée garderait sa valeur claire : un texte noir sur fond noir.
+    assert.deepEqual([...sombre.couleurs.keys()].sort(), [...clair.couleurs.keys()].sort());
+  });
+
+  test("les textes se lisent dans les deux modes : 4,5 pour 1 au moins", () => {
+    const luminance = (hex: string) => {
+      const [r, v, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+      return 0.2126 * r + 0.7152 * v + 0.0722 * b;
+    };
+    const paires = [
+      ...["--texte-1", "--texte-2", "--texte-3"].flatMap((t) =>
+        ["--fond", "--surface", "--lateral", "--teinte"].map((f) => [t, f])),
+      ["--lieu", "--surface"], ["--lieu", "--survol"], ["--lieu", "--choisi"], ["--lieu", "--selection"],
+      ["--encre", "--surface"], ["--encre", "--fond"], ["--encre", "--choisi"], ["--sur-encre", "--encre"],
+      ["--ambre", "--ambre-fond"], ["--erreur", "--surface"],
+      ["--retrait", "--retrait-fond"], ["--ajout", "--ajout-fond"],
+    ] as [string, string][];
+    for (const [nom, { couleurs }] of [["clair", clair], ["sombre", sombre]] as const)
+      for (const [texte, fond] of paires) {
+        const [a, b] = [luminance(couleurs.get(texte)!), luminance(couleurs.get(fond)!)];
+        const c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        assert.ok(c >= 4.5, `${nom} : ${texte} sur ${fond} fait ${c.toFixed(2)}`);
+      }
+  });
+
+  test("chaque écran décide du mode avant de charger la feuille", () => {
+    for (const f of readdirSync(PUBLIC).filter((x) => x.endsWith(".html"))) {
+      const page = readFileSync(join(PUBLIC, f), "utf8");
+      const script = page.indexOf('<script src="/apparence.js"></script>');
+      assert.ok(script > 0 && script < page.indexOf("/style.css"), f);
+    }
   });
 
   test("chaque écran a un titre de premier rang", () => {

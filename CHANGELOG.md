@@ -11,6 +11,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Un mode sombre
+
+- Les écrans suivent le réglage clair ou sombre de l'ordinateur. L'écran **Base**, sous
+  « Apparence », permet d'imposer l'un ou l'autre ; le choix est retenu par le navigateur.
+
 ### Les écrans, après une passe complète au navigateur
 
 - **Fenêtre étroite** : les dossiers de la Bibliothèque restent accessibles sous 1100 px ;
