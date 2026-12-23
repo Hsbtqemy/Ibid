@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
+**Arrêté sur** — le mode sombre, commit `95066d9`, 23 décembre (PR séparée vers `dev`).
+Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
 23 décembre (PR séparée vers `dev`). Avant elle, les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
 séparée vers `dev`) : la décision de CON-1 portée dans Travaux et dans la barre latérale
 de la Bibliothèque. Vérifié dans un navigateur sans tête ; la passe de Hugo reste à faire
@@ -183,7 +184,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Œuvre : l'abréviation s'écrit devant le lieu (« Rép. 514 a ») et dans la référence copiée sans style — jamais deux fois ; l'index des passages cités garde le lieu nu
 - [x] La passe `qa/refonte.md` jouée au navigateur sur une base d'essai le 23 décembre, et ses défauts repris — les cases de la passe restent à Hugo
 - [x] L'audit noté d'impeccable, le 23 décembre — de 14 à 17 sur 20, commit `8c28d25`
-- [ ] Mode sombre — les couleurs sont toutes en variables, il reste à trancher si l'on en veut un et à en choisir les valeurs
+- [x] Mode sombre — d'après le système ou au choix dans Base, commit `95066d9`
+- [ ] Mode sombre : la teinte (charbon chaud par défaut) reste à confirmer par Hugo sur captures
 - [ ] Éprouver les écrans avec un vrai lecteur d'écran — seul le contrôle automatique est passé
 - [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
 - [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone
