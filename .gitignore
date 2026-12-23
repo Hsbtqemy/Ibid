@@ -11,3 +11,6 @@ node_modules/
 
 # Le greffon assemblé : `npm run greffon` le refait.
 construit/
+
+# Le moteur d'impeccable, que son lanceur va chercher : un binaire par machine.
+.claude/skills/impeccable/scripts/bin/
