@@ -84,6 +84,22 @@ async function poser() {
 
 void poser();
 
+// Un menu déplié se ferme comme on s'y attend : Échap, ou un clic ailleurs. En CAPTURE,
+// et Échap s'arrête là : sans quoi il fermerait du même coup la fiche ou la sélection.
+const MENUS = "details.choix-base[open], details.colonnes[open], details.menu-copie[open]";
+document.addEventListener("click", (ev) => {
+  for (const m of document.querySelectorAll(MENUS))
+    if (!m.contains(/** @type {Node} */ (ev.target))) m.removeAttribute("open");
+}, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  const m = document.querySelector(MENUS);
+  if (!m) return;
+  ev.stopPropagation();
+  m.removeAttribute("open");
+  m.querySelector("summary")?.focus();
+}, true);
+
 // ─── la barre d'onglets du téléphone (spécification des écrans, §3.5) ────────────────
 //
 // Posée ici parce que ce fichier est déjà chargé par chaque écran : une barre écrite dans

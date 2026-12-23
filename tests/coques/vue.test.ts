@@ -641,6 +641,9 @@ describe("les états vides de la Bibliothèque (écran 8)", async () => {
 
   test("des filtres sans résultat se retirent ; un vide qui est une bonne nouvelle n'a qu'une phrase", () => {
     assert.equal(v.etatDeLaListeVide({ lieu: { type: "tout" }, total: 0, filtres: true })!.actions![0]!.geste, "sans-filtres");
+    const sous = v.etatDeLaListeVide({ lieu: { type: "dossier", id: "D 1", chemin: ["Thèse"] }, total: 0, sousEcartes: 3 })!;
+    assert.match(sous.phrase, /sous-dossiers en portent 3/);
+    assert.deepEqual(sous.actions!.map((a) => a.geste), ["avec-sous-dossiers"], "un dossier plein dessous ne se propose pas à supprimer");
     const e = v.etatDeLaListeVide({ lieu: { type: "aVerifier" }, total: 0 })!;
     assert.equal(e.titre, undefined);
     assert.match(e.phrase, /Rien à vérifier/);
@@ -743,5 +746,17 @@ describe("l'écran Réviser (écran 5)", async () => {
     assert.equal(fin.titre, "Rien n'est dû");
     assert.equal(fin.phrase, "Prochaine carte demain matin : Il. I, 1–2.");
     assert.equal(v.etatDeFinDeSeance(null, { travail: "T" }).titre, "Rien n'est dû dans ce travail");
+  });
+});
+
+describe("les étiquettes du noyau, à l'écran", () => {
+  test("chaque rôle, autorité et profil du noyau a son libellé français", async () => {
+    const v = await import("../../coques/web/public/vue.js");
+    const { ROLES, AUTORITES } = await import("../../noyau/modele/saisie.ts");
+    for (const r of ROLES) if (r !== "original") assert.notEqual(v.libelleDuRole(r), r);
+    for (const a of AUTORITES) assert.notEqual(v.libelleDeLAutorite(a), a);
+    assert.equal(v.libelleDuProfil("francais"), "français");
+    assert.equal(v.libelleDuProfil("un-profil-neuf"), "un-profil-neuf", "l'inconnu se montre tel quel");
+    assert.equal(v.libelleDuRole("constructor"), "constructor");
   });
 });

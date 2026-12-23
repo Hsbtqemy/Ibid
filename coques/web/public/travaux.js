@@ -13,6 +13,7 @@ import {
   comptesDuTravail, avertissementDeLExport, ordreApresDeplacement,
   partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, quandLisible,
   marqueDeCopie, presseCitation, adresseDeSaisie, ciblesDuDeplacement, caseDesSousTravaux,
+  libelleDuProfil,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -509,22 +510,25 @@ $("onglet-ecartes").addEventListener("click", () => { onglet = "ecartes"; dessin
 $("onglet-citees").addEventListener("click", () => { onglet = "citees"; dessinerLeTravail(); });
 $("choix-travail").addEventListener("change", () => void ouvrir($("choix-travail").value));
 
-$("nouveau-travail").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const nom = $("nouveau-nom").value.trim();
-  if (!nom) return;
-  try {
-    const r = await appeler("/api/travail/creer", {}, { libelle: nom });
-    $("nouveau-nom").value = "";
-    await chargerLaListe();
-    await ouvrir(r.id);
-  } catch (x) { dire("alerte", x.message); }
-});
+// Deux formulaires pour un geste : celui de la barre latérale, et celui de l'écran étroit,
+// où la barre latérale n'est pas là.
+for (const [form, champ] of [["nouveau-travail", "nouveau-nom"], ["nouveau-travail-etroit", "nouveau-nom-etroit"]])
+  $(form).addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nom = $(champ).value.trim();
+    if (!nom) return;
+    try {
+      const r = await appeler("/api/travail/creer", {}, { libelle: nom });
+      $(champ).value = "";
+      await chargerLaListe();
+      await ouvrir(r.id);
+    } catch (x) { dire("alerte", x.message); }
+  });
 
 async function demarrer() {
   try {
     const [, etat, styles] = await Promise.all([chargerLaListe(), appeler("/api/etat"), appeler("/api/styles")]);
-    $("profil").replaceChildren(...etat.profils.map((p) => new Option(p, p)));
+    $("profil").replaceChildren(...etat.profils.map((p) => new Option(libelleDuProfil(p), p)));
     $("profil").value = etat.profils.includes("francais") ? "francais" : etat.profils[0];
     $("style").replaceChildren(new Option(styles.styles.length ? "aucun — forme minimale" : "aucun style Zotero trouvé — forme minimale", ""),
       ...styles.styles.map((s) => new Option(s.titre, s.titre)));

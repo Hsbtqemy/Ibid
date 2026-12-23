@@ -156,7 +156,15 @@ export async function lireDesOctets(octets: Uint8Array): Promise<Lecture> {
   if (!octets.length) throw new RecueilRefuse("le fichier reçu est vide.");
   if (appareilDuFichier(octets) === "kobo") return lireKoboDesOctets(octets);
   const brut = Buffer.from(octets);
-  return formeDuCarnet(lireOctets(brut).texte) ? lireCarnet(brut) : lireClippings(brut);
+  const { texte } = lireOctets(brut);
+  if (formeDuCarnet(texte)) return lireCarnet(brut);
+  // Une image donnerait une annonce vide, qui se lirait « rien à prendre » au lieu de
+  // « pas le bon fichier ». Le séparateur suffit à reconnaître un « My Clippings », même
+  // dans une langue que le lecteur ne sait pas : celui-là doit continuer à s'annoncer.
+  if (!/^={5,}\s*$/m.test(texte))
+    throw new RecueilRefuse("aucune entrée de liseuse dans ce fichier : ce n'est ni un « My Clippings.txt », " +
+                            "ni une base Kobo, ni un carnet exporté.");
+  return lireClippings(brut);
 }
 
 export type Recueil = {

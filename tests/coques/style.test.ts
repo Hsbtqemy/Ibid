@@ -43,6 +43,37 @@ describe("la feuille de style", () => {
   });
 });
 
+describe("les écrans étroits", () => {
+  test("rien ne cache la barre latérale de la Bibliothèque une fois ouverte", () => {
+    // Travaux et la Bibliothèque ont la même barre, `#laterale`. Une règle de Travaux qui la
+    // visait par son identifiant l'emportait sur `.ouverte` : sous 1100 px, plus de dossiers,
+    // et un bouton « Dossiers » qui ne faisait rien.
+    const caches = [...STYLE.matchAll(/^\s*([^{}\n]*\.laterale[^{}\n]*)\{\s*display:\s*none/gm)].map((m) => m[1]!.trim());
+    assert.ok(caches.length >= 2, "la feuille a changé : relire cet essai");
+    for (const c of caches.filter((x) => !x.includes("summary")))
+      assert.ok(c === ".coque > .laterale" || c.includes(".travaux"), `« ${c} » cacherait aussi la Bibliothèque`);
+  });
+});
+
+describe("ce que l'audit d'accessibilité a fait tenir", () => {
+  const PUBLIC = join(import.meta.dirname, "..", "..", "coques", "web", "public");
+
+  test("une couleur s'écrit une fois, dans le bloc des variables", () => {
+    const debut = STYLE.indexOf("body.coque {");
+    const hors = STYLE.slice(0, debut) + STYLE.slice(STYLE.indexOf("}", debut));
+    assert.deepEqual(hors.match(/#[0-9a-fA-F]{3,8}\b(?=[^{}]*[;}])/g) ?? [], []);
+  });
+
+  test("chaque écran a un titre de premier rang", () => {
+    for (const f of readdirSync(PUBLIC).filter((x) => x.endsWith(".html")))
+      assert.match(readFileSync(join(PUBLIC, f), "utf8"), /<h1\b/, f);
+  });
+
+  test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {
+    assert.match(STYLE, /\.coque textarea \{ font-size: 16px; \}/);
+  });
+});
+
 describe("les fichiers de l'écran", () => {
   test("ils se parsent tous, sans qu'il faille un navigateur pour l'apprendre", () => {
     // `vue.js` est le seul que les essais importent — les autres touchent au DOM et ne

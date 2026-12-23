@@ -22,7 +22,7 @@
 // survit pas à la lecture — l'atelier s'ouvre et se referme dans l'appel. C'est plus tenu
 // que la ligne de commande, où la page vit jusqu'à la fermeture de l'éditeur.
 
-import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource }
+import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource, libelleDuRole }
   from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
 
@@ -51,7 +51,7 @@ async function garnir() {
   options($("systeme"), quoi.systemes, "aucune");
   options($("edition"), quoi.editions, libelleSansSource(quoi.editions.length));
   // Les rôles viennent du noyau, comme les systèmes et comme à l'écran de saisie.
-  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
+  $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
 
   if (!ocr.executant) {

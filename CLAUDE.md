@@ -129,6 +129,14 @@ doit être signalée comme telle, pas appliquée.
    se présente à part et s'annonce comme tel. C'est une propriété du produit, pas d'un
    écran : aucune coque n'a le droit de les confondre.
 
+## Impeccable
+
+Le skill de design `impeccable` est copié dans `.claude/skills/impeccable`, tel quel,
+depuis `github.com/pbakaus/impeccable` (`3c761b6`, version 4.13.20). **Il ne sert que sur
+demande** : ne pas le lancer de soi-même, ne pas installer son contrôle automatique
+(« hook »). Ses conseils cèdent aux règles du dépôt — aucune typographie en CSS, aucune
+fonte distante. Pour le mettre à jour, recopier le dossier entier et changer cette ligne.
+
 ## Langue
 
 **Code, identifiants, schéma et messages d'erreur en anglais** — `passage`,

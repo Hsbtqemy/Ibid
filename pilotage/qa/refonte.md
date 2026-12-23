@@ -40,14 +40,17 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
 - [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
 - [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
+- [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « colonnes » et le menu de copie
 
 ### Bibliothèque, barre latérale et dossiers
 
 - [ ] « Toute la base » et « Non classées » portent chacune un compte, et la somme se vérifie à la main sur une petite base
 - [ ] « + Nouveau dossier » à la racine, puis un sous-dossier dedans : l'arbre se replie, chaque dossier porte son compte
-- [ ] Deux dossiers de même nom au même étage sont refusés ; à deux étages différents, acceptés
+- [ ] Recréer un dossier au même étage ouvre celui qui existe, et le dit ; à deux étages différents, il y en a bien deux
 - [ ] Ranger une citation dans un sous-dossier depuis sa fiche : le compte du sous-dossier ET celui du parent montent de 1
 - [ ] Décocher « avec les sous-dossiers » sur le parent : la citation du sous-dossier disparaît de la liste, le compte suit
+- [ ] Un parent dont toutes les citations sont dans ses sous-dossiers, case décochée : la case reste visible, l'écran propose de la recocher, et ne propose pas de supprimer le dossier
+- [ ] Fenêtre entre 900 et 1100 px : le bouton « Dossiers » ouvre la barre latérale
 - [ ] Supprimer un dossier non vide : l'annonce dit combien de citations perdent ce rangement ; après, les citations sont toujours dans « Toute la base »
 - [ ] Un dossier qui porte un sous-dossier ne se supprime pas d'un geste
 - [ ] « Parcourir › Auteurs » et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
@@ -59,7 +62,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 - [ ] La ligne de compte dit « N citations — toutes, dans l'ordre du texte » et N est le nombre de lignes une fois tout déplié
 - [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
-- [ ] Chercher « psyche » trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
+- [ ] Chercher « psyche » propose « ψυχη », et le cliquer trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
 - [ ] « traductions » : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
 - [ ] « trier » : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
 - [ ] « texte entier » coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
@@ -195,5 +198,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Le « + » central ouvre la saisie ; « Plus » ouvre Importer, Océriser, Tags, Base et sauvegarde
 - [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
 - [ ] Bibliothèque : la barre latérale est cachée, le bouton « Dossiers » l'ouvre ; la colonne des tags a disparu
-- [ ] Cliquer une citation : la fiche passe sous la liste, et aucun champ ne déborde de l'écran
+- [ ] Cliquer une citation : la fiche, sous la liste, vient sous les yeux ; la fermer ramène à la ligne ; aucun champ ne déborde de l'écran
+- [ ] Cocher deux citations : « agir sur la sélection » mène au panneau du lot
+- [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
+- [ ] Travaux : créer un travail depuis le téléphone
 - [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets

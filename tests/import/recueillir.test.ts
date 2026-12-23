@@ -406,6 +406,8 @@ describe("l'écran : le même recueil, sans la ligne de commande", () => {
       assert.match((r.corps as { erreur: string }).erreur, motif);
     };
     await refus(undefined, "", /aucun fichier reçu/);
+    await refus(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "",
+                /aucune entrée de liseuse/);
     await refus(kindle(), "ecrire=true", /« ecrire » se dit « oui »/);
     await refus(kindle(), "base=/tmp/x.db", /champ inconnu : base/);
     await refus(kindle(), "langue=fr_FR&ecrire=oui", /./);

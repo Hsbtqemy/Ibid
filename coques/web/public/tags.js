@@ -139,6 +139,8 @@ function dessinerLArbre(requete) {
   const racines = branche(null, 1, false);
   // Un seul nœud dans l'ordre de tabulation : celui qu'on a quitté, sinon le premier.
   if (!visibles.includes(auClavier)) auClavier = visibles.includes(choisi) ? choisi : visibles[0] ?? null;
+  // Un arbre sans nœud n'est plus un arbre : une liste d'une ligne, qui dit pourquoi.
+  $("arbre").setAttribute("role", racines.length ? "tree" : "list");
   $("arbre").replaceChildren(...(racines.length ? racines
     : [element("li", { classe: "discret", texte: noeuds.length ? "aucun nœud ne correspond" : "le thésaurus est vide" })]));
   $("arbre").querySelector(`li[data-tag="${auClavier}"]`)?.setAttribute("tabindex", "0");

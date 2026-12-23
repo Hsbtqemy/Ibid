@@ -4,7 +4,7 @@
 // réindexage et le contrôle du numéro de bibliothèque sont dans le noyau, par les mêmes
 // fonctions qu'en ligne de commande. Il montre ce qu'il faut voir pour s'y fier.
 
-import { phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, quandLisible } from "/vue.js";
+import { phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, quandLisible, libelleDuProfil } from "/vue.js";
 import { appeler } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
@@ -56,7 +56,7 @@ function dessiner() {
   $("styles-etat").textContent = e.styles.dossier
     ? `${e.styles.nombre} style${e.styles.nombre > 1 ? "s" : ""} CSL installé${e.styles.nombre > 1 ? "s" : ""} dans Zotero (${e.styles.dossier}).`
     : "Aucun dossier de styles Zotero trouvé : les références sortent dans la forme minimale.";
-  $("profils-etat").textContent = `Profils typographiques : ${e.profils.join(", ")}.`;
+  $("profils-etat").textContent = `Profils typographiques : ${e.profils.map(libelleDuProfil).join(" · ")}.`;
 }
 
 async function charger() {
