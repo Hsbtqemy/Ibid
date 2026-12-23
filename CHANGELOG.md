@@ -23,6 +23,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Téléphone** : ouvrir une citation amène la fiche sous les yeux, la fermer ramène à sa
   ligne ; « agir sur la sélection » mène au panneau du lot ; le menu des bases tient dans
   l'écran ; un travail peut se créer.
+- **La page d'une œuvre montre toutes ses citations** : ouverte depuis une liste de plus de
+  30 citations, elle sautait les 30 premières tout en annonçant le bon total.
 - **Un tag ajouté depuis la fiche** paraît aussitôt dans la liste, et les filtres ne
   répètent plus leurs options après un geste.
 - **Un dossier dont tout est dans les sous-dossiers** ne se dit plus vide quand on décoche
