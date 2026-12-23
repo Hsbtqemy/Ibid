@@ -400,6 +400,9 @@ async function chercher(suite = false) {
   if (!oeuvre) { ficheOeuvre = null; $("groupes").replaceChildren(); $("oeuvre-auteur").textContent = ""; montrerCetteOeuvre(); }
   if (oeuvre && !suite) {
     ++numero;
+    // La liste d'avant a pu avancer d'une page : sans cette remise à zéro, l'œuvre
+    // s'ouvrait à la 31e citation en annonçant les avoir toutes.
+    depuis = 0;
     $("lignes").replaceChildren();
     $("suite").hidden = true;
     dessinerLAriane();

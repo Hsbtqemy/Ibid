@@ -110,3 +110,9 @@ $("zotero").addEventListener("submit", async (ev) => {
 });
 
 void charger();
+
+// ─── clair ou sombre : le réglage vit dans `apparence.js`, chargé par chaque écran ───
+for (const i of document.querySelectorAll("input[name=apparence]")) {
+  i.checked = i.value === globalThis.apparence.lire();
+  i.addEventListener("change", () => globalThis.apparence.choisir(i.value));
+}

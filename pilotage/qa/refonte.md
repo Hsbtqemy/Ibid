@@ -138,6 +138,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Page d'une œuvre
 
+- [ ] Depuis « Toute la base » (plus de 30 citations), ouvrir une œuvre : le nombre de lignes, tous groupes dépliés, est le compte annoncé en tête
 - [ ] En tête : l'auteur, le titre, le nombre de citations
 - [ ] Les citations se groupent par livre (après « découpée en ») et, dedans, dans l'ordre du texte
 - [ ] La frise « Où tombent mes citations » place un trait par citation, dans l'ordre
@@ -173,6 +174,13 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « Restaurer une sauvegarde » restaure dans une base NEUVE ; la base ouverte n'est pas touchée
 - [ ] La carte Recherche dit l'état de l'index ; « Recalculer l'index » le remet à jour
 - [ ] La carte Zotero accepte un numéro de bibliothèque pour une base qui n'a jamais rien importé
+
+### Mode sombre
+
+- [ ] Passer l'ordinateur en sombre : l'écran ouvert suit sans recharger, et aucun écran ne s'affiche en clair avant de basculer
+- [ ] Base › Apparence : « clair » et « sombre » l'emportent sur l'ordinateur, sur tous les écrans, et tiennent après fermeture ; « comme le système » rend la main
+- [ ] En sombre, le grec, l'hébreu et les vers se lisent sans effort dans la liste, la fiche et la saisie
+- [ ] En sombre, la page d'une œuvre (la frise) et une correction affichée dans « Modifier » restent lisibles
 
 ### Importer, Réviser, Océriser
 
