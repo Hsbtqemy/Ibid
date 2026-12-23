@@ -31,6 +31,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Les menus se ferment avec Échap ou d'un clic à côté.
 - Les rôles, les autorités et les profils portent leur nom français ; les textes trop pâles
   sont plus lisibles.
+- Océriser : deux textes trop petits sont agrandis.
 
 ### Une thèse porte ses chapitres
 
