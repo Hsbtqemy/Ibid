@@ -138,6 +138,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Page d'une œuvre
 
+- [ ] Depuis « Toute la base » (plus de 30 citations), ouvrir une œuvre : le nombre de lignes, tous groupes dépliés, est le compte annoncé en tête
 - [ ] En tête : l'auteur, le titre, le nombre de citations
 - [ ] Les citations se groupent par livre (après « découpée en ») et, dedans, dans l'ordre du texte
 - [ ] La frise « Où tombent mes citations » place un trait par citation, dans l'ordre

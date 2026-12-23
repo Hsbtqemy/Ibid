@@ -185,7 +185,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] La passe `qa/refonte.md` jouée au navigateur sur une base d'essai le 23 décembre, et ses défauts repris — les cases de la passe restent à Hugo
 - [x] L'audit noté d'impeccable, le 23 décembre — de 14 à 17 sur 20, commit `8c28d25`
 - [x] Mode sombre — d'après le système ou au choix dans Base, commit `95066d9`
-- [ ] Mode sombre : la teinte (charbon chaud par défaut) reste à confirmer par Hugo sur captures
+- [x] Mode sombre : la teinte — noir profond, choisie par Hugo sur captures le 23 décembre
 - [ ] Éprouver les écrans avec un vrai lecteur d'écran — seul le contrôle automatique est passé
 - [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
 - [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone
