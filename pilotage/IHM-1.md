@@ -182,6 +182,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Le compte du bas de la barre latérale (« 0 dossier(s) ») ne suit pas la création d'un dossier avant rechargement
 - [x] Œuvre : l'abréviation s'écrit devant le lieu (« Rép. 514 a ») et dans la référence copiée sans style — jamais deux fois ; l'index des passages cités garde le lieu nu
 - [x] La passe `qa/refonte.md` jouée au navigateur sur une base d'essai le 23 décembre, et ses défauts repris — les cases de la passe restent à Hugo
+- [x] L'audit noté d'impeccable, le 23 décembre — de 14 à 17 sur 20, commit `8c28d25`
+- [ ] Mode sombre — les couleurs sont toutes en variables, il reste à trancher si l'on en veut un et à en choisir les valeurs
+- [ ] Éprouver les écrans avec un vrai lecteur d'écran — seul le contrôle automatique est passé
 - [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
 - [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone
 - [ ] Œuvre : avec un style CSL, la référence copiée ne porte pas le lieu dans l'œuvre du tout — CSL ne connaît que la page ; à trancher avec REN
