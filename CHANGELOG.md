@@ -11,6 +11,27 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Les écrans, après une passe complète au navigateur
+
+- **Fenêtre étroite** : les dossiers de la Bibliothèque restent accessibles sous 1100 px ;
+  le bouton « Dossiers » les ouvre.
+- **Téléphone** : ouvrir une citation amène la fiche sous les yeux, la fermer ramène à sa
+  ligne ; « agir sur la sélection » mène au panneau du lot ; le menu des bases tient dans
+  l'écran ; un travail peut se créer.
+- **Un tag ajouté depuis la fiche** paraît aussitôt dans la liste, et les filtres ne
+  répètent plus leurs options après un geste.
+- **Un dossier dont tout est dans les sous-dossiers** ne se dit plus vide quand on décoche
+  « avec les sous-dossiers » : la case reste là, et l'écran propose de la recocher.
+- Créer un dossier qui existe déjà au même endroit l'ouvre, et le dit.
+- Chercher « psyche » propose « ψυχη » : la graphie grecque essaie aussi les voyelles
+  longues.
+- Importer un fichier qui ne vient pas d'une liseuse est refusé en clair, au lieu
+  d'annoncer zéro surlignage.
+- Un refus de la saisie sur l'adresse montre le champ en cause.
+- Les menus se ferment avec Échap ou d'un clic à côté.
+- Les rôles, les autorités et les profils portent leur nom français ; les textes trop pâles
+  sont plus lisibles.
+
 ### Une thèse porte ses chapitres
 
 - Un travail peut en contenir d'autres : « Thèse › Chapitre I, Chapitre II ». Dans

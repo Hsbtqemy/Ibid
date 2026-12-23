@@ -618,7 +618,7 @@ export function phraseDuLieuVide(lieu) {
  *  est une bonne nouvelle (rien à vérifier, tout est rangé) : une ligne y suffit.
  *
  *  Un geste porte un `href` (il mène ailleurs) ou un `geste` (l'écran le fait ici). */
-export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion }) {
+export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion, sousEcartes }) {
   if (total) return null;
   const ici = !lieu || lieu.type === "tout" ? "" :
     lieu.type === "dossier" ? lieu.chemin.at(-1) : (lieu.libelle ?? arianeDuLieu(lieu).at(-1));
@@ -647,6 +647,12 @@ export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion }) {
       { libelle: "Nouvelle citation", href: "/saisir.html", plein: true },
     ],
   };
+  // Vide en propre, mais pas dessous : le dire vide proposerait de le supprimer à tort.
+  if (lieu.type === "dossier" && sousEcartes) return {
+    titre: `Aucune citation n'est rangée dans ${ici} même`,
+    phrase: `Ses sous-dossiers en portent ${sousEcartes}, que la case « avec les sous-dossiers » laisse de côté.`,
+    actions: [{ libelle: "Montrer celles des sous-dossiers", geste: "avec-sous-dossiers", plein: true }],
+  };
   if (lieu.type === "dossier") return {
     titre: `${ici} est vide`,
     phrase: "Range-y des citations depuis leur fiche, ou saisis-en une directement dans ce dossier.",
@@ -657,6 +663,15 @@ export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion }) {
   };
   return { phrase: phraseDuLieuVide(lieu) };
 }
+
+/** Les étiquettes du noyau (en anglais, ou sans accent) telles que l'écran les écrit. La
+ *  valeur envoyée reste l'étiquette ; une étiquette inconnue se montre telle quelle. */
+const PROFILS = { aucun: "aucun", francais: "français", "francais-insecables": "français, insécables" };
+const AUTORITES = { published: "publiée", own: "de moi", unpublished_other: "inédite, d'un autre" };
+const connu = (table, cle) => (Object.hasOwn(table, cle) ? table[cle] : cle);
+export const libelleDuProfil = (p) => connu(PROFILS, p);
+export const libelleDeLAutorite = (a) => connu(AUTORITES, a);
+export const libelleDuRole = (r) => connu(ROLES, r);
 
 /** Écran 8 : l'index en retard, au-dessus de la liste. Sa manœuvre est un bouton. */
 /** L'avertissement d'une recherche, moins ce que l'alerte d'index dit déjà.

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { indexer } from "../../noyau/modele/indexer.ts";
-import { motEnGrec, graphieGrecque, suggererGraphie } from "../../noyau/recherche/graphie.ts";
+import { motEnGrec, graphieGrecque, lecturesLongues, suggererGraphie } from "../../noyau/recherche/graphie.ts";
 import { traiter } from "../../coques/web/api.ts";
 
 const monter = (ctx: TestContext) => {
@@ -45,6 +45,19 @@ describe("la graphie grecque", () => {
     assert.deepEqual(suggererGraphie(db, { texte: "apeikason" }), { texte: "απεικασον", total: 1 });
     assert.equal(suggererGraphie(db, { texte: "eidos" }), null, "la graphie ne rend rien : rien n'est proposé");
     assert.equal(suggererGraphie(db, { texte: "apeikason", accentsExacts: true }), null);
+  });
+
+  test("sans macron, les lectures longues s'essaient : « psyche » mène à ψυχή", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "ἡ ψυχὴ ἀθάνατός ἐστι", langue: "grc" });
+    saisir(db, { texte: "ὁ λόγος", langue: "grc" });
+    indexer(db);
+    assert.deepEqual(suggererGraphie(db, { texte: "psyche" }), { texte: "ψυχη", total: 1 });
+    assert.deepEqual(suggererGraphie(db, { texte: "logos" }), { texte: "λογος", total: 1 }, "la lecture brève d'abord");
+    assert.equal(suggererGraphie(db, { texte: "eidos" }), null, "aucune lecture ne rend rien");
+    assert.deepEqual(lecturesLongues("eros").sort(), ["ερως", "ηρος", "ηρως"]);
+    assert.deepEqual(lecturesLongues("psychē"), [], "le macron a déjà tranché");
+    assert.deepEqual(lecturesLongues("oeoeoe"), [], "trop de voyelles : on s'en tient à la première lecture");
   });
 
   test("la couture la rend à part, et la liste reste vide", async (ctx) => {

@@ -9,9 +9,11 @@
 // rendrait. L'écran l'offre en bouton, à part de la liste.
 //
 // La correspondance est celle de l'usage savant le plus courant (« th », « ph », « ch »,
-// « ps », « ē » et « ō » quand on les a). Elle est approchante par nature : « e » donne ε
-// et jamais η, « o » donne ο et jamais ω — la recherche, elle, ne plie pas η sur ε. Une
-// proposition qui ne rend rien ne se fait pas.
+// « ps », « ē » et « ō » quand on les a). Un « e » ou un « o » sans macron ne dit pas s'il
+// est bref ou long, et presque personne ne tape le macron : « psyche » se lit d'abord
+// ψυχε, qui n'existe pas. Quand la lecture brève ne rend rien, les lectures longues
+// s'essaient, et celle qui rend le plus se propose. Une proposition qui ne rend rien ne se
+// fait pas.
 
 import type { DatabaseSync } from "node:sqlite";
 import { chercher } from "./chercher.ts";
@@ -62,6 +64,25 @@ export function graphieGrecque(texte: string): string | null {
   return grecs.every((g): g is string => g !== null) ? grecs.join(" ") : null;
 }
 
+/** Au-delà, le nombre de lectures double à chaque voyelle : on s'en tient à la première. */
+const VOYELLES_AMBIGUES_MAX = 5;
+
+/** Les autres lectures d'un « e » ou d'un « o » tapé sans macron : η pour ε, ω pour ο. La
+ *  graphie telle quelle n'y est pas. Un macron tapé a déjà tranché, et ne se rouvre pas. */
+export function lecturesLongues(texte: string): string[] {
+  const propre = texte.normalize("NFC").toLowerCase();
+  const rangs = [...propre].flatMap((c, i) => (c === "e" || c === "o" ? [i] : []));
+  if (!rangs.length || rangs.length > VOYELLES_AMBIGUES_MAX) return [];
+  const lectures = new Set<string>();
+  for (let masque = 1; masque < 2 ** rangs.length; masque++) {
+    const lettres = [...propre];
+    rangs.forEach((r, k) => { if (masque & (1 << k)) lettres[r] = lettres[r] === "e" ? "ē" : "ō"; });
+    const grec = graphieGrecque(lettres.join(""));
+    if (grec) lectures.add(grec);
+  }
+  return [...lectures];
+}
+
 export type Suggestion = { texte: string; total: number };
 
 /** Ce que la recherche sans résultat propose : la graphie grecque, si la base a du grec
@@ -73,6 +94,14 @@ export function suggererGraphie(db: DatabaseSync, p: Predicat): Suggestion | nul
   const aDuGrec = db.prepare(
     "SELECT 1 FROM text_version WHERE language = 'grc' OR language LIKE 'grc-%' OR language = 'el' OR language LIKE 'el-%' LIMIT 1").get();
   if (!aDuGrec) return null;
-  const total = chercher(db, { ...p, texte: grec }, { page: 1 }).total;
-  return total ? { texte: grec, total } : null;
+  const essayer = (t: string): Suggestion =>
+    ({ texte: t, total: chercher(db, { ...p, texte: t }, { page: 1 }).total });
+  const breve = essayer(grec);
+  if (breve.total) return breve;
+  let meilleure: Suggestion | null = null;
+  for (const t of lecturesLongues(p.texte)) {
+    const s = essayer(t);
+    if (s.total > (meilleure?.total ?? 0)) meilleure = s;
+  }
+  return meilleure;
 }

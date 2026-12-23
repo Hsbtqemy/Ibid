@@ -38,10 +38,14 @@
 <main class="travaux">
   <div class="centre-travail">
     <label class="choix-travail">travail <select id="choix-travail"></select></label>
+    <form id="nouveau-travail-etroit" class="nouveau-travail-etroit">
+      <input id="nouveau-nom-etroit" placeholder="+ Nouveau travail" aria-label="nom du nouveau travail">
+      <button>Créer</button>
+    </form>
     <p class="alerte" id="alerte" role="alert" hidden></p>
     <div id="vide" class="vide-travail" hidden>
       <h1>Travaux</h1>
-      <p>Un travail est un chapitre, un article, un exposé : ce qu'on compte y citer, dans l'ordre. Le créer à gauche, puis y ranger des citations depuis la Bibliothèque ou en les saisissant. Une thèse est un travail qui porte ses chapitres.</p>
+      <p>Un travail est un chapitre, un article, un exposé : ce qu'on compte y citer, dans l'ordre. Le créer, puis y ranger des citations depuis la Bibliothèque ou en les saisissant. Une thèse est un travail qui porte ses chapitres.</p>
     </div>
     <div id="travail" hidden>
       <nav class="ariane-travail" id="ariane-travail" aria-label="travail parent" hidden></nav>

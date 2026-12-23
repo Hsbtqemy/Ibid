@@ -11,6 +11,7 @@
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
   changementsDeLaModif, phraseDesChangements, phraseDeLaSuppressionEnLot, ligneDUsage,
+  libelleDuRole,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 
@@ -124,7 +125,7 @@ function sectionDeVersion(v, ouverte) {
   zone.value = v.texte;
   const langue = element("input", { "data-champ": "langue", size: "6", value: v.langue, "aria-label": "langue" });
   const role = element("select", { "data-champ": "role", "aria-label": "rôle" },
-    ...roles.map((r) => new Option(r, r, false, r === v.role)));
+    ...roles.map((r) => new Option(libelleDuRole(r), r, false, r === v.role)));
   const aVerifier = element("input", { type: "checkbox", "data-champ": "a-verifier", checked: v.aVerifier ? true : null });
   const fige = element("input", { type: "checkbox", "data-champ": "fige", checked: v.fige ? true : null });
   const cartes = phraseDesCartes(v.cartes);

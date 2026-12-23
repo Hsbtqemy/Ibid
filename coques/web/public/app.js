@@ -11,7 +11,7 @@ import {
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
-  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe,
+  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -93,6 +93,16 @@ const listes = { auteurs: [], oeuvres: [], tags: [], travaux: [], vues: [] };
 const avecSous = () => $("sous-dossiers").checked;
 const noeud = (id) => arbre.dossiers.find((n) => n.id === id) ?? null;
 
+/** Repose les options d'un filtre sous sa première ligne (« tous »), et garde le choix. */
+function reposer(id, options) {
+  const liste = $(id);
+  const choix = liste.value;
+  liste.replaceChildren(liste.options[0], ...options);
+  liste.value = choix;
+  // Ce qui était choisi n'existe plus : le filtre revient à « tous » plutôt qu'à rien.
+  if (liste.selectedIndex < 0) liste.selectedIndex = 0;
+}
+
 async function poserLesFacettes() {
   const [etat, concepts, cols, oeuvres, auteurs, traducteurs, saisie, vues] = await Promise.all([
     appeler("/api/etat"), appeler("/api/concepts"), appeler("/api/collections"),
@@ -106,14 +116,14 @@ async function poserLesFacettes() {
   montrerLIndex(etat);
   dire("muettes", phraseDesMuettes(etat));
 
-  for (const c of concepts) $("tags").append(new Option(`${c.label} (${c.citations})`, c.id));
+  reposer("tags", concepts.map((c) => new Option(`${c.label} (${c.citations})`, c.id)));
   // Deux listes, pas une : « Platon » et « La République » ne sont pas la même question.
-  for (const a of auteurs) $("auteurs").append(new Option(`${a.nom} (${a.citations})`, a.id));
-  for (const o of oeuvres) $("oeuvres").append(new Option(`${o.titre} (${o.citations})`, o.id));
-  for (const t of traducteurs) $("traducteurs").append(new Option(`${t.nom} (${t.citations})`, t.id));
-  for (const s of saisie.systemes) $("systeme").append(new Option(s.libelle, s.id));
-  for (const r of saisie.roles) $("role").append(new Option(r, r));
-  for (const a of saisie.autorites) $("autorite").append(new Option(a, a));
+  reposer("auteurs", auteurs.map((a) => new Option(`${a.nom} (${a.citations})`, a.id)));
+  reposer("oeuvres", oeuvres.map((o) => new Option(`${o.titre} (${o.citations})`, o.id)));
+  reposer("traducteurs", traducteurs.map((t) => new Option(`${t.nom} (${t.citations})`, t.id)));
+  reposer("systeme", saisie.systemes.map((s) => new Option(s.libelle, s.id)));
+  reposer("role", saisie.roles.map((r) => new Option(libelleDuRole(r), r)));
+  reposer("autorite", saisie.autorites.map((a) => new Option(libelleDeLAutorite(a), a)));
 
   listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
@@ -254,9 +264,16 @@ $("nouveau-dossier").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const label = $("nouveau-nom").value.trim();
   if (!label) return;
+  const connus = new Set(arbre.dossiers.map((n) => n.id));
   const r = await gesteSurLeDossier("creer", { label, parent: $("nouveau-parent").value || null });
   // Le champ ne se vide qu'après une réussite : un refus n'efface pas ce qu'on a tapé.
-  if (r) { $("nouveau-nom").value = ""; choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin }); }
+  if (r) {
+    $("nouveau-nom").value = "";
+    choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin });
+    // Le noyau rend le dossier qui porte déjà ce nom : l'ouvrir sans le dire laisserait
+    // croire qu'on vient d'en créer un second.
+    if (connus.has(r.dossier.id)) dire("dossier-dit", `« ${label} » existait déjà à cet endroit : le voici.`);
+  }
 });
 
 $("dossier-renommer").addEventListener("click", async () => {
@@ -376,7 +393,7 @@ let numero = 0;
 async function chercher(suite = false) {
   // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
   const oeuvre = lieu.type === "oeuvre";
-  if (!suite) { $("vide").hidden = true; document.querySelector(".outils").hidden = false; }
+  if (!suite) { $("vide").hidden = true; outilsSurListeVide(false); }
   $("oeuvre").hidden = !oeuvre;
   $("bibliotheque").classList.toggle("en-oeuvre", oeuvre);
   $("defile").hidden = oeuvre;
@@ -407,7 +424,7 @@ async function chercher(suite = false) {
     for (const t of r.trouvailles) $("lignes").append(ligne(t));
     montrees += r.trouvailles.length;
     const vide = suite ? null : etatDeLaListeVide({
-      lieu, total, texte: criteres().texte, suggestion: r.suggestion,
+      lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
       filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
     });
     $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees, reglages.ordre)
@@ -452,7 +469,21 @@ $("indexer").addEventListener("click", async () => {
   }
 });
 
+/** Les citations que la case « avec les sous-dossiers » laisse de côté, ou 0. */
+function sousDossiersEcartes() {
+  const n = lieu.type === "dossier" && !avecSous() ? noeud(lieu.id) : null;
+  return n ? compteDuDossier(n, true) - compteDuDossier(n, false) : 0;
+}
+
+/** Les réglages d'affichage ne règlent rien sur une liste vide. La case des sous-dossiers,
+ *  si : c'est elle qui a pu vider la liste, et la cacher ôterait le moyen d'en revenir. */
+function outilsSurListeVide(vide) {
+  document.querySelector(".outils").classList.toggle("liste-vide", vide);
+  document.querySelector(".outils").hidden = vide && !sousDossiersEcartes();
+}
+
 const GESTES_DU_VIDE = {
+  "avec-sous-dossiers": () => { $("sous-dossiers").checked = true; dessinerLArbre(); void chercher(); },
   graphie: (s) => { $("mots").value = s.texte; void chercher(); },
   partout: () => choisir({ type: "tout" }),
   "sans-filtres": () => {
@@ -477,8 +508,7 @@ let suggestionVue = null;
 function montrerLeVide(e) {
   $("vide").hidden = !e;
   $("defile").hidden = !!e || lieu.type === "oeuvre";
-  // Les réglages d'affichage ne règlent rien sur une liste vide.
-  document.querySelector(".outils").hidden = !!e;
+  outilsSurListeVide(!!e);
   dire("vide-dit", null);
   if (!e) return;
   $("vide-titre").textContent = e.titre;
@@ -508,6 +538,21 @@ function texteCite(classe, v) {
   return p;
 }
 
+/** La case des tags d'une ligne. À part, pour la refaire seule quand on classe depuis la
+ *  fiche : recharger la liste perdrait la page et le défilement. */
+function caseDesTags(lesTags) {
+  const { montres, reste } = tagsDeLaLigne(lesTags);
+  return element("td", { classe: "col-tags" },
+    ...montres.map((x) => {
+      const concept = listes.tags.find((c) => c.libelle === x);
+      return element("button", {
+        type: "button", classe: "pastille", texte: x,
+        onclick: (ev) => { ev.stopPropagation(); if (concept) choisir({ type: "tag", id: concept.id, libelle: x }); },
+      });
+    }),
+    reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: lesTags.slice(2).join(", ") }) : null);
+}
+
 function ligne(t) {
   // L'original et la traduction : quand c'est une traduction qui a répondu, l'original
   // est `base`. Le texte transmis est toujours complet ; la coupe est seulement visuelle.
@@ -522,17 +567,6 @@ function ligne(t) {
     traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
-  const { montres, reste } = tagsDeLaLigne(t.tags);
-  const tags = element("td", { classe: "col-tags" },
-    ...montres.map((x) => {
-      const concept = listes.tags.find((c) => c.libelle === x);
-      return element("button", {
-        type: "button", classe: "pastille", texte: x,
-        onclick: (ev) => { ev.stopPropagation(); if (concept) choisir({ type: "tag", id: concept.id, libelle: x }); },
-      });
-    }),
-    reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: t.tags.slice(2).join(", ") }) : null);
-
   const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
     checked: cochees.has(t.version) ? true : null });
   caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
@@ -541,7 +575,7 @@ function ligne(t) {
     element("td", { classe: "col-lieu loc", texte: t.adresse ?? "" }),
     texte,
     element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
-    tags,
+    caseDesTags(t.tags),
     element("td", { classe: "col-oeuvre", texte: [t.auteurs?.join(", "), t.oeuvre].filter(Boolean).join(", ") }),
     element("td", { classe: "col-livre", texte: [t.source, t.annonce].filter(Boolean).join(" · ") }),
   );
@@ -607,13 +641,20 @@ $("ouvrir-filtres").addEventListener("click", () => {
 
 // ─── la fiche ─────────────────────────────────────────────────────────────────
 
+/** Sous 900 px, la fiche et le panneau du lot passent SOUS la liste : trente lignes plus
+ *  bas, hors de l'écran. */
+const sousLaListe = () => matchMedia("(max-width: 900px)").matches;
+
 function fermerLaFiche() {
+  const ligne = sousLaListe() && choisie ? lignesAffichees().find((tr) => tr.dataset.version === choisie) : null;
   choisie = null;
   $("fiche").hidden = true;
   $("fiche").replaceChildren();
   cote();
   marquerLaChoisie();
   montrerCetteOeuvre();
+  // On revient à la ligne d'où l'on était descendu.
+  ligne?.scrollIntoView({ block: "center" });
 }
 
 /** La colonne de droite existe si la fiche ou le panneau du lot est ouvert. */
@@ -628,6 +669,7 @@ async function ouvrirLaFiche(version) {
   catch (e) { dire("alerte", e.message); return; }
   if (choisie !== version) return;
   dessinerLaFiche(f);
+  if (sousLaListe()) $("fiche").scrollIntoView({ block: "start" });
 }
 
 function dessinerLaFiche(f) {
@@ -741,7 +783,16 @@ function tagsDeLaFiche(f) {
     ev.preventDefault();
     const tag = champ.value.trim();
     if (!tag) return;
-    try { await appeler("/api/classer", {}, { version: f.version, tag }); await relire(); }
+    try {
+      await appeler("/api/classer", {}, { version: f.version, tag });
+      await Promise.all([relire(), poserLesFacettes()]);
+      // Le tag tient au passage : l'original et sa traduction, s'ils ont chacun leur
+      // ligne, le montrent tous les deux.
+      const { tags, versions } = await appeler("/api/fiche", { version: f.version });
+      for (const tr of lignesAffichees())
+        if (versions.some((v) => v.version === tr.dataset.version))
+          tr.querySelector(".col-tags").replaceWith(caseDesTags(tags));
+    }
     catch (e) { dire("alerte", e.message); }
   } }, champ);
   return element("div", {},
@@ -790,7 +841,7 @@ function copie(f) {
     element("input", { type: "radio", name: "copie", value: valeur, checked: quoi === valeur ? true : null,
       onchange: () => { reglages.copie = valeur; retenir("copie", valeur); } }), ` ${libelle}`);
   const profils = element("select", { "aria-label": "profil", onchange: (ev) => { pourCiter.profil = ev.target.value; retenir("profil", pourCiter.profil); } },
-    ...pourCiter.profils.map((p) => new Option(p, p, false, p === pourCiter.profil)));
+    ...pourCiter.profils.map((p) => new Option(libelleDuProfil(p), p, false, p === pourCiter.profil)));
   const styles = element("select", { "aria-label": "style", onchange: (ev) => { pourCiter.style = ev.target.value; retenir("style", pourCiter.style); } },
     new Option("forme minimale", "", false, pourCiter.style === ""),
     ...pourCiter.styles.map((s) => new Option(s, s, false, s === pourCiter.style)));
@@ -971,6 +1022,7 @@ $("cocher-tout").addEventListener("click", async () => {
   try { for (const v of await idsDeLaListe()) cochees.add(v); majSelection(); }
   catch (e) { dire("alerte", e.message); }
 });
+$("voir-lot").addEventListener("click", () => $("lot").scrollIntoView({ block: "start" }));
 $("decocher-tout").addEventListener("click", () => { cochees.clear(); majSelection(); });
 
 /** Un geste en lot, puis tout ce qu'il a pu changer : l'arbre, les listes, la liste. */

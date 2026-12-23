@@ -68,7 +68,7 @@ button.note { margin-right: .4rem; }
 .cote-a-cote { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
 .cote-a-cote > * { flex: 1 1 18rem; min-width: 0; }
 #cadre { margin: 0; }
-#page { max-width: 100%; border: 1px solid; }
+#cadre #page { max-width: 100%; border: 1px solid; }
 textarea { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; margin: .6rem 0; }
 dt { opacity: .7; font-size: .9em; }
@@ -565,7 +565,7 @@ body.coque {
 .groupe.sans-adresse .table { border-color: var(--ambre-fond); }
 /* En regard : original à gauche, traduction à droite, même corps. */
 .col-texte .manque { display: none; }
-.lignes-en-regard .col-texte { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.lignes-en-regard td.col-texte { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .lignes-en-regard .col-texte .traduction { font-size: 15.5px; color: var(--texte-1); margin-top: 0; }
 .lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
 .lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; }
@@ -624,7 +624,7 @@ body.coque {
 .coque > .travaux { grid-column: 2; min-height: 0; overflow-y: auto; display: grid;
   grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0 1.4rem; padding: 1.2rem 1.8rem 2rem; }
 .laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); margin: 1rem .6rem .4rem; }
-.choix-travail { display: none; }
+.choix-travail, .nouveau-travail-etroit { display: none; }
 .centre-travail { min-width: 0; }
 .centre-travail h1 { font-size: 22px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 .titre-saisie #saisir-ici { margin-left: 0; }
@@ -652,7 +652,7 @@ body.coque {
 .note-travail { margin: -.25rem 0 .75rem; max-width: 42rem; }
 .coque .note-travail button.note { color: var(--texte-2); text-decoration: none; text-align: left; white-space: pre-wrap; }
 .coque .note-travail button.note:hover { text-decoration: underline; }
-.coque .note-travail button.note.vide { color: var(--texte-3); font-style: italic; }
+.coque .note-travail button.note.vide { color: var(--texte-3); opacity: 1; font-style: italic; }
 .note-travail textarea { width: 100%; box-sizing: border-box; font: inherit; }
 /* Les travaux emboîtés (migration 035) : l'ariane vers la thèse, la liste des chapitres,
    le geste « ranger sous ». Discret : la plupart des travaux n'ont ni parent ni enfants. */
@@ -666,7 +666,7 @@ body.coque {
 .sous-travaux li .gestes-carte { display: inline-flex; gap: .6rem; margin-left: .6rem; }
 .nouveau-sous-travail { display: flex; gap: .4rem; margin: 0 0 .4rem; }
 .nouveau-sous-travail input { flex: 1; max-width: 20rem; }
-.ranger-sous { font-size: 12.5px; color: var(--texte-3); }
+.coque .ranger-sous { font-size: 12.5px; color: var(--texte-3); opacity: 1; }
 .coque .ranger-sous select { width: auto; }
 .texte-carte { font-size: 15.5px; line-height: 1.55; margin: 0 0 .35rem; }
 .source-carte { font-size: 12.5px; color: var(--texte-2); margin: 0; }
@@ -686,7 +686,10 @@ body.coque {
 .panneau-export .discret, .panneau-export .fait, .panneau-export .alerte { margin: 0; }
 @media (max-width: 1100px) {
   .coque > .travaux { grid-column: 1 / -1; }
-  .coque > .laterale#laterale { display: none; }
+  /* Travaux seulement : la Bibliothèque a la même barre, et son bouton « Dossiers ». */
+  .coque:has(> .travaux) > .laterale { display: none; }
+  .nouveau-travail-etroit { display: flex; gap: .4rem; margin: 0 0 1rem; }
+  .nouveau-travail-etroit input { flex: 1; max-width: 24rem; }
   .choix-travail { display: flex; gap: .5rem; align-items: center; margin: 0 0 .8rem; color: var(--texte-2); font-size: 13px; }
   .choix-travail select { flex: 1; max-width: 24rem; }
 }
@@ -729,7 +732,7 @@ body.coque {
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
 
 /* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
-.page-importer { max-width: 1220px; }
+.page-importer > :not(.barre-du-bas) { max-width: 1180px; }
 .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
 .coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
 .sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
@@ -774,3 +777,21 @@ body.coque {
 .coque .etat-index { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .6rem .9rem; }
 .etat-index p { margin: 0; flex: 1 1 22rem; }
 .etat-index strong { font-weight: 600; }
+
+/* ─── ce que la passe du 23 décembre a corrigé ─── */
+.outils.liste-vide > :not(#case-sous-dossiers) { display: none; }
+/* Le refus reste sous les yeux pendant qu'on corrige un champ plus bas. */
+.formulaire-saisie > .alerte { position: sticky; top: .4rem; z-index: 2; max-height: 40vh; overflow-y: auto; }
+.coque [aria-invalid="true"] { border-color: var(--erreur); outline-color: var(--erreur); }
+.voir-lot { display: none; }
+@media (max-width: 900px) {
+  .voir-lot { display: inline-block; margin-left: auto; }
+}
+@media (max-width: 640px) {
+  /* Accroché au bouton, le menu sortait de l'écran par la droite. */
+  .coque .choix-base .menu { position: fixed; left: .8rem; right: .8rem; top: 3.2rem; width: auto; max-width: none; }
+  .coque .col-case input { width: 20px; height: 20px; }
+  .coque button.lien { min-height: 24px; }
+  .onglets .onglet { font-size: 11px; }
+  .onglets .onglet.nouvelle { font-size: 26px; }
+}

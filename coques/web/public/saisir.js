@@ -18,7 +18,7 @@
 
 import {
   lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
-  phraseDesDefauts, ligneDuDoublon, livreDeLAdresse,
+  phraseDesDefauts, ligneDuDoublon, livreDeLAdresse, libelleDuRole, libelleDuProfil,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
@@ -76,7 +76,7 @@ async function garnir() {
   livre.poser(livreDeLAdresse(location.search));
   $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
-  $("role").replaceChildren(...quoi.roles.map((r) => new Option(r, r)));
+  $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
   datalist("auteurs-connus", auteurs.map((a) => a.nom));
@@ -90,7 +90,7 @@ async function garnir() {
   const venu = demande("dossier");
   if (venu && dossiersConnus.some((d) => d.id === venu)) dossiers.add(venu);
   dessinerLesDossiers();
-  for (const p of etat.profils) $("profil").append(new Option(p, p));
+  for (const p of etat.profils) $("profil").append(new Option(libelleDuProfil(p), p));
   $("profil").value = etat.profils.includes("francais") ? "francais" : etat.profils[0] ?? "";
 }
 
@@ -415,10 +415,21 @@ function vider(continuer) {
   $("texte").focus();
 }
 
+/** Le noyau a refusé, et l'adresse a des rangs sans système : le champ qui manque se
+ *  marque et prend le focus. Le refus lui-même reste au noyau. */
+function montrerLeChampFautif() {
+  const manque = !$("systeme").value && ["composantes", "jusqu-a", "libelle"].some((id) => $(id).value.trim());
+  if (!manque) return;
+  $("systeme").setAttribute("aria-invalid", "true");
+  $("systeme").focus();
+}
+$("systeme").addEventListener("change", () => $("systeme").removeAttribute("aria-invalid"));
+
 let enCours = false;
 async function enregistrer(continuer) {
   if (enCours) return;
   dire("alerte", "");
+  $("systeme").removeAttribute("aria-invalid");
   // Le reçu de la PRÉCÉDENTE s'en va tout de suite : pendant l'appel, on lirait le reçu
   // d'une citation pour celui d'une autre.
   $("recu").hidden = true;
@@ -443,6 +454,7 @@ async function enregistrer(continuer) {
   } catch (x) {
     // Un refus du noyau nomme déjà ce qu'il faut faire ; rien n'est effacé.
     dire("alerte", x.message);
+    montrerLeChampFautif();
   } finally {
     enCours = false;
     $("enregistrer").disabled = $("continuer").disabled = false;

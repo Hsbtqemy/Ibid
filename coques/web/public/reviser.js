@@ -16,7 +16,7 @@
 
 import {
   libelleDeLaNote, titreDeLaSeance, detailDeLaSeance, positionDeLaCarte, etatDeFinDeSeance,
-  quandTombe,
+  quandTombe, libelleDuProfil,
 } from "/vue.js";
 import { appeler } from "/appel.js";
 
@@ -181,7 +181,7 @@ $("profils").addEventListener("change", () => void suivante().catch((e) => dire(
 (async () => {
   try {
     const { profils } = await appeler("/api/etat");
-    $("profils").replaceChildren(...profils.map((n) => new Option(n, n, n === "francais", n === "francais")));
+    $("profils").replaceChildren(...profils.map((n) => new Option(libelleDuProfil(n), n, n === "francais", n === "francais")));
     await suivante();
   } catch (e) {
     dire("alerte", e.message);
