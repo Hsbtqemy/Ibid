@@ -13,3 +13,6 @@
 *.jpg binary
 *.pdf binary
 *.db  binary
+
+# Un lanceur Windows : cmd.exe lit mal un fichier de commandes en LF.
+*.cmd text eol=crlf
