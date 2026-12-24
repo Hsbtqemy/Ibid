@@ -16,6 +16,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { lireMigrations, migrer, ouvrir } from "./migrer.ts";
 import { ecrireFichier, estUneBase, CibleEstUneBase } from "./fichier.ts";
 import { commencer } from "./transaction.ts";
 import { Refusable } from "../refus.ts";
@@ -113,10 +114,12 @@ export type Sauvegarde = {
  *  parent naissait toujours avant ses enfants. Un dossier qu'on DÉPLACE sous un dossier
  *  créé après lui casse cette hypothèse : la sauvegarde sortait l'enfant d'abord, et la
  *  restauration échouait sur sa clé étrangère — c'est-à-dire le jour où l'on en a
- *  besoin. Le thésaurus avait le même trou, par `promouvoir` sous un nœud plus jeune. */
+ *  besoin. Le thésaurus avait le même trou, par `promouvoir` sous un nœud plus jeune, et
+ *  les travaux l'ont eu en s'emboîtant : un chapitre rangé sous une thèse créée après lui. */
 const PARENTS_D_ABORD: Partial<Record<(typeof TABLES)[number], string>> = {
   folder: "folder",
   concept: "concept",
+  collection: "collection",
 };
 
 function lignesDe(db: DatabaseSync, t: (typeof TABLES)[number]): Array<Record<string, unknown>> {
@@ -148,6 +151,26 @@ export class BaseNonVide extends Refusable {}
 export class FormatInconnu extends Refusable {}
 export class MigrationsManquantes extends Refusable {}
 
+/** La même sauvegarde, amenée au schéma d'aujourd'hui.
+ *
+ *  Une migration ne fait pas qu'ajouter des colonnes : elle remplit parfois les lignes déjà
+ *  là, et la base refuse ensuite celles qui ne le sont pas. Insérer d'anciennes lignes dans
+ *  le schéma neuf sautait cette étape — toute sauvegarde de la 1.0.0 portant un livre de
+ *  Zotero était refusée depuis la migration 032. On rejoue donc l'histoire : une base en
+ *  mémoire au schéma de la sauvegarde, ses lignes, puis les migrations qui lui manquent. */
+function rattraper(s: Sauvegarde): Sauvegarde {
+  const connues = new Set(s.migrations);
+  const toutes = lireMigrations();
+  if (toutes.every((m) => connues.has(m.id))) return s;
+  const db = ouvrir(":memory:");
+  try {
+    migrer(db, toutes.filter((m) => connues.has(m.id)));
+    inserer(db, s);
+    migrer(db, toutes);
+    return { ...sauvegarder(db), faite_le: s.faite_le };
+  } finally { db.close(); }
+}
+
 /** Relit une sauvegarde dans une base VIDE, et seulement vide.
  *
  *  Le refus n'est pas une précaution timide : fusionner deux bases est un problème
@@ -177,6 +200,10 @@ export function restaurer(db: DatabaseSync, s: Sauvegarde): Record<string, numbe
     if (Number(n) > 0) throw new BaseNonVide(`la table ${t} contient déjà ${n} ligne(s)`);
   }
 
+  return inserer(db, rattraper(s));
+}
+
+function inserer(db: DatabaseSync, s: Sauvegarde): Record<string, number> {
   const comptes: Record<string, number> = {};
   const transaction = commencer(db);
   try {
