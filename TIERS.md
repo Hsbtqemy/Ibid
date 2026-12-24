@@ -144,3 +144,18 @@ volontaire — l'outil et le dépôt avancent ensemble — et c'est aussi ce qui
 pour quelqu'un d'autre : une installation depuis un clone frais dépend de l'accès à ce
 dépôt-là. Le jour où le noyau se publie, cette dépendance devra sortir des
 `devDependencies` ou devenir facultative.
+
+---
+
+## Les moteurs d'océrisation
+
+Rien n'est embarqué : `outils/ocr/moteurs/` les lance dans un autre processus, et chacun
+les installe sur sa machine. Aucune obligation ne pèse donc sur ce que nous distribuons.
+
+| Composant | Version | Licence |
+|---|---|---|
+| RapidOCR, et ses modèles PP-OCRv6 | 3.10.1 | Apache-2.0 |
+| ONNX Runtime | 1.32.0 | MIT |
+| Pillow | 13.0.0 | MIT-CMU |
+| pillow-heif | 1.9.0 | BSD-3-Clause |
+| Tesseract, et ses modèles `tessdata_best` | celui de la machine ; 4.1.0 | Apache-2.0 |

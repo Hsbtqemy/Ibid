@@ -1647,7 +1647,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           // exécutant n'est pas en panne, il n'en a pas reçu, et la manœuvre se nomme.
           pourquoi: e ? null
             : "aucun exécutant n'a été donné au service.\n" +
-              "Le relancer avec : npm run coque -- --executant tesseract.json",
+              "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json",
         },
       };
     }
@@ -1656,7 +1656,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       const exe = ctx.executant;
       if (!exe) throw new Refus(
         "aucun exécutant n'a été donné au service : rien ne peut océriser.\n" +
-        "Le relancer avec : npm run coque -- --executant tesseract.json");
+        "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json");
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const image = r.corps;
       if (!(image instanceof Uint8Array) || image.length === 0)

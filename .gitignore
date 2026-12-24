@@ -14,3 +14,8 @@ construit/
 
 # Le moteur d'impeccable, que son lanceur va chercher : un binaire par machine.
 .claude/skills/impeccable/scripts/bin/
+
+# L'océrisation : l'environnement Python et les modèles, propres à chaque machine.
+.venv-ocr/
+outils/ocr/moteurs/tessdata/
+__pycache__/
