@@ -5,7 +5,7 @@ statut: interrompu
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — les deux moteurs sont branchés (`83ee876`), et n'ont pas encore tourné sur un
+**Arrêté sur** — les deux moteurs sont branchés (`83ee876`), et ont tourné sur un
 Mac. Repris le 24 décembre, langues vivantes d'abord : voir « Les moteurs livrés ».
 
 **Avant cela** — tout ce qui se fait sans moteur réel. Commits `4ed040f` (le contrat et
@@ -71,7 +71,8 @@ réelles.
 ### Les moteurs livrés
 - [x] Un exécutant choisit RapidOCR ou Tesseract d'après la langue, et nomme celui qui a lu
 - [x] Un essai tient la table des langues et la déclaration de l'exécutant d'accord
-- [ ] L'installation et une lecture essayées sur un Mac, en suivant le guide
+- [x] L'installation et une lecture essayées sur un Mac, en suivant le guide
+- [ ] Les corrections tirées de cet essai (`6f6a524`) et l'écran Océriser, revus sur le Mac
 - [x] L'anglais et l'allemand mesurés sur des livres : RapidOCR confirmé, l'allemand gothique à Tesseract (`18aaa7f`)
 - [x] Deux colonnes se lisent l'une après l'autre
 - [ ] Trois colonnes, et deux colonnes si serrées que RapidOCR joint leurs lignes
