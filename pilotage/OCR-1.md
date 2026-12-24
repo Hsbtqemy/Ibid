@@ -72,7 +72,9 @@ réelles.
 - [x] Un exécutant choisit RapidOCR ou Tesseract d'après la langue, et nomme celui qui a lu
 - [x] Un essai tient la table des langues et la déclaration de l'exécutant d'accord
 - [ ] L'installation et une lecture essayées sur un Mac, en suivant le guide
-- [ ] L'anglais et l'allemand mesurés sur des livres, et la table ajustée si Tesseract y fait mieux
+- [x] L'anglais et l'allemand mesurés sur des livres : RapidOCR confirmé, l'allemand gothique à Tesseract (`18aaa7f`)
+- [x] Deux colonnes se lisent l'une après l'autre
+- [ ] Trois colonnes, et deux colonnes si serrées que RapidOCR joint leurs lignes
 
 ## Les moteurs livrés, le 24 décembre
 
