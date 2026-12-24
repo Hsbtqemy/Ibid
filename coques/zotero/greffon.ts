@@ -55,7 +55,7 @@ declare const Zotero: ZoteroLu & {
   Prefs: { get(cle: string, global?: boolean): unknown };
   getMainWindow(): Fenetre | null;
   /** Le panneau principal, d'où se lit la bibliothèque sélectionnée. */
-  getActiveZoteroPane?(): { getSelectedLibraryID?(): number } | null;
+  getActiveZoteroPane?(): { getSelectedLibraryIDs?(): number[]; getSelectedLibraryID?(): number | false } | null;
   debug(m: string): void;
   logError(e: unknown): void;
   ItemPaneManager: {
@@ -224,6 +224,29 @@ async function avecBaseSiElleExiste<T>(geste: (d: DatabaseSync) => T): Promise<T
 
 // ─── recueillir ──────────────────────────────────────────────────────────────
 
+/** La bibliothèque sélectionnée à gauche, ou `null` si rien ne l'est.
+ *
+ *  Zotero 10 laisse sélectionner plusieurs lignes, et y déclare `getSelectedLibraryID`
+ *  retirée : elle ne tient plus que sur une ligne seule, et lève une erreur sinon. On lit
+ *  donc le pluriel quand il existe.
+ *
+ *  Deux sélections se refusent au lieu de se rabattre sur la bibliothèque personnelle :
+ *  à cheval sur plusieurs bibliothèques, et le titre « Bibliothèques de groupe », que
+ *  Zotero numérote -1. Dans les deux cas on ferait entrer la sienne en croyant faire
+ *  entrer un groupe. */
+export function bibliothequeSelectionnee(): number | null {
+  const panneau = Zotero.getActiveZoteroPane?.();
+  const seule = panneau?.getSelectedLibraryIDs ? null : panneau?.getSelectedLibraryID?.();
+  const ids = panneau?.getSelectedLibraryIDs?.() ?? (typeof seule === "number" ? [seule] : []);
+  if (ids.length > 1)
+    throw new Refus("La sélection porte sur plusieurs bibliothèques.\n\n" +
+      "Un recueil en lit une à la fois : n'en sélectionner qu'une à gauche, puis réessayer.");
+  if (ids[0] === -1)
+    throw new Refus("« Bibliothèques de groupe » n'est pas un groupe.\n\n" +
+      "Sélectionner à gauche le groupe à recueillir, puis réessayer.");
+  return ids[0] ?? null;
+}
+
 /** Le recueil, en deux temps comme toujours : annoncer, puis écrire si on le confirme.
  *
  *  `confirmer` reçoit l'annonce et rend la décision ; `dire` reçoit le compte rendu. Ils
@@ -232,7 +255,7 @@ export async function recueillir(
   confirmer: (annonce: string) => boolean | Promise<boolean>,
   dire: (texte: string) => void,
   // La bibliothèque sélectionnée dans Zotero : passée par l'essai, lue au panneau sinon.
-  libraryID: number | null = Zotero.getActiveZoteroPane?.()?.getSelectedLibraryID?.() ?? null,
+  libraryID: number | null = bibliothequeSelectionnee(),
 ): Promise<void> {
   const compte = compteZotero(Zotero);
   if (!compte)
@@ -306,10 +329,16 @@ export function dessiner(corps: Noeud, citations: CitationDeNotice[] | null): vo
     corps.append(el("p", "Outils → Recueillir mes annotations dans Ibid.", "ibid-vide"));
     return;
   }
+  // Zotero ne charge aucune feuille à nous dans ce panneau : la mise en forme se pose ici.
+  // Sans elle, `blockquote` garde le retrait du navigateur et la page se lit plus à gauche
+  // que la citation qu'elle situe, comme si elle appartenait à la suivante.
   const liste = el("ol", undefined, "ibid-citations");
+  liste.setAttribute("style", "margin: 0; padding-inline-start: 2em");
   for (const c of citations) {
     const li = el("li");
+    li.setAttribute("style", "margin-block-end: 1em");
     const texte = el("blockquote", c.texte);
+    texte.setAttribute("style", "margin: 0 0 .25em");
     // La langue et le sens viennent de la version : de l'hébreu se lit de droite à
     // gauche, et le grec veut sa fonte. `auto` laisse le navigateur décider du sens
     // sur le premier caractère fort, ce qui vaut pour une citation mêlée.

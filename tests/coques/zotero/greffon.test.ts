@@ -47,7 +47,7 @@ function monter(options: { compte?: number | false; confirmer?: boolean; groupe?
   const dossier = dossierTemporaire("ibid-greffon-");
   const z = fauxZotero(BIBLIOTHEQUE, options.compte ?? 2979700, options.groupe);
   // La bibliothèque sélectionnée dans le panneau de Zotero ; l'essai la change.
-  const selection = { libraryID: 1 };
+  const selection: { libraryID: number; plusieurs?: number[]; ancien?: boolean } = { libraryID: 1 };
   const sections: Array<Record<string, any>> = [];
   const menus: Array<Record<string, any>> = [];
   const dits: string[] = [];
@@ -64,7 +64,14 @@ function monter(options: { compte?: number | false; confirmer?: boolean; groupe?
       File: { pathToFile: (chemin: string) => ({ chemin }) },
       Prefs: { get: () => "" },
       getMainWindow: () => fenetre,
-      getActiveZoteroPane: () => ({ getSelectedLibraryID: () => selection.libraryID }),
+      // Zotero 10 : le pluriel fait foi, le singulier lève dès que deux lignes sont prises.
+      getActiveZoteroPane: () => ({
+        ...(selection.ancien ? {} : { getSelectedLibraryIDs: () => selection.plusieurs ?? [selection.libraryID] }),
+        getSelectedLibraryID: () => {
+          if (selection.plusieurs) throw new Error("getSelectedLibraryID() was removed");
+          return selection.libraryID;
+        },
+      }),
       getMainWindows: () => [fenetre],
       debug: () => {},
       logError: (e: unknown) => { dits.push(`ERREUR ${(e as Error).stack}`); },
@@ -204,7 +211,10 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
       assert.equal(citations.enfants.length, 2);
       const premiere = citations.enfants[0]!.enfants[0]!;
       assert.equal(premiere.textContent, "Μετὰ ταῦτα δή, εἶπον");
-      assert.deepEqual(premiere.attributs, { lang: "grc", dir: "auto" });
+      assert.equal(premiere.attributs.lang, "grc");
+      assert.equal(premiere.attributs.dir, "auto");
+      // Le retrait par défaut d'un `blockquote` décalait la page à gauche de sa citation.
+      assert.match(premiere.attributs.style ?? "", /^margin: 0 /);
       assert.match(texte(citations.enfants[1]!), /p\. 274[\s\S]*à rapprocher du livre VI/);
     }
     assert.match(texte((await afficher(m, "ORPHELIN")).corps), /aucune citation/,
@@ -219,6 +229,29 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
       assert.equal(relue.prepare("SELECT count(*) AS n FROM text_version").get()!.n, 3,
         "la base écrite par le greffon se lit par node:sqlite, donc par les commandes");
     } finally { relue.close(); }
+  });
+
+  test("une sélection qui ne désigne pas une bibliothèque se refuse, sans se rabattre sur la sienne", async () => {
+    const m = monter();
+    await demarrer(m);
+    m.selection.libraryID = -1; // le titre « Bibliothèques de groupe »
+    await cliquer(m);
+    assert.match(m.dits[0]!, /« Bibliothèques de groupe » n'est pas un groupe/, m.dits[0]);
+    m.selection.libraryID = 1;
+    m.selection.plusieurs = [1, 5];
+    m.dits.length = 0;
+    await cliquer(m);
+    assert.match(m.dits[0]!, /plusieurs bibliothèques/, m.dits[0]);
+    assert.equal(m.demandes.length, 0, "rien n'a été annoncé");
+    assert.equal(existsSync(m.base), false, "ni créé");
+
+    // Avant Zotero 10, seul le singulier existe.
+    delete m.selection.plusieurs;
+    m.selection.ancien = true;
+    m.dits.length = 0;
+    await cliquer(m);
+    assert.match(m.demandes[0]!, /dans ta bibliothèque/);
+    await m.appeler("shutdown", {});
   });
 
   test("un groupe sélectionné dans Zotero se recueille sous son nom, à côté de la bibliothèque", async () => {
