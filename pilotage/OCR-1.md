@@ -73,7 +73,8 @@ réelles.
 - [x] Un essai tient la table des langues et la déclaration de l'exécutant d'accord
 - [x] L'installation et une lecture essayées sur un Mac, en suivant le guide
 - [x] Les corrections tirées de cet essai (`6f6a524`), revues sur le Mac
-- [ ] L'écran Océriser, l'aperçu HEIC dans Safari et l'allemand gothique, essayés sur le Mac
+- [x] L'écran Océriser et l'aperçu HEIC dans Safari, essayés sur le Mac
+- [ ] L'allemand gothique, et de vraies pages en anglais et en allemand, lus sur le Mac
 - [x] L'anglais et l'allemand mesurés sur des livres : RapidOCR confirmé, l'allemand gothique à Tesseract (`18aaa7f`)
 - [x] Deux colonnes se lisent l'une après l'autre
 - [ ] Trois colonnes, et deux colonnes si serrées que RapidOCR joint leurs lignes
