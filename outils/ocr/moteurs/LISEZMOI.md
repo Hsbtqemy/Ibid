@@ -38,6 +38,9 @@ for m in rus ell; do
 done
 ```
 
+Pour l'allemand gothique, les codes sont `frk script/Fraktur` ; pour le grec ancien,
+`grc lat`.
+
 S'il manque un modèle au moment de lire, Ibid affiche la commande exacte qui le télécharge.
 Le paquet `tesseract-lang` de Homebrew ne convient pas : il contient des modèles plus
 légers, que nous n'avons pas mesurés.
@@ -77,14 +80,20 @@ Ce sont deux niveaux de preuve différents :
 | Français ancien | `fr` | livres de 1602-1800 | 5,5 % |
 | Italien | `it` | scans, 4 pages | 0,8 % |
 | Latin | `la` | livres de 1643-1831 | 6 % |
-| Anglais, allemand | `en` `de` | essai | 0,1 % au plus |
+| Anglais | `en` | 20 pages, 5 livres | 0,5 % * |
+| Allemand, caractères romains | `de` | 22 pages, 7 livres | 0,4 % * |
 | Espagnol, portugais, néerlandais, catalan, galicien, basque, occitan, breton, irlandais, roumain, polonais, tchèque, slovène, croate, hongrois, albanais, maltais, danois, suédois, norvégien, finnois, estonien, letton, afrikaans, indonésien, malais, swahili, japonais | `es` `pt` `nl` `ca` `gl` `eu` `oc` `br` `ga` `ro` `pl` `cs` `sl` `hr` `hu` `sq` `mt` `da` `sv` `nb` `nn` `no` `fi` `et` `lv` `af` `id` `ms` `sw` `ja` | essai | 0,2 % au plus |
 | Chinois | `zh` | essai | 0,9 % |
 
-- Il n'écrit pas les guillemets allemands ouvrants (`„`) et rend souvent l'apostrophe droite.
+\* Sans compter la forme des guillemets, des apostrophes et des tirets. Tesseract est juste
+derrière : 0,8 % en anglais, 0,5 % en allemand.
+
+- Il n'écrit pas les guillemets allemands ouvrants : `„` devient une virgule ou disparaît.
+  Il rend souvent l'apostrophe droite.
+- Deux colonnes se lisent l'une après l'autre. Si elles sont très serrées, il arrive qu'il
+  prenne deux lignes voisines pour une seule. Trois colonnes ne sont pas gérées.
 - Dans les livres anciens, il lit souvent le s long (`ſ`) comme un `f`.
-- Le chinois et le japonais n'ont été essayés qu'en lignes horizontales ; l'allemand en
-  Fraktur ne l'a pas été.
+- Le chinois et le japonais n'ont été essayés qu'en lignes horizontales.
 
 ### Tesseract
 
@@ -97,8 +106,11 @@ Ce sont deux niveaux de preuve différents :
 | Arabe, ourdou | `ar` `ur` | `ara` `urd` | essai | 0,5 % ; 1,6 % |
 | Persan, hébreu | `fa` `he` | `fas` `heb` | essai | 2,6 % ; 2,5 % |
 | Hindi, bengali, géorgien | `hi` `bn` `ka` | `hin` `ben` `kat` | essai | 0,3 % ; 0,8 % ; 1,2 % |
+| Allemand gothique (Fraktur) | `de-Latf` | `frk` `script/Fraktur` | 16 pages, 4 livres | 4,7 % * |
 | Grec ancien | `grc` | `grc` `lat` | 5 pages d'éditions savantes | 14 % |
 
+- L'allemand gothique se demande avec `de-Latf`, et non `de`. Il garde le s long (`ſ`).
+  Comptez environ un mot sur quatre à corriger.
 - Les cinq premières sont ici parce que RapidOCR y perd des lettres sans prévenir : `ť`
   devient `t`, `ı` devient `i`, `þ` devient `p`.
 - En grec ancien, Tesseract prend parfois les accents pour des lignes de texte et intercale

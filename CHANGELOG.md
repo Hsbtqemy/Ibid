@@ -19,6 +19,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Le moteur se choisit d'après la langue : RapidOCR pour le français, l'anglais,
   l'allemand et la plupart des langues à alphabet latin ; Tesseract pour celles dont
   RapidOCR perd des lettres, comme le russe, l'arabe, le turc ou le grec.
+- L'allemand gothique se demande avec l'étiquette `de-Latf`.
+- Une page à deux colonnes se lit colonne après colonne.
 - Les photos couchées sont redressées, et les photos HEIC d'un iPhone sont acceptées.
 
 ### Un mode sombre

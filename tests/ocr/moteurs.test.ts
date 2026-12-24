@@ -54,12 +54,32 @@ describe("l'exécutant livré", () => {
     if (!py) return;
     const choix = evaluer(py,
       "from langues import moteur_pour\nprint(json.dumps([moteur_pour(x) for x in d]))",
-      ["fr", "en-GB", "de-AT", "tr", "grc", "sr", "sr-Latn"]);
+      ["fr", "en-GB", "de-AT", "de-Latf", "tr", "grc", "sr", "sr-Latn"]);
     assert.deepEqual(choix, [
       ["rapidocr", null], ["rapidocr", null], ["rapidocr", null],
-      ["tesseract", "tur"], ["tesseract", "grc+lat"],
+      ["tesseract", "frk+script/Fraktur"], ["tesseract", "tur"], ["tesseract", "grc+lat"],
       ["tesseract", "srp"], ["rapidocr", null],
     ]);
+  });
+
+  test("lit deux colonnes l'une après l'autre, et ne touche pas à une seule", (ctx) => {
+    const py = python(ctx);
+    if (!py) return;
+    const ordre = (boites: number[][]) => evaluer(py,
+      "from moteur_rapidocr import ordre_de_lecture\nprint(json.dumps(ordre_de_lecture(d)))", boites);
+    // [gauche, haut, droite, bas] ; les lignes arrivent de haut en bas, comme RapidOCR les rend.
+    const ligne = (n: number, g: number, d: number) => [g, n * 30, d, n * 30 + 20];
+    const paire = (n: number) => [ligne(n, 0, 480), ligne(n, 520, 1000)];
+    // Un titre, quatre rangées, un titre au milieu, deux rangées : le second titre ferme
+    // les colonnes du dessus.
+    assert.deepEqual(
+      ordre([ligne(0, 300, 700), ...[1, 2, 3, 4].flatMap(paire), ligne(5, 300, 700), ...[6, 7].flatMap(paire)]),
+      [0, 1, 3, 5, 7, 2, 4, 6, 8, 9, 10, 12, 11, 13]);
+    // Une colonne, avec quelques lignes que RapidOCR a coupées en deux.
+    const coupees = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) =>
+      n % 2 ? [ligne(n, 0, 400), ligne(n, 410, 1000)] : [ligne(n, 0, 1000)]);
+    assert.deepEqual(ordre(coupees), coupees.map((_, i) => i));
+    assert.deepEqual(ordre([]), []);
   });
 
   test("range les mots de Tesseract par ligne, avec une confiance de 0 à 1", (ctx) => {

@@ -6,5 +6,5 @@
  ],
  "note": "RapidOCR ou Tesseract selon la langue : voir outils/ocr/moteurs/langues.py. S'installe avec outils/ocr/moteurs/LISEZMOI.md. Les chemins partent du dossier d'Ibid.",
  "distant": false,
- "langues": ["fr", "en", "de", "es", "it", "pt", "nl", "ca", "gl", "eu", "oc", "br", "ga", "ro", "pl", "cs", "sl", "hr", "hu", "sq", "mt", "da", "sv", "nb", "nn", "no", "fi", "et", "lv", "af", "id", "ms", "sw", "zh", "ja", "la", "sk", "tr", "lt", "is", "eo", "ru", "uk", "be", "bg", "mk", "sr", "el", "cy", "vi", "ar", "fa", "ur", "he", "hi", "bn", "ka", "grc"]
+ "langues": ["fr", "en", "de", "es", "it", "pt", "nl", "ca", "gl", "eu", "oc", "br", "ga", "ro", "pl", "cs", "sl", "hr", "hu", "sq", "mt", "da", "sv", "nb", "nn", "no", "fi", "et", "lv", "af", "id", "ms", "sw", "zh", "ja", "la", "sr-Latn", "sk", "tr", "lt", "is", "eo", "ru", "uk", "be", "bg", "mk", "sr", "el", "cy", "vi", "ar", "fa", "ur", "he", "hi", "bn", "ka", "de-Latf", "grc"]
 }
