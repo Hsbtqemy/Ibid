@@ -68,7 +68,15 @@ button.note { margin-right: .4rem; }
 .cote-a-cote { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
 .cote-a-cote > * { flex: 1 1 18rem; min-width: 0; }
 #cadre { margin: 0; }
-#cadre #page { max-width: 100%; border: 1px solid; }
+/* La page et le texte tiennent ensemble dans la fenêtre, et la page défile dans son cadre :
+   relire le bas d'une photo en hauteur ne doit pas faire sortir le texte de l'écran. */
+#vue { max-height: 75vh; overflow: auto; border: 1px solid; }
+#vue #page { display: block; max-width: 100%; }
+#retenu { height: 75vh; }
+@media (max-width: 700px) {
+  #vue { max-height: 40vh; }
+  #retenu { height: 40vh; }
+}
 textarea { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; margin: .6rem 0; }
 dt { opacity: .7; font-size: .9em; }

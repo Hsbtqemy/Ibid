@@ -111,10 +111,14 @@ $("lecture").addEventListener("submit", async (e) => {
     if (objet) URL.revokeObjectURL(objet);
     objet = URL.createObjectURL(fichier);
     dire("apercu", "");
-    $("page").hidden = false;
+    $("vue").hidden = $("legende").hidden = false;
     $("page").src = objet;
+    $("vue").scrollTop = 0;
     $("atelier").hidden = false;
     $("recu").hidden = true;
+    // Au début du texte, comme la page à côté : remplie, la zone s'ouvrirait sur la fin.
+    $("retenu").setSelectionRange(0, 0);
+    $("retenu").scrollTop = 0;
     $("retenu").focus();
   } catch (x) {
     dire("alerte", x.message);
@@ -126,7 +130,7 @@ $("lecture").addEventListener("submit", async (e) => {
 // Une photo HEIC d'iPhone se lit, mais seul Safari sait l'afficher. Sans la page sous les
 // yeux on ne relit pas : le dire, au lieu d'une image brisée.
 $("page").addEventListener("error", () => {
-  $("page").hidden = true;
+  $("vue").hidden = $("legende").hidden = true;
   dire("apercu", "la page est lue, mais ce navigateur ne sait pas l'afficher. Garder la photo " +
                  "ouverte à côté pour relire, ou ouvrir Ibid dans Safari si elle est en HEIC.");
 });
