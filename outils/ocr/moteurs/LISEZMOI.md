@@ -65,7 +65,8 @@ npm run coque -- --base ma-base.db --executant outils/ocr/moteurs/ibid-ocr.json
 ```
 
 **Relisez toujours face à la page.** Sur une page très courbée, RapidOCR a sauté deux lignes
-sans le signaler, et la confiance affichée ne le dit pas. Si la page voisine est sur la
+sans le signaler. En bas de page, une ligne peut aussi sortir brouillée. La confiance
+affichée reste haute dans les deux cas. Si la page voisine est sur la
 photo, elle entre dans le texte, avant ou après la vôtre.
 
 Une photo HEIC d'iPhone se lit, mais seul Safari l'affiche à côté du texte.
