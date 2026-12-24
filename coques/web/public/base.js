@@ -51,7 +51,7 @@ function dessiner() {
 
   $("lecture-etat").textContent = e.lecture
     ? `${e.lecture.nom}${e.lecture.langues.length ? ` — langues : ${e.lecture.langues.join(", ")}` : ""}.`
-    : "Aucun moteur n'a été donné au service. Le relancer avec : npm run coque -- --executant tesseract.json";
+    : "Aucun moteur n'a été donné au service. Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json";
 
   $("styles-etat").textContent = e.styles.dossier
     ? `${e.styles.nombre} style${e.styles.nombre > 1 ? "s" : ""} CSL installé${e.styles.nombre > 1 ? "s" : ""} dans Zotero (${e.styles.dossier}).`

@@ -55,8 +55,11 @@
 
   <div class="cote-a-cote">
     <figure id="cadre">
-      <img id="page" alt="la page océrisée">
-      <figcaption class="discret">La page reste sous les yeux pendant qu'on coupe.
+      <div id="vue" tabindex="0" role="region" aria-label="la page, à faire défiler">
+        <img id="page" alt="la page océrisée">
+      </div>
+      <p class="alerte" id="apercu" hidden></p>
+      <figcaption class="discret" id="legende">La page reste sous les yeux pendant qu'on coupe.
         Elle n'a pas quitté ce navigateur.</figcaption>
     </figure>
 

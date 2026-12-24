@@ -214,11 +214,16 @@ En salle de lecture, devant un ouvrage qui ne sort pas. On photographie la page,
 tout ce qu'on emporte.
 
 ```
-npm run oceriser -- --executant tesseract.json --langue grc --image page514.jpg
+npm run oceriser -- --executant outils/ocr/moteurs/ibid-ocr.json --langue de --image page514.jpg
 npm run oceriser -- … --oeuvre "La République" --auteur "Platon" --edition "Belles Lettres"
 npm run oceriser -- … --image page514.jpg --lignes 3-5 --ecrire
 npm run oceriser -- … --image page514.jpg --rediger --ecrire --page 514
 ```
+
+`ibid-ocr.json` branche RapidOCR et Tesseract, et choisit l'un ou l'autre d'après la
+langue. Les deux s'installent à part : le guide est dans
+[`outils/ocr/moteurs/LISEZMOI.md`](outils/ocr/moteurs/LISEZMOI.md). Tout autre programme
+qui respecte le contrat se désigne de la même façon.
 
 Un seul mouvement : la page est lue, le texte proposé s'affiche numéroté, on choisit le
 passage, on le corrige, on l'enregistre. `--rediger` ouvre le texte dans `$VISUAL` ou
@@ -325,7 +330,7 @@ service accepte donc `POST`, sur l'API seulement, avec les mêmes quatre gardes 
 plafond de corps.
 
 ```
-npm run coque -- --base ma-base.db --executant tesseract.json
+npm run coque -- --base ma-base.db --executant outils/ocr/moteurs/ibid-ocr.json
 ```
 
 **L'écran d'océrisation demande un exécutant**, donné au lancement comme la base : c'est un

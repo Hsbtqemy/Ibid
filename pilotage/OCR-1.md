@@ -1,11 +1,14 @@
 ---
 chantier: OCR-1
-statut: différé
+statut: interrompu
 ---
 
 # OCR-1 — océriser une page qu'on ne peut pas emporter
 
-**Arrêté sur** — tout ce qui se fait sans moteur réel. Commits `4ed040f` (le contrat et
+**Arrêté sur** — les deux moteurs sont branchés (`83ee876`), et ont tourné sur un
+Mac. Repris le 24 décembre, langues vivantes d'abord : voir « Les moteurs livrés ».
+
+**Avant cela** — tout ce qui se fait sans moteur réel. Commits `4ed040f` (le contrat et
 l'atelier), `b4f0e8a` (la marque), `584120d` (sa visibilité), `a63af33` (le geste d'un
 seul tenant), `5f55a6e` et `5a0012c` (huit défauts d'une passe adverse), `ecc2c64` (la
 reprise d'un lot), `c2de1a6` et `ad2280e` (l'éditeur sous Windows, trouvé par
@@ -14,7 +17,7 @@ dans IHM-1), `b61ec1c` (la page entière repassée par la seconde forme). `oceri
 dans `$EDITOR` si on le demande, et enregistre ce qu'on y a laissé — marqué « à vérifier ».
 Une page qui tue le moteur ne perd plus les autres. Ne restent que la dette nommée sur
 `text_version.origin` et les quatre mesures, qui demandent des moteurs et des pages
-réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
+réelles.
 
 ## Reste
 
@@ -60,12 +63,40 @@ réelles : c'est désormais TOUT ce qui reste, et rien ne s'en fait d'ici.
 - [x] Une océrisation ratée ne laisse pas une version vide qui passerait pour une citation
 
 ### Ce qu'il faut mesurer avant de choisir
-- [ ] Ce que rendent deux moteurs sur une même page de grec polytonique, comparé au vrai texte
+- [x] Ce que rendent deux moteurs sur une même page de grec polytonique, comparé au vrai texte
 - [ ] Ce que rend l'océrisation intégrée d'un téléphone sur une photo de page prise à la main
 - [ ] Le coût réel d'une page : temps, et qualité selon la langue et l'impression
-- [ ] La forme sous laquelle chaque exécutant rend sa confiance, quand il en rend une
+- [x] La forme sous laquelle chaque exécutant rend sa confiance, quand il en rend une
 
-## Mis en attente le 21 septembre
+### Les moteurs livrés
+- [x] Un exécutant choisit RapidOCR ou Tesseract d'après la langue, et nomme celui qui a lu
+- [x] Un essai tient la table des langues et la déclaration de l'exécutant d'accord
+- [x] L'installation et une lecture essayées sur un Mac, en suivant le guide
+- [x] Les corrections tirées de cet essai (`6f6a524`), revues sur le Mac
+- [x] L'écran Océriser et l'aperçu HEIC dans Safari, essayés sur le Mac
+- [ ] L'allemand gothique, et de vraies pages en anglais et en allemand, lus sur le Mac
+- [x] L'anglais et l'allemand mesurés sur des livres : RapidOCR confirmé, l'allemand gothique à Tesseract (`18aaa7f`)
+- [x] Deux colonnes se lisent l'une après l'autre
+- [ ] Trois colonnes, et deux colonnes si serrées que RapidOCR joint leurs lignes
+
+## Les moteurs livrés, le 24 décembre
+
+`outils/ocr/moteurs/`, et le guide `LISEZMOI.md` à côté. **Un seul exécutant se donne au
+lancement, donc c'est lui qui aiguille** : le contrat ne change pas, et le résultat nomme le
+moteur qui a vraiment lu, avec ses modèles pour Tesseract.
+
+**L'alphabet ne suffit pas à choisir.** La liste de caractères du modèle de RapidOCR couvre
+le slovaque, le turc, le lituanien, l'islandais et l'espéranto ; à l'essai il y perd
+pourtant des lettres (« ť » lu « t », « ı » lu « i »), avec une confiance de 0,99. Ils vont
+à Tesseract. Une langue n'entre dans la table qu'après un essai, et le guide sépare ce qui
+a été mesuré sur des livres de ce qui n'a été qu'essayé sur une page composée.
+
+**Pas de retrait des lignes parasites en grec ancien.** Il ramenait les erreurs de 14 % à
+6 %, mais trouvé et mesuré sur les cinq mêmes pages, et il peut effacer une vraie ligne
+courte. C'est le choix du tiret de fin de ligne : une faute visible plutôt qu'une perte
+invisible.
+
+## Mis en attente le 21 septembre, repris le 24 décembre
 
 Hors de la v1, tranché dans CON-1 : l'océrisation est un chantier d'ENTRÉE, et ses quatre mesures demandent des fichiers réels. `différé` et non `interrompu` — le gabarit
 distingue « mis en attente exprès » d'« arrêté en plein travail », et c'est le premier mot

@@ -11,6 +11,20 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### L'océrisation a ses moteurs
+
+- L'écran **Océriser** peut lire une page une fois RapidOCR et Tesseract installés :
+  `--executant outils/ocr/moteurs/ibid-ocr.json` au lancement, et le guide est dans
+  `outils/ocr/moteurs/LISEZMOI.md`.
+- Le moteur se choisit d'après la langue : RapidOCR pour le français, l'anglais,
+  l'allemand et la plupart des langues à alphabet latin ; Tesseract pour celles dont
+  RapidOCR perd des lettres, comme le russe, l'arabe, le turc ou le grec.
+- L'allemand gothique se demande avec l'étiquette `de-Latf`.
+- Deux colonnes, ou les deux pages d'un livre ouvert, se lisent l'une après l'autre.
+- La page et le texte lu restent côte à côte à l'écran, même pour une photo en hauteur. Si
+  le navigateur ne sait pas afficher la photo, l'écran le dit.
+- Les photos couchées sont redressées, et les photos HEIC d'un iPhone sont acceptées.
+
 ### Un mode sombre
 
 - Les écrans suivent le réglage clair ou sombre de l'ordinateur. L'écran **Base**, sous
