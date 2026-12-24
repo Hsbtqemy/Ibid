@@ -11,11 +11,18 @@ le menu Outils — annonce, puis écriture —, et la section « Ibid » qui lis
 citations d'un document dans l'ordre du livre. Éprouvée dans un faux Zotero, paquet
 assemblé compris ; jamais dans le vrai, les machines de l'auteur étant éteintes ce jour-là.
 
+Essayée dans le vrai le 24 décembre, Zotero 10.0.10 sur macOS, base d'essai à part nommée
+par la préférence `extensions.ibid.base` : l'annonce, l'écriture, un second recueil sans
+doublon et la section d'un document tiennent, avec les mêmes citations que `npm run importer`.
+Un groupe s'annonce sous son nom. Corrigé dans `e8f59fd` : la page décalée à gauche de sa
+citation, et une sélection « Bibliothèques de groupe » qui lisait la bibliothèque personnelle.
+
 ## Reste
 
 ### Éprouver sur du réel
-- [ ] La passe `pilotage/qa/greffon.md` jouée sur la vraie bibliothèque, dans le Zotero installé
-- [ ] Le temps d'écriture d'un recueil complet mesuré sur la vraie bibliothèque : l'habillage est synchrone, sur le fil principal
+- [ ] La passe `pilotage/qa/greffon.md` jouée sur la vraie bibliothèque, dans le Zotero installé — commencée le 24 décembre ; restent l'EPUB, le grec et l'hébreu, la note de lecture, la corbeille, la désactivation, et Zotero fermé
+- [ ] Un groupe ANNOTÉ recueilli dans le vrai Zotero : ceux de l'auteur n'ont aucune annotation, seule l'annonce a été vue
+- [ ] Le temps d'écriture d'un recueil complet mesuré sur la vraie bibliothèque : l'habillage est synchrone, sur le fil principal — environ 0,1 s pour 8 citations le 24 décembre, trop peu pour juger d'une grosse bibliothèque
 - [ ] Le plafond `strict_max_version` relevé à chaque version majeure de Zotero, après la passe
 
 ### Arbitrages
