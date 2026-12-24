@@ -20,7 +20,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   l'allemand et la plupart des langues à alphabet latin ; Tesseract pour celles dont
   RapidOCR perd des lettres, comme le russe, l'arabe, le turc ou le grec.
 - L'allemand gothique se demande avec l'étiquette `de-Latf`.
-- Une page à deux colonnes se lit colonne après colonne.
+- Deux colonnes, ou les deux pages d'un livre ouvert, se lisent l'une après l'autre.
+- Si le navigateur ne sait pas afficher la photo, l'écran le dit.
 - Les photos couchées sont redressées, et les photos HEIC d'un iPhone sont acceptées.
 
 ### Un mode sombre

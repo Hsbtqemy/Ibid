@@ -48,7 +48,12 @@ class Tesseract:
         if fini.returncode:
             raise RuntimeError(fini.stderr.decode("utf-8", "replace").strip()
                                or f"Tesseract s'est arrêté (code {fini.returncode})")
-        return lignes_du_tableau(fini.stdout.decode("utf-8"))
+        texte = fini.stdout.decode("utf-8")
+        if self._modeles.startswith(("ell", "grc")):
+            # Le modèle grec écrit parfois le signe « micro », qui a la même forme, au lieu
+            # de la lettre mu.
+            texte = texte.replace("\u00b5", "\u03bc")
+        return lignes_du_tableau(texte)
 
 
 def lignes_du_tableau(tsv):

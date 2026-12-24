@@ -47,7 +47,8 @@ def ordre_de_lecture(boites):
     rang = sorted(range(len(boites)), key=lambda i: boites[i][1] + boites[i][3])
     if not rang:
         return []
-    large = (max(b[2] for b in boites) - min(b[0] for b in boites)) / 4
+    # Plus étroit, ce serait un numéro de page ou de vers, à garder au bout de sa ligne.
+    large = (max(b[2] for b in boites) - min(b[0] for b in boites)) / 12
     milieux = []
     for n, i in enumerate(rang):
         for j in rang[n + 1:]:

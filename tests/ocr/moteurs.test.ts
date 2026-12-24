@@ -79,6 +79,9 @@ describe("l'exécutant livré", () => {
     const coupees = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) =>
       n % 2 ? [ligne(n, 0, 400), ligne(n, 410, 1000)] : [ligne(n, 0, 1000)]);
     assert.deepEqual(ordre(coupees), coupees.map((_, i) => i));
+    // Une table des matières : chaque numéro de page reste au bout de sa ligne.
+    const table = [0, 1, 2, 3, 4, 5].flatMap((n) => [ligne(n, 0, 900), ligne(n, 950, 1000)]);
+    assert.deepEqual(ordre(table), table.map((_, i) => i));
     assert.deepEqual(ordre([]), []);
   });
 

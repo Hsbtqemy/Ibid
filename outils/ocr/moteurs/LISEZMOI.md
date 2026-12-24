@@ -10,13 +10,16 @@ le réseau.
 Il faut un Mac à puce Apple, sous macOS 14 ou plus récent, et [Homebrew](https://brew.sh/fr/).
 Toutes les commandes se tapent dans le Terminal, **depuis le dossier d'Ibid**.
 
+`brew install` met aussi à jour les paquets Homebrew dont il a besoin et que vous avez déjà,
+comme sqlite. Si d'autres logiciels dépendent d'une version précise, vérifiez avant.
+
 **1. Python.** Celui que macOS fournit est trop ancien.
 
 ```
 brew install python@3.13
 ```
 
-**2. RapidOCR** — environ 450 Mo, ses modèles compris. Tout va dans le dossier `.venv-ocr`
+**2. RapidOCR** — environ 300 Mo, ses modèles compris. Tout va dans le dossier `.venv-ocr`
 d'Ibid : l'effacer suffit à désinstaller.
 
 ```
@@ -47,10 +50,12 @@ légers, que nous n'avons pas mesurés.
 
 ## Vérifier, puis s'en servir
 
-Sur une photo de page, sans rien enregistrer :
+Sur une photo de page. Ibid ouvre toujours une base : celle-ci ne sert qu'à l'essai, il
+annonce qu'il la crée, et rien d'autre n'y entre.
 
 ```
-npm run oceriser -- --executant outils/ocr/moteurs/ibid-ocr.json --langue fr --image page.jpg
+npm run oceriser -- --base /tmp/essai-ocr.db \
+  --executant outils/ocr/moteurs/ibid-ocr.json --langue fr --image page.jpg
 ```
 
 Le texte s'affiche ligne à ligne, sous « Lu par rapidocr 3.10.1 ». Pour l'écran **Océriser** :
@@ -61,7 +66,9 @@ npm run coque -- --base ma-base.db --executant outils/ocr/moteurs/ibid-ocr.json
 
 **Relisez toujours face à la page.** Sur une page très courbée, RapidOCR a sauté deux lignes
 sans le signaler, et la confiance affichée ne le dit pas. Si la page voisine est sur la
-photo, elle entre dans le texte.
+photo, elle entre dans le texte, avant ou après la vôtre.
+
+Une photo HEIC d'iPhone se lit, mais seul Safari l'affiche à côté du texte.
 
 ## Quelle langue, quel moteur
 
@@ -89,9 +96,10 @@ Ce sont deux niveaux de preuve différents :
 derrière : 0,8 % en anglais, 0,5 % en allemand.
 
 - Il n'écrit pas les guillemets allemands ouvrants : `„` devient une virgule ou disparaît.
-  Il rend souvent l'apostrophe droite.
-- Deux colonnes se lisent l'une après l'autre. Si elles sont très serrées, il arrive qu'il
-  prenne deux lignes voisines pour une seule. Trois colonnes ne sont pas gérées.
+  Il rend souvent droits les apostrophes et les guillemets anglais.
+- Deux colonnes, ou les deux pages d'un livre ouvert, se lisent l'une après l'autre. Si
+  elles sont très serrées, il arrive qu'il prenne deux lignes voisines pour une seule.
+  Trois colonnes ne sont pas gérées.
 - Dans les livres anciens, il lit souvent le s long (`ſ`) comme un `f`.
 - Le chinois et le japonais n'ont été essayés qu'en lignes horizontales.
 

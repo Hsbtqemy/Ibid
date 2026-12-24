@@ -110,6 +110,8 @@ $("lecture").addEventListener("submit", async (e) => {
     // qui ne l'a plus.
     if (objet) URL.revokeObjectURL(objet);
     objet = URL.createObjectURL(fichier);
+    dire("apercu", "");
+    $("page").hidden = false;
     $("page").src = objet;
     $("atelier").hidden = false;
     $("recu").hidden = true;
@@ -119,6 +121,14 @@ $("lecture").addEventListener("submit", async (e) => {
   } finally {
     $("lire").disabled = false;
   }
+});
+
+// Une photo HEIC d'iPhone se lit, mais seul Safari sait l'afficher. Sans la page sous les
+// yeux on ne relit pas : le dire, au lieu d'une image brisée.
+$("page").addEventListener("error", () => {
+  $("page").hidden = true;
+  dire("apercu", "la page est lue, mais ce navigateur ne sait pas l'afficher. Garder la photo " +
+                 "ouverte à côté pour relire, ou ouvrir Ibid dans Safari si elle est en HEIC.");
 });
 
 // Joindre les lignes de CE QUI EST LÀ, y compris après une coupe : c'est l'ordre naturel
