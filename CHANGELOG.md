@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Le greffon Zotero, après un essai dans Zotero 10
+
+- Dans la section « Ibid », la page se lit sous sa citation, et non plus à sa gauche.
+- Le titre « Bibliothèques de groupe » ou plusieurs bibliothèques sélectionnés à la fois se
+  refusent, avec la marche à suivre. Le premier faisait lire sa propre bibliothèque sans
+  prévenir.
+
 ### L'océrisation a ses moteurs
 
 - L'écran **Océriser** peut lire une page une fois RapidOCR et Tesseract installés :
