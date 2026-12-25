@@ -1,13 +1,14 @@
 # IHM-3 — l'appli de bureau, fabriquée et conduite sur un vrai Mac, un vrai Windows, un Linux.
 #
 # Pas à chaque poussée : sur un dépôt privé, une minute de Mac en compte dix et une minute
-# de Windows deux. À la demande, et sur les branches de l'appli quand elle-même change.
+# de Windows deux : un seul passage peut en compter une centaine. À la demande, donc, et sur
+# la branche d'essai quand l'appli elle-même change.
 name: appli
 
 on:
   workflow_dispatch:
   push:
-    branches: [essai-appli-bureau, claude/appli-bureau]
+    branches: [essai-appli-bureau]
     paths: ["coques/bureau/**", ".github/workflows/appli.yml"]
 
 permissions:
