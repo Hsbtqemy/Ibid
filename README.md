@@ -382,6 +382,23 @@ effacer.
 Zotero doit être relié à un compte zotero.org : la bibliothèque porte dans Ibid le numéro
 de ce compte, le même que `npm run importer -- --bibliotheque` emploie.
 
+## L'appli de bureau (à l'essai)
+
+```
+npm run appli                                   # pour cette machine, dans construit/
+node coques/bureau/eprouver.ts construit/…/Ibid # la lance sur une base jetable et la conduit
+```
+
+Les mêmes écrans dans leur propre fenêtre, sans Node ni terminal chez qui s'en sert. Au
+premier lancement, l'appli propose de créer une base ou d'en ouvrir une ; ensuite, elle
+rouvre la dernière. Fermer la fenêtre quitte et rend la base. L'océrisation n'y est pas
+encore branchée.
+
+**L'appli n'est pas signée auprès d'Apple.** Téléchargée sur un Mac, elle est bloquée la
+première fois : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ». Une
+appli Mac s'assemble sur un Mac, ou ailleurs avec `rcodesign` désigné par la variable
+`RCODESIGN`.
+
 ## Les surlignages d'une liseuse
 
 ```

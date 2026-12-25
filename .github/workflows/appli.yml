@@ -1,0 +1,40 @@
+# IHM-3 — l'appli Mac, fabriquée et conduite sur un vrai Mac.
+#
+# Pas à chaque poussée : une machine macOS compte dix fois le temps d'une machine Linux sur
+# un dépôt privé. À la demande, et sur la branche d'essai quand l'appli elle-même change.
+name: appli
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [essai-appli-bureau]
+    paths: ["coques/bureau/**", ".github/workflows/appli.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run appli
+      - name: la signature ad hoc est entière
+        run: codesign --verify --deep --strict --verbose=2 construit/Ibid-darwin-arm64/Ibid.app
+      - name: l'appli se conduit
+        run: node coques/bureau/eprouver.ts construit/Ibid-darwin-arm64/Ibid.app/Contents/MacOS/Ibid ecran.png
+      # `ditto` et non `zip` : il garde les liens et les droits dont la signature dépend.
+      - run: ditto -c -k --keepParent construit/Ibid-darwin-arm64/Ibid.app Ibid-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ibid-mac
+          path: |
+            Ibid-mac.zip
+            ecran.png
+          retention-days: 14
