@@ -58,7 +58,7 @@ async function garnir() {
     // Un service lancé sans exécutant n'est pas en panne : il n'en a pas reçu. Le dire
     // et nommer la manœuvre, plutôt que de laisser un bouton qui répondra par un refus.
     dire("moteur", "");
-    dire("alerte", ocr.pourquoi);
+    dire("alerte", ocr.sansMoteur);
     $("lire").disabled = true;
     $("image").disabled = true;
     return;

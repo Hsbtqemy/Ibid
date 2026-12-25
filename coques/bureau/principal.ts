@@ -9,12 +9,13 @@
 // d'intégration. Elle parle au service comme dans un navigateur, jeton compris. Ce que les
 // menus font à la base passe donc lui aussi par la couture (`/api/bases/…`).
 
-import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, Menu, session, shell } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { demarrer, type Service } from "../web/service.ts";
 import { registre } from "../web/bases.ts";
+import { messageSansTerminal } from "../web/gestes.ts";
 import { ouvrirLaBase } from "../../noyau/modele/entree.ts";
 import { migrer } from "../../noyau/modele/migrer.ts";
 
@@ -22,6 +23,7 @@ const EXTENSIONS = [{ name: "Bases Ibid", extensions: ["db", "sqlite"] }];
 
 let service: Service | null = null;
 let fenetre: BrowserWindow | null = null;
+let rapide: BrowserWindow | null = null;
 
 /** Les bases récentes de l'APPLI, à part de celles de `npm run coque` : la première
  *  ouverture ne doit pas s'emparer d'une base de travail sans qu'on l'ait choisie. */
@@ -40,7 +42,7 @@ async function servir(chemin: string): Promise<Service> {
   const { db } = ouvrirLaBase(chemin);
   try {
     migrer(db);
-    return await demarrer(db, { base: chemin, registre: recentes() });
+    return await demarrer(db, { base: chemin, registre: recentes(), appli: true });
   } catch (e) {
     db.close();
     throw e;
@@ -88,8 +90,72 @@ async function changer(geste: "ouvrir" | "creer", chemin: string): Promise<void>
     dialog.showErrorBox("Cette base ne s'ouvre pas", erreur ?? `erreur ${r.status}`);
     return;
   }
+  // Elle tenait le livre de l'autre base.
+  rapide?.close();
   await fenetre.loadURL(service.url);
 }
+
+// ─── la saisie rapide ─────────────────────────────────────────────────────────
+//
+// On copie un passage dans n'importe quel logiciel, on presse le raccourci, et une petite
+// fenêtre s'ouvre par-dessus, le texte dedans. Le presse-papier se lit À CE MOMENT-LÀ et
+// jamais avant : une appli qui le surveillerait lirait aussi les mots de passe.
+//
+// « Y » n'est pris ni par Word, ni par Zotero, ni par les navigateurs les plus courants. La
+// touche Alt est évitée : Ctrl+Alt est AltGr sur un clavier français, et taperait un signe.
+
+const RACCOURCI = "CommandOrControl+Shift+Y";
+/** Au-delà, ce qu'on a copié n'est pas une citation : on ouvre une fenêtre vide. */
+const COPIE_MAX = 10_000;
+
+const fichierDeReglages = () => join(app.getPath("userData"), "reglages.json");
+function raccourciVoulu(): boolean {
+  try { return (JSON.parse(readFileSync(fichierDeReglages(), "utf8")) as { raccourci?: boolean }).raccourci !== false; }
+  catch { return true; }
+}
+
+/** Prend ou rend le raccourci. Rend faux si un autre logiciel le tient déjà. */
+function poserLeRaccourci(oui: boolean): boolean {
+  globalShortcut.unregister(RACCOURCI);
+  return !oui || globalShortcut.register(RACCOURCI, () => { void saisieRapide(); });
+}
+
+function changerLeRaccourci(oui: boolean): void {
+  const pris = poserLeRaccourci(oui);
+  if (!pris) dialog.showErrorBox("Ce raccourci est déjà pris",
+    "Un autre logiciel se sert de cette combinaison. « Saisie rapide » reste dans le menu Fichier.");
+  try { writeFileSync(fichierDeReglages(), JSON.stringify({ raccourci: oui && pris })); } catch { /* le choix vaut pour cette fois */ }
+  Menu.setApplicationMenu(menus());
+}
+
+async function saisieRapide(): Promise<void> {
+  if (!service) return;
+  const copie = await clipboard.readText();
+  const texte = copie.length <= COPIE_MAX ? copie : "";
+  if (!service) return;
+  if (!rapide) {
+    const f = new BrowserWindow({
+      width: 560, height: 600, minWidth: 420, minHeight: 420, title: "Saisie rapide",
+      alwaysOnTop: true, fullscreenable: false, minimizable: false, autoHideMenuBar: true, show: false,
+      // Sur Mac, un panneau s'ouvre par-dessus le logiciel où l'on lit sans l'en faire
+      // sortir : le fermer rend la main là où l'on était.
+      ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    });
+    rapide = f;
+    f.on("closed", () => { if (rapide === f) rapide = null; });
+    await f.loadURL(`http://127.0.0.1:${service.port}/rapide.html?jeton=${service.jeton}`);
+    if (f.isDestroyed()) return;
+  }
+  rapide.show();
+  rapide.focus();
+  // `loadURL` rend la main une fois la page et ses modules chargés : elle écoute déjà.
+  await rapide.webContents.executeJavaScript(
+    `window.dispatchEvent(new CustomEvent("ibid:texte", { detail: ${JSON.stringify(texte)} }))`);
+}
+
+const allerA = (page: string) => {
+  if (service && fenetre) void fenetre.loadURL(`http://127.0.0.1:${service.port}${page}?jeton=${service.jeton}`);
+};
 
 async function nouvelleBase(): Promise<void> {
   const { canceled, filePath } = await dialog.showSaveDialog({
@@ -115,6 +181,11 @@ function menus(): Menu {
     {
       label: "Fichier",
       submenu: [
+        { label: "Nouvelle citation", accelerator: "CmdOrCtrl+N", click: () => allerA("/saisir.html") },
+        { label: "Saisie rapide", accelerator: RACCOURCI, registerAccelerator: false, click: () => { void saisieRapide(); } },
+        { label: "Raccourci actif dans tous les logiciels", type: "checkbox",
+          checked: globalShortcut.isRegistered(RACCOURCI), click: (c) => changerLeRaccourci(c.checked) },
+        { type: "separator" },
         { label: "Nouvelle base…", click: () => { void nouvelleBase(); } },
         { label: "Ouvrir une base…", accelerator: "CmdOrCtrl+O", click: () => {
           void choisirUneBase().then((c) => c ? changer("ouvrir", c) : undefined);
@@ -179,7 +250,8 @@ function ouvrirLaFenetre(s: Service): void {
     rendre(permission === "clipboard-sanitized-write"));
 
   fenetre = new BrowserWindow({ width: 1280, height: 860, minWidth: 480, minHeight: 500, title: "Ibid" });
-  fenetre.on("closed", () => { fenetre = null; });
+  // La saisie rapide part avec la fenêtre : seule, elle tiendrait la base ouverte.
+  fenetre.on("closed", () => { fenetre = null; rapide?.close(); });
   void fenetre.loadURL(s.url);
 }
 
@@ -192,11 +264,15 @@ async function lancer(): Promise<void> {
     } catch (e) {
       // Base déjà tenue, synchronisée, illisible : le message du noyau le dit, et on en
       // choisit une autre. Une panne se dit au même endroit : une appli n'a pas de console.
-      chemin = await demander("Cette base ne s'ouvre pas", (e as Error).message);
+      chemin = await demander("Cette base ne s'ouvre pas", messageSansTerminal((e as Error).message));
     }
   }
   if (!service) { app.quit(); return; }
   ouvrirLaFenetre(service);
+  // Pris par un autre logiciel, le raccourci manque sans arrêter l'appli : la case du menu
+  // se montre décochée, et « Saisie rapide » s'y ouvre quand même.
+  poserLeRaccourci(raccourciVoulu());
+  Menu.setApplicationMenu(menus());
 }
 
 // Une seule appli à la fois : la seconde montrerait un refus de verrou à qui a seulement
@@ -215,6 +291,7 @@ else {
     e.preventDefault();
     const s = service;
     service = null;
+    globalShortcut.unregisterAll();
     const { db } = s.base();
     void s.arreter().finally(() => { db.close(); app.quit(); });
   });

@@ -177,7 +177,7 @@ const NOTRE_HOTE = (hote: string | undefined, port: number): boolean => {
 
 export async function demarrer(
   db: DatabaseSync,
-  o: { base: string; port?: number; executant?: Executant; registre?: Registre } = { base: ":memory:" },
+  o: { base: string; port?: number; executant?: Executant; registre?: Registre; appli?: boolean } = { base: ":memory:" },
 ): Promise<Service> {
   const jeton = randomBytes(32).toString("base64url");
   // L'exécutant se choisit au LANCEMENT, comme la base, et non dans un champ de l'écran :
@@ -189,7 +189,7 @@ export async function demarrer(
   // c'est correct — rien n'a été écrit, rien n'a fui, et la page est toujours chez celui
   // qui la regarde.
   const contexte: Parameters<typeof traiter>[2] & { attente: ReturnType<typeof creerAttente> } =
-    { executant: o.executant ?? null, attente: creerAttente() };
+    { executant: o.executant ?? null, attente: creerAttente(), ...(o.appli ? { appli: true } : {}) };
   const recentes = o.registre ?? registreVide(null);
 
   const serveur = createServer((req, res) => { void repondre(req, res); });

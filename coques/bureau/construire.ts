@@ -1,6 +1,7 @@
 // IHM-3 — assembler l'appli de bureau : `npm run appli`.
 //
 //   npm run appli                                  # pour cette machine
+//   npm run appli -- --installeur                  # et le fichier qu'on donne à installer
 //   npm run appli -- --systeme darwin --puce x64   # pour une autre
 //
 // Le noyau et la coque partent TELS QUELS, sans compilation : le Node d'Electron retire
@@ -17,12 +18,12 @@
 // `rcodesign`, et sans lui la commande refuse de rendre une appli Mac inouvrable.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
-import { lecteur, refuserLesInconnues } from "../../noyau/modele/entree.ts";
+import { drapeau, lecteur, refuserLesInconnues } from "../../noyau/modele/entree.ts";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, "..", "..");
@@ -61,7 +62,7 @@ export async function construire(systeme: string, puce: string): Promise<string>
       dir: sources, name: "Ibid", platform: systeme as "darwin", arch: puce as "arm64",
       electronVersion: lireJson(join(RACINE, "node_modules", "electron", "package.json")).version!,
       out: join(RACINE, "construit"), overwrite: true, asar: true, prune: false,
-      icon: join(ICI, "icone.icns"), appBundleId: "io.github.hsbtqemy.ibid",
+      icon: join(ICI, systeme === "win32" ? "icone.ico" : "icone.icns"), appBundleId: "io.github.hsbtqemy.ibid",
       appCategoryType: "public.app-category.education", quiet: true,
     });
     if (!dossier) throw new Error("rien n'a été assemblé");
@@ -81,11 +82,53 @@ export async function construire(systeme: string, puce: string): Promise<string>
   }
 }
 
+/** Le fichier qu'on télécharge et qu'on ouvre : un disque à glisser dans Applications sur
+ *  Mac, un installeur sous Windows, un paquet `.deb` sous Linux. Se fabrique sur le système
+ *  visé. L'appli assemblée n'y change pas : electron-builder ne fait que l'emballer, sans
+ *  signer, ce que `signer` a déjà réglé pour le Mac. */
+export async function installeur(dossier: string, systeme: string, puce: string): Promise<string[]> {
+  const { version } = lireJson(join(RACINE, "package.json"));
+  const vers = join(RACINE, "construit");
+  if (systeme === "darwin") {
+    const pile = mkdtempSync(join(tmpdir(), "ibid-disque-"));
+    try {
+      // `ditto` garde les liens et les droits dont la signature dépend.
+      execFileSync("ditto", [join(dossier, "Ibid.app"), join(pile, "Ibid.app")]);
+      symlinkSync("/Applications", join(pile, "Applications"));
+      const disque = join(vers, `Ibid-${version}-mac-${puce}.dmg`);
+      execFileSync("hdiutil", ["create", "-volname", "Ibid", "-srcfolder", pile, "-ov", "-format", "UDZO", disque], { stdio: "inherit" });
+      return [disque];
+    } finally { rmSync(pile, { recursive: true, force: true }); }
+  }
+  const { build, Platform, Arch } = await import("electron-builder");
+  const windows = systeme === "win32";
+  return await build({
+    targets: (windows ? Platform.WINDOWS : Platform.LINUX).createTarget(windows ? "nsis" : "deb", puce === "arm64" ? Arch.arm64 : Arch.x64),
+    prepackaged: dossier,
+    publish: "never",
+    config: {
+      appId: "io.github.hsbtqemy.ibid", productName: "Ibid", directories: { output: vers },
+      extraMetadata: { name: "ibid", version, description: "Une base de citations pour les humanités",
+                       author: "Ibid", homepage: "https://github.com/Hsbtqemy/Ibid" },
+      win: { icon: join(ICI, "icone.ico"), signAndEditExecutable: false },
+      // Pour soi seul, sans droits d'administrateur ; désinstaller laisse les citations.
+      nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false,
+              artifactName: "Ibid-${version}-windows-${arch}.${ext}", language: "1036" },
+      linux: { icon: join(ICI, "icone.png"), category: "Education", executableName: "Ibid",
+               maintainer: "Ibid <ibid@users.noreply.github.com>", synopsis: "Une base de citations pour les humanités" },
+      deb: { artifactName: "Ibid-${version}-linux-${arch}.${ext}" },
+    },
+  });
+}
+
 // ─── ligne de commande ────────────────────────────────────────────────────────
 if (process.argv[1] && import.meta.filename === (await import("node:path")).resolve(process.argv[1])) {
   const args = process.argv.slice(2);
-  refuserLesInconnues(args, ["systeme", "puce"], "l'appli aurait été faite pour une autre machine.");
+  refuserLesInconnues(args, ["systeme", "puce", "installeur"], "l'appli aurait été faite pour une autre machine.");
   const arg = lecteur(args);
-  const dossier = await construire(arg("systeme") ?? process.platform, arg("puce") ?? process.arch);
+  const systeme = arg("systeme") ?? process.platform, puce = arg("puce") ?? process.arch;
+  const dossier = await construire(systeme, puce);
   console.log(`L'appli est dans ${relative(process.cwd(), dossier)}`);
+  if (drapeau(args, "installeur"))
+    for (const f of await installeur(dossier, systeme, puce)) console.log(`À installer : ${relative(process.cwd(), f)}`);
 }

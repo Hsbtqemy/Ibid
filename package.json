@@ -52,6 +52,7 @@
     "@electron/packager": "^20.3.1",
     "@types/node": "^22.20.4",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "pilote": "git+https://github.com/Hsbtqemy/pilote.git",
     "typescript": "^5.9.3"

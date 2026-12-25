@@ -22,6 +22,7 @@ import {
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
+import { panneauApprendre } from "/apprendre.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -379,6 +380,7 @@ function montrerLeRecu(recu) {
   const lien = $("recu-lien");
   lien.hidden = t.grave;
   lien.href = `/?mots=${encodeURIComponent(recu.repli.split(/\s+/).filter(Boolean).slice(0, 6).join(" "))}`;
+  $("recu-apprendre").replaceChildren(panneauApprendre([{ version: recu.version, langue: recu.langue }], recu.version));
   $("recu").hidden = false;
 }
 
@@ -463,6 +465,10 @@ async function enregistrer(continuer) {
 
 $("saisie").addEventListener("submit", (e) => { e.preventDefault(); void enregistrer(false); });
 $("continuer").addEventListener("click", () => void enregistrer(true));
+// Cmd ou Ctrl + Entrée enregistre et continue, où que soit le curseur.
+$("saisie").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); void enregistrer(true); }
+});
 $("annuler").addEventListener("click", () => { dire("alerte", ""); vider(false); });
 
 compter();

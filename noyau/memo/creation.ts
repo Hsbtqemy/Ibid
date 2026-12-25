@@ -126,6 +126,24 @@ const MOT = /[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu;
 
 export type Trou = { debut: number; fin: number };
 
+/** Les mots d'un texte, chacun avec ses bornes en points de code : ce qu'un écran offre à
+ *  masquer. La coupe vit ici, pour que le mot qu'on clique soit celui qu'on aurait proposé. */
+export function motsDe(texte: string): Trou[] {
+  // `matchAll` rend des index en unités UTF-16 ; on les ramène en points de code, parce
+  // que c'est dans cette unité que les masques sont posés et vérifiés.
+  const enPoints = new Map<number, number>();
+  let p = 0;
+  for (let i = 0; i < texte.length; ) {
+    enPoints.set(i, p);
+    i += (texte.codePointAt(i)! > 0xFFFF ? 2 : 1);
+    p++;
+  }
+  return [...texte.matchAll(MOT)].map((m) => {
+    const debut = enPoints.get(m.index)!;
+    return { debut, fin: debut + [...m[0]].length };
+  });
+}
+
 /** La règle de proposition, et ses limites, dites d'avance.
  *
  *  On propose les mots LONGS. Pas de dictionnaire, pas de liste de mots vides, et c'est
@@ -139,19 +157,7 @@ export type Trou = { debut: number; fin: number };
  *  Un mot sur cinq au maximum, et jamais deux de suite : un texte troué plus qu'à ce
  *  point-là ne se restitue plus, il se devine. */
 export function proposerMasque(texte: string, part = 0.2, minimum = 4): Trou[] {
-  // `matchAll` rend des index en unités UTF-16 ; on les ramène en points de code, parce
-  // que c'est dans cette unité que les masques sont posés et vérifiés.
-  const enPoints = new Map<number, number>();
-  let p = 0;
-  for (let i = 0; i < texte.length; ) {
-    enPoints.set(i, p);
-    i += (texte.codePointAt(i)! > 0xFFFF ? 2 : 1);
-    p++;
-  }
-  const mots = [...texte.matchAll(MOT)].map((m) => {
-    const debut = enPoints.get(m.index)!;
-    return { debut, fin: debut + [...m[0]].length, longueur: [...m[0]].length };
-  });
+  const mots = motsDe(texte).map((m) => ({ ...m, longueur: m.fin - m.debut }));
 
   const combien = Math.min(Math.max(1, Math.floor(mots.length * part)), mots.length);
   const retenus: typeof mots = [];

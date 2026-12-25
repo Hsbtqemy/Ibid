@@ -259,6 +259,14 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
   return { passage, version, locus };
 }
 
+/** La dernière citation entrée à la main : son livre et sa langue. Pas le dernier import. */
+export function derniereSaisie(db: DatabaseSync): { edition: string | null; langue: string } | null {
+  const l = db.prepare(`SELECT edition_id, language FROM text_version WHERE origin = 'manual'
+                         ORDER BY created_at DESC, id DESC LIMIT 1`).get() as
+    { edition_id: string | null; language: string } | undefined;
+  return l ? { edition: l.edition_id, langue: l.language } : null;
+}
+
 /** Ce qui a été ÉCRIT, relu depuis la base — et non ce qu'on croit avoir demandé.
  *
  *  La distinction n'est pas de la méfiance : sous `cmd`, un guillemet mangé transforme

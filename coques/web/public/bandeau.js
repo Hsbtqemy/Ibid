@@ -28,6 +28,8 @@ async function changer(route, chemin, dit) {
   dit.textContent = "…";
   try {
     await appeler(`/api/bases/${route}`, {}, { chemin });
+    // La saisie rapide ouverte à côté tient le livre de l'autre base : elle se ferme.
+    new BroadcastChannel("ibid").postMessage("base");
     // L'adresse sans paramètre : une recherche de l'autre base n'a rien à faire ici.
     location.assign(location.pathname);
   } catch (e) {

@@ -598,9 +598,9 @@ writeFileSync(travail.resultat, JSON.stringify({
     const db = neuve(ctx);
     const r = await traiter(db, q("/api/ocr"), {});
     assert.equal(r.statut, 200);
-    const c = r.corps as { executant: null; pourquoi: string };
+    const c = r.corps as { executant: null; sansMoteur: string };
     assert.equal(c.executant, null);
-    assert.match(c.pourquoi, /--executant/);
+    assert.match(c.sansMoteur, /--executant/);
     // Et la lecture refuse, plutôt que de tomber.
     const l = await lire(db, {}, image());
     assert.equal(l.statut, 400);
@@ -1033,10 +1033,9 @@ describe("un refus du noyau devient une réponse, jamais une sortie du service",
       // qui regarde un formulaire dont le champ s'appelle « système ». Vu en pilotant
       // l'écran dans un navigateur, ce qu'aucun essai ne faisait.
       //
-      // La seule exception est la ligne `npm run …`, qui est un vrai remède : tant que
-      // l'écran ne sait pas nommer une édition, c'est la seule chose à faire.
-      const sansRemede = erreur.replace(/npm run [^\n]*/g, "");
-      assert.doesNotMatch(sansRemede, /(^|\s)--[a-z]/,
+      // Ni aucune commande : la couture les traduit en gestes d'écran (`gestes.ts`).
+      assert.doesNotMatch(erreur, /npm run/, `${chemin} renvoie au terminal`);
+      assert.doesNotMatch(erreur, /(^|\s)--[a-z]/,
                           `${chemin} nomme une option de ligne de commande`);
     }
   });

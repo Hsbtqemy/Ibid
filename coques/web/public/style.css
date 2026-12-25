@@ -853,3 +853,26 @@ body.coque {
   .onglets .onglet.nouvelle { font-size: 26px; }
 }
 .choix-apparence { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+
+/* ─── « Apprendre » : créer des cartes, sur la fiche et au reçu de la saisie ─── */
+.apprendre { display: grid; gap: .5rem; margin-top: .4rem; font-size: 13px; }
+.apprendre form { display: grid; gap: .5rem; }
+.apprendre ul { list-style: none; margin: 0; padding: 0; }
+.apprendre .exercices > li { margin: 0 0 .35rem; }
+.apprendre .exercices ul { padding-left: 1.5rem; }
+.apprendre p { margin: 0; }
+.apprendre .mots { background: var(--teinte); border-radius: 8px; padding: .6rem .8rem; margin-top: .3rem; font-size: 15px; line-height: 1.9; }
+.coque .apprendre .mot { display: inline; font: inherit; color: inherit; background: none; border: 0; border-radius: 4px;
+  padding: .05rem .1rem; margin: 0; min-height: 0; cursor: pointer; border-bottom: 1px dotted var(--filet-lateral); }
+.coque .apprendre .mot:hover { background: var(--choisi); }
+.coque .apprendre .mot[aria-pressed="true"] { background: var(--encre); color: var(--sur-encre); border-bottom-color: transparent; }
+.recu .geste-fiche summary { cursor: pointer; color: var(--encre); font-size: 13px; }
+
+/* ─── la saisie rapide : une petite fenêtre, le texte copié déjà dedans ─── */
+.page-rapide main { padding: .9rem 1.1rem; }
+.page-rapide form { display: grid; gap: .6rem; }
+.page-rapide h1 { font-size: 16px; margin: 0; }
+.page-rapide .texte-saisi { min-height: 8.5rem; }
+.page-rapide .outils, .page-rapide .grille-champs { margin: 0; }
+.page-rapide .livres { max-height: 12rem; }
+.page-rapide p { margin: 0; }
