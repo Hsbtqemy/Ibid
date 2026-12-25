@@ -32,6 +32,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   le navigateur ne sait pas afficher la photo, l'écran le dit.
 - Les photos couchées sont redressées, et les photos HEIC d'un iPhone sont acceptées.
 
+### Une sauvegarde ancienne se restaure
+
+- Une sauvegarde faite avec la 1.0.0 se relit, livres de Zotero compris : elle était refusée.
+- Un chapitre rangé sous une thèse créée après lui ne fait plus échouer la restauration.
+
 ### Un mode sombre
 
 - Les écrans suivent le réglage clair ou sombre de l'ordinateur. L'écran **Base**, sous

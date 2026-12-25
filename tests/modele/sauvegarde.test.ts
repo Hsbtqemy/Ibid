@@ -1,6 +1,6 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
+import { ouvrir, migrer, lireMigrations } from "../../noyau/modele/migrer.ts";
 import { saisir, retrouver } from "../../noyau/modele/saisie.ts";
 import { charger } from "../../noyau/modele/jeu-essai.ts";
 import {
@@ -70,6 +70,44 @@ describe("sauvegarder et restaurer", () => {
     const { passages, ancetres } = await import("../../noyau/modele/concepts.ts");
     assert.equal(passages(cible, parent.id).length, 1, "l'héritage a voyagé");
     assert.deepEqual(ancetres(cible, enfant.id), [parent.id]);
+  });
+
+  test("une sauvegarde de la 1.0.0 se relit, livres de Zotero compris", (ctx) => {
+    // Le schéma de la 1.0.0 s'arrête à la migration 025. La 032 a donné un type à la
+    // bibliothèque Zotero et l'exige : les lignes d'avant ne le portent pas.
+    const jusqua025 = lireMigrations().filter((m) => m.id < "026");
+    const ancienne = ouvrir(":memory:");
+    ctx.after(() => ancienne.close());
+    migrer(ancienne, jusqua025);
+    ancienne.exec(`
+      INSERT INTO edition (id, label, zotero_library_id, zotero_item_key)
+        VALUES ('e1', 'La République, 1932', '2979700', 'ABCD1234');
+      INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key, zotero_item_version, fields_json, fetched_at)
+        VALUES ('2979700', 'ABCD1234', 5, '{}', '2026-12-14T00:00:00Z');
+      INSERT INTO collection (id, label, sort_label) VALUES ('c1', 'Chapitre I', 'Chapitre I');`);
+    // Seulement les tables que la 1.0.0 connaissait, comme dans son fichier.
+    const la = new Set(ancienne.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((l) => String(l.name)));
+    const tables = Object.fromEntries(TABLES.filter((t) => la.has(t))
+      .map((t) => [t, ancienne.prepare(`SELECT * FROM ${t}`).all()]));
+    const cible = neuve(ctx);
+    restaurer(cible, { format: FORMAT, faite_le: "2026-12-14T00:00:00Z", migrations: jusqua025.map((m) => m.id), tables });
+
+    // La même base qu'en la migrant sur place.
+    migrer(ancienne);
+    assert.deepEqual({ ...cible.prepare("SELECT zotero_library_type AS t, zotero_library_id AS i FROM edition").get() },
+      { t: "users", i: "2979700" });
+    for (const t of ["zotero_item_cache", "collection"])
+      assert.deepEqual(cible.prepare(`SELECT * FROM ${t}`).all(), ancienne.prepare(`SELECT * FROM ${t}`).all(), t);
+  });
+
+  test("un chapitre rangé sous une thèse plus jeune que lui se restaure", (ctx) => {
+    const source = neuve(ctx);
+    source.exec(`
+      INSERT INTO collection (id, label, sort_label) VALUES ('chapitre', 'Chapitre I', 'Chapitre I'), ('these', 'Thèse', 'Thèse');
+      UPDATE collection SET parent_id = 'these' WHERE id = 'chapitre';`);
+    const cible = neuve(ctx);
+    restaurer(cible, sauvegarder(source));
+    assert.equal(cible.prepare("SELECT parent_id AS p FROM collection WHERE id = 'chapitre'").get()!.p, "these");
   });
 
   test("elle refuse une base qui contient déjà quelque chose", (ctx) => {

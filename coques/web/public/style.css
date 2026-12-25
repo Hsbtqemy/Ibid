@@ -189,7 +189,7 @@ body.coque {
 .coque .bascule[aria-pressed="true"] { background: var(--choisi); border-color: var(--encre); color: var(--encre); }
 .coque .discret { color: var(--texte-3); opacity: 1; font-size: 12px; margin: 0 0 .2rem; }
 /* Une taille relative dans un texte déjà petit descend sous 11 px : on ne réduit qu'une fois. */
-.coque .discret label { font-size: inherit; }
+.coque .discret label { font-size: inherit; opacity: 1; }
 .coque legend { font-size: 13px; }
 .coque .fait { color: var(--texte-2); font-size: 12px; opacity: 1; margin: 0; white-space: pre-wrap; }
 .coque .alerte { background: var(--ambre-fond); color: var(--ambre); border: 0; border-radius: 8px; margin: .4rem 0; }
