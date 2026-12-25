@@ -59,7 +59,7 @@ dans LibreOffice.
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
 - [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en note ET dans le texte
-- [ ] « Add/Edit Citation » aboutit DANS Word sur un document exporté après la correction des `uris`
+- [x] « Add/Edit Citation » aboutit DANS Word sur un document exporté après la correction des `uris`
 - [x] La référence se pose là où le style la veut : en note, ou dans le corps
 - [x] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
 - [x] Le document porte une bibliographie, dans l'ordre que le style impose
@@ -982,5 +982,10 @@ avait été fait dans Word ce jour-là, et le code ne permet pas de l'expliquer.
 **La correction ne devine rien** : l'URI est l'`id` que Zotero met lui-même dans le
 CSL-JSON. Sans URI, la liste est écrite vide, ce que Zotero accepte.
 
-**Un document déjà exporté garde le défaut** : il faut l'exporter à nouveau. Et la case
-ouverte plus haut attend un essai dans Word, que rien ici ne remplace.
+**Un document déjà exporté garde le défaut** : il faut l'exporter à nouveau.
+
+**Rejoué dans Word sur Mac le même jour, par l'utilisateur**, sur un document sorti de
+l'export corrigé, dont l'ouvrage est absent de sa bibliothèque : la fenêtre de Zotero
+s'ouvre avec « Platon, 2002, p. 71 », et les notes se lisent « Platon, La République,
+Paris, Flammarion, 2002, p. 71 » puis « Ibid., p. 84 ». Un ouvrage présent dans la
+bibliothèque n'a été éprouvé que hors de Word.
