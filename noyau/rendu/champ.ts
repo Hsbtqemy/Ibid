@@ -21,16 +21,21 @@
 // Zotero fait foi pour les métadonnées. On écrit donc sa forme, et le document emporte
 // la notice avec lui : `itemData` complet, comme Zotero le fait.
 //
+// ─── `uris`, toujours écrite, même vide ──────────────────────────────────────
+//
+// Sans elle, Zotero ne traite pas la citation : `Citation.loadItemData` parcourt
+// `citationItem.uris.length` sans garde dès que l'item n'est pas retrouvé, et
+// « Add/Edit Citation » s'arrête sur « Zotero a rencontré une erreur lors de la mise à
+// jour de votre document ». Même un item présent dans la bibliothèque n'est pas retrouvé,
+// puisque c'est par `uris` qu'il se cherche. Rejoué contre le code de Zotero 9.0.4,
+// 10.0.3 et 10.0.10.
+//
+// L'URI n'est pas devinée : c'est l'`id` que Zotero a mis lui-même dans le CSL-JSON.
+// Quand l'`id` n'en est pas une, la liste est VIDE, et Zotero se sert d'`itemData`.
+//
 // ─── Ce qu'on n'écrit PAS, et pourquoi ───────────────────────────────────────
 //
-// `uris`. L'URI d'un item s'écrit `http://zotero.org/users/<id>/items/<clé>` pour une
-// bibliothèque personnelle et `.../groups/<id>/...` pour un groupe. Le type est stocké
-// depuis la migration 032 (`zotero_library_type`), mais l'URI n'est pas encore écrite :
-// c'est une case de REN-1, et une URI fausse désignerait l'item de quelqu'un d'autre. Omise, la citation se
-// reconstruit quand même — c'est à ça que sert `itemData` — et Zotero la traite pour ce
-// qu'elle est : une notice venue d'ailleurs.
-//
-// Les préférences du document non plus : `ZOTERO_PREF_1`, `ZOTERO_PREF_2`… sont la
+// Les préférences du document : `ZOTERO_PREF_1`, `ZOTERO_PREF_2`… sont la
 // mémoire d'une SESSION Zotero, et nous n'en sommes pas une. Sans elles, Zotero demande
 // un style la première fois et prend le document en charge proprement, ce qui est le
 // comportement juste. Les revendiquer serait prétendre être ce qu'on n'est pas.
@@ -56,6 +61,12 @@ export type Citation = {
 const SCHEMA =
   "https://github.com/citation-style-language/schema/raw/master/csl-citation.json";
 
+const URI_D_ITEM = /^https?:\/\/zotero\.org\/(users|groups)\/[^?#]+\/items\/[^/?#]+$/;
+
+/** Les URI d'une notice : la sienne quand Zotero l'a donnée, aucune sinon. */
+const urisDe = (item: Record<string, unknown>): string[] =>
+  typeof item.id === "string" && URI_D_ITEM.test(item.id) ? [item.id] : [];
+
 /** Le code d'un champ, tel qu'il s'écrit dans le document.
  *
  *  `cle` est l'identifiant de la citation. Zotero en tire un au hasard ; ici il est
@@ -77,7 +88,7 @@ export function codeDeChamp(c: Citation, cle: string): string {
       plainCitation: c.texte,
       noteIndex: c.noteIndex,
     },
-    citationItems: [{ id: item.id, ...lieu, itemData: item }],
+    citationItems: [{ id: item.id, uris: urisDe(item), ...lieu, itemData: item }],
     schema: SCHEMA,
   })} `;
 }
@@ -92,9 +103,8 @@ export type ChampLu = {
     locator?: string;
     label?: string;
     itemData?: Record<string, unknown>;
-    /** Les URI Zotero de l'item, quand le champ en porte. Nous n'en écrivons pas — nous
-     *  ne savons pas le type d'une bibliothèque —, mais un champ écrit par Zotero en
-     *  porte, et c'est la seule identité qui ne bouge pas quand on corrige une notice.
+    /** Les URI Zotero de l'item, quand le champ en porte. C'est la seule identité
+     *  qui ne bouge pas quand on corrige une notice.
      *  Les jeter à la lecture serait jeter ce qui permet de rapprocher. */
     uris?: string[];
   }>;

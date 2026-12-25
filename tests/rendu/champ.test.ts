@@ -43,14 +43,22 @@ describe("le champ de citation", () => {
     assert.equal(d.citationItems[0].label, "page");
   });
 
-  test("il ne porte PAS d'URI, parce qu'on ne peut pas la connaître", () => {
-    // Une URI Zotero s'écrit `/users/<id>/items/<clé>` ou `/groups/<id>/…`, et nous ne
-    // stockons que l'identifiant, jamais son type. Deviner désignerait l'item de
-    // quelqu'un d'autre ; omettre laisse la citation se reconstruire sur `itemData`.
-    const d = JSON.parse(
-      codeDeChamp(CITATION, "x").replace(/^\s*ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as
-      Record<string, any>;
-    assert.equal("uris" in d.citationItems[0], false);
+  const urisEcrites = (id: unknown) => (JSON.parse(
+    codeDeChamp({ ...CITATION, item: { ...ARTICLE, id } }, "x")
+      .replace(/^\s*ADDIN ZOTERO_ITEM CSL_CITATION /, "")) as Record<string, any>).citationItems[0].uris;
+
+  test("il porte l'URI que Zotero a donnée, c'est par elle qu'il retrouve l'item", () => {
+    for (const uri of ["http://zotero.org/users/2979700/items/ZHZ33PLC",
+                       "http://zotero.org/groups/12345/items/ABCD1234",
+                       "http://zotero.org/users/local/aB3dE/items/ABCD1234"])
+      assert.deepEqual(urisEcrites(uri), [uri]);
+  });
+
+  test("sans URI connue, `uris` est une liste VIDE et jamais une absence", () => {
+    // Zotero lit `uris.length` sans garde quand l'item n'est pas dans la bibliothèque :
+    // une clé absente y fait échouer « Add/Edit Citation » sur tout le document.
+    for (const id of [1766, "essai-1", "https://exemple.org/items/A", undefined])
+      assert.deepEqual(urisEcrites(id), []);
   });
 
   test("sans locator, le champ n'en invente pas", () => {
