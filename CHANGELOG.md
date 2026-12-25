@@ -11,6 +11,20 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Ibid sans terminal
+
+- **Une appli à installer**, pour Mac (puce Apple), Windows et Linux. Elle n'est pas
+  signée : Mac et Windows demandent une confirmation au premier lancement. Le README dit
+  laquelle.
+- **Apprendre** : les cartes de révision se créent à l'écran, depuis la fiche d'une citation,
+  le reçu de la saisie ou plusieurs citations cochées. Pour un texte à trous, on clique les
+  mots à masquer. Une carte posée par erreur se met de côté, et se reprend.
+- **La saisie rapide** : dans l'appli, on copie un passage dans n'importe quel logiciel, on
+  presse Ctrl+Maj+Y (Cmd+Maj+Y sur Mac), et une petite fenêtre s'ouvre avec le texte et le
+  livre de la dernière saisie. Ibid ne lit ce qui est copié qu'à ce moment-là.
+- Dans la saisie ordinaire, Ctrl ou Cmd + Entrée enregistre et continue.
+- L'écran ne conseille plus de commandes : il nomme l'écran où faire le geste.
+
 ### Le greffon Zotero, après un essai dans Zotero 10
 
 - Dans la section « Ibid », la page se lit sous sa citation, et non plus à sa gauche.

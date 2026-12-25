@@ -1235,11 +1235,12 @@ export function phraseDeLExercice(e) {
   }
 }
 
-/** Ce qui est coché d'avance : un seul exercice, le plus simple qui n'existe pas encore.
+/** Ce qui est coché d'avance : un seul exercice, le plus simple, et rien dès qu'une carte
+ *  existe — la citation s'apprend déjà, en ajouter est un choix.
  *  Le texte à trous ne se coche pas d'avance quand un autre est possible — son masque se
  *  confirme. */
 export function exercicePropose(exercices) {
-  const neufs = exercices.filter((e) => !e.cartes.length);
+  const neufs = exercices.some((e) => e.cartes.length) ? [] : exercices;
   return (neufs.find((e) => e.mode === "quote_to_source") ?? neufs.find((e) => e.mode === "claim_to_quote")
     ?? neufs.find((e) => e.mode === "cloze"))?.cle ?? null;
 }

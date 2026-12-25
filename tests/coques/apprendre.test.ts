@@ -28,6 +28,8 @@ test("d'une citation saisie à une carte notée, sans quitter l'écran", async (
   assert.equal(v.exercicePropose(ex.exercices), "quote_to_source");
   const fait = await appel("/api/memo/apprendre", { version: cit.version, exercices: ["quote_to_source", "cloze"], trous: ex.proposes });
   assert.deepEqual(fait, { statut: 200, corps: { creees: 2, deja: 0, refaites: 0, total: 2 } });
+  const apres = await appel("/api/memo/exercices", undefined, `version=${cit.version}`);
+  assert.equal(v.exercicePropose(apres.corps.exercices), null, "rien n'est coché d'avance quand une carte existe");
   const { corps: c } = await appel("/api/memo/carte");
   assert.equal((await appel("/api/memo/repondre", { carte: c.carte.id, note: 3 })).statut, 200);
   const cote = await appel("/api/memo/cote", { carte: c.carte.id, oui: true });

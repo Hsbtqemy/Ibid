@@ -869,10 +869,13 @@ body.coque {
 .recu .geste-fiche summary { cursor: pointer; color: var(--encre); font-size: 13px; }
 
 /* ─── la saisie rapide : une petite fenêtre, le texte copié déjà dedans ─── */
-.page-rapide main { padding: .9rem 1.1rem; }
+.coque.page-rapide { display: block; height: auto; }
+.page-rapide main { padding: .9rem 1.1rem; max-width: 40rem; }
+.page-rapide .champ-livre { grid-column: 1 / -1; }
 .page-rapide form { display: grid; gap: .6rem; }
 .page-rapide h1 { font-size: 16px; margin: 0; }
 .page-rapide .texte-saisi { min-height: 8.5rem; }
 .page-rapide .outils, .page-rapide .grille-champs { margin: 0; }
+.page-rapide .grille-champs { grid-template-columns: 1fr 1fr 2fr; }
 .page-rapide .livres { max-height: 12rem; }
 .page-rapide p { margin: 0; }

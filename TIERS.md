@@ -142,8 +142,9 @@ réputation.
 | `pilote` | 0.1.0 | MIT | Le journal de bord. Dépendance `git+`, hors registre — c'est l'outil de l'auteur. |
 | `esbuild` | 0.28.2 | MIT | Assemble le greffon Zotero en un seul fichier (`npm run greffon`). Ajouté le 13 décembre 2026. |
 | `@electron/packager` | 20.3.1 | BSD-2-Clause | Assemble l'appli de bureau (`npm run appli`). Rien de lui n'y voyage. Ajouté le 25 décembre 2026. |
+| `electron-builder` | 26.18.0 | MIT | Emballe l'appli en installeur Windows et en paquet Linux. L'installeur Windows porte le lanceur de NSIS (licence zlib/libpng), qui n'impose rien à ses utilisateurs. Ajouté le 25 décembre 2026. |
 
-**Aucun des cinq n'entre dans ce que le produit livre.** TypeScript ne produit pas de
+**Aucun des six n'entre dans ce que le produit livre.** TypeScript ne produit pas de
 sortie — `noEmit` —, les types disparaissent au chargement, et `pilote` ne lit que
 `pilotage/`. esbuild, lui, PRODUIT le greffon, mais rien de son code n'y voyage : il
 assemble le nôtre, et n'ajoute qu'une dizaine de lignes d'aiguillage entre nos modules,

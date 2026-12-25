@@ -58,7 +58,7 @@ async function proposer() {
   $("langue-proposee").hidden = !r?.langue;
   $("langue-nom").textContent = r?.langue?.libelle ?? "";
   const d = r?.approchant.doublons[0];
-  dire("doublon", d ? `Approchant, peut-être déjà là — ${ligneDuDoublon(d)}` : "");
+  dire("doublon", d ? `Approchant — ${ligneDuDoublon(d)}` : "");
 }
 $("texte").addEventListener("input", () => { clearTimeout(minuterie); minuterie = setTimeout(() => void proposer(), 400); });
 $("langue").addEventListener("change", () => void proposer());
@@ -90,7 +90,7 @@ async function enregistrer() {
     });
     // Ce que la base a écrit, pas ce qu'on croit avoir envoyé.
     const debut = r.texte.length > 60 ? `${r.texte.slice(0, 60)}…` : r.texte;
-    dire("dit", `Enregistrée : ${debut} — ${[r.source ?? "sans livre", r.page].filter(Boolean).join(", ")}`);
+    dire("dit", `Enregistrée : ${debut} — ${[r.source ?? "sans livre", r.page && `p. ${r.page}`].filter(Boolean).join(", ")}`);
     $("texte").value = "";
     $("page").value = "";
     void proposer();
