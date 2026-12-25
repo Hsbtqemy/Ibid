@@ -269,3 +269,13 @@ export function libelleDuRole(r: string): string;
 export function avertissementSansIndex(texte: string | null | undefined, indexAffiche: boolean): string | null;
 export function etatDeLIndex(etat: Pick<Etat, "perimees">): null | { titre: string; phrase: string; action: string };
 
+
+export type ExerciceVu = {
+  cle: string; mode: string; cartes: readonly unknown[];
+  usage?: { claim: string; travail: string | null }; enFace?: { langue: string; role: string };
+};
+export function phraseDeLExercice(e: ExerciceVu): string;
+export function exercicePropose(exercices: readonly ExerciceVu[]): string | null;
+export function boutonApprendre(n: number): string;
+export function phraseDesCartesCreees(r: { creees: number; deja: number; refaites: number }): string;
+export function phraseDuLotDeCartes(r: { aPoser: number; deja: number; horsSujet: number; ecrit: boolean }): string;

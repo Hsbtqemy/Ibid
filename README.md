@@ -382,6 +382,31 @@ effacer.
 Zotero doit être relié à un compte zotero.org : la bibliothèque porte dans Ibid le numéro
 de ce compte, le même que `npm run importer -- --bibliotheque` emploie.
 
+## L'appli de bureau (à l'essai)
+
+```
+npm run appli                                   # pour cette machine, dans construit/
+npm run appli -- --installeur                   # et le fichier à installer : .dmg, .exe ou .deb
+node coques/bureau/eprouver.ts construit/…/Ibid # la lance sur une base jetable et la conduit
+```
+
+Les mêmes écrans dans leur propre fenêtre, sans Node ni terminal chez qui s'en sert. Au
+premier lancement, l'appli propose de créer une base ou d'en ouvrir une ; ensuite, elle
+rouvre la dernière. Fermer la fenêtre quitte et rend la base. L'océrisation n'y est pas
+encore branchée.
+
+**La saisie rapide.** Copier un passage dans n'importe quel logiciel, presser Ctrl+Maj+Y
+(Cmd+Maj+Y sur Mac) : une petite fenêtre s'ouvre, le texte dedans, avec le livre et la langue
+de la dernière saisie à la main. Ibid doit être ouvert. Le presse-papier n'est lu qu'à ce
+moment-là. Le raccourci se coupe dans le menu Fichier ; sous Linux avec Wayland il peut ne
+pas répondre, et « Saisie rapide » reste dans ce menu.
+
+**L'appli n'est pas signée.** Sous Windows, SmartScreen affiche « Windows a protégé votre
+ordinateur » : « Informations complémentaires », puis « Exécuter quand même ». Sur un Mac, elle est bloquée la
+première fois : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ». Une
+appli Mac s'assemble sur un Mac, ou ailleurs avec `rcodesign` désigné par la variable
+`RCODESIGN`.
+
 ## Les surlignages d'une liseuse
 
 ```

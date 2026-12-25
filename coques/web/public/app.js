@@ -11,11 +11,12 @@ import {
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
-  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
+  phraseDuLotDeCartes, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
 import { appeler, demande } from "/appel.js";
+import { panneauApprendre } from "/apprendre.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -731,6 +732,7 @@ function dessinerLaFiche(f) {
     f.note ? element("div", { classe: "ma-note" }, element("p", { classe: "intitule", texte: "Note de lecture" }), element("p", { texte: f.note })) : null,
     copie(f),
     gesteTravail(f),
+    panneauApprendre(f.versions, original.version),
     f.lien ? element("p", {}, element("a", { href: f.lien, texte: "Ouvrir dans Zotero, à la page" })) : null,
     element("p", {}, element("a", { classe: "bouton",
       href: `/modifier.html?version=${encodeURIComponent(f.version)}&depuis=${encodeURIComponent(arianeDuLieu(lieu).at(-1))}`,
@@ -1100,6 +1102,36 @@ async function dessinerLeLot() {
     } }, travail, element("datalist", { id: "travaux-connus-lot" }, ...listes.travaux.map((t) => new Option(t.nom))),
       claim, element("button", { texte: "Ranger" })));
 
+  // Apprendre : les exercices qui se déduisent. Le premier clic ANNONCE, le second pose.
+  // Le texte à trous n'y est pas : ses mots se choisissent citation par citation.
+  const modes = [["quote_to_source", "citation → source"], ["source_to_quote", "source → citation"], ["claim_to_quote", "thème → citation"]]
+    .map(([mode, libelle]) => {
+      const c = element("input", { type: "checkbox", value: mode, checked: mode === "quote_to_source" ? true : null,
+        onchange: () => desannoncer() });
+      return { c, vue: element("label", {}, c, ` ${libelle}`) };
+    });
+  const ditCartes = element("p", { classe: "annonce", role: "status" });
+  const creer = element("button", { type: "submit", texte: "Compter les cartes" });
+  let compte = false;
+  const desannoncer = () => { compte = false; creer.textContent = "Compter les cartes"; creer.disabled = false; ditCartes.textContent = ""; };
+  const gesteApprendreLot = element("details", { classe: "geste-fiche" },
+    element("summary", { texte: "Apprendre" }),
+    element("form", { classe: "apprendre", onsubmit: async (ev) => {
+      ev.preventDefault();
+      try {
+        const r = await enLot("apprendre", { modes: modes.filter((m) => m.c.checked).map((m) => m.c.value), ...(compte ? { ecrire: true } : {}) });
+        ditCartes.textContent = phraseDuLotDeCartes(r);
+        if (r.ecrit) {
+          creer.disabled = true;
+          document.dispatchEvent(new CustomEvent("ibid:dues", { detail: (await appeler("/api/memo/etat")).total }));
+          return;
+        }
+        if (!r.aPoser) return;
+        compte = true;
+        creer.textContent = r.aPoser > 1 ? `Créer les ${r.aPoser} cartes` : "Créer la carte";
+      } catch (e) { dire("alerte", e.message); }
+    } }, ...modes.map((m) => m.vue), creer, ditCartes));
+
   // « À vérifier » : posé sur toutes, ou levé si toutes le portent déjà. Ne lève que la
   // marque posée à la main ; une lecture de machine non relue reste à vérifier.
   const toutesAVerifier = etat.aVerifier === N;
@@ -1152,7 +1184,7 @@ async function dessinerLeLot() {
     etat.dossiers.length ? dossiers : element("p", { classe: "discret", texte: "dans aucun dossier" }),
     arbre.dossiers.length ? choixDossier : null,
     element("h3", { texte: "Actions" }),
-    element("div", { classe: "actions" }, gesteTravailLot, marque,
+    element("div", { classe: "actions" }, gesteTravailLot, gesteApprendreLot, marque,
       element("div", { classe: "copie" }, copier, " ", ditCopie)),
     element("p", { classe: "fait", role: "status", texte: dernierMot }),
     element("div", { classe: "actions" }, supprimer, annonce),
@@ -1353,3 +1385,9 @@ poserLesDossiers().then(() => {
   dessinerLesListes();
   return chercher();
 }).catch((e) => dire("alerte", e.message));
+
+// Une citation entrée par la fenêtre de saisie rapide paraît ici sans recharger.
+new BroadcastChannel("ibid").addEventListener("message", (ev) => {
+  if (ev.data !== "saisie") return;
+  void poserLesDossiers().then(() => chercher()).catch((e) => dire("alerte", e.message));
+});

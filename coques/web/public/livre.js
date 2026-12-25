@@ -191,6 +191,8 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
       champ.dispatchEvent(new Event("input"));
       champ.focus();
     },
+    /** Le livre de la dernière saisie, déjà dans la base. */
+    reprendre(l) { choisir({ genre: "base", ...l }); },
     vider() { choisir(null); },
     /** Après un enregistrement : le livre neuf est maintenant dans la base, et « Continuer »
      *  doit le garder sous sa vraie forme — sans quoi la citation suivante rapatrierait la

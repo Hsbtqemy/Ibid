@@ -87,7 +87,7 @@ export function alerteDIndex(etat) {
   if (!etat.perimees) return null;
   return `${etat.perimees} citation(s) ont une clé périmée et n'apparaissent dans AUCUN ` +
     "résultat de recherche par le texte. Les listes ci-dessous sont donc incomplètes.\n" +
-    "Les recalculer : npm run indexer";
+    "Les recalculer : écran Base, « Recherche ».";
 }
 
 /** Les citations qu'aucun mot ne retrouve, s'il y en a.
@@ -156,7 +156,7 @@ export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date(
     titre: `Rien n'est dû${ici}`,
     phrase: prochaine
       ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
-      : "Aucune carte n'attend : elles se créent pour l'instant par « npm run reviser ».",
+      : "Aucune carte n'attend. Pour en créer, ouvrir une citation dans la Bibliothèque, puis « Apprendre ».",
     action: "Retour à la bibliothèque",
   };
 }
@@ -1219,4 +1219,53 @@ export function livreDeLAdresse(recherche) {
              type: q.get("zotero-type") === "groups" ? "groups" : "users",
              libelle: titre || cle };
   return titre ? { genre: "titre", libelle: titre } : null;
+}
+
+// ─── apprendre : créer des cartes ─────────────────────────────────────────────
+
+/** Ce qu'un exercice demandera, dit pour qui n'a jamais vu une carte. */
+export function phraseDeLExercice(e) {
+  switch (e.mode) {
+    case "cloze": return "retrouver les mots masqués";
+    case "quote_to_source": return "lire la citation, dire d'où elle vient";
+    case "source_to_quote": return "voir la source, retrouver la citation";
+    case "claim_to_quote": return `partir de « ${e.usage.claim} »${e.usage.travail ? `, dans ${e.usage.travail}` : ""}`;
+    case "version_confrontation": return `passer de ce texte à l'autre version (${nomDeLangue(e.enFace.langue)})`;
+    default: return "";
+  }
+}
+
+/** Ce qui est coché d'avance : un seul exercice, le plus simple, et rien dès qu'une carte
+ *  existe — la citation s'apprend déjà, en ajouter est un choix.
+ *  Le texte à trous ne se coche pas d'avance quand un autre est possible — son masque se
+ *  confirme. */
+export function exercicePropose(exercices) {
+  const neufs = exercices.some((e) => e.cartes.length) ? [] : exercices;
+  return (neufs.find((e) => e.mode === "quote_to_source") ?? neufs.find((e) => e.mode === "claim_to_quote")
+    ?? neufs.find((e) => e.mode === "cloze"))?.cle ?? null;
+}
+
+const cartesDites = (n) => `${n} carte${n > 1 ? "s" : ""}`;
+
+export const boutonApprendre = (n) => (n ? `Créer ${cartesDites(n)}` : "Créer les cartes");
+
+/** Le reçu : ce qui a été créé, ce qui existait. */
+export function phraseDesCartesCreees(r) {
+  const dits = [];
+  if (r.creees) dits.push(`${cartesDites(r.creees)} créée${r.creees > 1 ? "s" : ""}, à réviser dès maintenant`);
+  if (r.refaites) dits.push("texte à trous refait");
+  if (r.deja) dits.push(`${cartesDites(r.deja)} existai${r.deja > 1 ? "ent" : "t"} déjà`);
+  const t = dits.join(" ; ");
+  return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : "";
+}
+
+/** L'annonce d'un lot de cartes, puis son reçu. */
+export function phraseDuLotDeCartes(r) {
+  const dits = [];
+  if (r.aPoser) dits.push(`${cartesDites(r.aPoser)} ${r.ecrit ? "créée" : "à créer"}${r.ecrit && r.aPoser > 1 ? "s" : ""}`);
+  else dits.push("aucune carte à créer");
+  if (r.deja) dits.push(`${r.deja} existai${r.deja > 1 ? "ent" : "t"} déjà`);
+  if (r.horsSujet) dits.push(`${r.horsSujet} citation${r.horsSujet > 1 ? "s" : ""} sans rien à demander`);
+  const t = dits.join(" ; ");
+  return `${t[0].toUpperCase()}${t.slice(1)}.`;
 }

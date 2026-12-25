@@ -58,7 +58,7 @@ import {
 } from "../../noyau/modele/versionner.ts";
 import { perimees, muettes, indexer, AVIS_MUETTE } from "../../noyau/modele/indexer.ts";
 import {
-  parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
+  parVersion, saisir, derniereSaisie, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
   type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { editions, nommerEdition } from "../../noyau/modele/editions.ts";
@@ -91,10 +91,13 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
 import {
-  compterDues, repondre, Introuvable as CarteIntrouvable, type Mode,
+  compterDues, repondre, suspendre, reprendre, Introuvable as CarteIntrouvable, type Mode, type Trou,
 } from "../../noyau/memo/cartes.ts";
 import { prochaine, echeanceSuivante, MODES as LIBELLES, TOUS_LES_MODES, type Bloc }
   from "../../noyau/memo/seance.ts";
+import { exercices, apprendre, apprendreLot } from "../../noyau/memo/apprendre.ts";
+import { motsDe, proposerMasque } from "../../noyau/memo/creation.ts";
+import { sansTerminal } from "./gestes.ts";
 import { reglage, ReglageIllisible } from "../../noyau/memo/reglage.ts";
 import { ENCORE, DIFFICILE, BIEN, FACILE, type Note } from "../../noyau/memo/fsrs.ts";
 
@@ -120,6 +123,8 @@ export type Reponse = { statut: number; corps: unknown };
  *  et les essais peuvent lui donner un exécutant de leur fabrication. */
 export type Contexte = {
   executant?: Executant | null; attente?: Attente;
+  /** Vrai dans l'appli de bureau, qui ne se relance pas avec un moteur d'océrisation. */
+  appli?: boolean;
   /** Le dossier `Documents` d'Apple Books. Absent : celui du Mac où tourne le service. */
   appleBooks?: string;
   /** La base tenue, les récentes, et le changement sur place. Absent : un appel sans
@@ -182,6 +187,14 @@ const estUnRefus = (e: unknown): boolean =>
 
 export class Refus extends Error {}
 
+/** Pourquoi rien ne peut océriser, et ce qu'on y peut. Le seul endroit où une commande
+ *  reste à l'écran : brancher un moteur ne se fait encore qu'au lancement du service. */
+const sansMoteur = (ctx: Contexte): string => ctx.appli
+  ? "L'appli ne sait pas encore lire une photo de page. En attendant, recopier le passage " +
+    "dans « Nouvelle citation »."
+  : "Aucun moteur d'océrisation n'a été donné au service.\n" +
+    "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json";
+
 /** Le profil demandé, ou un refus lisible. Deux routes le veulent — le rendu et la
  *  révision —, et une carte doit porter la typographie du rendu, jamais une forme à
  *  elle. Une seule lecture, donc une seule façon de se tromper. */
@@ -207,7 +220,7 @@ async function styleXml(nom: string | null, dossier: string | null): Promise<str
     await import("../../noyau/rendu/styles.ts");
   const chez = dossier ? recenser(dossier) : installation();
   if (!chez)
-    throw new Refus("aucun dossier de données Zotero trouvé. Le recenser : npm run styles");
+    throw new Refus("aucun dossier de données Zotero trouvé : les références sortent dans la forme minimale.");
   try {
     const xml = lireStyle(nom, chez);
     styles.set(cle, xml);
@@ -372,7 +385,13 @@ function poserLaSuite(
   return { traduction, tags, dossiers, usage };
 }
 
+/** La couture : ce que `repondreA` rend, sans aucune commande de terminal dans ce qui se lit. */
 export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}): Promise<Reponse> {
+  const { statut, corps } = await repondreA(db, r, ctx);
+  return { statut, corps: sansTerminal(corps) };
+}
+
+async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<Reponse> {
   const { chemin, parametres: p } = r;
 
   try {
@@ -488,6 +507,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       const champs: Record<string, string[]> = {
         etat: [], classer: ["tag"], declasser: ["tag"], ranger: ["dossier"], sortir: ["dossier"],
         travail: ["travail", "claim"], "a-verifier": ["oui"], supprimer: ["ecrire"],
+        apprendre: ["modes", "ecrire"],
       };
       if (!(geste in champs)) return { statut: 404, corps: { erreur: `aucun geste en lot « ${geste} »` } };
       const dit = seulement(r.corps, ["versions", ...champs[geste]!]);
@@ -510,6 +530,13 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           case "sortir": corps = { changees: sortirLot(db, cochees, exiger("dossier")) }; break;
           case "travail": corps = travailLot(db, cochees, exiger("travail"), mot("claim") || undefined); break;
           case "a-verifier": corps = { changees: aVerifierLot(db, cochees, oui(dit, "oui")) }; break;
+          case "apprendre": {
+            const modes = dit.modes;
+            if (!Array.isArray(modes) || modes.some((m) => !TOUS_LES_MODES.includes(m as Mode)))
+              throw new Refus(`« modes » est une liste prise dans : ${TOUS_LES_MODES.join(", ")}.`);
+            corps = apprendreLot(db, cochees.map((c) => c.version), modes as Mode[], { ecrire: oui(dit, "ecrire") });
+            break;
+          }
           case "supprimer": corps = supprimerLot(db, cochees, { ecrire: oui(dit, "ecrire") }); break;
         }
         return { statut: 200, corps };
@@ -1144,6 +1171,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               editions: comptes.editionsZotero, annotations: comptes.annotations, lectures: comptes.lectures,
             },
             lecture: e ? { nom: e.nom, langues: e.langues ?? [] } : null,
+            sansMoteur: e ? null : sansMoteur(ctx),
             styles: { dossier: styles?.dossier ?? null, nombre: styles?.styles.filter((x) => x.titre).length ?? 0 },
             profils: livres(),
           } };
@@ -1282,6 +1310,57 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       }
     }
 
+    // CRÉER DES CARTES (« Apprendre », sur la fiche et au reçu de la saisie). La lecture dit
+    // ce qui a un sens pour cette version et ce qui existe déjà ; les mots qu'on peut
+    // masquer et ceux qu'on propose viennent du noyau, en points de code.
+    if (r.methode === "GET" && chemin === "/api/memo/exercices") {
+      try {
+        const { version } = designer(db, { version: p.get("version") ?? "" });
+        const t = parVersion(db, version)!;
+        return { statut: 200, corps: {
+          version, texte: t.texte, langue: t.langue, sens: estDroiteAGauche(t.langue) ? "rtl" : "ltr",
+          exercices: exercices(db, version), mots: motsDe(t.texte), proposes: proposerMasque(t.texte),
+        } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    if (r.methode === "POST" && chemin === "/api/memo/apprendre") {
+      const dit = seulement(r.corps, ["version", "exercices", "trous"]);
+      const cles = dit.exercices;
+      if (!Array.isArray(cles) || !cles.length || cles.some((c) => typeof c !== "string"))
+        throw new Refus("choisir au moins un exercice.");
+      const trous = dit.trous ?? [];
+      if (!Array.isArray(trous) || trous.some((t) => typeof t?.debut !== "number" || typeof t?.fin !== "number"))
+        throw new Refus("« trous » est une liste d'intervalles, chacun avec « debut » et « fin ».");
+      try {
+        const { version } = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
+        const fait = apprendre(db, version, cles as string[], { trous: trous as Trou[] });
+        return { statut: 200, corps: {
+          creees: fait.creees.length, deja: fait.deja, refaites: fait.refaites, total: compterDues(db, new Date()),
+        } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
+    // Mettre une carte de côté, ou la reprendre : défaire une carte posée par erreur sans
+    // rien perdre de son histoire.
+    if (r.methode === "POST" && chemin === "/api/memo/cote") {
+      const dit = seulement(r.corps, ["carte", "oui"]);
+      const carte = typeof dit.carte === "string" ? dit.carte : "";
+      try {
+        const changee = oui(dit, "oui") ? suspendre(db, carte) : reprendre(db, carte);
+        return { statut: 200, corps: { changee, total: compterDues(db, new Date()) } };
+      } catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+    }
+
     // ─── saisir une citation depuis l'écran ──────────────────────────────────
 
     // CE QUE LA SAISIE PROPOSE SANS L'APPLIQUER : les défauts d'un copier-coller depuis un
@@ -1334,6 +1413,18 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // Les autorités, pour l'écran de recherche qui lit aussi cette liste : « mes
         // traductions personnelles » est un rôle ET une autorité.
         autorites: [...AUTORITES],
+      } };
+    }
+
+    // LA SAISIE RAPIDE reprend le livre et la langue de la dernière citation entrée À LA
+    // MAIN : on recopie rarement une seule phrase d'un livre. Un import ne compte pas — il
+    // proposerait un livre qu'on n'a pas sous les yeux.
+    if (r.methode === "GET" && chemin === "/api/saisie/derniere") {
+      const d = derniereSaisie(db);
+      const e = d?.edition ? editions(db).find((x) => x.id === d.edition) : undefined;
+      return { statut: 200, corps: {
+        langue: d?.langue ?? "fr",
+        livre: e ? { edition: e.id, libelle: e.libelle, citations: e.versions } : null,
       } };
     }
 
@@ -1645,18 +1736,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           executant: e ? { nom: e.nom, langues: e.langues, distant: e.distant } : null,
           // Le dire ICI plutôt que de laisser l'écran deviner : un service lancé sans
           // exécutant n'est pas en panne, il n'en a pas reçu, et la manœuvre se nomme.
-          pourquoi: e ? null
-            : "aucun exécutant n'a été donné au service.\n" +
-              "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json",
+          sansMoteur: e ? null : sansMoteur(ctx),
         },
       };
     }
 
     if (r.methode === "POST" && chemin === "/api/ocr/lire") {
       const exe = ctx.executant;
-      if (!exe) throw new Refus(
-        "aucun exécutant n'a été donné au service : rien ne peut océriser.\n" +
-        "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json");
+      if (!exe) throw new Refus(ctx.appli ? sansMoteur(ctx)
+        : "aucun exécutant n'a été donné au service : rien ne peut océriser.");
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const image = r.corps;
       if (!(image instanceof Uint8Array) || image.length === 0)

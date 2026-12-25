@@ -115,6 +115,21 @@ lecture des formules.
 
 ---
 
+## Electron — la fenêtre de l'appli de bureau
+
+**Version** 45.8.2 · **Licence** MIT, et celles de Chromium et de Node qu'il embarque
+
+Déclaré en développement, parce qu'Ibid lancé d'un terminal s'en passe ; mais il PART avec
+l'appli que `npm run appli` assemble, et en fait presque tout le poids. Ses licences
+demandent que leurs notices suivent : le paquet Mac les porte dans l'appli, sous
+`Contents/Resources/licences`, et les autres à côté de l'exécutable.
+
+**Ce que ça nous impose** : suivre ses versions. Une majeure sort toutes les huit semaines
+et trois seulement sont entretenues ; une appli figée garde un navigateur qui ne reçoit
+plus de correctifs.
+
+---
+
 ## L'outillage de développement
 
 Relevé le 19 septembre 2026 dans les paquets installés, et non supposé d'après leur
@@ -126,8 +141,10 @@ réputation.
 | `@types/node` | 22.20.4 | MIT | Les types de la bibliothèque standard, sans lesquels le contrôle ne dit rien. |
 | `pilote` | 0.1.0 | MIT | Le journal de bord. Dépendance `git+`, hors registre — c'est l'outil de l'auteur. |
 | `esbuild` | 0.28.2 | MIT | Assemble le greffon Zotero en un seul fichier (`npm run greffon`). Ajouté le 13 décembre 2026. |
+| `@electron/packager` | 20.3.1 | BSD-2-Clause | Assemble l'appli de bureau (`npm run appli`). Rien de lui n'y voyage. Ajouté le 25 décembre 2026. |
+| `electron-builder` | 26.18.0 | MIT | Emballe l'appli en installeur Windows et en paquet Linux. L'installeur Windows porte le lanceur de NSIS (licence zlib/libpng), qui n'impose rien à ses utilisateurs. Ajouté le 25 décembre 2026. |
 
-**Aucun des quatre n'entre dans ce que le produit livre.** TypeScript ne produit pas de
+**Aucun des six n'entre dans ce que le produit livre.** TypeScript ne produit pas de
 sortie — `noEmit` —, les types disparaissent au chargement, et `pilote` ne lit que
 `pilotage/`. esbuild, lui, PRODUIT le greffon, mais rien de son code n'y voyage : il
 assemble le nôtre, et n'ajoute qu'une dizaine de lignes d'aiguillage entre nos modules,

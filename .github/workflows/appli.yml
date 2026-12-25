@@ -1,0 +1,68 @@
+# IHM-3 — l'appli de bureau, fabriquée et conduite sur un vrai Mac, un vrai Windows, un Linux.
+#
+# Pas à chaque poussée : sur un dépôt privé, une minute de Mac en compte dix et une minute
+# de Windows deux : un seul passage peut en compter une centaine. À la demande, donc, et sur
+# la branche d'essai quand l'appli elle-même change.
+name: appli
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [essai-appli-bureau]
+    paths: ["coques/bureau/**", ".github/workflows/appli.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  appli:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, nom: mac, installeur: "*.dmg" }
+          - { os: windows-latest, nom: windows, installeur: "*.exe" }
+          - { os: ubuntu-latest, nom: linux, installeur: "*.deb" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run appli -- --installeur
+
+      # On conduit l'appli INSTALLÉE quand on peut l'installer : un installeur qui oublie un
+      # fichier ne se voit pas en lançant le dossier d'à côté.
+      - name: installer (Mac)
+        if: matrix.nom == 'mac'
+        run: |
+          hdiutil attach construit/*.dmg -mountpoint /tmp/disque
+          ditto /tmp/disque/Ibid.app /Applications/Ibid.app
+          hdiutil detach /tmp/disque
+          codesign --verify --deep --strict --verbose=2 /Applications/Ibid.app
+          node coques/bureau/eprouver.ts /Applications/Ibid.app/Contents/MacOS/Ibid ecran.png
+      - name: installer (Windows)
+        if: matrix.nom == 'windows'
+        run: |
+          powershell -NoProfile -Command "Start-Process -Wait -FilePath (Get-Item construit/*.exe).FullName -ArgumentList '/S'"
+          node coques/bureau/eprouver.ts "$(cygpath -w "$LOCALAPPDATA/Programs/Ibid/Ibid.exe")" ecran.png
+      - name: installer (Linux)
+        if: matrix.nom == 'linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xdotool xclip xvfb ./construit/*.deb
+          xvfb-run -a -s "-screen 0 1400x1000x24" node coques/bureau/eprouver.ts /opt/Ibid/Ibid ecran.png
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Ibid-${{ matrix.nom }}
+          path: |
+            construit/${{ matrix.installeur }}
+            ecran*.png
+          retention-days: 30
