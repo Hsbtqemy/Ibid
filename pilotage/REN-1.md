@@ -59,6 +59,7 @@ dans LibreOffice.
 - [ ] Un collage dans Word est vérifié dans Word, et non seulement dans le XML qu'on lui envoie
 - [x] Une citation exportée en docx est un CHAMP qui se reconstruit, et non du texte statique — voir `docs/2026-09-20-greffon-traitement-de-texte.md`
 - [x] Un champ écrit par nous est reconnu par le greffon de Zotero, vérifié DANS Word — en note ET dans le texte
+- [ ] « Add/Edit Citation » aboutit DANS Word sur un document exporté après la correction des `uris`
 - [x] La référence se pose là où le style la veut : en note, ou dans le corps
 - [x] Un champ posé dans le corps, pour un style auteur-date, est reconnu lui aussi
 - [x] Le document porte une bibliographie, dans l'ordre que le style impose
@@ -80,10 +81,10 @@ dans LibreOffice.
 - [x] Un ouvrage que la base ne connaît pas se distingue d'un ouvrage qu'on n'a pas cherché
 - [x] L'URI d'un champ est gardée à la lecture : c'est la seule identité qui ne bouge pas
 - [ ] Trancher ce qu'un champ relu peut devenir en base, puisqu'il ne porte pas de texte cité — REN-2 en dépend
-- [ ] Une bibliothèque Zotero porte son type, et une `uris` peut s'écrire dans nos champs
+- [x] Une bibliothèque Zotero porte son type, et une `uris` peut s'écrire dans nos champs
 - [ ] La bibliographie est un CHAMP qui se met à jour, comme les citations — demande d'avoir vu un `ADDIN ZOTERO_BIBL`
 - [x] Le document porte la mise en forme que son propre champ déclare : petites capitales, exposant, romain dans l'italique
-- [ ] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
+- [x] Une bibliothèque Zotero porte son type, et une URI d'item peut s'écrire
 - [x] Le banc docx est refait dans le runtime retenu, et le chemin choisi tient le seuil
 - [x] L'export docx refuse d'écraser une base, et une écriture interrompue laisse le document précédent entier
 - [x] Un caractère que le format ne sait pas porter est retiré au rendu, sans rendre le document illisible
@@ -960,3 +961,26 @@ refus montre ce qui serait sorti, ce qui vaut mieux que de le décrire.
 contrôle trop large refuserait des locators réels et fermerait la porte à qui n'a rien
 fait de mal. « passim » commence par p, « xii » est une page liminaire, « pl. IV » est une
 planche, et un CFI commence littéralement par « epubcfi ». Les quatre passent.
+
+## L'absence d'`uris` coûtait la citation, le 25 décembre 2026
+
+Dans Word sur Mac, un clic sur « Add/Edit Citation » dans un document d'essai, puis le
+choix d'un style en notes : « Zotero a rencontré une erreur lors de la mise à jour de votre
+document ». Le champ venait de `codeDeChamp`, donc de l'export.
+
+**La cause est chez nous, et elle est lisible chez Zotero.** `Citation.loadItemData`
+cherche l'item par `uris`. À défaut il prend `itemData`, puis parcourt
+`citationItem.uris.length` sans vérifier que `uris` existe. Rejoué hors de Word contre le
+code de Zotero 9.0.4, 10.0.3 et 10.0.10 : sans `uris`, l'erreur sort à chaque fois, **même
+quand l'item est dans la bibliothèque**. Avec, l'item présent est retrouvé, et l'item
+absent se reconstruit sur `itemData`. Le style choisi n'y est pour rien.
+
+**Ce que ça dément.** « L'absence d'`uris` ne l'empêche pas de reconnaître la citation. Le
+refus de deviner n'a rien coûté », écrit le 20 septembre. La fiche ne dit pas quel geste
+avait été fait dans Word ce jour-là, et le code ne permet pas de l'expliquer.
+
+**La correction ne devine rien** : l'URI est l'`id` que Zotero met lui-même dans le
+CSL-JSON. Sans URI, la liste est écrite vide, ce que Zotero accepte.
+
+**Un document déjà exporté garde le défaut** : il faut l'exporter à nouveau. Et la case
+ouverte plus haut attend un essai dans Word, que rien ici ne remplace.
