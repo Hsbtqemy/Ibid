@@ -62,13 +62,16 @@ async function proposer() {
 }
 $("texte").addEventListener("input", () => { clearTimeout(minuterie); minuterie = setTimeout(() => void proposer(), 400); });
 $("langue").addEventListener("change", () => void proposer());
-$("reparer").addEventListener("click", async () => {
+/** La réparation demandée : l'enregistrement l'attend, sinon il partirait avec le texte d'avant. */
+let reparation = Promise.resolve();
+$("reparer").addEventListener("click", () => { reparation = reparer(); });
+async function reparer() {
   try {
     const { texte } = await appeler("/api/saisie/reparer", {}, { texte: $("texte").value, genres: propositions.defauts.map((d) => d.genre) });
     $("texte").value = texte;
-    await proposer();
+    void proposer();
   } catch (e) { dire("alerte", e.message); }
-});
+}
 $("langue-appliquer").addEventListener("click", () => { $("langue").value = propositions.langue.etiquette; void proposer(); });
 
 async function enregistrer() {
@@ -83,6 +86,7 @@ async function enregistrer() {
   enCours = true;
   $("enregistrer").disabled = true;
   try {
+    await reparation;
     const tag = $("tag").value.trim();
     const r = await appeler("/api/citer", {}, {
       texte: $("texte").value, langue: $("langue").value, ...(livre?.champs() ?? {}), page: $("page").value,

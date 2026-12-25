@@ -18,7 +18,7 @@
 // `rcodesign`, et sans lui la commande refuse de rendre une appli Mac inouvrable.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,9 @@ export async function construire(systeme: string, puce: string): Promise<string>
       appCategoryType: "public.app-category.education", quiet: true,
     });
     if (!dossier) throw new Error("rien n'a été assemblé");
+    // Né d'un dossier temporaire, il n'est lisible que de nous : un `.deb` installerait
+    // `/opt/Ibid` fermé à tous sauf à l'administrateur.
+    chmodSync(dossier, 0o755);
     if (systeme === "darwin") {
       // Les licences d'Electron et de Chromium entrent DANS l'appli : c'est elle qu'on
       // glisse dans Applications, et le dossier autour se jette. Avant la signature.
