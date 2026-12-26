@@ -39,8 +39,9 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ### Saisir un livre courant
 
-- **Livre, auteur et page suffisent.** L'œuvre, le traducteur et l'endroit du texte sont
-  repliés sous « texte ancien ou traduit ». Un auteur sans œuvre était refusé : il
+- **Livre, auteur et page suffisent.** Le traducteur se montre en
+  cochant « ce texte est une traduction » ; l'œuvre et l'endroit du texte sont repliés sous
+  « citer par chant, vers ou paragraphe ». Un auteur sans œuvre était refusé : il
   s'attache maintenant au livre.
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
   recherche du temps perdu, p. 12) ».

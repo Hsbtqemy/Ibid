@@ -96,29 +96,32 @@
           <datalist id="auteurs-connus"></datalist>
           <label>page <input id="page" size="8"></label>
         </div>
-        <!-- REPLIÉ : pour un livre courant, le livre et l'œuvre sont la même chose. Ces
-             champs ne servent qu'aux textes qu'on cite indépendamment de l'édition, et
-             aux traductions. Ce qui y est rempli se dit sur la ligne une fois replié. -->
-        <details class="plus-de-champs" id="texte-ancien">
-          <summary>texte ancien ou traduit <span class="discret" id="texte-ancien-dit"></span></summary>
+        <!-- DEUX QUESTIONS SÉPARÉES, posées à part (Hugo, 26 décembre) : « texte ancien ou
+             traduit » les mêlait, et ne disait pas laquelle on posait. La case EST le rôle
+             « traduction » de la ligne d'outils : la cocher ou choisir le rôle, c'est pareil. -->
+        <label class="case-travail"><input type="checkbox" id="est-traduction"> ce texte est une traduction</label>
+        <div class="grille-champs" id="champs-traducteur" hidden>
+          <label>traducteur <input id="traducteur" list="traducteurs-connus"></label>
+          <label>traducteur rangé sous <input id="traducteur-tri" placeholder="ex. Bréan, Simon"></label>
+        </div>
+        <!-- Replié : pour un livre courant, le livre et l'œuvre sont la même chose. -->
+        <details class="plus-de-champs" id="par-lieu">
+          <summary>citer par chant, vers ou paragraphe <span class="discret" id="par-lieu-dit">(Homère, la Bible, Platon…)</span></summary>
+          <p class="discret">Pour un texte qu'on cite de la même façon dans toutes ses éditions : « Rép. 514a ».</p>
           <div class="grille-champs">
             <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="ex. La République"></label>
             <datalist id="oeuvres-connues"></datalist>
-            <label>traducteur <input id="traducteur" list="traducteurs-connus"></label>
-          </div>
-          <p class="discret">L'œuvre est le texte lui-même, quelle que soit l'édition. Vide, c'est le livre.</p>
-          <p class="sous-titre">endroit du texte, le même dans toutes les éditions</p>
-          <div class="grille-champs">
+            <label>œuvre rangée sous <input id="oeuvre-tri" placeholder="ex. République, La"></label>
             <label>système <select id="systeme"></select></label>
             <label>de <input id="composantes" size="8" placeholder="ex. 514 a"></label>
             <label>à <input id="jusqu-a" size="8" placeholder="ex. 517 a"></label>
             <label>libellé <input id="libelle" size="12" placeholder="ex. Rép. 514a"></label>
           </div>
-          <p class="sous-titre">ordre alphabétique</p>
+        </details>
+        <details class="plus-de-champs" id="ordre-auteur">
+          <summary>ranger l'auteur à son nom de famille</summary>
           <div class="grille-champs">
-            <label>œuvre rangée sous <input id="oeuvre-tri" placeholder="ex. République, La"></label>
             <label>auteur rangé sous <input id="auteur-tri" placeholder="ex. Proust, Marcel"></label>
-            <label>traducteur rangé sous <input id="traducteur-tri" placeholder="ex. Bréan, Simon"></label>
           </div>
         </details>
       </fieldset>

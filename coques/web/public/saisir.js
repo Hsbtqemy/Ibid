@@ -78,6 +78,7 @@ async function garnir() {
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
+  suivreLeRole();
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
   datalist("auteurs-connus", auteurs.map((a) => a.nom));
   datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
@@ -283,22 +284,29 @@ function travailDeLAdresse() {
 }
 travailDeLAdresse();
 
-// ─── texte ancien ou traduit : replié pour un livre courant ───────────────────
+// ─── une traduction ? un texte cité par lieu ? ────────────────────────────────
 
-const CHAMPS_REPLIES = ["oeuvre", "traducteur", "systeme", "composantes", "jusqu-a", "libelle",
-                        "oeuvre-tri", "auteur-tri", "traducteur-tri"];
+/** La case et le rôle disent la même chose, et le rôle seul part au noyau. Le champ se
+ *  montre aussi pour une translittération : elle a quelqu'un qui l'a faite. */
+function suivreLeRole() {
+  $("est-traduction").checked = $("role").value === "translation";
+  $("champs-traducteur").hidden = $("role").value === "original";
+}
+$("role").addEventListener("change", suivreLeRole);
+$("est-traduction").addEventListener("change", () => {
+  $("role").value = $("est-traduction").checked ? "translation" : "original";
+  suivreLeRole();
+});
+
+const CHAMPS_DU_LIEU = ["oeuvre", "oeuvre-tri", "systeme", "composantes", "jusqu-a", "libelle"];
 
 /** Un champ rempli puis replié part quand même au noyau : la ligne repliée le dit. */
 function direLeRepli() {
-  const n = CHAMPS_REPLIES.filter((id) => $(id).value.trim()).length;
-  $("texte-ancien-dit").textContent =
-    n && !$("texte-ancien").open ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "";
+  const n = CHAMPS_DU_LIEU.filter((id) => $(id).value.trim()).length;
+  $("par-lieu-dit").textContent = n && !$("par-lieu").open
+    ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "(Homère, la Bible, Platon…)";
 }
-$("texte-ancien").addEventListener("toggle", direLeRepli);
-// Une traduction a un traducteur : le champ se montre dès que le rôle le demande.
-$("role").addEventListener("change", () => {
-  if ($("role").value !== "original") $("texte-ancien").open = true;
-});
+$("par-lieu").addEventListener("toggle", direLeRepli);
 
 // ─── ce qui part au noyau ─────────────────────────────────────────────────────
 
@@ -318,7 +326,9 @@ function demandeDeSaisie() {
     auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
     // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
     // le dit : un original avec un traducteur revient en refus, pas en 500.
-    traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri"),
+    // Caché, le champ ne part pas : décocher la case suffit à retirer le traducteur.
+    ...(v("role") === "original" ? {}
+      : { traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri") }),
     note: v("note"),
     ...($("a-verifier").checked ? { "a-verifier": true } : {}),
     ...(traduction ? { traduction } : {}),
@@ -420,10 +430,11 @@ function vider(continuer) {
     $("avec-travail").checked = false;
     $("champs-travail").hidden = true;
     $("avec-traduction").open = false;
-    $("texte-ancien").open = false;
+    $("par-lieu").open = $("ordre-auteur").open = false;
     dessinerLesTags();
     dessinerLesDossiers();
   }
+  suivreLeRole();
   direLeRepli();
   compter();
   $("apercu").replaceChildren();
@@ -439,7 +450,7 @@ function vider(continuer) {
 function montrerLeChampFautif() {
   const manque = !$("systeme").value && ["composantes", "jusqu-a", "libelle"].some((id) => $(id).value.trim());
   if (!manque) return;
-  $("texte-ancien").open = true;
+  $("par-lieu").open = true;
   $("systeme").setAttribute("aria-invalid", "true");
   $("systeme").focus();
 }
