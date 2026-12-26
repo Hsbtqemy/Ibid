@@ -9,7 +9,7 @@ const t = (o: Partial<Trouvee> = {}): Trouvee => ({
   locator: null, typeLocator: null, passage: "P", adresse: null, adresseNue: null, tri: null,
   titreOeuvre: null, triOeuvre: null, source: null,
   bibliotheque: null, typeBibliotheque: null, cleItem: null, figee: false, aVerifier: false, moteur: null,
-  traducteurs: [], ...o,
+  traducteurs: [], auteurs: [], ...o,
 });
 
 describe("sortie d'une citation", () => {
@@ -19,6 +19,12 @@ describe("sortie d'une citation", () => {
                     locator: "273", typeLocator: "page" })),
       "La République (Belles Lettres, 1932), Rép. 514a, p. 273");
     assert.equal(reference(t()), "");
+  });
+
+  test("l'auteur vient devant la source", () => {
+    assert.equal(reference(t({ auteurs: ["Proust"], source: "À la recherche du temps perdu",
+                               locator: "12", typeLocator: "page" })),
+                 "Proust, À la recherche du temps perdu, p. 12");
   });
 
   test("un locator s'annonce pour ce qu'il est, ou ne s'annonce pas", () => {

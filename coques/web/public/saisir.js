@@ -17,7 +17,7 @@
 // d'une qui s'ordonnera après tout le reste.
 
 import {
-  lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
+  lignesDuRecu, phraseDeLaTrouvabilite, compteDuTexte, SEPARATEUR,
   phraseDesDefauts, ligneDuDoublon, livreDeLAdresse, libelleDuRole, libelleDuProfil,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
@@ -74,13 +74,15 @@ async function garnir() {
   // nom donné à la main (voir `livre.js`).
   livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
   livre.poser(livreDeLAdresse(location.search));
-  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
+  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : "titre du livre";
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
+  suivreLeRole();
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
-  datalist("auteurs-connus", auteurs.map((a) => a.nom));
-  datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
+  // Rangés « Nom, Prénom » : choisir une proposition remplit les deux champs.
+  datalist("auteurs-connus", auteurs.map((a) => a.tri));
+  datalist("traducteurs-connus", traducteurs.map((t) => t.tri));
   datalist("tags-connus", concepts.map((c) => c.label));
   // Le chemin entier : deux thèses ont chacune leur « Chapitre I ».
   datalist("travaux-connus", cols.map((c) => (c.chemin ?? [c.label]).join(" › ")));
@@ -96,7 +98,10 @@ async function garnir() {
 
 // ─── le texte ─────────────────────────────────────────────────────────────────
 
-const compter = () => { $("compteur").textContent = compteDuTexte($("texte").value); };
+const compter = () => {
+  $("compteur").textContent = compteDuTexte($("texte").value);
+  $("joindre").hidden = !$("texte").value.trim().includes("\n");
+};
 $("texte").addEventListener("input", compter);
 
 // La règle de jonction vit dans le noyau : le tiret de fin de ligne se garde, le blanc de
@@ -283,6 +288,70 @@ function travailDeLAdresse() {
 }
 travailDeLAdresse();
 
+// ─── qui a écrit : un nom et un prénom par personne ───────────────────────────
+
+/** « Proust, Marcel », choisi dans la liste ou tapé d'un trait, se répartit. */
+function repartir(nom, prenom) {
+  const [famille, petit, ...reste] = nom.value.split(",").map((x) => x.trim());
+  if (prenom.value.trim() || !famille || !petit || reste.length) return;
+  nom.value = famille;
+  prenom.value = petit;
+  planifierLApercu();
+}
+
+function ajouterUnAuteur(focus = false) {
+  const n = $("auteurs").children.length;
+  const ligne = document.createElement("div");
+  ligne.className = "grille-champs un-auteur";
+  const champ = (libelle, classe) => {
+    const l = document.createElement("label");
+    const i = document.createElement("input");
+    i.className = classe;
+    l.append(`${libelle} `, i);
+    ligne.append(l);
+    return i;
+  };
+  const nom = champ("auteur", "nom");
+  nom.placeholder = "nom";
+  const prenom = champ("prénom", "prenom");
+  if (!n) nom.id = "auteur";
+  nom.setAttribute("list", "auteurs-connus");
+  nom.addEventListener("change", () => repartir(nom, prenom));
+  $("auteurs").append(ligne);
+  if (focus) nom.focus();
+}
+ajouterUnAuteur();
+$("autre-auteur").addEventListener("click", () => ajouterUnAuteur(true));
+$("traducteur").addEventListener("change", () => repartir($("traducteur"), $("traducteur-prenom")));
+
+const lesAuteurs = () => [...$("auteurs").children].map((l) => ({
+  nom: l.querySelector(".nom").value, prenom: l.querySelector(".prenom").value,
+})).filter((a) => a.nom.trim() || a.prenom.trim());
+
+// ─── une traduction ? un texte cité par lieu ? ────────────────────────────────
+
+/** La case et le rôle disent la même chose, et le rôle seul part au noyau. Le champ se
+ *  montre aussi pour une translittération : elle a quelqu'un qui l'a faite. */
+function suivreLeRole() {
+  $("est-traduction").checked = $("role").value === "translation";
+  $("champs-traducteur").hidden = $("role").value === "original";
+}
+$("role").addEventListener("change", suivreLeRole);
+$("est-traduction").addEventListener("change", () => {
+  $("role").value = $("est-traduction").checked ? "translation" : "original";
+  suivreLeRole();
+});
+
+const CHAMPS_DU_LIEU = ["oeuvre", "oeuvre-tri", "systeme", "composantes", "jusqu-a", "libelle"];
+
+/** Un champ rempli puis replié part quand même au noyau : la ligne repliée le dit. */
+function direLeRepli() {
+  const n = CHAMPS_DU_LIEU.filter((id) => $(id).value.trim()).length;
+  $("par-lieu-dit").textContent = n && !$("par-lieu").open
+    ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "";
+}
+$("par-lieu").addEventListener("toggle", direLeRepli);
+
 // ─── ce qui part au noyau ─────────────────────────────────────────────────────
 
 function demandeDeSaisie() {
@@ -298,10 +367,12 @@ function demandeDeSaisie() {
     texte: v("texte"), langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
-    auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
+    auteurs: lesAuteurs(),
     // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
     // le dit : un original avec un traducteur revient en refus, pas en 500.
-    traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri"),
+    // Caché, le champ ne part pas : décocher la case suffit à retirer le traducteur.
+    ...(v("role") === "original" ? {}
+      : { traducteur: v("traducteur"), "traducteur-prenom": v("traducteur-prenom") }),
     note: v("note"),
     ...($("a-verifier").checked ? { "a-verifier": true } : {}),
     ...(traduction ? { traduction } : {}),
@@ -393,7 +464,7 @@ function vider(continuer) {
     $(id).value = "";
   $("a-verifier").checked = false;
   if (!continuer) {
-    for (const id of ["oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+    for (const id of ["oeuvre", "oeuvre-tri", "traducteur", "traducteur-prenom",
                       "trad-traducteur", "travail"]) $(id).value = "";
     for (const id of ["systeme", "trad-edition"]) $(id).value = "";
     livre?.vider();
@@ -403,9 +474,14 @@ function vider(continuer) {
     $("avec-travail").checked = false;
     $("champs-travail").hidden = true;
     $("avec-traduction").open = false;
+    $("par-lieu").open = false;
+    $("auteurs").replaceChildren();
+    ajouterUnAuteur();
     dessinerLesTags();
     dessinerLesDossiers();
   }
+  suivreLeRole();
+  direLeRepli();
   compter();
   $("apercu").replaceChildren();
   propositions = { defauts: [], langue: null, approchant: { doublons: [] } };
@@ -420,6 +496,7 @@ function vider(continuer) {
 function montrerLeChampFautif() {
   const manque = !$("systeme").value && ["composantes", "jusqu-a", "libelle"].some((id) => $(id).value.trim());
   if (!manque) return;
+  $("par-lieu").open = true;
   $("systeme").setAttribute("aria-invalid", "true");
   $("systeme").focus();
 }
