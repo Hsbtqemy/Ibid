@@ -178,7 +178,7 @@ body.coque {
 .coque input, .coque select, .coque textarea { border: 1px solid var(--filet-lateral); border-radius: 6px;
   padding: .3rem .5rem; background: var(--surface); color: inherit; min-width: 0; }
 .coque button { border: 1px solid var(--filet-lateral); border-radius: 6px; background: var(--surface);
-  color: var(--texte-1); padding: .3rem .65rem; cursor: pointer; }
+  color: var(--texte-1); padding: .3rem .65rem; line-height: 20px; cursor: pointer; }
 .coque button:hover { border-color: var(--encre); }
 .coque button:disabled { opacity: .5; cursor: default; }
 .coque .plein, .coque button.plein { background: var(--encre); border-color: var(--encre); color: var(--sur-encre); }
@@ -201,7 +201,9 @@ body.coque {
 .coque .logo { font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--texte-1);
   text-decoration: none; font-weight: 600; }
 .coque #choix-base { margin-left: 0; }
-.coque .choix-base summary { border-color: var(--filet-lateral); border-radius: 6px; }
+/* Le corps et l'interligne des onglets d'à côté : à 12,6 px, le nom flottait au-dessus du milieu. */
+.coque .choix-base summary { border-color: var(--filet-lateral); border-radius: 6px; font-size: 14px; line-height: 21px;
+  padding: calc(.3rem - 1px) .6rem; min-height: 0; }
 .coque .choix-base .menu { background: var(--surface); color: var(--texte-1); left: 0; right: auto; }
 .coque .navigation { display: flex; gap: .2rem; margin: 0; font-size: 14px; }
 .coque .navigation a { color: var(--texte-2); text-decoration: none; padding: .3rem .6rem; border-radius: 6px; }
@@ -213,38 +215,51 @@ body.coque {
 /* ─── la barre latérale ─── */
 .coque > .laterale { grid-column: 1; width: 250px; overflow-y: auto; background: var(--lateral);
   border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 2rem; box-sizing: border-box; }
-.laterale .entrees { list-style: none; margin: 0 0 .4rem; padding: 0; }
-.laterale .entrees li { margin: 0; }
-.laterale .entrees button { display: flex; width: 100%; align-items: baseline; gap: .4rem; border: 0;
-  background: none; text-align: left; padding: .28rem .6rem; border-radius: 6px; color: var(--texte-1); font-size: 13.5px; }
-.laterale .entrees button:hover { background: var(--survol-lateral); }
-.laterale .entrees button[aria-current="true"] { background: var(--surface); box-shadow: 0 1px 3px var(--ombre);
-  font-weight: 600; }
+/* Deux tailles et pas plus : 14 px pour ce qu'on choisit, 12 px pour ce qui l'annonce ou le
+   compte. Tout part du même bord gauche ; seul un sous-dossier est en retrait. */
+.laterale .entrees { list-style: none; margin: 0 0 .8rem; padding: 0; }
+.laterale .entrees li { margin: 0; display: flex; align-items: center; border-radius: 6px; }
+.laterale .entrees li > button:first-child { display: flex; flex: 1; min-width: 0; align-items: center; gap: .5rem;
+  border: 0; background: none; text-align: left; padding: .25rem .6rem; color: var(--texte-1); font-size: 14px; }
+.laterale .entrees li:hover { background: var(--survol-lateral); }
+/* Le lieu choisi : le même bleu que l'écran choisi dans le bandeau, à plat. */
+.laterale .entrees li:has(> [aria-current="true"]) { background: var(--choisi); }
+.laterale .entrees li > button[aria-current="true"]:first-child { color: var(--encre); font-weight: 600; }
+.laterale .entrees button[aria-current="true"] .nombre { color: var(--encre); font-weight: 400; }
+.laterale .entrees .icone { margin-right: .3rem; }
+.laterale .icone:hover { color: var(--encre); }
 .laterale .libelle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .laterale .nombre { color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.laterale .rien { color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
-.laterale .rubrique { margin-top: .8rem; }
+.laterale .rien, .laterale .fait { color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
 /* Les intitulés de rubrique. Ni capitales ni petites capitales posées par la feuille : la
    règle du dépôt (`tests/coques/style.test.ts`) interdit à la CSS de toucher à la casse et à
-   l'espacement, et elle prime sur la maquette. Le poids et la couleur les distinguent. */
-/* Une image de fond ne lit pas les variables : ce gris moyen se voit sur les deux modes. */
-.laterale summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem;
-  font-size: 12px; color: var(--texte-2); padding: .2rem .6rem .2rem 1.4rem; font-weight: 600;
-  /* Le chevron, dessiné en SVG et non un glyphe (§16). */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat .5rem center / 11px; }
-.laterale details[open] > summary {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+   l'espacement, et elle prime sur la maquette. La taille et la couleur les distinguent. */
+.laterale .rubrique { position: relative; margin-top: .4rem; }
+.laterale summary, .laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); }
+.laterale summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .25rem;
+  padding: 0 2.4rem 0 .6rem; margin-bottom: .15rem; border-radius: 6px; }
+.laterale summary:hover { color: var(--texte-1); }
 .laterale summary::-webkit-details-marker { display: none; }
-.laterale .sous-rubrique summary { font-size: 13px; font-weight: 500; padding-left: 2rem; background-position: 1.1rem center; }
-.laterale .sous-rubrique .entrees button { padding-left: 1.6rem; }
-.laterale .nouveau-dossier, .laterale .geste-dossier { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .6rem; }
-.laterale .nouveau-dossier input, .laterale .geste-dossier input { flex: 1 1 8rem; }
-.laterale .nouveau-dossier select { order: 1; }
-.laterale .nouveau-dossier select { flex: 1 1 100%; }
-.laterale .geste-dossier select { flex: 1 1 8rem; min-width: 0; }
-.laterale .geste-dossier input { min-width: 0; }
+.laterale details[open] > summary svg { transform: rotate(90deg); }
+/* Le geste d'une rubrique, au bout de son intitulé et non dedans : un bouton dans un
+   `summary` se lirait comme son repli. */
+.laterale .geste-rubrique { position: absolute; top: 0; right: .3rem; }
+.coque a.icone { display: grid; place-items: center; width: 24px; height: 24px; color: var(--texte-3); }
+.laterale .nouveau-dossier { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .6rem; }
+.laterale .nouveau-dossier input { flex: 1 1 8rem; }
+
+/* ─── une fenêtre ─── */
+.coque .fenetre { width: 24rem; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 1.2rem 1.4rem;
+  border: 1px solid var(--filet); border-radius: 12px; background: var(--surface); color: var(--texte-1); }
+.coque .fenetre::backdrop { background: rgb(0 0 0 / .35); }
+.fenetre form { display: grid; gap: .8rem; margin: 0; }
+.fenetre h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.fenetre label { display: grid; gap: .2rem; font-size: 13px; opacity: 1; color: var(--texte-2); }
+.coque .fenetre label input, .coque .fenetre label select { font-size: 14px; padding: .4rem .6rem; color: var(--texte-1); }
+.gestes-fenetre { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
+.gestes-fenetre #dossier-annuler { margin-left: auto; }
+.coque button.lien.danger { color: var(--erreur); white-space: nowrap; }
 .coque .bouton-icone[hidden] { display: none; }
-.laterale .etat { color: var(--texte-3); font-size: 12px; padding: 1rem .6rem 0; margin: 0; }
 
 /* ─── la colonne centrale ─── */
 .coque > .bibliotheque { grid-column: 2; min-height: 0; overflow: hidden; display: grid;
@@ -596,8 +611,6 @@ body.coque {
 .saisie .usages { list-style: none; padding: 0; margin: 0 0 .6rem; font-size: 13px; }
 .titre-saisie h1 strong.absent { color: var(--texte-3); font-family: inherit; font-weight: 500; }
 /* ─── la page des tags (§14) ─── */
-.laterale .gerer { margin: .2rem 0 .4rem; padding-left: 1.6rem; font-size: 12.5px; }
-.laterale .gerer a { color: var(--encre); }
 .page-tags .titre-saisie input[type=search] { margin-left: auto; min-width: 16rem; }
 .tags-et-panneau { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
 .intitule-cadre { font-size: 15px; font-weight: 600; margin: 0 0 .5rem; }
@@ -699,7 +712,7 @@ body.coque {
 /* ─── Travaux (§7) : la liste à plat, les cartes dans l'ordre du document, l'export ─── */
 .coque > .travaux { grid-column: 2; min-height: 0; overflow-y: auto; display: grid;
   grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0 1.4rem; padding: 1.2rem 1.8rem 2rem; }
-.laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); margin: 1rem .6rem .4rem; }
+.laterale .titre-laterale { margin: .2rem .6rem .3rem; }
 .choix-travail, .nouveau-travail-etroit { display: none; }
 .centre-travail { min-width: 0; }
 .centre-travail h1 { font-size: 22px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
@@ -863,7 +876,7 @@ body.coque {
    24 px au moins pour toute cible, même à la souris (WCAG 2.2, 2.5.8). */
 .coque button.lien, .coque button.icone, .coque button.pastille, .coque summary { min-height: 24px; }
 .coque button.icone { min-width: 24px; }
-.coque .retour a, .laterale a { display: inline-block; line-height: 24px; }
+.coque .retour a { display: inline-block; line-height: 24px; }
 .coque input[type=checkbox], .coque input[type=radio] { width: 16px; height: 16px; }
 .coque input[type=checkbox], .coque input[type=radio] { vertical-align: -3px; }
 /* Sans poids : chaque zone garde la disposition qu'elle donne à ses étiquettes. */
@@ -901,6 +914,8 @@ body.coque {
   .tete-liste > .compte { order: 1; flex: 1 1 100%; }
   .coque button.lien, .coque button.pastille { min-height: 32px; }
   .coque button.icone { min-width: 44px; min-height: 44px; }
+  .coque a.icone { width: 44px; height: 44px; }
+  .coque .laterale summary { min-height: 44px; padding-block: 0; }
   .coque .retour a, .gestes-carte a { line-height: 32px; }
   .coque .col-case input { width: 24px; height: 24px; }
   .coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio]) { padding-block: .45rem; }

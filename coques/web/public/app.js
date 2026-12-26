@@ -6,7 +6,7 @@
 // formule vit dans `vue.js`, qui s'éprouve sans navigateur.
 
 import {
-  presseCitation, phraseDeLEtat, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
+  presseCitation, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
@@ -43,6 +43,7 @@ function icone(nom) {
   const traces = {
     croix: "M4 4l8 8M12 4l-8 8",
     chevron: "M4 6l4 4 4-4",
+    crayon: "M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z",
   };
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -135,7 +136,6 @@ async function poserLesFacettes() {
     appeler("/api/saisie"), appeler("/api/recherches"),
   ]);
 
-  $("etat").textContent = phraseDeLEtat(etat);
   // Visible à l'écran, et pas seulement en console : une liste incomplète donnée pour
   // entière est ce que l'invariant 7 interdit.
   montrerLIndex(etat);
@@ -151,7 +151,7 @@ async function poserLesFacettes() {
   reposer("role", saisie.roles.map((r) => new Option(libelleDuRole(r), r)));
   reposer("autorite", saisie.autorites.map((a) => new Option(libelleDeLAutorite(a), a)));
 
-  listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.nom, compte: a.citations }));
+  listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.enListe, nom: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
   listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations }));
   // Dans l'ordre de l'arbre : une thèse, puis ses chapitres en retrait. Le chemin entier
@@ -177,12 +177,12 @@ async function poserLesStyles(etat) {
 // ─── la barre latérale ────────────────────────────────────────────────────────
 
 /** Une entrée de la barre latérale : un bouton, son compte, et l'état choisi. */
-function entree(ul, libelle, compte, choisi, quand, profondeur = 0) {
+function entree(ul, libelle, compte, choisi, quand, profondeur = 0, geste = null) {
   const b = element("button", { type: "button", "aria-current": choisi ? "true" : "false", onclick: quand },
     element("span", { classe: "libelle", texte: libelle }),
     compte === undefined ? null : element("span", { classe: "nombre", texte: String(compte) }));
   if (profondeur) b.style.paddingLeft = `${0.6 + profondeur * 0.9}rem`;
-  ul.append(element("li", {}, b));
+  ul.append(element("li", {}, b, geste));
 }
 
 function dessinerLesListes() {
@@ -192,19 +192,14 @@ function dessinerLesListes() {
     for (const x of items)
       entree(ul, x.libelle, x.compte, est(type, x.id), () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }),
         x.profondeur ?? 0);
-    if (!items.length) ul.append(element("li", { classe: "rien", texte: "aucun" }));
+    // Une rubrique sans rien dedans n'apprend rien : elle paraît avec sa première entrée.
+    ul.closest(".rubrique").hidden = !items.length;
   };
   remplir($("liste-auteurs"), listes.auteurs, "auteur");
   remplir($("liste-oeuvres"), listes.oeuvres, "oeuvre");
   remplir($("liste-tags"), listes.tags, "tag");
   remplir($("liste-travaux"), listes.travaux, "travail");
-  const vues = $("liste-vues");
-  vues.replaceChildren();
-  entree(vues, "À vérifier", undefined, lieu.type === "aVerifier",
-    () => choisir({ type: "aVerifier", libelle: "À vérifier" }));
-  for (const v of listes.vues)
-    entree(vues, v.libelle, undefined, est("recherche", v.id),
-      () => choisir({ type: "recherche", id: v.id, libelle: v.libelle }));
+  remplir($("liste-vues"), listes.vues, "recherche");
 }
 
 /** Une liste déroulante de dossiers, chacun par son chemin entier : deux « Livre VII »
@@ -219,33 +214,24 @@ function remplirLesDossiers(select, premier, sauf = null) {
   }
 }
 
-let annonceDeSuppression = false;
-
 function dessinerLArbre() {
   const fixes = $("fixes");
   fixes.replaceChildren();
   entree(fixes, "Toute la base", arbre.total, lieu.type === "tout", () => choisir({ type: "tout" }));
   entree(fixes, "Non classées", arbre.nonClasses, lieu.type === "nonClassees", () => choisir({ type: "nonClassees" }));
+  entree(fixes, "À vérifier", undefined, lieu.type === "aVerifier",
+    () => choisir({ type: "aVerifier", libelle: "À vérifier" }));
 
   const ul = $("arbre");
   ul.replaceChildren();
-  for (const n of arbre.dossiers)
-    entree(ul, n.label, compteDuDossier(n, avecSous()), lieu.type === "dossier" && lieu.id === n.id,
-      () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }), n.profondeur);
-  if (!arbre.dossiers.length) ul.append(element("li", { classe: "rien", texte: "aucun dossier" }));
-
-  remplirLesDossiers($("nouveau-parent"), "à la racine");
-  const choisi = lieu.type === "dossier" ? noeud(lieu.id) : null;
-  if (choisi) $("nouveau-parent").value = choisi.id;
-  $("geste-dossier").hidden = !choisi;
-  // Ce qui efface se confirme en toutes lettres : une icône ne suffit pas.
-  $("dossier-supprimer").hidden = annonceDeSuppression;
-  $("dossier-confirmer").hidden = !annonceDeSuppression;
-  if (choisi) {
-    $("dossier-nom").value = choisi.label;
-    remplirLesDossiers($("dossier-parent-nouveau"), "à la racine", choisi.id);
-    $("dossier-parent-nouveau").value = choisi.parent ?? "";
+  for (const n of arbre.dossiers) {
+    const ici = lieu.type === "dossier" && lieu.id === n.id;
+    entree(ul, n.label, compteDuDossier(n, avecSous()), ici,
+      () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }), n.profondeur,
+      ici ? element("button", { type: "button", classe: "icone", "aria-label": `Modifier le dossier ${n.label}`,
+        title: "Modifier le dossier", onclick: () => ouvrirLeDossier(n) }, icone("crayon")) : null);
   }
+  if (!arbre.dossiers.length) ul.append(element("li", { classe: "rien", texte: "aucun dossier" }));
 }
 
 async function poserLesDossiers() {
@@ -261,7 +247,6 @@ async function poserLesDossiers() {
 function choisir(nouveau) {
   lieu = nouveau;
   retenir("lieu", nouveau);
-  annonceDeSuppression = false;
   dire("dossier-dit", null);
   dessinerLArbre();
   dessinerLesListes();
@@ -275,58 +260,88 @@ function choisir(nouveau) {
   void chercher();
 }
 
-async function gesteSurLeDossier(geste, corps) {
+async function gesteSurLeDossier(geste, corps, ou = "alerte") {
   try {
     const r = await appeler(`/api/dossiers/${geste}`, {}, corps);
     await poserLesDossiers();
     return r;
   } catch (e) {
-    dire("alerte", e.message);
+    dire(ou, e.message);
     return null;
   }
 }
 
 $("sous-dossiers").addEventListener("change", () => { dessinerLArbre(); if (lieu.type === "dossier") void chercher(); });
 
-$("nouveau-dossier").addEventListener("submit", async (ev) => {
+// Créer et modifier un dossier : une seule fenêtre. Un refus s'y affiche et n'efface rien
+// de ce qu'on a tapé.
+let dossierOuvert = null;
+let suppressionAnnoncee = false;
+
+function ouvrirLeDossier(n) {
+  dossierOuvert = n;
+  suppressionAnnoncee = false;
+  $("fenetre-titre").textContent = n ? "Modifier le dossier" : "Nouveau dossier";
+  $("dossier-valider").textContent = n ? "Enregistrer" : "Créer";
+  $("dossier-valider").hidden = false;
+  $("dossier-supprimer").hidden = !n;
+  $("dossier-supprimer").textContent = "Supprimer…";
+  $("dossier-nom").value = n?.label ?? "";
+  remplirLesDossiers($("dossier-parent"), "aucun dossier", n?.id);
+  // Un nouveau dossier se range d'abord là où l'on est.
+  $("dossier-parent").value = (n ? n.parent : lieu.type === "dossier" ? lieu.id : null) ?? "";
+  dire("fenetre-dit", null);
+  dire("fenetre-alerte", null);
+  $("fenetre-dossier").showModal();
+  $("dossier-nom").select();
+}
+const fermerLeDossier = () => $("fenetre-dossier").close();
+
+$("nouveau-dossier").addEventListener("click", () => ouvrirLeDossier(null));
+$("dossier-annuler").addEventListener("click", fermerLeDossier);
+// Un clic à côté ferme, comme pour les menus. Le fond appartient à la fenêtre elle-même.
+$("fenetre-dossier").addEventListener("mousedown", (ev) => { if (ev.target === $("fenetre-dossier")) fermerLeDossier(); });
+
+$("dossier").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const label = $("nouveau-nom").value.trim();
+  const label = $("dossier-nom").value.trim();
+  const parent = $("dossier-parent").value || null;
   if (!label) return;
-  const connus = new Set(arbre.dossiers.map((n) => n.id));
-  const r = await gesteSurLeDossier("creer", { label, parent: $("nouveau-parent").value || null });
-  // Le champ ne se vide qu'après une réussite : un refus n'efface pas ce qu'on a tapé.
-  if (r) {
-    $("nouveau-nom").value = "";
-    choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin });
-    // Le noyau rend le dossier qui porte déjà ce nom : l'ouvrir sans le dire laisserait
-    // croire qu'on vient d'en créer un second.
-    if (connus.has(r.dossier.id)) dire("dossier-dit", `« ${label} » existait déjà à cet endroit : le voici.`);
+  dire("fenetre-alerte", null);
+  const faire = (geste, corps) => gesteSurLeDossier(geste, corps, "fenetre-alerte");
+  if (dossierOuvert) {
+    const { id: dossier, label: avant, parent: ou } = dossierOuvert;
+    if (label !== avant && !(await faire("renommer", { dossier, label }))) return;
+    if (parent !== (ou ?? null) && !(await faire("deplacer", { dossier, parent }))) return;
+    fermerLeDossier();
+    dire("dossier-dit", null);
+    void chercher();
+    return;
   }
-});
-
-$("dossier-renommer").addEventListener("click", async () => {
-  if (await gesteSurLeDossier("renommer", { dossier: lieu.id, label: $("dossier-nom").value })) void chercher();
-});
-
-$("dossier-deplacer").addEventListener("click", async () => {
-  if (await gesteSurLeDossier("deplacer", { dossier: lieu.id, parent: $("dossier-parent-nouveau").value || null }))
-    dessinerLAriane();
+  const connus = new Set(arbre.dossiers.map((n) => n.id));
+  const r = await faire("creer", { label, parent });
+  if (!r) return;
+  fermerLeDossier();
+  choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin });
+  // Le noyau rend le dossier qui porte déjà ce nom : l'ouvrir sans le dire laisserait
+  // croire qu'on vient d'en créer un second.
+  if (connus.has(r.dossier.id)) dire("dossier-dit", `« ${label} » existait déjà à cet endroit : le voici.`);
 });
 
 /** La suppression se fait en deux clics : le premier annonce, le second confirme avec
  *  l'annonce sous les yeux. */
-const supprimerLeDossier = async () => {
+$("dossier-supprimer").addEventListener("click", async () => {
+  dire("fenetre-alerte", null);
   const r = await gesteSurLeDossier("supprimer",
-    { dossier: lieu.id, ...(annonceDeSuppression ? { ecrire: true } : {}) });
+    { dossier: dossierOuvert.id, ...(suppressionAnnoncee ? { ecrire: true } : {}) }, "fenetre-alerte");
   if (!r) return;
-  if (r.ecrit) { annonceDeSuppression = false; choisir({ type: "tout" }); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
-  dire("dossier-dit", phraseDeLaSuppression(r));
-  annonceDeSuppression = !r.sousDossiers;
-  dessinerLArbre();
-  if (annonceDeSuppression) $("dossier-confirmer").focus();
-};
-$("dossier-supprimer").addEventListener("click", supprimerLeDossier);
-$("dossier-confirmer").addEventListener("click", supprimerLeDossier);
+  if (r.ecrit) { fermerLeDossier(); choisir({ type: "tout" }); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
+  dire("fenetre-dit", phraseDeLaSuppression(r));
+  suppressionAnnoncee = !r.sousDossiers;
+  if (!suppressionAnnoncee) return;
+  $("dossier-supprimer").textContent = "Confirmer la suppression";
+  $("dossier-valider").hidden = true;
+});
 
 // La barre latérale en panneau, sur un écran étroit (§3.4).
 function fermerLaLaterale() {
@@ -1423,7 +1438,8 @@ $("filtres").addEventListener("change", (ev) => {
 });
 $("suite").addEventListener("click", () => void chercher(true));
 document.addEventListener("keydown", (ev) => {
-  if (ev.key !== "Escape") return;
+  // La fenêtre ouverte prend l'Échap pour elle.
+  if (ev.key !== "Escape" || $("fenetre-dossier").open) return;
   if (cochees.size) { cochees.clear(); majSelection(); }
   else if (choisie) fermerLaFiche();
 });

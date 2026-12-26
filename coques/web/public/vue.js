@@ -496,9 +496,12 @@ export function precisionDuDossier(avecSousDossiers, aDesSousDossiers) {
  *  La citation reste toujours, et la phrase le dit toujours. */
 export function phraseDeLaSuppression(s) {
   if (s.ecrit)
-    return `« ${s.label} » supprimé. ${s.citations} citation(s) n'y sont plus rangées ; aucune n'a disparu.`;
+    return s.citations
+      ? `« ${s.label} » supprimé. ${s.citations} citation(s) n'y sont plus rangées ; aucune n'a disparu.`
+      : `« ${s.label} » supprimé.`;
   if (s.sousDossiers)
     return `« ${s.label} » porte ${s.sousDossiers} dossier(s) : les déplacer ou les supprimer d'abord.`;
+  if (!s.citations) return `« ${s.label} » est vide.`;
   return `« ${s.label} » contient ${s.citations} citation(s). Le supprimer les en sort, ` +
     "et n'en supprime aucune.";
 }
@@ -600,9 +603,10 @@ export function provenanceLisible({ auteurs, oeuvre, source, adresse, annonce })
 export function arianeDuLieu(lieu) {
   if (!lieu || lieu.type === "tout") return ["Toute la base"];
   if (lieu.type === "nonClassees") return ["Non classées"];
+  if (lieu.type === "aVerifier") return ["À vérifier"];
   if (lieu.type === "dossier") return [...lieu.chemin];
   const rubrique = {
-    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Vues", aVerifier: "Vues",
+    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
   }[lieu.type];
   return [rubrique, lieu.libelle].filter(Boolean);
 }

@@ -12,7 +12,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { plier } from "../typo/regles.ts";
-import { nomCourt } from "../modele/oeuvres.ts";
+import { nomDeListe } from "../modele/oeuvres.ts";
 import { annee } from "../zotero/cache.ts";
 
 type Nom = { nom: string; tri: string };
@@ -122,10 +122,8 @@ export function champsDe(db: DatabaseSync, versions: readonly string[]): Map<str
     `SELECT v.id, ${CHAMPS.map((c) => `${VALEURS[c]} AS "${c}"`).join(", ")}
        FROM text_version v WHERE v.id IN (${versions.map(() => "?").join(",")})`)
     .all(...versions as string[]) as Array<Record<string, string | null>>;
-  // « Proust, Marcel » : ce qui s'affiche est ce qui range. Le nom entier quand rien ne dit où
-  // s'arrête le nom de famille.
   const enListe = (json: string | null) =>
-    lire<Nom[]>(json, []).map((n) => (nomCourt(n.nom, n.tri) === n.nom ? n.nom : n.tri)).join(" ; ") || null;
+    lire<Nom[]>(json, []).map((n) => nomDeListe(n.nom, n.tri)).join(" ; ") || null;
   return new Map(lignes.map(({ id, ...l }) =>
     [String(id), { ...l, auteur: enListe(l.auteur!), traducteur: enListe(l.traducteur!) } as Champs]));
 }

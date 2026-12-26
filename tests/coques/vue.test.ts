@@ -251,6 +251,8 @@ describe("ce que l'écran dit des dossiers", () => {
     const s = { label: "X", citations: 3, sousDossiers: 0, ecrit: false };
     assert.match(phraseDeLaSuppression(s), /n'en supprime aucune/);
     assert.match(phraseDeLaSuppression({ ...s, ecrit: true }), /aucune n'a disparu/);
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0 }), "« X » est vide.");
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0, ecrit: true }), "« X » supprimé.");
     assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
     assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
@@ -291,6 +293,8 @@ describe("la Bibliothèque, en phrases", () => {
     assert.deepEqual(arianeDuLieu(null), ["Toute la base"]);
     assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
     assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
+    assert.deepEqual(arianeDuLieu({ type: "aVerifier" }), ["À vérifier"]);
+    assert.deepEqual(arianeDuLieu({ type: "recherche", id: "x", libelle: "mimèsis" }), ["Recherches enregistrées", "mimèsis"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
   });
 });

@@ -69,7 +69,7 @@ import {
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
-  oeuvreDeTitre, auteurDeNom, nomEtPrenom, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
+  oeuvreDeTitre, auteurDeNom, nomEtPrenom, nomDeListe, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
   citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
@@ -765,7 +765,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         statut: 200,
         corps: toutesLesPersonnes(db, p.get("langue") || "fr")
           .filter((x) => comptes.has(x.id))
-          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri), citations: comptes.get(x.id)! })),
       };
     }
     if (r.methode === "GET" && chemin === "/api/traducteurs") {

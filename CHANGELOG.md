@@ -53,6 +53,16 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
   recherche du temps perdu, p. 12) ».
 
+### Le volet gauche de la Bibliothèque
+
+- Un seul niveau de rubriques : Dossiers, Travaux, Auteurs, Œuvres, Tags, Recherches
+  enregistrées. Une rubrique vide ne s'affiche pas. « À vérifier » monte en tête.
+- Deux tailles de texte seulement, tout part du même bord, et le lieu choisi est à plat, dans
+  le bleu du bandeau. Les auteurs s'y lisent « Proust, Marcel ».
+- « + » ouvre une fenêtre pour créer un dossier. Le crayon du dossier choisi ouvre la même,
+  pour le renommer, le déplacer ou le supprimer.
+- Le nom de la base est centré dans son cadre, sur tous les écrans.
+
 ### La Bibliothèque est un tableau
 
 - Une colonne par info : auteur, titre, citation, page, éditeur, lieu, date, tags, et, dans

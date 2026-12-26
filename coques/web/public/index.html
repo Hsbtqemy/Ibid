@@ -31,47 +31,50 @@
   <a class="bouton plein" href="/saisir.html">+ Nouvelle citation</a>
 </header>
 
+<!-- Un seul niveau de rubriques, un seul corps de texte, un seul signe pour le lieu choisi
+     (Hugo, 26 décembre : « la hiérarchie n'est pas claire »). -->
 <nav class="laterale" id="laterale" aria-label="Bibliothèque">
   <ul class="entrees" id="fixes"></ul>
 
-  <details id="dossiers" class="rubrique" open>
-    <summary>Dossiers</summary>
-    <ul id="arbre" class="entrees"></ul>
-    <div id="geste-dossier" class="geste-dossier" hidden>
-      <input id="dossier-nom" aria-label="nouveau libellé">
-      <button type="button" class="bouton-icone" id="dossier-renommer" aria-label="Renommer le dossier" title="Renommer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" class="bouton-icone" id="dossier-supprimer" aria-label="Supprimer le dossier…" title="Supprimer le dossier…"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" id="dossier-confirmer" hidden>Confirmer la suppression</button>
-      <select id="dossier-parent-nouveau" aria-label="déplacer sous"></select>
-      <button type="button" class="bouton-icone" id="dossier-deplacer" aria-label="Déplacer le dossier" title="Déplacer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="fait" id="dossier-dit" role="status"></p>
-    </div>
-    <form id="nouveau-dossier" class="nouveau-dossier">
-      <input id="nouveau-nom" placeholder="Nouveau dossier" aria-label="libellé du nouveau dossier">
-      <select id="nouveau-parent" aria-label="où le ranger"></select>
-      <button class="bouton-icone" aria-label="Créer le dossier" title="Créer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </form>
-  </details>
-
-  <details class="rubrique" id="parcourir">
-    <summary>Parcourir</summary>
-    <details class="sous-rubrique"><summary>Auteurs</summary><ul id="liste-auteurs" class="entrees"></ul></details>
-    <details class="sous-rubrique"><summary>Œuvres</summary><ul id="liste-oeuvres" class="entrees"></ul></details>
-    <details class="sous-rubrique"><summary>Tags</summary><ul id="liste-tags" class="entrees"></ul>
-      <p class="gerer"><a href="/tags.html">ranger et fusionner les tags…</a></p></details>
-  </details>
-
-  <details class="rubrique" id="rubrique-travaux" open>
-    <summary>Travaux</summary>
-    <ul id="liste-travaux" class="entrees"></ul>
-  </details>
-
-  <details class="rubrique" id="rubrique-vues" open>
-    <summary>Vues</summary>
-    <ul id="liste-vues" class="entrees"></ul>
-  </details>
-
-  <p id="etat" class="etat"></p>
+  <div class="rubrique" id="rubrique-dossiers">
+    <details open>
+      <summary>Dossiers <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="arbre" class="entrees"></ul>
+      <p class="fait" id="dossier-dit" role="status" hidden></p>
+    </details>
+    <button type="button" class="icone geste-rubrique" id="nouveau-dossier" aria-label="Nouveau dossier" title="Nouveau dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div class="rubrique" id="rubrique-travaux">
+    <details open>
+      <summary>Travaux <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="liste-travaux" class="entrees"></ul>
+    </details>
+  </div>
+  <div class="rubrique" id="rubrique-auteurs">
+    <details>
+      <summary>Auteurs <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="liste-auteurs" class="entrees"></ul>
+    </details>
+  </div>
+  <div class="rubrique" id="rubrique-oeuvres">
+    <details>
+      <summary>Œuvres <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="liste-oeuvres" class="entrees"></ul>
+    </details>
+  </div>
+  <div class="rubrique" id="rubrique-tags">
+    <details>
+      <summary>Tags <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="liste-tags" class="entrees"></ul>
+    </details>
+    <a class="icone geste-rubrique" href="/tags.html" aria-label="Ranger et fusionner les tags" title="Ranger et fusionner les tags"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </div>
+  <div class="rubrique" id="rubrique-vues">
+    <details open>
+      <summary>Recherches enregistrées <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul id="liste-vues" class="entrees"></ul>
+    </details>
+  </div>
 </nav>
 
 <main class="bibliotheque" id="bibliotheque">
@@ -181,6 +184,23 @@
   <aside class="fiche lot" id="lot" aria-label="citations cochées" hidden></aside>
   <aside class="fiche cette-oeuvre" id="cette-oeuvre" aria-label="cette œuvre" hidden></aside>
 </main>
+
+<!-- Créer ou modifier un dossier : la même fenêtre, ouverte par « + » ou par le crayon. -->
+<dialog class="fenetre" id="fenetre-dossier" aria-labelledby="fenetre-titre">
+  <form id="dossier">
+    <h2 id="fenetre-titre"></h2>
+    <label>nom <input id="dossier-nom" required autocomplete="off"></label>
+    <label>dans <select id="dossier-parent"></select></label>
+    <p class="fait" id="fenetre-dit" role="status" hidden></p>
+    <p class="alerte" id="fenetre-alerte" role="alert" hidden></p>
+    <div class="gestes-fenetre">
+      <button type="button" class="lien danger" id="dossier-supprimer"></button>
+      <button type="button" id="dossier-annuler">Annuler</button>
+      <button class="plein" id="dossier-valider"></button>
+    </div>
+  </form>
+</dialog>
+
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/app.js"></script>
