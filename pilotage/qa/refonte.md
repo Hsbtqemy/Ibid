@@ -113,12 +113,12 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Un livre nommé à la main, un auteur et une page suffisent : l'aperçu donne « (Proust, À la recherche du temps perdu, p. 12) »
 - [ ] Nom « Proust », prénom « Marcel » : le reçu dit « Marcel Proust », l'aperçu « Proust »
 - [ ] « Proust, Marcel » tapé dans le nom se répartit entre les deux champs
-- [ ] « + un autre auteur » : Deleuze et Guattari sortent « (Deleuze et Guattari, …) »
-- [ ] Cocher « ce texte est une traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse
-- [ ] « citer par chant, vers ou paragraphe » est replié ; rempli puis replié, il dit combien de champs le sont
+- [ ] « + auteur » : Deleuze et Guattari sortent « (Deleuze et Guattari, …) »
+- [ ] Cocher « traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse
+- [ ] « autre repère que la page » est replié ; rempli puis replié, il dit combien de champs le sont
 - [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
-- [ ] « Ajouter la traduction tout de suite » : la traduction entre avec son livre et sa page, dans la même citation
-- [ ] Tags, dossiers, « la ranger dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
+- [ ] « Ajouter sa traduction » : la traduction entre avec son livre et sa page, dans la même citation
+- [ ] Tags, dossiers, « dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
 - [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
 - [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte
 - [ ] « + Nouvelle citation, ici » depuis un travail préremplit ce travail
