@@ -111,6 +111,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Zotero fermé : le groupe Zotero dit qu'il ne répond pas, et la saisie reste possible
 - [ ] Choisir une notice Zotero : la citation enregistrée porte ce livre, et la notice n'est rapatriée qu'à l'enregistrement
 - [ ] Un livre nommé à la main, un auteur et une page suffisent : l'aperçu donne « (Proust, À la recherche du temps perdu, p. 12) »
+- [ ] Nom « Proust », prénom « Marcel » : le reçu dit « Marcel Proust », l'aperçu « Proust »
+- [ ] « Proust, Marcel » tapé dans le nom se répartit entre les deux champs
+- [ ] « + un autre auteur » : Deleuze et Guattari sortent « (Deleuze et Guattari, …) »
 - [ ] Cocher « ce texte est une traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse
 - [ ] « citer par chant, vers ou paragraphe » est replié ; rempli puis replié, il dit combien de champs le sont
 - [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
