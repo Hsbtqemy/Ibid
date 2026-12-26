@@ -5,7 +5,7 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — un seul écran « Ajouter » pour taper, scanner et importer, sans onglet Importer ni
+**Arrêté sur** — un seul écran « Ajouter » pour écrire, scanner et importer, sans onglet Importer ni
 Océriser (décision de Hugo), commit `a5bd4ec`, 26 décembre, conduit dans un navigateur sans tête avec un
 moteur d'essai ; la passe de Hugo reste à faire (zone « Ajouter, les trois modes » de `qa/refonte.md`).
 Avant lui, la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
@@ -182,7 +182,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
-- [x] « Ajouter » : taper, scanner, importer sous un seul bouton
+- [x] « Ajouter » : écrire, scanner, importer sous un seul bouton
 - [x] Ajouter sur iPad et téléphone : ce qui reste fixé, ce qui défile, textes raccourcis — vérifié au navigateur ; Safari reste à voir (`qa/refonte.md`)
 - [x] Les autres écrans sur iPad et téléphone : onglets du téléphone revenus en bas, liste qui défile sous ses noms de colonnes, volet qui se ferme, textes raccourcis
 - [ ] Réviser : créer des cartes depuis l'écran — elles ne se créent encore qu'en ligne de commande

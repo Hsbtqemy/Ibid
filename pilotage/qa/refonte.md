@@ -112,8 +112,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Ajouter, les trois modes
 
-- [ ] « + Ajouter » ouvre sur Taper ; Scanner et Importer sont à un clic, et recharger la page garde le mode
-- [ ] Un texte commencé dans Taper est encore là après un passage par Importer
+- [ ] « + Ajouter » ouvre sur Écrire ; Scanner et Importer sont à un clic, et recharger la page garde le mode
+- [ ] Un texte commencé dans Écrire est encore là après un passage par Importer
 - [ ] Les anciennes adresses `/importer.html` et `/oceriser.html` ouvrent Importer et Scanner
 - [ ] Scanner sans moteur : une phrase le dit, avec un lien vers Base, sans commande à taper ni bouton mort
 - [ ] Scanner sans langue : la langue est demandée avant le choix de l'image
@@ -122,7 +122,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] D'une page scannée, le livre, la page, les tags et la note entrent avec le texte
 - [ ] « À vérifier » laissée cochée : la citation est dans la vue « À vérifier » ; décochée, elle n'y est pas
 
-### Ajouter, taper
+### Ajouter, écrire
 
 - [ ] La zone de texte grandit avec le texte et garde les retours à la ligne
 - [ ] Coller un texte de PDF avec un mot coupé en fin de ligne : un bandeau ambre le signale, avec réparer · voir où · laisser tel quel
@@ -245,7 +245,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Travaux · (+) · Réviser · Plus
 - [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Base et sauvegarde
 - [ ] Barre du bas : chaque onglet a son icône et son nom dessous, en petit ; la pastille des cartes dues ne couvre ni l'un ni l'autre
-- [ ] Ajouter : taper un texte sans enregistrer, puis rappuyer sur « + » : l'écran remonte et le texte est toujours là
+- [ ] « + » ouvre un menu Écrire, Scanner, Importer ; un appui ailleurs le ferme
+- [ ] Ajouter : écrire un texte sans enregistrer, puis « + » et Scanner, puis « + » et Écrire : le texte est toujours là
 - [ ] Ajouter : nom et prénom, éditeur et lieu vont par deux, et aucun texte tapé n'y est coupé trop court
 - [ ] D'un écran à l'autre, le titre de l'écran, les titres de cadre et les libellés gardent les mêmes tailles
 - [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
