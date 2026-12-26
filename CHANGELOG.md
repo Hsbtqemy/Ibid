@@ -22,6 +22,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Importer** tient en trois lignes. Un fichier Kindle, Kobo ou le carnet de l'appli Kindle se
   choisit au même endroit : Ibid le reconnaît.
 - Au téléphone, le « + » ouvre les trois modes.
+- Rappuyer sur « + » dans Ajouter remonte en haut du formulaire, sans perdre ce qu'on y a tapé.
 - **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
   que Safari n'agrandisse plus la page à chaque saisie.
 - Les formulaires sont plus serrés, et les titres plus marqués : même taille et même filet sur

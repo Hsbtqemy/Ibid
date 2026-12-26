@@ -208,4 +208,13 @@ async function poserLesOnglets() {
   } catch { /* sans compte, sans pastille */ }
 }
 
+// « + Ajouter », déjà dans Ajouter : recharger la page viderait ce qu'on vient d'y taper.
+// Le geste remonte en haut du formulaire. Un clic qui ouvre un autre onglet passe.
+document.addEventListener("click", (ev) => {
+  const lien = /** @type {Element} */ (ev.target).closest?.('a[href="/saisir.html"][aria-current="page"]');
+  if (!lien || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+  ev.preventDefault();
+  document.querySelector("main")?.scrollTo({ top: 0 });
+});
+
 void poserLesOnglets();
