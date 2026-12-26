@@ -144,6 +144,11 @@ export type Lieu =
 export function phraseDuCompteDuLieu(total: number, montrees: number, ordre?: string): string;
 export function libelleDeLaSuite(total: number, montrees: number, page: number): string;
 export function lesLangues(langues: readonly string[] | undefined): string;
+export function sourceEnLigne(
+  t: { champs?: Record<string, string | null>; adresse?: string | null; annonce?: string | null;
+       precision?: string | null; langues?: readonly string[] },
+  choisis: readonly string[], ou?: { dansLOeuvre?: boolean },
+): { id: string; texte: string; suite: string }[];
 export function tagsDeLaLigne(tags: readonly string[] | undefined, place?: number): { montres: string[]; reste: number };
 export function nomDeLangue(etiquette: string): string;
 export function enteteDeVersion(v: {

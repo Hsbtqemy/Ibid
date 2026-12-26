@@ -250,9 +250,12 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Ajouter : nom et prénom, éditeur et lieu vont par deux, et aucun texte tapé n'y est coupé trop court
 - [ ] D'un écran à l'autre, le titre de l'écran, les titres de cadre et les libellés gardent les mêmes tailles
 - [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
-- [ ] Bibliothèque : la barre latérale est cachée, le bouton « Dossiers » l'ouvre ; la colonne des tags a disparu
-- [ ] Cliquer une citation : la fiche, sous la liste, vient sous les yeux ; la fermer ramène à la ligne ; aucun champ ne déborde de l'écran
-- [ ] Cocher deux citations : « agir sur la sélection » mène au panneau du lot
+- [ ] Bibliothèque : la barre latérale est cachée ; « Dossiers », à droite du titre, l'ouvre
+- [ ] Bibliothèque : une liste, pas un tableau — la citation, sa source en une ligne, ses tags ; rien ne défile de côté
+- [ ] Une citation de plus de douze lignes est coupée ; « Affichage », « entier » la déplie
+- [ ] « Affichage » : choisir le tri et son sens range la liste ; cocher « éditeur » l'ajoute sous la citation
+- [ ] Toucher une citation : la fiche prend l'écran ; « Retour à la liste » et le geste « précédent » du téléphone ramènent à la même place
+- [ ] « Sélectionner » montre les cases ; toucher deux citations les coche ; « agir sur la sélection » mène au panneau du lot ; « Terminer » décoche tout
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
 - [ ] Travaux : créer un travail depuis le téléphone
 - [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne

@@ -498,14 +498,56 @@ body.coque {
   .bibliotheque.avec-fiche .centre > .defile { overflow-y: visible; }
 }
 .col-texte { min-width: 14rem; }
-/* Au téléphone, auteur, titre et citation tiennent ensemble à l'écran. */
+/* ─── la liste du téléphone ───
+   Pas de colonnes : la citation d'abord, sa source dessous en une ligne, puis les tags. Les
+   mêmes lignes que la table, dessinées autrement — cases, fiche et tri sont les mêmes. */
+.col-texte .source, .coque .choisir-lignes, .outils .colonnes .tri-au-doigt, .coque .fiche .retour-liste { display: none; }
 @media (max-width: 640px) {
   .table { min-width: 0; }
   .table th, .table td { padding-left: .4rem; padding-right: .4rem; }
-  .col-auteur { min-width: 3.5rem; }
-  .col-titre { min-width: 5rem; }
-  .col-texte { min-width: 9rem; }
-  .col-page { min-width: 3rem; }
+  .bibliotheque .table, .bibliotheque .table tbody { display: block; }
+  .bibliotheque .table thead, .bibliotheque .table td { display: none; }
+  .bibliotheque .table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: .8rem .9rem;
+    border-bottom: 1px solid var(--filet); }
+  .bibliotheque .table tbody tr:last-child { border-bottom: 0; }
+  .bibliotheque .table tbody td { padding: 0; border: 0; min-width: 0; }
+  .bibliotheque .table tbody td.col-texte { display: block; }
+  .bibliotheque:not(.sans-tags) .table td.col-tags:not(:empty) { display: block; margin-top: .4rem; }
+  .bibliotheque .col-tags .pastille { margin-bottom: 0; }
+  .bibliotheque .col-texte .original { font-size: 17px; line-height: 1.5; }
+  .bibliotheque .col-texte .traduction { font-size: 15px; line-height: 1.45; margin-top: .4rem; }
+  .bibliotheque[data-traductions="seules"] .col-texte .traduction { font-size: 17px; margin-top: 0; }
+  .bibliotheque .col-texte .manque { display: none; }
+  /* Presque toutes se lisent en entier ; une page recopiée n'éloigne pas la suivante de
+     trois écrans. « Texte entier » lève la coupe. */
+  .bibliotheque:not(.texte-entier) .col-texte .original,
+  .bibliotheque:not(.texte-entier) .col-texte .traduction { -webkit-line-clamp: 12; }
+  .col-texte .source:not([hidden]) { display: block; margin: .45rem 0 0; font-size: 13.5px; line-height: 1.4; color: var(--texte-2); }
+  .source .source-auteur { color: var(--texte-1); font-weight: 600; }
+  .source .source-titre, .source .source-livre { font-style: italic; }
+  .source .source-page { white-space: nowrap; }
+
+  .coque .choisir-lignes { display: inline-block; order: 1; }
+  .bibliotheque.en-choix .table tbody tr { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .bibliotheque.en-choix .table td.col-case { display: block; width: auto; grid-row: 1 / span 2; }
+  .bibliotheque.en-choix .table td:is(.col-texte, .col-tags) { grid-column: 2; }
+  .bibliotheque .selection { position: sticky; top: 0; z-index: 2; }
+  .outils .colonnes .tri-au-doigt { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .tri-au-doigt select { flex: 1; min-width: 0; }
+  .outils .colonnes .choix-texte, .outils .colonnes label:has(#en-regard-lignes) { display: none; }
+
+  /* « Dossiers » à côté du titre du lieu, pas au-dessus. */
+  .ouvrir-laterale { float: right; margin: 0 0 .4rem .6rem; }
+  .tete-liste { clear: both; }
+
+  /* La fiche prend la place de la liste, qui se retrouve où on l'avait laissée. */
+  .bibliotheque:has(> #fiche:not([hidden])) > .centre { display: none; }
+  .bibliotheque.avec-fiche:has(> #fiche:not([hidden])) { grid-template-rows: 1fr; }
+  #fiche { border-top: 0; padding-top: 0; }
+  #fiche .tete .icone { display: none; }
+  .coque .fiche .retour-liste { display: flex; align-items: center; gap: .3rem; position: sticky; top: 0; z-index: 2;
+    width: 100%; min-height: 44px; margin: 0 0 .4rem; background: var(--surface); }
+  .retour-liste svg { transform: rotate(90deg); }
 }
 .ariane .precision { font-size: 13px; color: var(--texte-3); }
 /* À droite, par la marge et non par `justify-content` — la règle sur `content` le lirait. */
@@ -1013,14 +1055,14 @@ body.coque {
 }
 @media (max-width: 640px) {
   /* Le menu finit au-dessus des onglets du bas. */
-  .outils .colonnes .menu { max-height: 50vh; }
+  .outils .colonnes .menu { max-height: 50vh; min-width: 17rem; }
   /* Accroché au bouton, le menu sortait de l'écran par la droite. */
   .coque > .bandeau { position: relative; }
   .coque #choix-base { position: static; }
   .coque .choix-base .menu { left: .8rem; right: .8rem; top: calc(100% - .3rem); width: auto; max-width: none; }
-  /* La recherche et ses deux icônes d'abord, le compte dessous. */
+  /* La recherche et ses deux icônes d'abord ; le compte dessous, et « Sélectionner ». */
   .tete-liste > .recherche { flex: 1 1 8rem; }
-  .tete-liste > .compte { order: 1; flex: 1 1 100%; }
+  .tete-liste > .compte { order: 1; flex: 1 1 calc(100% - 8rem); }
   /* L'annonce tient en largeur : la source passe sous l'ouvrage, et le nombre de surlignages
      est déjà dans « voir les 12 ». */
   .table-annonce, .table-annonce :is(thead, tbody, tfoot) { display: block; }

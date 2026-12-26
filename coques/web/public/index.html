@@ -73,12 +73,19 @@
       </form>
       <button type="button" class="bouton-icone" id="ouvrir-filtres" aria-expanded="false" aria-controls="filtres"
                 aria-label="Filtres" title="Filtres"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.7 5.4v4.1l-2.6 1.3V8.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="lien choisir-lignes" id="choisir-lignes" aria-pressed="false">Sélectionner</button>
       <div class="outils">
         <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
         <details class="colonnes" id="affichage">
           <summary class="bouton-icone" aria-label="Affichage" title="Affichage"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 3h11v10h-11zM6.2 3v10M9.8 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
           <div class="menu">
-            <fieldset id="colonnes"><legend>colonnes</legend></fieldset>
+            <!-- Au téléphone, la liste n'a pas d'en-têtes à toucher : le tri se choisit ici. -->
+            <fieldset class="tri-au-doigt">
+              <legend>trier par</legend>
+              <select id="trier-par" aria-label="trier par"></select>
+              <button type="button" id="sens-du-tri"></button>
+            </fieldset>
+            <fieldset id="colonnes"><legend id="colonnes-titre">colonnes</legend></fieldset>
             <fieldset>
               <legend>traductions</legend>
               <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
