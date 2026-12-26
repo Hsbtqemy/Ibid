@@ -40,7 +40,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
 - [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
 - [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
-- [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « colonnes » et le menu de copie
+- [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « Affichage » et le menu de copie
 
 ### Bibliothèque, barre latérale et dossiers
 
@@ -60,16 +60,19 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Bibliothèque, liste
 
-- [ ] La ligne de compte dit « N citations — toutes, dans l'ordre du texte » et N est le nombre de lignes une fois tout déplié
+- [ ] La ligne de compte dit « N citations » et N est le nombre de lignes une fois tout déplié
 - [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
 - [ ] Chercher « psyche » propose « ψυχη », et le cliquer trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
-- [ ] « traductions » : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
-- [ ] « trier » : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
-- [ ] « texte entier » coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
-- [ ] « colonnes » : décocher langues puis tags les retire de la table, et le choix tient au rechargement
+- [ ] « Affichage », traductions : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
+- [ ] « Affichage », trier : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
+- [ ] « Affichage », texte entier : coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
+- [ ] « Affichage », colonnes : décocher langues puis tags les retire de la table, et le choix tient au rechargement
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
+- [ ] La colonne « source » montre auteur, livre et page pour un roman, et le repère pour une citation qui en a un
+- [ ] « ordre du texte » : dans un même livre, la page 9 vient avant la page 12
+- [ ] Le filtre « livre » ne garde que ce livre, dans l'ordre des pages
 - [ ] Une base vide (`npm start -- --base vide.db`) dit « Cette base est vide » avec Importer de Zotero, D'une liseuse et Nouvelle citation ; aucune table vide, aucun réglage d'affichage
 - [ ] Chercher « apeikason » dans une base qui contient du grec : « Aucune citation ne contient… » et un bouton « Chercher « απεικασον » » ; le cliquer donne la liste
 - [ ] Une recherche sans résultat dans un dossier propose « Chercher dans toute la base » ; avec un filtre posé, « Retirer les filtres »

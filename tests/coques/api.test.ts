@@ -1121,6 +1121,20 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
     assert.equal((await poser(db, { texte: "x", "livre-nomme": "L7", auteurs: [{ nom: "", prenom: "Marcel" }] })).statut, 400);
   });
 
+  test("la liste donne la source courte, et l'édition seulement quand il y en a deux", async (ctx) => {
+    const db = neuve(ctx);
+    const swann = { texte: "Longtemps", langue: "fr", oeuvre: "Swann", auteurs: [{ nom: "Proust", prenom: "Marcel" }], page: "3" };
+    const court = async () => ((await traiter(db, q("/api/chercher", "tout=1"))).corps as {
+      trouvailles: Array<{ court: { auteurs: string[]; titre: string } }> }).trouvailles.map((t) => t.court);
+    await poser(db, { ...swann, "livre-nomme": "Swann (Folio, 1988)" });
+    assert.deepEqual(await court(), [{ auteurs: ["Proust"], titre: "Swann" }]);
+    // Une traduction dans son propre livre ne crée pas d'ambiguïté : la langue diffère.
+    await poser(db, { ...swann, langue: "en", texte: "For a long time", "livre-nomme": "Swann's Way (Penguin)" });
+    assert.deepEqual((await court()).map((c) => c.titre), ["Swann", "Swann"]);
+    await poser(db, { ...swann, page: "9", "livre-nomme": "Recherche, I (Pléiade)" });
+    assert.deepEqual((await court()).map((c) => c.titre).sort(), ["Recherche, I (Pléiade)", "Swann", "Swann (Folio, 1988)"]);
+  });
+
   test("« Proust » puis « Marcel Proust » sur le même livre : une seule personne, la plus complète", async (ctx) => {
     const db = neuve(ctx);
     const c = { texte: "x", langue: "fr", "livre-nomme": "Swann" };

@@ -524,17 +524,12 @@ export function ligneDeBaseRecente(b) {
 
 // ─── la Bibliothèque ──────────────────────────────────────────────────────────
 
-const ORDRES = { texte: "dans l'ordre du texte", recent: "les plus récentes d'abord" };
-
-/** La ligne de compte : « 37 citations — toutes, dans l'ordre du texte ». Le mot
- *  « toutes » dit que la liste est exhaustive (invariant 7) ; une liste partielle dit
- *  combien elle en montre. */
-export function phraseDuCompteDuLieu(total, montrees, ordre) {
+/** La ligne de compte : « 37 citations ». Un compte nu est le total, montré en entier
+ *  (invariant 7) ; une liste partielle dit combien elle en montre. */
+export function phraseDuCompteDuLieu(total, montrees) {
   if (total === 0) return "Aucune citation.";
   const combien = `${total} citation${total > 1 ? "s" : ""}`;
-  const rang = ORDRES[ordre] ?? "";
-  if (montrees >= total) return `${combien} — ${total > 1 ? "toutes" : "la seule"}${rang ? `, ${rang}` : ""}`;
-  return `${combien} — les ${montrees} premières${rang ? `, ${rang}` : ""}`;
+  return montrees >= total ? combien : `${combien}, ${montrees} affichée${montrees > 1 ? "s" : ""}`;
 }
 
 /** Le libellé du bouton de suite : jamais de défilement infini sans total. */
@@ -587,6 +582,18 @@ export function enteteDeVersion(v) {
   ].join(" · ");
   const droite = [v.source ?? "source non identifiée", v.annonce].filter(Boolean).join(" · ");
   return { gauche, droite };
+}
+
+/** D'où vient une citation, en deux morceaux : « Proust, À la recherche du temps perdu » et
+ *  « p. 12 ». LE LIVRE ET LA PAGE SONT LA RÈGLE (Hugo, 26 décembre) ; un repère comme
+ *  « Rép. 514a » les remplace quand la citation en a un, et se lit alors dans l'œuvre et
+ *  non dans le livre. `null` quand on ne sait rien. */
+export function provenanceLisible({ auteurs, oeuvre, source, adresse, annonce }) {
+  const titre = adresse ? oeuvre ?? source : source ?? oeuvre;
+  return {
+    titre: [auteurs?.join(", "), titre].filter(Boolean).join(", ") || null,
+    place: adresse ?? annonce ?? null,
+  };
 }
 
 /** Le fil d'Ariane du lieu choisi, en segments. */
@@ -897,12 +904,12 @@ export function phraseDuTag(t) {
 
 // ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
 
-/** « 115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux ». */
+/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux ». */
 export function phraseDeLOeuvre(f) {
   const n = (x, un, des) => `${x} ${x > 1 ? des : un}`;
   const sans = f.citations - f.placees;
   const morceaux = [n(f.citations, "citation", "citations")];
-  if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans adresse`
+  if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans livre ni page`
     : f.citations > 1 ? "toutes placées dans le texte" : "placée dans le texte");
   if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "travail", "travaux")}`);
   return morceaux.join(" · ");

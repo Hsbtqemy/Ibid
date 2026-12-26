@@ -14,7 +14,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
-import { apercus } from "../../noyau/recherche/apercu.ts";
+import { apercus, sourceCourte } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
 import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import {
@@ -451,6 +451,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               // ligne, et l'original est `base`. Sinon, la première traduction du passage.
               const traduction = t.base ? null : a.traduction;
               return {
+                court: sourceCourte(a, t),
                 oeuvre: a.oeuvre, auteurs: a.auteurs, langues: a.langues, tags: a.tags,
                 traduction: traduction
                   ? { ...traduction, sens: estDroiteAGauche(traduction.langue) ? "rtl" : "ltr" }

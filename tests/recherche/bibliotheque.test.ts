@@ -6,6 +6,8 @@ import { saisir } from "../../noyau/modele/saisie.ts";
 import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { creer, affecter } from "../../noyau/modele/concepts.ts";
 import { versionner } from "../../noyau/modele/versionner.ts";
+import { nommerEdition } from "../../noyau/modele/editions.ts";
+import { cleDePage } from "../../noyau/modele/page.ts";
 import { chercher, RechercheVide, OrdreInconnu } from "../../noyau/recherche/chercher.ts";
 import { apercus } from "../../noyau/recherche/apercu.ts";
 import { normaliser, lire, vide } from "../../noyau/recherche/predicat.ts";
@@ -63,6 +65,43 @@ describe("l'ordre de la liste", () => {
     assert.deepEqual(r.trouvailles.map((t) => t.passage), [d.e1, d.r514, d.r517, d.rSansAdresse, d.sans]);
   });
 
+  test("un livre cité à la page se lit dans l'ordre des pages, édition par édition", (ctx) => {
+    const db = monter(ctx);
+    const swann = oeuvreDeTitre(db, "Du côté de chez Swann");
+    const folio = nommerEdition(db, "Folio", swann), pleiade = nommerEdition(db, "Pléiade", swann);
+    const seul = nommerEdition(db, "Écrits");
+    const pose = (edition: string | undefined, page?: string) =>
+      saisir(db, { texte: `${edition} ${page}`, langue: "fr", ...(edition ? { edition } : {}),
+                   ...(page ? { locator: page, typeLocator: "page" as const } : {}) }).passage;
+    const p5 = pose(pleiade, "5"), f12 = pose(folio, "12"), f9 = pose(folio, "9-10"), preface = pose(folio, "xiv"),
+          rien = pose(undefined), nu = pose(folio), e3 = pose(seul, "3");
+    const ordre = chercher(db, { tout: true }, { ordre: "texte" }).trouvailles.map((t) => t.passage);
+    // « 9 » avant « 12 », la préface avant la page 1, un livre sans œuvre à son titre.
+    assert.deepEqual(ordre, [preface, f9, f12, nu, p5, e3, rien]);
+    assert.deepEqual(chercher(db, { editions: [folio] }, { ordre: "texte" }).trouvailles.map((t) => t.passage),
+                     [preface, f9, f12, nu]);
+  });
+
+  test("le livre demandé donne la page, même quand le texte de base en a une autre", (ctx) => {
+    const db = monter(ctx);
+    const vo = nommerEdition(db, "VO"), vf = nommerEdition(db, "VF");
+    const pose = (a: string, b: string) => {
+      const s = saisir(db, { texte: a, langue: "en", edition: vo, locator: a, typeLocator: "page" });
+      versionner(db, { passage: s.passage, texte: b, langue: "fr", role: "translation", edition: vf, locator: b, typeLocator: "page" });
+      return s.passage;
+    };
+    const x = pose("1", "80"), y = pose("2", "70");
+    assert.deepEqual(chercher(db, { editions: [vo] }, { ordre: "texte" }).trouvailles.map((t) => t.passage), [x, y]);
+    assert.deepEqual(chercher(db, { editions: [vf] }, { ordre: "texte" }).trouvailles.map((t) => t.passage), [y, x]);
+  });
+
+  test("la clé d'une page : romains, tomes, suffixes, et ce qui n'en a pas", () => {
+    const cles = ["xiv", "9", "12", "12v", "II, 4"].map((x) => cleDePage(x, "page")!);
+    assert.deepEqual([...cles].sort(), cles);
+    assert.equal(cleDePage("epubcfi(/6/4)", "epub_cfi"), null);
+    assert.equal(cleDePage("couverture", "page"), null);
+  });
+
   test("ajout récent : le dernier entré d'abord", (ctx) => {
     const db = monter(ctx);
     const d = peupler(db);
@@ -110,7 +149,7 @@ describe("l'aperçu d'une ligne", () => {
     assert.deepEqual(l.langues, ["grc", "fr"]);
     assert.deepEqual(l.tags, ["caverne", "mimèsis"]);
     assert.equal(l.traduction?.texte, "Rép. 514a, en français");
-    assert.deepEqual(a.get(d.sans), { oeuvre: null, auteurs: [], langues: ["grc"], tags: [], traduction: null });
+    assert.deepEqual(a.get(d.sans), { oeuvre: null, auteurs: [], nomsCourts: [], plusieursLivres: [], langues: ["grc"], tags: [], traduction: null });
     assert.equal(apercus(db, []).size, 0);
   });
 });

@@ -11,7 +11,7 @@ import {
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
   arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
-  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
+  provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "/vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -121,6 +121,7 @@ async function poserLesFacettes() {
   reposer("auteurs", auteurs.map((a) => new Option(`${a.nom} (${a.citations})`, a.id)));
   reposer("oeuvres", oeuvres.map((o) => new Option(`${o.titre} (${o.citations})`, o.id)));
   reposer("traducteurs", traducteurs.map((t) => new Option(`${t.nom} (${t.citations})`, t.id)));
+  reposer("editions", saisie.editions.map((e) => new Option(`${e.libelle} (${e.citations})`, e.id)));
   reposer("systeme", saisie.systemes.map((s) => new Option(s.libelle, s.id)));
   reposer("role", saisie.roles.map((r) => new Option(libelleDuRole(r), r)));
   reposer("autorite", saisie.autorites.map((a) => new Option(libelleDeLAutorite(a), a)));
@@ -322,6 +323,7 @@ function criteres() {
     tag: $("tags").value,
     auteur: $("auteurs").value,
     oeuvre: $("oeuvres").value,
+    edition: $("editions").value,
     traducteur: $("traducteurs").value,
     langue: $("langues").value,
     systeme: $("systeme").value,
@@ -430,7 +432,7 @@ async function chercher(suite = false) {
       lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
       filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
     });
-    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees, reglages.ordre)
+    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees)
       : vide.titre ? "" : vide.phrase;
     montrerLeVide(vide?.titre ? vide : null);
     dire("alerte", avertissementSansIndex(r.avertissement, !$("index").hidden));
@@ -570,12 +572,15 @@ function ligne(t) {
     traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
+  const provenance = provenanceLisible({ auteurs: t.court.auteurs, oeuvre: t.court.titre, adresse: t.adresse, annonce: t.annonce });
   const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
     checked: cochees.has(t.version) ? true : null });
   caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
   tr.append(
     element("td", { classe: "col-case", onclick: (ev) => ev.stopPropagation() }, caseDeLigne),
-    element("td", { classe: "col-lieu loc", texte: t.adresse ?? "" }),
+    element("td", { classe: "col-lieu" },
+      element("span", { classe: "titre-source", texte: provenance.titre ?? "" }),
+      element("span", { classe: "loc", texte: provenance.place ?? "" })),
     texte,
     element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
     caseDesTags(t.tags),
@@ -603,8 +608,8 @@ function appliquerLesReglages() {
   const b = $("bibliotheque");
   b.classList.toggle("texte-entier", reglages.texteEntier);
   b.classList.toggle("lignes-en-regard", reglages.enRegard);
-  $("en-regard-lignes").setAttribute("aria-pressed", String(reglages.enRegard));
-  $("texte-entier").setAttribute("aria-pressed", String(reglages.texteEntier));
+  $("en-regard-lignes").checked = reglages.enRegard;
+  $("texte-entier").checked = reglages.texteEntier;
   b.dataset.traductions = reglages.traductions;
   for (const c of ["lieu", "langues", "tags", "oeuvre", "livre"])
     b.classList.toggle(`sans-${c}`, !reglages.colonnes.includes(c));
@@ -615,13 +620,13 @@ function appliquerLesReglages() {
 
 // « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
 // droite, même corps. Le même réglage que celui de la fiche — c'est la même lecture.
-$("en-regard-lignes").addEventListener("click", () => {
-  reglages.enRegard = !reglages.enRegard;
+$("en-regard-lignes").addEventListener("change", () => {
+  reglages.enRegard = $("en-regard-lignes").checked;
   retenir("enRegard", reglages.enRegard);
   appliquerLesReglages();
 });
-$("texte-entier").addEventListener("click", () => {
-  reglages.texteEntier = !reglages.texteEntier;
+$("texte-entier").addEventListener("change", () => {
+  reglages.texteEntier = $("texte-entier").checked;
   retenir("texteEntier", reglages.texteEntier);
   appliquerLesReglages();
 });
@@ -682,10 +687,14 @@ function dessinerLaFiche(f) {
   $("bibliotheque").classList.add("avec-fiche");
   aside.classList.toggle("en-regard", reglages.enRegard);
 
+  // Le livre et la page du texte de base : chaque version a les siens, dits plus bas.
+  const premiere = f.versions.find((v) => v.base) ?? f.versions[0];
+  const d = provenanceLisible({ ...f, source: premiere?.source, annonce: premiere?.annonce });
   const fermer = element("button", { type: "button", classe: "icone", "aria-label": "fermer la fiche", onclick: fermerLaFiche }, icone("croix"));
   const tete = element("header", { classe: "tete" },
-    element("h2", { classe: f.adresse ? "loc" : "loc absent", texte: f.adresse ?? "sans lieu dans l'œuvre" }),
-    element("p", { classe: "oeuvre" }, [f.auteurs.join(", "), f.oeuvre].filter(Boolean).join(", ") || "œuvre non identifiée"),
+    ...(d.place
+      ? [element("h2", { classe: "loc", texte: d.place }), element("p", { classe: "oeuvre" }, d.titre ?? "livre non identifié")]
+      : [element("h2", { classe: d.titre ? "" : "absent", texte: d.titre ?? "sans livre ni page" })]),
     fermer);
 
   const original = f.versions.find((v) => v.base) ?? f.versions[0];
@@ -1175,7 +1184,7 @@ let motOeuvre = "";
 
 const enTete = () => element("thead", {}, element("tr", {},
   element("th", { classe: "col-case", scope: "col" }),
-  ...[["col-lieu", "lieu"], ["col-texte", "texte"], ["col-langues", "langues"], ["col-tags", "tags"],
+  ...[["col-lieu", "source"], ["col-texte", "texte"], ["col-langues", "langues"], ["col-tags", "tags"],
       ["col-oeuvre", "auteur et œuvre"], ["col-livre", "livre"]]
     .map(([c, t]) => element("th", { classe: c, scope: "col", texte: t }))));
 
@@ -1228,7 +1237,7 @@ function dessinerLesGroupes(f, trouvailles) {
   };
   const blocs = f.groupes.map((g, i) => groupe(g.libelle ?? "Dans l'ordre du texte",
     g.passages, { division: g.division, ouvert: i === 0, precision: etendueDuGroupe(g) }));
-  blocs.push(groupe("Sans adresse", f.sansAdresse, { ambre: true, ouvert: !f.groupes.length,
+  blocs.push(groupe("Livre ou page manquants", f.sansAdresse, { ambre: true, ouvert: !f.groupes.length,
     precision: "ces citations ne s'ordonnent pas" }));
   $("groupes").replaceChildren(...blocs.filter(Boolean));
   if (!blocs.some(Boolean)) $("groupes").append(element("p", { classe: "discret", texte: "aucune citation ne répond" }));
@@ -1279,9 +1288,10 @@ function montrerCetteOeuvre() {
       element("dt", { texte: "auteur" }), element("dd", { texte: f.auteurs.join(", ") || "—" }),
       element("dt", { texte: "abrégée" }), element("dd", {}, abreviation),
       element("dt", { texte: "autres noms" }), element("dd", {}, noms),
-      element("dt", { texte: "découpée en" }), element("dd", {},
-        element("p", { classe: "discret", texte: f.systeme ? `livres · ${f.systeme.libelle}` : "aucun système d'adresse" }),
-        divisions, diviser)),
+      // Un découpage se donne en repères : sans aucun repère, la question ne se pose pas.
+      ...(f.systeme ? [element("dt", { texte: "découpée en" }), element("dd", {},
+        element("p", { classe: "discret", texte: `livres · ${f.systeme.libelle}` }),
+        divisions, diviser)] : [])),
     element("p", { classe: "sous-titre", texte: "Ses livres" }),
     f.livres.length ? element("ul", { classe: "usages" }, ...f.livres.map((l) =>
       element("li", { texte: `${l.libelle} · ${l.citations} · ${l.zotero ? "Zotero" : "pas dans Zotero"}` })))

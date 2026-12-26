@@ -11,7 +11,7 @@
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
   changementsDeLaModif, phraseDesChangements, phraseDeLaSuppressionEnLot, ligneDUsage,
-  libelleDuRole,
+  libelleDuRole, provenanceLisible,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 
@@ -202,8 +202,12 @@ async function charger(ouverte = version) {
   const c = await appeler("/api/modifier", { version });
   // La référence du décompte, dans la forme que `changementsDeLaModif` compare.
   charge = { ...c, dossiers: c.dossiers.map((d) => d.id), dossiersDetail: c.dossiers };
-  const titre = c.adresses.find((a) => a.preferee)?.libelle ?? c.adresses[0]?.libelle ?? null;
-  $("titre").textContent = titre ?? "une citation sans lieu";
+  const base = c.versions.find((v) => v.base) ?? c.versions[0];
+  const { titre: livre, place } = provenanceLisible({ ...c, source: base?.source,
+    adresse: c.adresses.find((a) => a.preferee)?.libelle ?? c.adresses[0]?.libelle ?? null,
+    annonce: base?.page ? `p. ${base.page}` : null });
+  const titre = [livre, place].filter(Boolean).join(", ") || null;
+  $("titre").textContent = titre ?? "une citation sans livre ni page";
   $("titre").className = titre ? "loc" : "loc absent";
   document.title = `ibid — Modifier ${titre ?? "une citation"}`;
   $("provenance").textContent = nomDOrigine(c.origine);

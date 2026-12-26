@@ -43,6 +43,20 @@ describe("la page d'une œuvre", () => {
     assert.deepEqual(f.livres.map((l) => [l.libelle, l.citations]), [["Les Belles Lettres 1932", 3]]);
   });
 
+  test("un roman cité à la page : un groupe par édition, dans l'ordre des pages", (ctx) => {
+    const db = monter(ctx);
+    const swann = oeuvreDeTitre(db, "Du côté de chez Swann");
+    const folio = nommerEdition(db, "Folio", swann), pleiade = nommerEdition(db, "Pléiade", swann);
+    const pose = (edition: string, page: string) =>
+      saisir(db, { texte: page, langue: "fr", edition, locator: page, typeLocator: "page" }).passage;
+    const p = pose(pleiade, "5"), f12 = pose(folio, "12"), f9 = pose(folio, "9");
+    const nue = saisir(db, { texte: "sans page", langue: "fr", edition: folio }).passage;
+    const f = ficheDOeuvre(db, swann);
+    assert.deepEqual(f.groupes.map((g) => [g.libelle, g.passages, g.premiere, g.derniere]),
+      [["Folio", [f9, f12], "p. 9", "p. 12"], ["Pléiade", [p], "p. 5", "p. 5"]]);
+    assert.deepEqual([f.placees, f.sansAdresse, f.frise], [3, [nue], null]);
+  });
+
   test("avec un découpage : chaque citation tombe dans son livre, et la frise en prend les bornes", (ctx) => {
     const db = monter(ctx);
     const { rep, a, b, c } = republique(db);

@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la saisie d'un livre courant (livre, auteur en nom et prénom, page ; le
+**Arrêté sur** — la Bibliothèque au livre et à la page, allégée, commit `1a0a843`, 26 décembre (PR
+séparée vers `dev`). Avant elle, la saisie d'un livre courant (livre, auteur en nom et prénom, page ; le
 reste replié), commit `7fa2cd0`, 26 décembre (PR séparée vers `dev`). Avant elle, le mode sombre, commit `95066d9`,
 23 décembre (PR séparée vers `dev`). Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
 23 décembre (PR séparée vers `dev`). Avant elle, les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
