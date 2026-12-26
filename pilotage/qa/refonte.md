@@ -259,6 +259,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
 - [ ] Travaux : créer un travail depuis le téléphone
 - [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne
+- [ ] Bibliothèque, iPad et ordinateur : l'icône « Liste à lire » remplace le tableau par la liste du téléphone, avec ses cases ; « Tableau » y revient
+- [ ] Vue liste, ordinateur : recharger la page garde la vue ; le tri se choisit dans « Affichage » ; « en regard » met la traduction à côté
 - [ ] Bibliothèque, iPad : la liste défile, la recherche et les noms des colonnes restent ; de côté, les colonnes suivent leurs noms
 - [ ] Bibliothèque, téléphone : le volet « Dossiers » va du bandeau aux onglets, et se ferme en touchant à côté
 - [ ] Travaux, iPad couché : le panneau d'export reste à droite pendant que les cartes défilent
