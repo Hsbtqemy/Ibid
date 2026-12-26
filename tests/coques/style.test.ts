@@ -51,7 +51,7 @@ describe("les écrans étroits", () => {
     const caches = [...STYLE.matchAll(/^\s*([^{}\n]*\.laterale[^{}\n]*)\{\s*display:\s*none/gm)].map((m) => m[1]!.trim());
     assert.ok(caches.length >= 2, "la feuille a changé : relire cet essai");
     for (const c of caches.filter((x) => !x.includes("summary")))
-      assert.ok(c === ".coque > .laterale" || c.includes(".travaux"), `« ${c} » cacherait aussi la Bibliothèque`);
+      assert.ok(c === ".coque > .laterale:not(.ouverte)" || c.includes(".travaux"), `« ${c} » cacherait aussi la Bibliothèque`);
   });
 });
 

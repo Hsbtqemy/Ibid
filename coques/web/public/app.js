@@ -475,6 +475,22 @@ $("ouvrir-laterale").addEventListener("click", () => {
   const ouverte = $("laterale").classList.toggle("ouverte");
   $("ouvrir-laterale").setAttribute("aria-expanded", String(ouverte));
 });
+// Le panneau couvre le bouton qui l'a ouvert : il se ferme en touchant à côté, ou à Échap.
+// Sur `click` en capture, comme les menus : la ligne touchée derrière ne s'ouvre pas.
+document.addEventListener("click", (ev) => {
+  const cible = /** @type {Element} */ (ev.target);
+  if (!$("laterale").classList.contains("ouverte") || !cible.closest(".bibliotheque")) return;
+  if (cible.closest("#ouvrir-laterale")) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  fermerLaLaterale();
+}, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !$("laterale").classList.contains("ouverte")) return;
+  ev.stopPropagation();
+  fermerLaLaterale();
+  $("ouvrir-laterale").focus();
+}, true);
 
 // ─── la colonne centrale ──────────────────────────────────────────────────────
 
@@ -969,7 +985,7 @@ function caseAVerifier(f, v) {
     try {
       const r = await appeler("/api/a-verifier", {}, { version: v.version, oui: c.checked });
       await relire();
-      if (c.checked !== r.aVerifier) direFiche("Une lecture de machine non relue la garde à vérifier : relire la page pour lever la marque.");
+      if (c.checked !== r.aVerifier) direFiche("Relire d'abord la page scannée.");
       void chercher();
     } catch (e) { dire("alerte", e.message); }
   });
@@ -992,7 +1008,7 @@ function dossiersDeLaFiche(f) {
   remplirLesDossiers(choix, "Ranger dans un dossier…");
   choix.addEventListener("change", () => { if (choix.value) void ranger(choix.value, false); });
   return element("div", {},
-    element("p", { classe: "discret", texte: phraseDesDossiers(f.dossiers) }),
+    f.dossiers.length ? null : element("p", { classe: "discret", texte: phraseDesDossiers(f.dossiers) }),
     ...f.dossiers.map((d) => element("span", { classe: "pastille" }, d.chemin.join(SEPARATEUR),
       element("button", { type: "button", classe: "icone", "aria-label": `sortir de ${d.chemin.join(SEPARATEUR)}`,
         title: "l'en sortir — de ce dossier-là seulement", onclick: () => void ranger(d.id, true) }, icone("croix")))),
@@ -1077,7 +1093,7 @@ function copie(f) {
       element("label", {}, "profil ", profils),
       element("label", {}, "style ", styles),
       pourCiter.dossier ? null : element("p", { classe: "discret",
-        texte: "Aucune installation de Zotero trouvée : la référence sortira dans la forme minimale." })));
+        texte: "Aucun style Zotero : référence en forme minimale." })));
   return element("div", { classe: "copie" }, element("div", { classe: "scinde" }, bouton, menu), dit);
 }
 

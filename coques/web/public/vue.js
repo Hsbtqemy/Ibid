@@ -101,9 +101,7 @@ export function alerteDIndex(etat) {
  *  d'annoncer zéro : ne pas savoir n'est pas la même chose que savoir qu'il n'y en a pas. */
 export function phraseDesMuettes(etat) {
   if (typeof etat.muettes !== "number" || !etat.muettes) return null;
-  return `${etat.muettes} citation(s) ne se retrouvent par aucun mot : leur texte ne porte ` +
-    "que des signes que la règle de rapprochement retire. Elles restent citables et " +
-    "rangeables, mais aucune recherche par le texte ne les remontera.";
+  return `${etat.muettes} citation(s) sans aucun mot : aucune recherche par le texte ne les trouvera.`;
 }
 
 /** Ce qui est dû, en une phrase.
@@ -156,7 +154,7 @@ export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date(
     titre: `Rien n'est dû${ici}`,
     phrase: prochaine
       ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
-      : "Aucune carte n'attend : elles se créent pour l'instant par « npm run reviser ».",
+      : "Aucune carte encore. Pour l'instant, elles se créent en ligne de commande.",
     action: "Retour à la bibliothèque",
   };
 }
@@ -504,7 +502,7 @@ export function phraseDeLaSuppression(s) {
 export function phraseDesDossiers(dossiers) {
   return dossiers.length
     ? `Rangée dans ${dossiers.length} dossier(s) :`
-    : "Rangée dans aucun dossier.";
+    : "aucun dossier";
 }
 
 // ─── la base ──────────────────────────────────────────────────────────────────
@@ -1048,7 +1046,7 @@ export function quandLisible(iso, maintenant = new Date()) {
 /** Ce que l'encadré de sauvegarde dit en premier. Jamais sauvegardée se dit franchement :
  *  c'est le seul état de cet écran qui doive inquiéter. */
 export function phraseDeLaSauvegarde(s, maintenant = new Date()) {
-  if (!s.derniere) return "Aucune sauvegarde de cette base dans ce dossier.";
+  if (!s.derniere) return "Aucune sauvegarde.";
   const autres = s.nombre > 1 ? ` · ${s.nombre} sauvegardes dans ce dossier` : "";
   return `Dernière : ${quandLisible(s.derniere.le, maintenant)}${autres}`;
 }
@@ -1056,15 +1054,15 @@ export function phraseDeLaSauvegarde(s, maintenant = new Date()) {
 /** L'état de l'index, en une phrase : ce qui manque d'abord, ce qui est muet ensuite. */
 export function phraseDeLIndex(r) {
   const parts = [];
-  if (r.perimees) parts.push(`${r.perimees} citation${r.perimees > 1 ? "s" : ""} pas encore indexée${r.perimees > 1 ? "s" : ""} : une recherche ne les trouverait pas`);
+  if (r.perimees) parts.push(`${r.perimees} citation${r.perimees > 1 ? "s" : ""} pas encore indexée${r.perimees > 1 ? "s" : ""}`);
   if (r.muettes) parts.push(`${r.muettes} citation${r.muettes > 1 ? "s" : ""} ne se retrouve${r.muettes > 1 ? "nt" : ""} par aucun mot`);
-  if (!parts.length) return r.versions ? "À jour : chaque citation se retrouve par ses mots." : "Aucune citation encore.";
+  if (!parts.length) return r.versions ? "À jour." : "Aucune citation encore.";
   return parts.join(" · ") + ".";
 }
 
 /** D'où vient la bibliothèque Zotero que la base lit. */
 export function phraseDeLaBibliotheque(z) {
-  if (!z.bibliotheque) return "Aucune bibliothèque connue : la recherche de notice à la saisie ne peut pas chercher.";
+  if (!z.bibliotheque) return "Aucune bibliothèque reliée.";
   const d = {
     environnement: "donnée par la variable IBID_ZOTERO_BIBLIOTHEQUE",
     reglage: "donnée ici",
@@ -1228,7 +1226,7 @@ export function marqueDeCopie(copieeLe, relecture, citee, maintenant = new Date(
 
 /** L'adresse de la saisie pour un ouvrage que le document cite et qu'Ibid n'a pas encore.
  *
- *  Le travail est nommé, comme pour « + Nouvelle citation, ici ». Le livre l'est aussi :
+ *  Le travail est nommé, comme pour « + Ajouter ici ». Le livre l'est aussi :
  *  par sa notice Zotero quand le document en portait l'URI — la saisie la prend alors pour
  *  choisie —, sinon par son seul titre, que la saisie pose dans le champ pour qu'on
  *  choisisse soi-même. Un titre ne suffit pas à désigner une notice. */

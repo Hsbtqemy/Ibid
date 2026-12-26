@@ -255,7 +255,7 @@ describe("ce que l'écran dit des dossiers", () => {
     assert.equal(phraseDeLaSuppression({ ...s, citations: 0, ecrit: true }), "« X » supprimé.");
     assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
-    assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
+    assert.equal(phraseDesDossiers([]), "aucun dossier");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
                  "5 dossier(s), 3 tag(s), 2 travaux");
   });
@@ -496,20 +496,20 @@ describe("l'écran Base", () => {
   });
 
   test("jamais sauvegardée se dit franchement", () => {
-    assert.equal(phraseDeLaSauvegarde({ derniere: null, nombre: 0 }, maintenant), "Aucune sauvegarde de cette base dans ce dossier.");
+    assert.equal(phraseDeLaSauvegarde({ derniere: null, nombre: 0 }, maintenant), "Aucune sauvegarde.");
     assert.equal(phraseDeLaSauvegarde({ derniere: { le: new Date(2026, 11, 12, 18, 2).toISOString() }, nombre: 3 }, maintenant),
       "Dernière : 12 décembre, 18 h 02 · 3 sauvegardes dans ce dossier");
   });
 
   test("l'index dit ce qui manque, puis ce qui est muet", () => {
     assert.equal(phraseDeLIndex({ versions: 0, perimees: 0, muettes: 0 }), "Aucune citation encore.");
-    assert.equal(phraseDeLIndex({ versions: 9, perimees: 0, muettes: 0 }), "À jour : chaque citation se retrouve par ses mots.");
+    assert.equal(phraseDeLIndex({ versions: 9, perimees: 0, muettes: 0 }), "À jour.");
     assert.equal(phraseDeLIndex({ versions: 9, perimees: 2, muettes: 1 }),
-      "2 citations pas encore indexées : une recherche ne les trouverait pas · 1 citation ne se retrouve par aucun mot.");
+      "2 citations pas encore indexées · 1 citation ne se retrouve par aucun mot.");
   });
 
   test("la bibliothèque dit d'où elle vient", () => {
-    assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /ne peut pas chercher/);
+    assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /Aucune bibliothèque/);
     assert.equal(phraseDeLaBibliotheque({ bibliotheque: "2979700", provenance: "editions" }),
       "Bibliothèque 2979700 — celle d'où viennent les livres importés.");
   });
