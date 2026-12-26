@@ -180,7 +180,7 @@ body.coque {
 .coque input, .coque select, .coque textarea { border: 1px solid var(--filet-lateral); border-radius: 6px;
   padding: .3rem .5rem; background: var(--surface); color: inherit; min-width: 0; }
 .coque button { border: 1px solid var(--filet-lateral); border-radius: 6px; background: var(--surface);
-  color: var(--texte-1); padding: .3rem .65rem; cursor: pointer; }
+  color: var(--texte-1); padding: .3rem .65rem; line-height: 20px; cursor: pointer; }
 .coque button:hover { border-color: var(--encre); }
 .coque button:disabled { opacity: .5; cursor: default; }
 .coque .plein, .coque button.plein { background: var(--encre); border-color: var(--encre); color: var(--sur-encre); }
@@ -203,7 +203,9 @@ body.coque {
 .coque .logo { font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--texte-1);
   text-decoration: none; font-weight: 600; }
 .coque #choix-base { margin-left: 0; }
-.coque .choix-base summary { border-color: var(--filet-lateral); border-radius: 6px; }
+/* Le corps et l'interligne des onglets d'à côté : à 12,6 px, le nom flottait au-dessus du milieu. */
+.coque .choix-base summary { border-color: var(--filet-lateral); border-radius: 6px; font-size: 14px; line-height: 21px;
+  padding: calc(.3rem - 1px) .6rem; min-height: 0; }
 .coque .choix-base .menu { background: var(--surface); color: var(--texte-1); left: 0; right: auto; }
 .coque .navigation { display: flex; gap: .2rem; margin: 0; font-size: 14px; }
 .coque .navigation a { color: var(--texte-2); text-decoration: none; padding: .3rem .6rem; border-radius: 6px; }
@@ -214,39 +216,68 @@ body.coque {
 
 /* ─── la barre latérale ─── */
 .coque > .laterale { grid-column: 1; width: 250px; overflow-y: auto; background: var(--lateral);
-  border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 2rem; box-sizing: border-box; }
-.laterale .entrees { list-style: none; margin: 0 0 .4rem; padding: 0; }
-.laterale .entrees li { margin: 0; }
-.laterale .entrees button { display: flex; width: 100%; align-items: baseline; gap: .4rem; border: 0;
-  background: none; text-align: left; padding: .28rem .6rem; border-radius: 6px; color: var(--texte-1); font-size: 13.5px; }
-.laterale .entrees button:hover { background: var(--survol-lateral); }
-.laterale .entrees button[aria-current="true"] { background: var(--surface); box-shadow: 0 1px 3px var(--ombre);
-  font-weight: 600; }
+  border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 0; box-sizing: border-box; }
+/* La Bibliothèque : l'arbre défile, les tags restent en bas. */
+.coque > .laterale:has(> .tags-du-lieu) { display: flex; flex-flow: column; overflow: hidden; }
+.defile-arbre { flex: 1 1 0; min-height: 8rem; overflow-y: auto; margin: 0 -.6rem; padding: 0 .6rem .8rem; }
+/* Une ligne : retrait, chevron, icône, nom, compte. Une seule taille de texte ; la
+   hiérarchie se lit au retrait et au chevron, pas à la police. */
+.laterale .entrees { list-style: none; margin: 0; padding: 0; }
+.laterale .entrees li { position: relative; margin: 0; display: flex; align-items: center; border-radius: 6px; }
+.laterale .entrees li > button { border: 0; background: none; color: var(--texte-1); font-size: 14px; }
+.laterale .entrees li > button:not(.plier, .icone) { display: flex; flex: 1; min-width: 0; align-items: center; gap: .45rem;
+  text-align: left; padding: .2rem .5rem .2rem .1rem; }
+.laterale .entrees li > button:first-child:not(.plier, .nom) { padding-left: .6rem; }
+.laterale .pli { display: grid; place-items: center; flex: none; width: 16px; color: var(--texte-3); }
+.laterale .pli.ouvert svg { transform: rotate(90deg); }
+.coque .laterale .entrees .plier { flex: none; align-self: stretch; padding: 0; display: grid; place-items: center; }
+.laterale .nom > .pli { margin-right: calc(.1rem - .45rem); margin-left: -.1rem; }
+.laterale .nom > svg { flex: none; width: 16px; height: 16px; color: var(--encre); }
+.laterale .entrees li:hover { background: var(--survol-lateral); }
+/* Le lieu choisi : le même bleu que l'écran choisi dans le bandeau, à plat. */
+.laterale .entrees li:has(> [aria-current="true"]) { background: var(--choisi); }
+.laterale .entrees li > button[aria-current="true"] { color: var(--encre); font-weight: 600; }
+.laterale .entrees button[aria-current="true"] .nombre { color: var(--encre); font-weight: 400; }
+/* Le geste d'une ligne tient entre le nom et le compte : les comptes restent alignés. */
+.laterale .entrees li > .icone { position: absolute; right: 2rem; width: 24px; padding: 0; display: grid; place-items: center;
+  color: var(--texte-3); }
+.laterale .entrees .avec-geste .libelle { margin-right: 26px; }
+.laterale .icone:hover, .laterale .entrees li > .icone:hover { color: var(--encre); }
 .laterale .libelle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.laterale .nombre { color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.laterale .rien { color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
-.laterale .rubrique { margin-top: .8rem; }
-/* Les intitulés de rubrique. Ni capitales ni petites capitales posées par la feuille : la
-   règle du dépôt (`tests/coques/style.test.ts`) interdit à la CSS de toucher à la casse et à
-   l'espacement, et elle prime sur la maquette. Le poids et la couleur les distinguent. */
-/* Une image de fond ne lit pas les variables : ce gris moyen se voit sur les deux modes. */
-.laterale summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem;
-  font-size: 12px; color: var(--texte-2); padding: .2rem .6rem .2rem 1.4rem; font-weight: 600;
-  /* Le chevron, dessiné en SVG et non un glyphe (§16). */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat .5rem center / 11px; }
-.laterale details[open] > summary {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%237F7B73' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
-.laterale summary::-webkit-details-marker { display: none; }
-.laterale .sous-rubrique summary { font-size: 13px; font-weight: 500; padding-left: 2rem; background-position: 1.1rem center; }
-.laterale .sous-rubrique .entrees button { padding-left: 1.6rem; }
-.laterale .nouveau-dossier, .laterale .geste-dossier { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .6rem; }
-.laterale .nouveau-dossier input, .laterale .geste-dossier input { flex: 1 1 8rem; }
-.laterale .nouveau-dossier select { order: 1; }
-.laterale .nouveau-dossier select { flex: 1 1 100%; }
-.laterale .geste-dossier select { flex: 1 1 8rem; min-width: 0; }
-.laterale .geste-dossier input { min-width: 0; }
+.laterale .nombre { min-width: 1.2rem; text-align: right; color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.laterale .rien, .laterale .fait { margin: 0; color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
+.laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); }
+.coque a.icone { display: grid; place-items: center; width: 24px; height: 24px; color: var(--texte-3); }
+
+/* Les tags de la liste, au pied du volet : des mots à la suite, que l'on coche. */
+.tags-du-lieu { flex: 0 1 auto; max-height: 38%; display: flex; flex-flow: column; margin: 0 -.6rem;
+  padding: .5rem .6rem; border-top: 1px solid var(--filet-lateral); }
+.tags-du-lieu[hidden] { display: none; }
+.nuage { display: flex; flex-wrap: wrap; gap: 0 .1rem; overflow-y: auto; min-height: 0; }
+.coque .nuage button { max-width: 100%; border: 0; background: none; padding: .1rem .5rem; border-radius: 6px;
+  color: var(--texte-1); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coque .nuage button:hover { background: var(--survol-lateral); }
+.coque .nuage button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
+.pied-tags { display: flex; align-items: center; gap: .3rem; margin-top: .4rem; }
+.coque .pied-tags input { flex: 1; min-width: 0; font-size: 14px; padding: .25rem .5rem; }
+.tags-choisis { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .6rem; }
+.tags-choisis[hidden] { display: none; }
+.coque .tags-choisis .pastille { background: var(--choisi); color: var(--encre); cursor: pointer; }
+.laterale .nouveau-dossier { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .6rem; }
+.laterale .nouveau-dossier input { flex: 1 1 8rem; }
+
+/* ─── une fenêtre ─── */
+.coque .fenetre { width: 24rem; max-width: calc(100vw - 2rem); box-sizing: border-box; padding: 1.2rem 1.4rem;
+  border: 1px solid var(--filet); border-radius: 12px; background: var(--surface); color: var(--texte-1); }
+.coque .fenetre::backdrop { background: rgb(0 0 0 / .35); }
+.fenetre form { display: grid; gap: .8rem; margin: 0; }
+.fenetre h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.fenetre label { display: grid; gap: .2rem; font-size: 13px; opacity: 1; color: var(--texte-2); }
+.coque .fenetre label input, .coque .fenetre label select { font-size: 14px; padding: .4rem .6rem; color: var(--texte-1); }
+.gestes-fenetre { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
+.gestes-fenetre #dossier-annuler { margin-left: auto; }
+.coque button.lien.danger { color: var(--erreur); white-space: nowrap; }
 .coque .bouton-icone[hidden] { display: none; }
-.laterale .etat { color: var(--texte-3); font-size: 12px; padding: 1rem .6rem 0; margin: 0; }
 
 /* ─── la colonne centrale ─── */
 .coque > .bibliotheque { grid-column: 2; min-height: 0; overflow: hidden; display: grid;
@@ -399,7 +430,7 @@ body.coque {
 }
 @media (max-width: 1000px) {
   .coque > .laterale { display: none; }
-  .coque > .laterale.ouverte { display: block; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
+  .coque > .laterale.ouverte { display: flex; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
     width: 280px; box-shadow: 0 0 2rem var(--ombre); }
   .coque > .bibliotheque { grid-column: 1 / -1; }
   .ouvrir-laterale { display: inline-block; margin-bottom: .6rem; }
@@ -619,8 +650,6 @@ body.coque {
 .saisie .usages { list-style: none; padding: 0; margin: 0 0 .6rem; font-size: 13px; }
 .titre-saisie h1 strong.absent { color: var(--texte-3); font-family: inherit; font-weight: 500; }
 /* ─── la page des tags (§14) ─── */
-.laterale .gerer { margin: .2rem 0 .4rem; padding-left: 1.6rem; font-size: 12.5px; }
-.laterale .gerer a { color: var(--encre); }
 .page-tags .titre-saisie input[type=search] { margin-left: auto; min-width: 16rem; }
 .tags-et-panneau { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
 .intitule-cadre { font-size: 15px; font-weight: 600; margin: 0 0 .5rem; }
@@ -722,7 +751,7 @@ body.coque {
 /* ─── Travaux (§7) : la liste à plat, les cartes dans l'ordre du document, l'export ─── */
 .coque > .travaux { grid-column: 2; min-height: 0; overflow-y: auto; display: grid;
   grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0 1.4rem; padding: 1.2rem 1.8rem 2rem; }
-.laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); margin: 1rem .6rem .4rem; }
+.laterale .titre-laterale { margin: .2rem .6rem .3rem; }
 .choix-travail, .nouveau-travail-etroit { display: none; }
 .centre-travail { min-width: 0; }
 .centre-travail h1 { font-size: 22px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
@@ -886,7 +915,7 @@ body.coque {
    24 px au moins pour toute cible, même à la souris (WCAG 2.2, 2.5.8). */
 .coque button.lien, .coque button.icone, .coque button.pastille, .coque summary { min-height: 24px; }
 .coque button.icone { min-width: 24px; }
-.coque .retour a, .laterale a { display: inline-block; line-height: 24px; }
+.coque .retour a { display: inline-block; line-height: 24px; }
 .coque input[type=checkbox], .coque input[type=radio] { width: 16px; height: 16px; }
 .coque input[type=checkbox], .coque input[type=radio] { vertical-align: -3px; }
 /* Sans poids : chaque zone garde la disposition qu'elle donne à ses étiquettes. */
@@ -924,6 +953,13 @@ body.coque {
   .tete-liste > .compte { order: 1; flex: 1 1 100%; }
   .coque button.lien, .coque button.pastille { min-height: 32px; }
   .coque button.icone { min-width: 44px; min-height: 44px; }
+  .coque a.icone { width: 44px; height: 44px; }
+  .coque .laterale .entrees .plier { width: 32px; }
+  .laterale .entrees li > .pli { width: 32px; }
+  .laterale .nom > .pli { width: 32px; }
+  .laterale .entrees li > .icone { width: 44px; }
+  .laterale .entrees .avec-geste .libelle { margin-right: 46px; }
+  .coque .nuage button { min-height: 36px; }
   .coque .retour a, .gestes-carte a { line-height: 32px; }
   .coque .col-case input { width: 24px; height: 24px; }
   .coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio]) { padding-block: .45rem; }

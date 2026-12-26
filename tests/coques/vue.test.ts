@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse, formeChangee, phraseDesMarquesPerdues,
+  lignesVisibles, arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse, formeChangee, phraseDesMarquesPerdues,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -251,6 +251,8 @@ describe("ce que l'écran dit des dossiers", () => {
     const s = { label: "X", citations: 3, sousDossiers: 0, ecrit: false };
     assert.match(phraseDeLaSuppression(s), /n'en supprime aucune/);
     assert.match(phraseDeLaSuppression({ ...s, ecrit: true }), /aucune n'a disparu/);
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0 }), "« X » est vide.");
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0, ecrit: true }), "« X » supprimé.");
     assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
     assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
@@ -287,10 +289,22 @@ describe("la Bibliothèque, en phrases", () => {
                  "grec ancien · original, texte de base");
   });
 
+  test("un arbre replié cache toute la branche, et rien d'autre", () => {
+    const items = [["thèse", 0], ["partie", 1], ["chapitre", 2], ["annexe", 1], ["postdoc", 0]]
+      .map(([nom, profondeur]) => ({ nom: String(nom), profondeur: Number(profondeur) }));
+    const noms = (replie: string) => lignesVisibles(items, (x) => x.nom !== replie)
+      .map((l) => l.item.nom + (l.enfants ? (l.ouvert ? " -" : " +") : ""));
+    assert.deepEqual(noms(""), ["thèse -", "partie -", "chapitre", "annexe", "postdoc"]);
+    assert.deepEqual(noms("partie"), ["thèse -", "partie +", "annexe", "postdoc"]);
+    assert.deepEqual(noms("thèse"), ["thèse +", "postdoc"]);
+  });
+
   test("le fil d'Ariane du lieu", () => {
     assert.deepEqual(arianeDuLieu(null), ["Toute la base"]);
     assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
     assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
+    assert.deepEqual(arianeDuLieu({ type: "aVerifier" }), ["À vérifier"]);
+    assert.deepEqual(arianeDuLieu({ type: "recherche", id: "x", libelle: "mimèsis" }), ["Recherches enregistrées", "mimèsis"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
   });
 });

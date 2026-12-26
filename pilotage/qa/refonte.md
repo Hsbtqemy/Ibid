@@ -45,7 +45,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Bibliothèque, barre latérale et dossiers
 
 - [ ] « Toute la base » et « Non classées » portent chacune un compte, et la somme se vérifie à la main sur une petite base
-- [ ] « + Nouveau dossier » à la racine, puis un sous-dossier dedans : l'arbre se replie, chaque dossier porte son compte
+- [ ] L'icône au bout de « Toute la base » ouvre une fenêtre ; créer un dossier, puis un sous-dossier dedans : chacun porte son compte
+- [ ] Le crayon du dossier choisi ouvre la même fenêtre : renommer, déplacer, supprimer ; Échap et un clic à côté la ferment sans rien écrire
+- [ ] Le volet gauche est un seul arbre : une icône par ligne, chaque chevron replie sa branche, et le pli tient après un rechargement
+- [ ] Le lieu choisi est en bleu, à plat, sans ombre ; « base … » est centré dans son cadre
 - [ ] Recréer un dossier au même étage ouvre celui qui existe, et le dit ; à deux étages différents, il y en a bien deux
 - [ ] Ranger une citation dans un sous-dossier depuis sa fiche : le compte du sous-dossier ET celui du parent montent de 1
 - [ ] Décocher « avec les sous-dossiers » sur le parent : la citation du sous-dossier disparaît de la liste, le compte suit
@@ -53,10 +56,11 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Fenêtre entre 900 et 1100 px : le bouton « Dossiers » ouvre la barre latérale
 - [ ] Supprimer un dossier non vide : l'annonce dit combien de citations perdent ce rangement ; après, les citations sont toujours dans « Toute la base »
 - [ ] Un dossier qui porte un sous-dossier ne se supprime pas d'un geste
-- [ ] « Parcourir › Auteurs » et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
-- [ ] « Parcourir › Tags » liste les tags avec leur compte, et « ranger et fusionner les tags… » mène à la page des tags
+- [ ] « Auteurs » (« Proust, Marcel ») et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
+- [ ] Au pied du volet, les tags sont ceux des citations de la liste ; un clic resserre la liste, un deuxième tag la resserre encore, la croix au-dessus de la table l'enlève
+- [ ] « filtrer les tags » réduit les tags affichés ; le crayon à côté mène à la page des tags
 - [ ] « Travaux » liste les travaux avec leur compte ; un clic filtre la liste sur ce travail
-- [ ] « Vues › À vérifier » montre les lectures non relues ET les citations marquées à la main
+- [ ] « À vérifier », en tête du volet, montre les lectures non relues ET les citations marquées à la main
 
 ### Bibliothèque, liste
 
