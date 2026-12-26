@@ -498,43 +498,63 @@ body.coque {
   .bibliotheque.avec-fiche .centre > .defile { overflow-y: visible; }
 }
 .col-texte { min-width: 14rem; }
-/* ─── la liste du téléphone ───
+/* ─── la liste à lire ───
    Pas de colonnes : la citation d'abord, sa source dessous en une ligne, puis les tags. Les
-   mêmes lignes que la table, dessinées autrement — cases, fiche et tri sont les mêmes. */
+   mêmes lignes que la table, dessinées autrement — cases, fiche et tri sont les mêmes.
+   Toujours au téléphone ; ailleurs, au choix (`app.js` pose `en-liste`). */
 .col-texte .source, .coque .choisir-lignes, .outils .colonnes .tri-au-doigt, .coque .fiche .retour-liste { display: none; }
+.vues { display: flex; }
+.coque .vues .bouton-icone:first-child { border-radius: 6px 0 0 6px; }
+.coque .vues .bouton-icone:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.coque .vues .bouton-icone[aria-pressed="true"] { color: var(--encre); background: var(--choisi); border-color: var(--encre); position: relative; z-index: 1; }
+/* Une ligne de texte se lit mal au-delà : la liste n'occupe pas tout un grand écran. */
+.en-liste .defile { max-width: 48rem; }
+.en-liste.lignes-en-regard .defile { max-width: 72rem; }
+@media (max-width: 1000px) { .en-liste .defile { max-width: none; } }
+.en-liste .table { min-width: 0; }
+.en-liste .table, .en-liste .table tbody { display: block; }
+.en-liste .table thead, .en-liste .table td { display: none; }
+.en-liste .table tbody tr { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); padding: .8rem .9rem;
+  border-bottom: 1px solid var(--filet); }
+.en-liste .table tbody tr:last-child { border-bottom: 0; }
+.en-liste .table tbody td { padding: 0; border: 0; min-width: 0; }
+.en-liste .table tbody td.col-case { display: block; width: auto; grid-row: 1 / span 2; }
+.bibliotheque.en-liste .table tbody td.col-texte { display: block; grid-column: 2; }
+.bibliotheque.en-liste.lignes-en-regard .table tbody td.col-texte { display: grid; }
+.en-liste .table tbody td.col-tags { grid-column: 2; margin-top: .4rem; }
+.bibliotheque.en-liste:not(.sans-tags) .table td.col-tags:not(:empty) { display: block; }
+.en-liste .col-tags .pastille { margin-bottom: 0; }
+.en-liste .col-texte .original { font-size: 17px; line-height: 1.5; }
+.en-liste .col-texte .traduction { font-size: 15px; line-height: 1.45; margin-top: .4rem; }
+.bibliotheque.en-liste[data-traductions="seules"] .col-texte .traduction { font-size: 17px; margin-top: 0; }
+.en-liste.lignes-en-regard .col-texte .traduction { font-size: 17px; line-height: 1.5; margin-top: 0; }
+/* Presque toutes se lisent en entier ; une page recopiée n'éloigne pas la suivante de
+   trois écrans. « Texte entier » lève la coupe. */
+.bibliotheque.en-liste:not(.texte-entier) .col-texte .original,
+.bibliotheque.en-liste:not(.texte-entier) .col-texte .traduction { -webkit-line-clamp: 12; }
+.en-liste .col-texte .source:not([hidden]) { display: block; grid-column: 1 / -1; margin: .45rem 0 0; font-size: 13.5px; line-height: 1.4; color: var(--texte-2); }
+.source .source-auteur { color: var(--texte-1); font-weight: 600; }
+.source .source-titre, .source .source-livre { font-style: italic; }
+.source .source-page { white-space: nowrap; }
+.en-liste .outils .colonnes .tri-au-doigt { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tri-au-doigt select { flex: 1; min-width: 0; }
+.en-liste .outils .colonnes .menu { min-width: 17rem; }
+.en-liste .outils .colonnes .choix-texte { display: none; }
 @media (max-width: 640px) {
   .table { min-width: 0; }
   .table th, .table td { padding-left: .4rem; padding-right: .4rem; }
-  .bibliotheque .table, .bibliotheque .table tbody { display: block; }
-  .bibliotheque .table thead, .bibliotheque .table td { display: none; }
-  .bibliotheque .table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: .8rem .9rem;
-    border-bottom: 1px solid var(--filet); }
-  .bibliotheque .table tbody tr:last-child { border-bottom: 0; }
-  .bibliotheque .table tbody td { padding: 0; border: 0; min-width: 0; }
-  .bibliotheque .table tbody td.col-texte { display: block; }
-  .bibliotheque:not(.sans-tags) .table td.col-tags:not(:empty) { display: block; margin-top: .4rem; }
-  .bibliotheque .col-tags .pastille { margin-bottom: 0; }
-  .bibliotheque .col-texte .original { font-size: 17px; line-height: 1.5; }
-  .bibliotheque .col-texte .traduction { font-size: 15px; line-height: 1.45; margin-top: .4rem; }
-  .bibliotheque[data-traductions="seules"] .col-texte .traduction { font-size: 17px; margin-top: 0; }
-  .bibliotheque .col-texte .manque { display: none; }
-  /* Presque toutes se lisent en entier ; une page recopiée n'éloigne pas la suivante de
-     trois écrans. « Texte entier » lève la coupe. */
-  .bibliotheque:not(.texte-entier) .col-texte .original,
-  .bibliotheque:not(.texte-entier) .col-texte .traduction { -webkit-line-clamp: 12; }
-  .col-texte .source:not([hidden]) { display: block; margin: .45rem 0 0; font-size: 13.5px; line-height: 1.4; color: var(--texte-2); }
-  .source .source-auteur { color: var(--texte-1); font-weight: 600; }
-  .source .source-titre, .source .source-livre { font-style: italic; }
-  .source .source-page { white-space: nowrap; }
-
+  .vues { display: none; }
+  /* Une seule colonne de texte : ni « en regard », ni cases tant qu'on ne choisit pas. */
+  .outils .colonnes label:has(#en-regard-lignes) { display: none; }
+  .bibliotheque.en-liste.lignes-en-regard .table tbody td.col-texte { display: block; }
+  .en-liste.lignes-en-regard .col-texte .traduction { font-size: 15px; margin-top: .4rem; }
+  .en-liste .col-texte .manque { display: none; }
+  .en-liste:not(.en-choix) .table tbody tr { grid-template-columns: minmax(0, 1fr); }
+  .en-liste:not(.en-choix) .table tbody td.col-case { display: none; }
+  .bibliotheque.en-liste:not(.en-choix) .table tbody td:is(.col-texte, .col-tags) { grid-column: 1; }
+  .en-choix .table tbody tr { grid-template-columns: 2.4rem minmax(0, 1fr); }
   .coque .choisir-lignes { display: inline-block; order: 1; }
-  .bibliotheque.en-choix .table tbody tr { grid-template-columns: 2.4rem minmax(0, 1fr); }
-  .bibliotheque.en-choix .table td.col-case { display: block; width: auto; grid-row: 1 / span 2; }
-  .bibliotheque.en-choix .table td:is(.col-texte, .col-tags) { grid-column: 2; }
   .bibliotheque .selection { position: sticky; top: 0; z-index: 2; }
-  .outils .colonnes .tri-au-doigt { display: flex; flex-wrap: wrap; gap: .4rem; }
-  .tri-au-doigt select { flex: 1; min-width: 0; }
-  .outils .colonnes .choix-texte, .outils .colonnes label:has(#en-regard-lignes) { display: none; }
 
   /* « Dossiers » à côté du titre du lieu, pas au-dessus. */
   .ouvrir-laterale { float: right; margin: 0 0 .4rem .6rem; }
@@ -809,7 +829,7 @@ body.coque {
 .lignes-en-regard td.col-texte { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .lignes-en-regard .col-texte .traduction { font-size: 15.5px; color: var(--texte-1); margin-top: 0; }
 .lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
-.lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; }
+.lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; justify-self: start; }
 
 /* ─── Base et sauvegarde (§9) ─── */
 .page-base { max-width: 1220px; padding-bottom: 2rem; }
@@ -1055,7 +1075,7 @@ body.coque {
 }
 @media (max-width: 640px) {
   /* Le menu finit au-dessus des onglets du bas. */
-  .outils .colonnes .menu { max-height: 50vh; min-width: 17rem; }
+  .outils .colonnes .menu { max-height: 50vh; }
   /* Accroché au bouton, le menu sortait de l'écran par la droite. */
   .coque > .bandeau { position: relative; }
   .coque #choix-base { position: static; }
