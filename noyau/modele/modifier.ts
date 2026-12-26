@@ -56,7 +56,7 @@ export type VersionAModifier = {
   lectureNonRelue: boolean;
   fige: boolean;
   /** Ce que Zotero ou la liseuse avait donné, s'il diffère du texte d'aujourd'hui. */
-  importe: { de: "zotero" | "liseuse"; texte: string } | null;
+  importe: { de: "zotero" | "liseuse"; texte: string; marques: Marque[] } | null;
   /** Les cartes à trous dont le masque tient sur le texte d'aujourd'hui, et deviendrait
    *  faux si le texte change. */
   cartes: number;
@@ -110,14 +110,14 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     const t = parVersion(db, v.id)!;
     const l = db.prepare(`SELECT v.needs_review_at AS main, v.typography_frozen AS fige,
                                  EXISTS (SELECT 1 FROM ocr_reading o WHERE o.version_id = v.id AND o.reviewed_at IS NULL) AS ocr,
-                                 za.texte_importe AS zotero, rh.texte_importe AS liseuse
+                                 za.texte_importe AS zotero, za.imported_formats AS formats, rh.texte_importe AS liseuse
                             FROM text_version v
                             LEFT JOIN zotero_annotation za ON za.version_id = v.id
                             LEFT JOIN reader_highlight rh ON rh.version_id = v.id
                            WHERE v.id = ?`).get(v.id) as
-      { main: string | null; fige: number; ocr: number; zotero: string | null; liseuse: string | null };
-    const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero }
-      : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse } : null;
+      { main: string | null; fige: number; ocr: number; zotero: string | null; formats: string | null; liseuse: string | null };
+    const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero, marques: JSON.parse(l.formats ?? "[]") as Marque[] }
+      : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse, marques: [] } : null;
     const actuelle = empreinte(v.texte);
     const cartes = (db.prepare(`SELECT c.text_fingerprint AS f FROM card_cloze c
                                   JOIN card k ON k.id = c.card_id

@@ -23,6 +23,7 @@ import {
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
 import { poserLEditeur } from "/editeur.js";
+import { poserLeTexte, poserLExtrait } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -180,7 +181,7 @@ function dessinerLesPropositions() {
     extrait.className = "citation";
     extrait.lang = x.langue;
     extrait.dir = x.sens;
-    extrait.textContent = x.texte.length > 160 ? `${x.texte.slice(0, 160)}…` : x.texte;
+    poserLExtrait(extrait, x.texte, x.marques, 160);
     const ligne = document.createElement("p");
     ligne.className = "discret";
     ligne.textContent = `Approchant — ${ligneDuDoublon(x)}`;
@@ -455,7 +456,7 @@ $("profil").addEventListener("change", planifierLApercu);
 
 function montrerLeRecu(recu) {
   // `lang` ET `dir`, portés par l'élément, et le second vient du noyau.
-  $("recu-texte").textContent = recu.texte;
+  poserLeTexte($("recu-texte"), recu.texte, recu.marques);
   $("recu-texte").lang = recu.langue;
   $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");

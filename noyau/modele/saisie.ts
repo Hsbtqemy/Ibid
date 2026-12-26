@@ -283,6 +283,8 @@ export type Recu = {
   passage: string;
   version: string;
   texte: string;
+  /** Sa mise en forme, relue de la base elle aussi. */
+  marques: Marque[];
   langue: string;
   /** Ce que ce texte EST. Relu de la base, et non de ce qu'on croit avoir demandé. */
   role: string;
@@ -310,7 +312,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
     SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte, v.role AS role,
            e.label AS source, w.title AS oeuvre, w.sort_title AS oeuvre_tri,
            l.label AS adresse, w.abbreviation AS abreviation,
-           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin,
+           ${sqlMarques("v.id")} AS marques
       FROM text_version v
       JOIN passage p ON p.id = v.passage_id
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -320,7 +323,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
   if (!l) throw new Error(`aucune version ${s.version}`);
   const texte = String(l.texte);
   return {
-    passage: s.passage, version: s.version, texte, langue: String(l.langue),
+    passage: s.passage, version: s.version, texte, marques: trierMarques(texte, l.marques).posees,
+    langue: String(l.langue),
     role: String(l.role),
     oeuvre: l.oeuvre ?? null, oeuvreTri: l.oeuvre_tri ?? null,
     auteurs: (db.prepare(`

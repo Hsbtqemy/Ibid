@@ -26,6 +26,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Zotero** : l'italique et le gras posés dans son lecteur arrivent comme tels. Ils
   s'affichaient en balises, `<i>Cratyle</i>`. Pour les citations déjà importées, relancer
   un import complet suffit.
+- La mise en forme se voit partout où une citation s'affiche, dans la section Ibid de Zotero
+  aussi (sans le surlignage), et se pose aussi dans « + autre version » et dans Océriser.
 - En ligne de commande : `npm run mettre-en-forme`.
 
 ### Le greffon Zotero, après un essai dans Zotero 10

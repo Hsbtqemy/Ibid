@@ -1800,7 +1800,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     if (r.methode === "POST" && chemin === "/api/ocr/citer") {
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const dit = seulement(r.corps,
-        ["lecture", "texte", "langue", "edition", "tout", "role",
+        ["lecture", "texte", "marques", "langue", "edition", "tout", "role",
          "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
          ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
@@ -1828,6 +1828,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       try {
         const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
           champ("texte") ?? "", {
+            marques: marquesDites(dit.marques) ?? [],
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
             ...(champ("role") ? { role: champ("role") as Role } : {}),

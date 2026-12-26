@@ -8,6 +8,8 @@ import { voir } from "../../noyau/modele/voir.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
 import { marquesDe, poserMarques } from "../../noyau/modele/mise-en-forme.ts";
+import { aModifier } from "../../noyau/modele/modifier.ts";
+import { citationsDeLaNotice } from "../../noyau/zotero/notice.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { ecarter, ecartees, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
 import { seul } from "../seul.ts";
@@ -938,6 +940,11 @@ describe("la mise en forme venue de Zotero", () => {
     const { id, texte } = version(db);
     assert.equal(texte, "le Cratyle de Platon");
     assert.deepEqual(marquesDe(db, id).posees, [{ kind: "italic", debut: 3, fin: 10 }]);
+    // La section d'Ibid dans Zotero la reçoit, et « revenir à ce texte » la rendrait.
+    assert.deepEqual(citationsDeLaNotice(db, "1", "LIVRE")[0]!.marques, [{ kind: "italic", debut: 3, fin: 10 }]);
+    corriger(db, id, "le Cratyle, de Platon");
+    assert.deepEqual(aModifier(db, id).versions[0]!.importe!.marques, [{ kind: "italic", debut: 3, fin: 10 }]);
+    corriger(db, id, texte);
 
     poserMarques(db, id, [{ kind: "italic", debut: 3, fin: 10 }, { kind: "highlight", debut: 0, fin: 2 }]);
     await importer(db, client, "1", { ecrire: true });

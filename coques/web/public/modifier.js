@@ -122,7 +122,7 @@ function encadreImporte(v, zone) {
     diff,
     element("p", { classe: "discret" },
       element("button", { type: "button", classe: "lien", texte: "revenir à ce texte",
-        onclick: () => { zone.value = v.importe.texte; zone.dispatchEvent(new Event("input", { bubbles: true })); } }),
+        onclick: () => { zone.poser(v.importe.texte, v.importe.marques); zone.dispatchEvent(new Event("input", { bubbles: true })); } }),
       ` · votre correction est gardée si ${v.importe.de === "zotero" ? "Zotero est réimporté" : "la liseuse est réimportée"}`));
 }
 

@@ -15,6 +15,7 @@ import { webcrypto } from "node:crypto";
 import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { assembler, construire, manifeste, MISES_A_JOUR, ZOTERO_MAX, ZOTERO_MIN } from "../../../coques/zotero/construire.ts";
+import { dessiner } from "../../../coques/zotero/greffon.ts";
 import { lireZip } from "../../../noyau/rendu/zip.ts";
 import { verrouiller, DejaOuverte } from "../../../coques/web/verrou.ts";
 import { connexionMoz, fauxZotero, BIBLIOTHEQUE, type FausseConnexion, type FauxGroupe } from "./faux.ts";
@@ -210,7 +211,7 @@ describe("le greffon assemblé, chargé comme Zotero le charge", () => {
       assert.equal(citations.nom, "ol");
       assert.equal(citations.enfants.length, 2);
       const premiere = citations.enfants[0]!.enfants[0]!;
-      assert.equal(premiere.textContent, "Μετὰ ταῦτα δή, εἶπον");
+      assert.equal(texte(premiere), "Μετὰ ταῦτα δή, εἶπον");
       assert.equal(premiere.attributs.lang, "grc");
       assert.equal(premiere.attributs.dir, "auto");
       // Le retrait par défaut d'un `blockquote` décalait la page à gauche de sa citation.
@@ -355,4 +356,16 @@ describe("le paquet .xpi", () => {
     for (const id of ["ibid-menu-recueillir", "ibid-section-entete", "ibid-section-nav"])
       assert.match(ftl, new RegExp(`^${id} =`, "m"));
   });
+});
+
+test("la section montre l'italique et le gras d'une citation, et tait le surlignage", () => {
+  const corps = element("div");
+  dessiner(corps as never, [{
+    version: "V", texte: "le Cratyle de Platon", langue: "fr", role: "original", page: null,
+    commentaire: null, couleur: null, corrigee: false,
+    marques: [{ kind: "italic", debut: 3, fin: 10 }, { kind: "bold", debut: 14, fin: 20 }, { kind: "highlight", debut: 0, fin: 2 }],
+  }]);
+  const cite = corps.enfants[0]!.enfants[0]!.enfants[0]!;
+  assert.deepEqual(cite.enfants.map((e) => [e.textContent, e.attributs.style]), [
+    ["le ", ""], ["Cratyle", "font-style: italic;"], [" de ", ""], ["Platon", "font-weight: bold;"]]);
 });

@@ -337,7 +337,25 @@ export function dessiner(corps: Noeud, citations: CitationDeNotice[] | null): vo
   for (const c of citations) {
     const li = el("li");
     li.setAttribute("style", "margin-block-end: 1em");
-    const texte = el("blockquote", c.texte);
+    const texte = el("blockquote");
+    // L'italique et le gras ; pas le surlignage, qui reste dans Ibid.
+    const points = [...c.texte];
+    const dans = (i: number, ...genres: string[]) =>
+      c.marques.some((m) => genres.includes(m.kind) && m.debut <= i && i < m.fin);
+    let ici: { gras: boolean; penche: boolean; mots: string } | null = null;
+    const verser = () => {
+      if (!ici) return;
+      const s = el("span", ici.mots);
+      s.setAttribute("style", `${ici.gras ? "font-weight: bold;" : ""}${ici.penche ? "font-style: italic;" : ""}`);
+      texte.append(s);
+    };
+    points.forEach((p, i) => {
+      const gras = dans(i, "bold"), penche = dans(i, "italic", "emphasis_added");
+      if (ici && ici.gras === gras && ici.penche === penche) { ici.mots += p; return; }
+      verser();
+      ici = { gras, penche, mots: p };
+    });
+    verser();
     texte.setAttribute("style", "margin: 0 0 .25em");
     // La langue et le sens viennent de la version : de l'hébreu se lit de droite à
     // gauche, et le grec veut sa fonte. `auto` laisse le navigateur décider du sens

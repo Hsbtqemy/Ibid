@@ -432,7 +432,8 @@ function dessinerLaRelecture(r, peutEtre) {
   $("liste-peut-etre").replaceChildren(...peutEtre.map((p) => {
     const u = usage(p.usage);
     return element("li", {},
-      element("p", { classe: "citation", lang: u?.langue, texte: u?.claim ?? u?.texte ?? "" }),
+      u?.claim ? element("p", { classe: "citation", lang: u.langue, texte: u.claim })
+        : poserLeTexte(element("p", { classe: "citation", lang: u?.langue }), u?.texte ?? "", u?.marques),
       element("p", { classe: "discret", texte: `${u?.source ?? ""} — ${phraseDuPeutEtre(p)}` }),
       element("p", { classe: "gestes-carte" },
         element("button", { type: "button", texte: "C'est elle", onclick: () => void trancher(p.usage, "confirmees") }),

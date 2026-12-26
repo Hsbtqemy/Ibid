@@ -29,6 +29,7 @@
 // qu'on quitte sans rien enregistrer, ou qu'on ferme en laissant le texte vide, est un
 // renoncement — pas une citation vide de plus dans la base.
 
+import { rogner } from "./mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { saisir, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Citation, type Saisie }
   from "./saisie.ts";
@@ -174,7 +175,7 @@ export function ecrireRetenu(
   oeuvre?: OeuvreDemandee,
 ): Saisie {
   const r = attente.reprendre(jeton);
-  const texte = retenu.trim();
+  const { texte, marques } = rogner(retenu, citation.marques ?? []);
   if (!texte)
     throw new RienAEnregistrer(
       "aucun passage retenu : rien n'est enregistré.\n" +
@@ -197,7 +198,7 @@ export function ecrireRetenu(
   const saisie = enEcrivant(db, oeuvre, (id) => saisir(db, {
     ...citation,
     ...(id ? { oeuvre: id } : {}),
-    texte,
+    texte, marques,
     langue: citation.langue ?? r.langue,
     ocr: {
       moteur: p.moteur, versionMoteur: p.versionMoteur, langue: r.langue,

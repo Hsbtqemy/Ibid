@@ -17,6 +17,7 @@ import {
 // écrits trois fois, et les trois copies avaient déjà divergé.
 import { appeler, demande } from "/appel.js";
 import { poserLeTexte } from "/marques.js";
+import { poserLEditeur } from "/editeur.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1135,21 +1136,22 @@ function gesteVersion(f) {
   const langue = element("input", { size: "4", placeholder: "fr", "aria-label": "langue" });
   const page = element("input", { size: "5", placeholder: "p.", "aria-label": "page" });
   const traducteur = element("input", { size: "14", placeholder: "qui l'a faite", "aria-label": "traducteur" });
-  const texte = element("textarea", { rows: "3", placeholder: "le texte de cette version", "aria-label": "texte de la version" });
+  const cadre = element("div", {}, element("textarea", { classe: "texte-saisi petit", "aria-label": "texte de la version" }));
+  const texte = poserLEditeur(cadre.firstChild);
   return element("form", { classe: "geste-version", onsubmit: async (ev) => {
     ev.preventDefault();
     try {
       // Les champs se vident APRÈS une réussite seulement : un refus qui effacerait ce
       // qu'on vient de taper ferait retaper une traduction entière.
-      const champs = { langue: langue.value, page: page.value, traducteur: traducteur.value, texte: texte.value };
+      const champs = { langue: langue.value, page: page.value, traducteur: traducteur.value };
       await appeler("/api/versionner", {}, {
-        version: f.version,
+        version: f.version, texte: texte.value, marques: texte.marques,
         ...Object.fromEntries(Object.entries(champs).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)),
       });
       await relire();
       void chercher();
     } catch (e) { dire("alerte", e.message); }
-  } }, texte, element("div", { classe: "en-ligne" }, langue, page, traducteur, element("button", { texte: "Ajouter" })));
+  } }, cadre, element("div", { classe: "en-ligne" }, langue, page, traducteur, element("button", { texte: "Ajouter" })));
 }
 
 // ─── agir sur plusieurs citations (§12) ───────────────────────────────────────

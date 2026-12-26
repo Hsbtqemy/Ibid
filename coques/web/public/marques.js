@@ -82,6 +82,13 @@ export function poserLeTexte(element, texte, marques = [], avant = "", apres = "
   return element;
 }
 
+/** Le début d'un texte, mis en forme de même. Le masque se coupe avec lui. */
+export function poserLExtrait(element, texte, marques, longueur) {
+  if (texte.length <= longueur) return poserLeTexte(element, texte, marques);
+  element.replaceChildren(...noeudsDe(texte.slice(0, longueur), masquesDe(texte, marques)), "…");
+  return element;
+}
+
 // LE SURLIGNAGE NE SORT JAMAIS D'IBID, et une copie faite à la main est une sortie : le
 // navigateur mettrait le fond jaune dans le presse-papier, et Word le garderait.
 if (typeof document !== "undefined")
