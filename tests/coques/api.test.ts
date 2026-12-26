@@ -71,8 +71,8 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     // Un traducteur est une personne, mais pas une facette d'auteur : il ne rendrait rien.
     versionner(db, { passage: c.passage, texte: "the cave", langue: "en", traducteur: "Benjamin Jowett" });
 
-    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
-    assert.deepEqual(auteurs.map((a) => [a.nom, a.citations]), [["Platon", 2]]);
+    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; enListe: string; citations: number }>;
+    assert.deepEqual(auteurs.map((a) => [a.nom, a.enListe, a.citations]), [["Platon", "Platon", 2]]);
     const oeuvres = (await traiter(db, q("/api/oeuvres"))).corps as Array<{ id: string; titre: string; citations: number }>;
     // Dans l'ordre de la forme à trier : « Les Lois » sous L, « La République » sous R.
     assert.deepEqual(oeuvres.map((o) => [o.titre, o.citations]), [["Les Lois", 1], ["La République", 1]]);

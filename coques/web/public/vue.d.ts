@@ -147,6 +147,8 @@ export function nomDeLangue(etiquette: string): string;
 export function enteteDeVersion(v: {
   langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; publication?: string | null; annonce: string | null;
 }): { gauche: string; droite: string };
+export function lignesVisibles<T extends { profondeur: number }>(items: readonly T[], ouvert: (item: T) => boolean):
+  Array<{ item: T; enfants: boolean; ouvert: boolean }>;
 export function arianeDuLieu(lieu: Lieu | null): string[];
 export function phraseDuLieuVide(lieu: Lieu | null): string;
 export function nomDOrigine(origine: string): string;

@@ -53,6 +53,19 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
   recherche du temps perdu, p. 12) ».
 
+### Le volet gauche de la Bibliothèque
+
+- Un seul arbre, comme dans Zotero : la base et ses dossiers, « Non classées », « À vérifier »,
+  puis Travaux, Auteurs, Œuvres et Recherches enregistrées. Chaque ligne a son icône, chaque
+  branche se replie, et le pli se retient. Une rubrique vide ne s'affiche pas.
+- Les tags sont au pied du volet : ceux que portent les citations de la liste, avec un champ
+  pour les filtrer. Un clic resserre la liste du lieu, un deuxième tag la resserre encore. Les
+  tags choisis se lisent au-dessus de la table, avec leur croix.
+- Le lieu choisi est à plat, dans le bleu du bandeau. Les auteurs s'y lisent « Proust, Marcel ».
+- L'icône au bout de « Toute la base » ouvre une fenêtre pour créer un dossier. Le crayon du dossier choisi ouvre la même,
+  pour le renommer, le déplacer ou le supprimer.
+- Le nom de la base est centré dans son cadre, sur tous les écrans.
+
 ### La Bibliothèque est un tableau
 
 - Une colonne par info : auteur, titre, citation, page, éditeur, lieu, date, tags, et, dans

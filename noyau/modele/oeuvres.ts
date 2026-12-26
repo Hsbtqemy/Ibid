@@ -108,6 +108,12 @@ export function nomCourt(nom: string, tri: string): string {
   return nom === tri || plier(nomEtPrenom(famille, prenom).nom) === plier(nom) ? famille : nom;
 }
 
+/** Le nom tel qu'une liste le montre : « Proust, Marcel ». Le nom entier quand rien ne dit
+ *  où s'arrête le nom de famille. */
+export function nomDeListe(nom: string, tri: string): string {
+  return nomCourt(nom, tri) === nom ? nom : tri;
+}
+
 /** Attache un auteur à une œuvre, en reconnaissant celui qui y est déjà. « Proust » et
  *  « Marcel Proust » sur la MÊME œuvre sont la même personne : le nom le plus complet
  *  reste. Les autres œuvres de « Proust » ne changent pas. Rend faux quand l'œuvre a des

@@ -63,6 +63,9 @@ export type Predicat = {
    *  s'obtient par `conceptsStricts`. */
   concepts?: readonly string[];
   conceptsStricts?: boolean;
+  /** Plusieurs concepts, TOUS exigés du passage, et non l'un ou l'autre : c'est ainsi
+   *  que les tags cliqués dans la Bibliothèque resserrent la liste. */
+  conceptsTous?: boolean;
   /** Identifiants de collections : les passages qu'elles citent. */
   collections?: readonly string[];
   /** Identifiants de dossiers : les passages qui y sont rangés. Un axe du PASSAGE, et
@@ -174,6 +177,8 @@ export function normaliser(p: Predicat): Predicat {
     // Sans concepts, « strict » ne qualifie rien : le garder ferait deux écritures d'un
     // même prédicat.
     if (p.conceptsStricts) n.conceptsStricts = true;
+    // « Tous » d'un seul concept ne dit rien de plus que ce concept.
+    if (p.conceptsTous && concepts.length > 1) n.conceptsTous = true;
   }
   const collections = liste(p.collections);
   if (collections) n.collections = collections;
@@ -238,6 +243,8 @@ export function lire(json: string): Predicat {
     throw new TypeError("accentsExacts : un booléen");
   if (o.conceptsStricts !== undefined && typeof o.conceptsStricts !== "boolean")
     throw new TypeError("conceptsStricts : un booléen");
+  if (o.conceptsTous !== undefined && typeof o.conceptsTous !== "boolean")
+    throw new TypeError("conceptsTous : un booléen");
   if (o.aVerifier !== undefined && typeof o.aVerifier !== "boolean")
     throw new TypeError("aVerifier : un booléen");
   for (const nom of ["dossiersStricts", "nonClasses", "tout"] as const)
@@ -271,6 +278,7 @@ export function lire(json: string): Predicat {
     accentsExacts: o.accentsExacts as boolean | undefined,
     concepts: chaines(o.concepts, "concepts"),
     conceptsStricts: o.conceptsStricts as boolean | undefined,
+    conceptsTous: o.conceptsTous as boolean | undefined,
     collections: chaines(o.collections, "collections"),
     dossiers: chaines(o.dossiers, "dossiers"),
     dossiersStricts: o.dossiersStricts as boolean | undefined,

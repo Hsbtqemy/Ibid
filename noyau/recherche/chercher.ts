@@ -338,13 +338,15 @@ function clause(db: DatabaseSync, p: Predicat):
     // L'héritage est le défaut : chercher « rhétorique » rend ce qui porte
     // « métaphore ». Les descendants s'obtiennent dans le noyau, une fois, plutôt que
     // par un WITH RECURSIVE recopié ici.
-    const ids = p.conceptsStricts
-      ? [...p.concepts]
-      : [...new Set(p.concepts.flatMap((c) => descendants(db, c)))];
-    if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
-    ou.push(`v.passage_id IN (SELECT passage_id FROM passage_concept
-                               WHERE concept_id IN (${ids.map(() => "?").join(", ")}))`);
-    valeurs.push(...ids);
+    const branche = (c: string) => (p.conceptsStricts ? [c] : descendants(db, c));
+    // Un groupe : l'un OU l'autre. « Tous » fait un groupe par concept demandé.
+    const groupes = p.conceptsTous ? p.concepts.map(branche) : [[...new Set(p.concepts.flatMap(branche))]];
+    for (const ids of groupes) {
+      if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
+      ou.push(`v.passage_id IN (SELECT passage_id FROM passage_concept
+                                 WHERE concept_id IN (${ids.map(() => "?").join(", ")}))`);
+      valeurs.push(...ids);
+    }
   }
 
   if (p.collections?.length) {
@@ -543,4 +545,22 @@ export function chercher(
     tronquee: depuis + trouvailles.length < total,
     avertissement: dits.length ? dits.join("\n\n") : null,
   };
+}
+
+/** Les tags que portent les passages d'une recherche, et combien de ces passages chacun
+ *  rendrait si on l'y ajoutait. Par héritage, comme la recherche : un passage qui porte
+ *  « métaphore » compte aussi pour « rhétorique ». La liste est entière, jamais une page. */
+export function conceptsPortes(db: DatabaseSync, p: Predicat): Array<{ id: string; passages: number }> {
+  if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
+  const { sql, valeurs, fold } = clause(db, p);
+  return db.prepare(
+    `WITH RECURSIVE porte(passage_id, concept_id) AS (
+       SELECT passage_id, concept_id FROM passage_concept
+        WHERE passage_id IN (SELECT v.passage_id ${DE(fold)} WHERE ${sql})
+       UNION
+       SELECT porte.passage_id, c.parent_id FROM porte JOIN concept c ON c.id = porte.concept_id
+        WHERE c.parent_id IS NOT NULL)
+     SELECT concept_id AS id, count(*) AS n FROM porte GROUP BY concept_id ORDER BY concept_id`)
+    .all(...valeurs as never[])
+    .map((l) => ({ id: String((l as { id: unknown }).id), passages: Number((l as { n: unknown }).n) }));
 }

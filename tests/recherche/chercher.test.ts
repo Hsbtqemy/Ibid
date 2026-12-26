@@ -7,7 +7,7 @@ import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
-import { chercher, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
+import { chercher, conceptsPortes, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
 import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
@@ -173,6 +173,17 @@ describe("chercher", () => {
 
     // À l'intérieur d'un axe, OU : cocher deux cases d'une même liste élargit.
     assert.equal(chercher(db, { concepts: [metaphore.id], langues: ["fr", "grc"] }).total, 3);
+    // « Tous » resserre au lieu d'élargir : chaque concept est exigé du même passage.
+    const autre = creer(db, "autre tag");
+    affecter(db, vise.passage, autre.id);
+    assert.equal(chercher(db, { concepts: [autre.id, metaphore.id] }).total, 3);
+    assert.equal(chercher(db, { concepts: [autre.id, metaphore.id], conceptsTous: true }).total, 1);
+    // Les tags portés par une liste, par héritage, et leur compte est ce que la recherche rend.
+    const portes = conceptsPortes(db, { concepts: [autre.id] });
+    assert.deepEqual(new Set(portes.map((c) => c.id)), new Set([autre.id, metaphore.id, rhetorique.id]));
+    for (const c of conceptsPortes(db, { tout: true }))
+      assert.equal(c.passages, chercher(db, { concepts: [c.id] }).total);
+
     // Et « strict » rend l'autre réponse : ce qui est affecté ici, pas plus bas.
     assert.equal(chercher(db, { concepts: [rhetorique.id], conceptsStricts: true }).total, 0);
   });
