@@ -60,15 +60,15 @@ dans la base doit pouvoir se rejouer.
 - [ ] Une citation en vers, saisie sur plusieurs lignes, s'affiche sur plusieurs lignes dans le reçu
 - [ ] Une citation dans une langue droite-à-gauche s'affiche dans le bon sens dans le reçu
 
-### Océriser
+### Scanner
 
 Cette zone demande un exécutant — `npm run coque -- --executant <fichier>.json`. Sans lui,
-l'écran doit le dire et nommer la manœuvre : c'est la première case.
+l'écran doit le dire : c'est la première case.
 
-- [ ] Sans exécutant, l'écran « océriser » dit lequel manque et donne la commande, sans bouton mort
-- [ ] Une photo de page prise à la main rend un texte lisible, avec le moteur et sa confiance annoncés
+- [ ] Sans exécutant, « Scanner » dit que la lecture n'est pas installée et renvoie à Base, sans bouton mort
+- [ ] Une photo de page prise à la main rend un texte lisible, avec le moteur et sa confiance au survol de l'image
 - [ ] La page reste affichée à côté du texte pendant qu'on coupe le passage
-- [ ] Enregistrer sans avoir touché au texte REFUSE, et la case « la page EST le passage » lève le refus
+- [ ] Enregistrer sans avoir touché au texte demande « Garder toute la page ? », et « Annuler » n'enregistre rien
 - [ ] La citation enregistrée porte la marque « à vérifier », visible dans la recherche
 - [ ] `npm run corriger -- --version ID --relu` lève la marque, et elle disparaît de l'écran
 - [ ] Aucun fichier ne reste sur le disque après le geste, réussi ou abandonné

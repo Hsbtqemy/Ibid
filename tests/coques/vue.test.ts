@@ -440,7 +440,7 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
     assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
     assert.equal(ongletDeLaPage("/travaux.html"), "travaux");
-    for (const p of ["/importer.html", "/oceriser.html", "/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
+    for (const p of ["/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
     assert.equal(ongletDeLaPage("/inconnue.html"), null);
   });
 

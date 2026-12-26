@@ -634,7 +634,7 @@ export function phraseDuLieuVide(lieu) {
       "par « Ranger dans un dossier ».";
   if (lieu?.type === "nonClassees") return "Toutes les citations sont rangées dans un dossier.";
   if (lieu?.type === "aVerifier") return "Rien à vérifier : tout ce qu'une machine a lu a été relu.";
-  if (!lieu || lieu.type === "tout") return "La base est vide. « + Nouvelle citation » en ajoute une.";
+  if (!lieu || lieu.type === "tout") return "La base est vide. « + Ajouter » en fait entrer une.";
   return "Aucune citation.";
 }
 
@@ -669,8 +669,8 @@ export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion, sou
     titre: "Cette base est vide",
     phrase: "Commence par ce que tu as déjà surligné, ou par une citation à la main.",
     actions: [
-      { libelle: "Importer de Zotero", href: "/importer.html" },
-      { libelle: "D'une liseuse", href: "/importer.html" },
+      { libelle: "Importer de Zotero", href: "/saisir.html?mode=importer" },
+      { libelle: "D'une liseuse", href: "/saisir.html?mode=importer" },
       { libelle: "Nouvelle citation", href: "/saisir.html", plein: true },
     ],
   };
@@ -975,7 +975,7 @@ export function ongletDeLaPage(chemin) {
   if (page === "saisir") return "saisie";
   if (page === "reviser") return "reviser";
   if (page === "travaux") return "travaux";
-  if (page === "importer" || page === "oceriser" || page === "tags" || page === "base") return "plus";
+  if (page === "tags" || page === "base") return "plus";
   return null;
 }
 

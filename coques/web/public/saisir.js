@@ -23,6 +23,7 @@ import {
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
 import { poserLEditeur } from "/editeur.js";
+import { poserLeScan } from "/scanner.js";
 import { poserLeTexte, poserLExtrait } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
@@ -125,6 +126,26 @@ $("joindre").addEventListener("click", async () => {
   } catch (e) { dire("alerte", e.message); }
 });
 
+// ─── la page scannée ──────────────────────────────────────────────────────────
+
+const scan = poserLeScan({
+  dire: (t) => dire("alerte", t),
+  quandLue: ({ texte, langue }) => {
+    // LES LIGNES DE LA PAGE, pour couper : l'en-tête, l'appel de note et la pagination se
+    // reconnaissent à ce qu'ils occupent une ligne à eux.
+    $("texte").value = texte;
+    $("langue").value = langue;
+    $("a-verifier").checked = true;
+    $("recu").hidden = true;
+    compter();
+    planifierLApercu();
+    planifierLesPropositions();
+    $("texte").focus();
+    document.getSelection().collapse($("texte"), 0);
+    $("texte").scrollTop = 0;
+  },
+});
+
 // ─── ce que la saisie propose sans l'appliquer ────────────────────────────────
 //
 // Trois propositions, demandées au noyau pendant qu'on tape : les défauts d'un
@@ -158,7 +179,8 @@ async function proposer() {
 function dessinerLesPropositions() {
   const texte = $("texte").value;
   const d = propositions.defauts;
-  $("defauts").hidden = !d.length || laisses === texte;
+  // Les lignes d'une page scannée se coupent toujours : « Joindre les lignes » suffit.
+  $("defauts").hidden = !d.length || laisses === texte || !!scan.lecture();
   $("defauts-phrase").textContent = phraseDesDefauts(d);
   $("defauts-exemples").replaceChildren(...d.flatMap((x) => x.exemples.map((e) => {
     const li = document.createElement("li");
@@ -409,7 +431,9 @@ function demandeDeSaisie() {
     ...(v("role") === "original" ? {}
       : { traducteur: v("traducteur"), "traducteur-prenom": v("traducteur-prenom") }),
     note: v("note"),
-    ...($("a-verifier").checked ? { "a-verifier": true } : {}),
+    // D'une page scannée, la case part dans les deux sens : décochée, elle vaut relecture.
+    ...(scan.lecture() ? { lecture: scan.lecture(), "a-verifier": $("a-verifier").checked }
+      : $("a-verifier").checked ? { "a-verifier": true } : {}),
     ...(traduction ? { traduction } : {}),
     ...(tags.length ? { tags: [...tags] } : {}),
     ...(dossiers.size ? { dossiers: [...dossiers] } : {}),
@@ -498,6 +522,7 @@ function vider(continuer) {
   for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page", "note", "trad-texte", "trad-page", "claim"])
     $(id).value = "";
   $("a-verifier").checked = false;
+  scan.oublier();
   if (!continuer) {
     for (const id of ["oeuvre", "oeuvre-tri", "traducteur", "traducteur-prenom",
                       "trad-traducteur", "travail"]) $(id).value = "";
@@ -526,7 +551,7 @@ function vider(continuer) {
   ecartes = new Set();
   laisses = "";
   dessinerLesPropositions();
-  $("texte").focus();
+  if (mode === "taper") $("texte").focus(); else $("scan-choisir").focus();
 }
 
 /** Le noyau a refusé, et l'adresse a des rangs sans système : le champ qui manque se
@@ -550,11 +575,13 @@ async function enregistrer(continuer) {
   $("recu").hidden = true;
   // Un tag tapé et pas encore validé est un tag voulu.
   if ($("tag").value.trim()) poserLeTag();
+  const tout = scan.pageEntiere();
+  if (tout && !(await scan.confirmerLaPageEntiere())) return;
   // Deux clics pressés écriraient DEUX citations identiques et indiscernables.
   enCours = true;
   $("enregistrer").disabled = $("continuer").disabled = true;
   try {
-    const recu = await appeler("/api/citer", {}, demandeDeSaisie());
+    const recu = await appeler("/api/citer", {}, { ...demandeDeSaisie(), ...(tout ? { tout: true } : {}) });
     clearTimeout(minuterie);
     tour++;
     montrerLeRecu(recu);
@@ -581,5 +608,33 @@ $("saisie").addEventListener("submit", (e) => { e.preventDefault(); void enregis
 $("continuer").addEventListener("click", () => void enregistrer(true));
 $("annuler").addEventListener("click", () => { dire("alerte", ""); vider(false); });
 
+// ─── les trois modes ──────────────────────────────────────────────────────────
+
+const MODES = ["taper", "scanner", "importer"];
+let mode = MODES.includes(demande("mode")) ? demande("mode") : "taper";
+
+/** Changer de mode ne perd rien : le formulaire reste là, caché. L'adresse suit, pour
+ *  qu'un signet ou un rechargement revienne au même endroit. */
+function montrerLeMode() {
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  $("importer").hidden = mode !== "importer";
+  $("saisie").hidden = mode === "importer";
+  scan.montrer(mode === "scanner");
+}
+for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  const ici = new URL(location.href);
+  if (mode === "taper") ici.searchParams.delete("mode"); else ici.searchParams.set("mode", mode);
+  history.replaceState(null, "", ici);
+  montrerLeMode();
+  document.dispatchEvent(new CustomEvent("ibid:mode", { detail: mode }));
+});
+
+// Un texte effacé puis retapé dans « Taper » ne vient plus de la page.
+$("texte").addEventListener("input", () => {
+  if (mode === "taper" && scan.lecture() && !$("texte").value.trim()) { scan.oublier(); $("a-verifier").checked = false; }
+});
+
+montrerLeMode();
 compter();
 garnir().catch((x) => dire("alerte", x.message));

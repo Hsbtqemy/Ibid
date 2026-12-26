@@ -63,20 +63,6 @@ nav a { color: inherit; }
 button.note { margin-right: .4rem; }
 
 
-/* La page et le texte proposé côte à côte : c'est la forme du geste. Sur un écran
-   étroit, l'un sous l'autre — mais l'image d'abord, parce qu'on coupe en la regardant. */
-.cote-a-cote { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-.cote-a-cote > * { flex: 1 1 18rem; min-width: 0; }
-#cadre { margin: 0; }
-/* La page et le texte tiennent ensemble dans la fenêtre, et la page défile dans son cadre :
-   relire le bas d'une photo en hauteur ne doit pas faire sortir le texte de l'écran. */
-#vue { max-height: 75vh; overflow: auto; border: 1px solid; }
-#vue #page { display: block; max-width: 100%; }
-#retenu { height: 75vh; }
-@media (max-width: 700px) {
-  #vue { max-height: 40vh; }
-  #retenu { height: 40vh; }
-}
 textarea { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; margin: .6rem 0; }
 dt { opacity: .7; font-size: .9em; }
@@ -275,7 +261,8 @@ body.coque {
 .fenetre label { display: grid; gap: .2rem; font-size: 13px; opacity: 1; color: var(--texte-2); }
 .coque .fenetre label input, .coque .fenetre label select { font-size: 14px; padding: .4rem .6rem; color: var(--texte-1); }
 .gestes-fenetre { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
-.gestes-fenetre #dossier-annuler { margin-left: auto; }
+.fenetre p { margin: 0; }
+.gestes-fenetre #dossier-annuler, .gestes-fenetre #fenetre-scan-non { margin-left: auto; }
 .coque button.lien.danger { color: var(--erreur); white-space: nowrap; }
 .coque .bouton-icone[hidden] { display: none; }
 
@@ -507,7 +494,45 @@ body.coque {
 .formulaire-saisie { padding: 1.2rem 1.8rem 0; }
 .titre-saisie { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
 .titre-saisie h1 { font-size: 22px; font-weight: 600; margin: 0; }
-.titre-saisie .modes { margin-left: auto; display: inline-flex; gap: .3rem; }
+.titre-saisie .modes { margin-left: auto; display: inline-flex; border: 1px solid var(--filet-lateral);
+  border-radius: 8px; background: var(--surface); overflow: hidden; }
+.coque .modes button { white-space: nowrap; border: 0; border-radius: 0;
+  font-size: 14px; padding: .35rem .85rem; color: var(--texte-2); }
+.modes svg { vertical-align: -4px; margin-right: .45rem; }
+.coque .modes button + button { border-left: 1px solid var(--filet-lateral); }
+.coque .modes button:hover { background: var(--teinte); }
+.coque .modes button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
+.coque .modes button:focus-visible { outline-offset: -2px; }
+/* Le titre et les modes, au-dessus de deux formulaires qui commencent sans marge. */
+.formulaire-saisie.titre-saisie { margin: 0; padding-bottom: .8rem; }
+.titre-saisie ~ .formulaire-saisie { margin-top: 0; padding-top: 0; }
+/* ─── scanner : la page à gauche, ce que la machine a lu à droite ─── */
+.scan-vide { display: grid; justify-items: center; gap: .9rem; padding: 2.6rem 1rem; text-align: center;
+  background: var(--surface); border: 1.5px dashed var(--filet-lateral); border-radius: 12px; }
+.scan-vide > svg { width: 34px; height: 34px; color: var(--encre); }
+.scan-vide p { margin: 0; }
+/* Tant qu'aucune page n'est lue, il n'y a qu'une chose à faire. Le reçu de la dernière reste. */
+.sans-page > :not(#alerte, #scan-vide, #recu) { display: none; }
+.en-regard { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; }
+.en-regard .intitule-champ { display: none; }
+.en-regard .texte-saisi { height: 60vh; }
+.page-scannee { position: relative; margin: 0; }
+#scan-vue { height: calc(60vh + 37px); overflow: auto; border: 1px solid var(--filet-lateral); border-radius: 10px;
+  background: var(--teinte); box-sizing: border-box; }
+#scan-page { display: block; width: 100%; }
+.agrandie #scan-page { width: 200%; }
+.gestes-page { position: absolute; top: .5rem; right: 1.2rem; display: flex; gap: .3rem; }
+.coque .gestes-page button.icone { background: var(--surface); border: 1px solid var(--filet-lateral); border-radius: 6px; padding: .35rem; }
+.coque .gestes-page button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); }
+@media (max-width: 900px) {
+  .en-regard { grid-template-columns: minmax(0, 1fr); }
+  .en-regard .texte-saisi, #scan-vue { height: 38vh; }
+}
+@media (max-width: 640px) {
+  .titre-saisie .modes { margin-left: 0; width: 100%; }
+  .coque .modes button { flex: 1; min-height: 44px; padding: .3rem; }
+  .scan-vide .outils { display: grid; justify-items: center; gap: .9rem; }
+}
 .coque a.bouton { display: inline-block; border: 1px solid var(--filet-lateral); border-radius: 6px; padding: .3rem .65rem;
   color: var(--texte-1); text-decoration: none; background: var(--surface); font-size: 13px; }
 .intitule-champ { display: block; font-size: 12.5px; color: var(--texte-2); opacity: 1; margin: 0 0 .25rem; }
@@ -859,15 +884,17 @@ body.coque {
 .carte-usage .copiee { display: inline-block; margin: .3rem 0 0 .5rem; font-size: 12px; color: var(--texte-3); }
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
 
-/* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
-.page-importer > :not(.barre-du-bas) { max-width: 1180px; }
-.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
-.coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
-.sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
-.sources .cadre p { margin: 0 0 .5rem; }
-.sources .cadre p:last-child { margin: auto 0 0; padding-top: .3rem; }
-.sources .en-ligne { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; }
-.sources .nom-liseuse { display: inline-flex; gap: .3rem; align-items: center; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+/* ─── Importer (§5) : trois lignes de source, l'annonce en table, la barre collée ─── */
+.sources { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--filet);
+  border-radius: 12px; overflow: hidden; }
+.sources > li { display: flex; align-items: center; gap: .9rem; margin: 0; padding: .7rem 1rem; }
+.sources > li + li { border-top: 1px solid var(--filet); }
+.sources > li.choisie { background: var(--choisi); }
+.sources > li > svg { flex: none; color: var(--encre); }
+.sources > li > div { flex: 1; min-width: 0; }
+.sources h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.sources .discret { margin: 0; overflow-wrap: anywhere; }
+.sources > li > button, .sources .fichier { flex: none; }
 .annonce { margin-top: 1.4rem; }
 .tete-annonce { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
 .tete-annonce h2 { font-size: 16px; font-weight: 600; margin: 0; }

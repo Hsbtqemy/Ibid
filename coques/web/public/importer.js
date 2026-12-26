@@ -1,4 +1,4 @@
-// IHM-1 / IMP-1 — l'écran Importer (spécification des écrans, §5).
+// IHM-1 / IMP-1 — « Importer », dans l'écran Ajouter (spécification des écrans, §5).
 //
 // Le geste de `recueillir` et d'`importer`, et le même défaut : d'abord annoncer, écrire
 // ensuite et seulement sur demande. L'annonce n'est pas une politesse — c'est le seul
@@ -15,7 +15,7 @@ import {
   piedDeLAnnonce, sourceDeLOuvrage, libelleDeLEcriture, issueDuSurlignage, lignesDeZotero,
   avisDeZotero, etatDeZoteroFerme, etatDuFichierRefuse, nomDeLangue,
 } from "/vue.js";
-import { appeler, envoyerDesOctets } from "/appel.js";
+import { appeler, envoyerDesOctets, demande } from "/appel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +36,7 @@ const dire = (id, texte) => {
   n.hidden = !texte;
 };
 
-/** Ce qui est annoncé, et d'où : « zotero », « liseuse », « carnet » ou « apple-books ».
+/** Ce qui est annoncé, et d'où : « zotero », « fichier » ou « apple-books ».
  *  Écrire reprend la MÊME source — jamais une autre. */
 let source = null;
 let fichier = null;
@@ -51,6 +51,15 @@ function retirer() {
   langues = {}; rattacher = {}; deplies.clear();
   for (const id of ["annonce", "annonce-zotero", "barre", "etat"]) $(id).hidden = true;
   dire("ecrit", "");
+  montrerLaSource();
+}
+
+const FICHIER_DIT = $("fichier-dit").textContent;
+/** La ligne choisie s'allume, et le fichier se nomme. */
+function montrerLaSource() {
+  for (const li of document.querySelectorAll(".sources > li")) li.classList.toggle("choisie", li.dataset.source === source);
+  $("fichier-dit").textContent = fichier?.name ?? FICHIER_DIT;
+  $("champ-nom").hidden = source !== "fichier";
 }
 
 function montrerEtat(e, action) {
@@ -67,14 +76,14 @@ function barre(nouveaux, majes, ecrit) {
   $("ecrire").textContent = libelleDeLEcriture(nouveaux, majes);
   // Écrire n'a de sens que s'il y a quelque chose à écrire, et une seule fois.
   $("ecrire").hidden = ecrit || !(nouveaux || majes);
-  $("annuler").textContent = ecrit ? "Fermer" : "Annuler";
+  $("import-annuler").textContent = ecrit ? "Fermer" : "Annuler";
   $("barre").hidden = false;
 }
 
 // ─── une liseuse, un carnet, Apple Books ─────────────────────────────────────
 
 const parametres = (o = {}) => ({
-  nom: source === "liseuse" ? $("nom").value.trim() : "",
+  nom: source === "fichier" ? $("nom").value.trim() : "",
   ...(source === "apple-books" ? { source: "apple-books" } : {}),
   ...(Object.keys(langues).length ? { langues: JSON.stringify(langues) } : {}),
   ...(Object.keys(rattacher).length ? { rattacher: JSON.stringify(rattacher) } : {}),
@@ -178,34 +187,34 @@ function montrerRecueil(r) {
 }
 
 async function annoncer() {
-  dire("alerte", "");
+  dire("import-alerte", "");
   try {
     montrerRecueil(await recueillir());
   } catch (e) {
-    if (source === "apple-books") return dire("alerte", e.message);
+    if (source === "apple-books") return dire("import-alerte", e.message);
     const nom = fichier?.name;
-    const input = source === "carnet" ? $("fichier-carnet") : $("fichier-liseuse");
     retirer();
-    montrerEtat(etatDuFichierRefuse(nom, e.message), () => input.click());
+    montrerEtat(etatDuFichierRefuse(nom, e.message), () => $("fichier-surlignages").click());
   }
 }
 
-function prendreFichier(quelle, input) {
+function prendreFichier(input) {
   const f = input.files[0];
   retirer();
   if (!f) return;
-  source = quelle;
+  source = "fichier";
   fichier = f;
+  $("nom").value = "";
+  montrerLaSource();
   // Le même fichier peut être choisi de nouveau après correction : sans cette remise à
   // zéro, le navigateur ne signale aucun changement.
   input.value = "";
   annoncer();
 }
 
-$("fichier-liseuse").addEventListener("change", (e) => prendreFichier("liseuse", e.target));
-$("fichier-carnet").addEventListener("change", (e) => prendreFichier("carnet", e.target));
-$("nom").addEventListener("change", () => { if (source === "liseuse") annoncer(); });
-$("apple-books").addEventListener("click", () => { retirer(); source = "apple-books"; annoncer(); });
+$("fichier-surlignages").addEventListener("change", (e) => prendreFichier(e.target));
+$("nom").addEventListener("change", () => { if (source === "fichier") annoncer(); });
+$("apple-books").addEventListener("click", () => { retirer(); source = "apple-books"; montrerLaSource(); annoncer(); });
 
 // ─── Zotero ──────────────────────────────────────────────────────────────────
 
@@ -224,17 +233,18 @@ function montrerZotero(r) {
 }
 
 async function relireZotero(ecrire) {
-  dire("alerte", "");
+  dire("import-alerte", "");
   const bouton = ecrire ? $("ecrire") : $("zotero-voir");
   bouton.disabled = true;
   try {
     const r = await appeler("/api/zotero/importer", {}, ecrire ? { ecrire: true } : {});
     if (r.injoignable) return montrerEtat(etatDeZoteroFerme(r.injoignable), () => relireZotero(false));
     source = "zotero";
+    montrerLaSource();
     montrerZotero(r);
     if (ecrire) { dire("ecrit", "Les annotations sont entrées."); chargerZotero(); }
   } catch (e) {
-    dire("alerte", e.message);
+    dire("import-alerte", e.message);
   } finally {
     bouton.disabled = false;
   }
@@ -254,17 +264,19 @@ $("ecrire").addEventListener("click", async () => {
     montrerRecueil(r);
     dire("ecrit", "Les surlignages sont entrés.");
   } catch (e) {
-    dire("alerte", e.message);
+    dire("import-alerte", e.message);
   } finally {
     $("ecrire").disabled = false;
   }
 });
-$("annuler").addEventListener("click", retirer);
+$("import-annuler").addEventListener("click", retirer);
 
 function chargerZotero() {
   appeler("/api/importer").then((r) => {
     $("zotero-etat").textContent = phraseDeZotero(r.zotero);
     $("zotero-voir").disabled = !r.zotero.bibliotheque;
-  }).catch((e) => dire("alerte", e.message));
+  }).catch((e) => dire("import-alerte", e.message));
 }
-chargerZotero();
+// L'état de Zotero ne se demande qu'en ouvrant ce mode : on vient d'abord ici pour taper.
+document.addEventListener("ibid:mode", (e) => { if (e.detail === "importer") chargerZotero(); });
+if (demande("mode") === "importer") chargerZotero();

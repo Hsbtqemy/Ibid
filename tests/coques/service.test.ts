@@ -145,6 +145,20 @@ describe("un service local est un service", () => {
     assert.equal((await avec(service, "/api/etat")).entetes["set-cookie"], undefined);
   });
 
+  test("les anciennes adresses ouvrent le bon mode d'« Ajouter », avec leur requête", async (ctx) => {
+    const { service } = await monter(ctx);
+    for (const [avant, mode] of [["/importer.html", "importer"], ["/oceriser.html", "scanner"]] as const) {
+      const r = await brut(service.port, `${avant}?jeton=${service.jeton}&dossier=D%201`,
+                           { Host: `127.0.0.1:${service.port}` });
+      assert.equal(r.statut, 302);
+      const vers = new URL(String(r.entetes.location), "http://x");
+      assert.equal(vers.pathname, "/saisir.html");
+      assert.equal(vers.searchParams.get("mode"), mode);
+      assert.equal(vers.searchParams.get("dossier"), "D 1");
+      assert.equal(vers.searchParams.get("jeton"), service.jeton);
+    }
+  });
+
   test("on ne sort pas du dossier public", async (ctx) => {
     const { service } = await monter(ctx);
     // Sans la normalisation du chemin, ceci servait la base elle-même.

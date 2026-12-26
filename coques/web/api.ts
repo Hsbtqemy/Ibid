@@ -18,7 +18,7 @@ import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } 
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
-import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
+import { accepter, marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import {
   etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot,
   type Cochee,
@@ -76,7 +76,7 @@ import {
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
 import {
-  lire as lireLaPage, ecrireRetenu, joindre, type Attente,
+  lire as lireLaPage, passageRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
 import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
@@ -1415,6 +1415,9 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
                                       "zotero", "zotero-bibliotheque", "zotero-type", "livre-nomme",
                                       // Éditeur, lieu, date et le reste.
                                       "publication",
+                                      // Une page scannée : le jeton de la lecture, et
+                                      // « la page EST le passage ».
+                                      "lecture", "tout",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -1425,7 +1428,19 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
       };
-      const texte = champ("texte") ?? "";
+      // UNE PAGE SCANNÉE passe par le même formulaire que le texte tapé. L'écran ne donne
+      // qu'un jeton : le moteur enregistré est celui de la lecture gardée. L'aperçu
+      // n'enregistre rien, et ne demande donc pas encore d'avoir coupé la page.
+      const jetonLu = champ("lecture") || undefined;
+      if (jetonLu && !ctx.attente) throw new Refus("ce service ne retient pas de lecture");
+      let retenu: ReturnType<typeof passageRetenu> | null = null;
+      if (jetonLu) {
+        try {
+          retenu = passageRetenu(ctx.attente!, jetonLu, champ("texte") ?? "",
+                                 marquesDites(dit.marques) ?? [], oui(dit, "tout") || oui(dit, "apercu"));
+        } catch (e) { if (estUnRefus(e)) throw new Refus((e as Error).message); throw e; }
+      }
+      const texte = retenu?.texte ?? champ("texte") ?? "";
       const cleZotero = champ("zotero")?.trim() || undefined;
       const livreNomme = champ("livre-nomme")?.trim() || undefined;
       if ([champ("edition"), cleZotero, livreNomme].filter(Boolean).length > 1)
@@ -1512,16 +1527,22 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             ? { traducteur: traducteur.nom, ...(traducteur.tri ? { traducteurTri: traducteur.tri } : {}) }
             : {}),
           texte,
-          marques: marquesDites(dit.marques) ?? [],
+          marques: retenu?.marques ?? marquesDites(dit.marques) ?? [],
+          ...(retenu ? { ocr: retenu.ocr } : {}),
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
           // Absent, le défaut s'applique ; vidé, `saisir` refuse et le dit.
-          langue: "langue" in dit ? (champ("langue") ?? "") : "fr",
+          langue: "langue" in dit ? (champ("langue") ?? "") : (retenu?.langue ?? "fr"),
           ...(edition ? { edition } : {}),
           ...adresseDemandee(champ),
-          ...(oui(dit, "a-verifier") ? { aVerifier: true } : {}),
+          // Une lecture de machine porte déjà sa marque : une seconde, posée à la main,
+          // survivrait à la correction du texte.
+          ...(!retenu && oui(dit, "a-verifier") ? { aVerifier: true } : {}),
           ...(champ("note")?.trim() ? { note: champ("note")!.trim() } : {}),
         });
+        // Décocher « à vérifier » devant la page, c'est dire qu'on l'a relue. Ne rien en
+        // dire ne lève rien.
+        if (retenu && "a-verifier" in dit && !oui(dit, "a-verifier")) accepter(db, pose.version);
         const suite = poserLaSuite(db, pose, dit, edition ?? null);
         // L'APERÇU : tout est écrit, rendu, puis annulé. Le rendu voit donc exactement ce
         // que l'enregistrement donnerait — l'œuvre, l'adresse, la page —, sans qu'une
@@ -1536,6 +1557,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           return { statut: 200, corps: { apercu: true, ...rendu } };
         }
         transaction.valider();
+        if (jetonLu) ctx.attente!.rendre(jetonLu);
         const ecrit = recu(db, pose);
         return {
           statut: 200,
@@ -1795,63 +1817,6 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à joindre");
       const prose = joindre(dit.texte.split("\n"));
       return { statut: 200, corps: { prose, marques: reporter(dit.texte, prose, marquesDites(dit.marques) ?? []) } };
-    }
-
-    if (r.methode === "POST" && chemin === "/api/ocr/citer") {
-      if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
-      const dit = seulement(r.corps,
-        ["lecture", "texte", "marques", "langue", "edition", "tout", "role",
-         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
-         ...CHAMPS_ADRESSE]);
-      const champ = (n: string): string | undefined => {
-        const v = dit[n];
-        return typeof v === "string" ? v : undefined;
-      };
-      const edition = champ("edition") || undefined;
-      const titre = champ("oeuvre")?.trim() || undefined;
-      const nomAuteur = champ("auteur")?.trim() || undefined;
-      // LA MÊME QUESTION QU'À LA SAISIE, à la porte où l'œuvre est le plus évidente : on
-      // photographie une page d'un ouvrage qu'on a sous les yeux et qui ne sort pas.
-      if (nomAuteur && !titre)
-        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
-                        "aussi l'œuvre.");
-      // L'œuvre est résolue par `ecrireRetenu`, au moment d'écrire et sous le même point
-      // de reprise que la citation : voir `enEcrivant`.
-      const oeuvreDemandee = titre
-        ? {
-            titre,
-            ...(champ("oeuvre-tri")?.trim() ? { tri: champ("oeuvre-tri")!.trim() } : {}),
-            ...(nomAuteur ? { auteur: nomAuteur } : {}),
-            ...(champ("auteur-tri")?.trim() ? { auteurTri: champ("auteur-tri")!.trim() } : {}),
-          }
-        : undefined;
-      try {
-        const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
-          champ("texte") ?? "", {
-            marques: marquesDites(dit.marques) ?? [],
-            ...(champ("langue") ? { langue: champ("langue")! } : {}),
-            ...(edition ? { edition } : {}),
-            ...(champ("role") ? { role: champ("role") as Role } : {}),
-            ...(champ("traducteur")?.trim()
-              ? { traducteur: champ("traducteur")!.trim(),
-                  ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
-              : {}),
-            ...adresseDemandee(champ),
-          }, oui(dit, "tout"), oeuvreDemandee);
-        const ecrit = recu(db, pose);
-        return {
-          statut: 200,
-          corps: {
-            ...ecrit,
-            sens: estDroiteAGauche(ecrit.langue) ? "rtl" : "ltr",
-            avisMuette: ecrit.repli === "" ? AVIS_MUETTE : null,
-          },
-        };
-      } catch (e) {
-        if (estUnRefus(e))
-          throw new Refus((e as Error).message);
-        throw e;
-      }
     }
 
     // ─── relire les annotations de Zotero depuis l'écran ─────────────────────

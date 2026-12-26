@@ -591,7 +591,7 @@ writeFileSync(travail.resultat, JSON.stringify({
                   parametres: new URLSearchParams(params), corps }, c);
 
   const citer = (db: ReturnType<typeof ouvrir>, c: object, corps: unknown) =>
-    traiter(db, { methode: "POST", chemin: "/api/ocr/citer",
+    traiter(db, { methode: "POST", chemin: "/api/citer",
                   parametres: new URLSearchParams(), corps }, c);
 
   test("sans exécutant, l'écran le dit et nomme la manœuvre", async (ctx) => {
@@ -690,6 +690,41 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(encore.statut, 400);
     assert.match((encore.corps as { erreur: string }).erreur, /plus en attente/);
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+  });
+
+  test("une page scannée prend le même formulaire que la saisie, et un refus garde la lecture", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    const demande = { lecture: lu.lecture, texte: "μῆνιν ἄειδε θεά", langue: "grc",
+                      "livre-nomme": "Iliade", page: "12", note: "l'ouverture", tags: ["colère"] };
+    const refuse = await citer(db, ctxService, { ...demande, composantes: "1 1" });
+    assert.equal(refuse.statut, 400, "des rangs sans système");
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    const r = await citer(db, ctxService, demande);
+    assert.equal(r.statut, 200);
+    assert.deepEqual((r.corps as { tags: string[] }).tags, ["colère"]);
+    assert.equal(db.prepare("SELECT note FROM passage").get()!.note, "l'ouverture");
+    assert.equal(db.prepare("SELECT engine FROM ocr_reading").get()!.engine, "essai");
+  });
+
+  test("l'aperçu d'une page scannée n'écrit rien et ne consomme pas la lecture", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string; texte: string };
+    const vu = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte, apercu: true });
+    assert.equal(vu.statut, 200);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    assert.equal((await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage" })).statut, 200);
+  });
+
+  test("« à vérifier » décoché devant la page vaut relecture ; coché, la marque reste une seule", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    for (const [aVerifier, relecture] of [[true, null], [false, "accepted"]] as const) {
+      const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+      const r = await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage", "a-verifier": aVerifier });
+      const v = (r.corps as { version: string }).version;
+      assert.equal(db.prepare("SELECT review_kind FROM ocr_reading WHERE version_id = ?").get(v)!.review_kind, relecture);
+      assert.equal(db.prepare("SELECT needs_review_at FROM text_version WHERE id = ?").get(v)!.needs_review_at, null);
+    }
   });
 
   test("écrire exige de choisir, et TOUTE forme proposée est la page entière", async (ctx) => {

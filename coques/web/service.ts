@@ -59,6 +59,9 @@ const PUBLIC = join(fileURLToPath(new URL(".", import.meta.url)), "public");
  *  le jour où quelqu'un décodera un chemin avant de le joindre. */
 const DANS_PUBLIC = PUBLIC + sep;
 
+/** Les écrans devenus des modes de « Ajouter ». */
+const ANCIENS_ECRANS = new Map([["/importer.html", "importer"], ["/oceriser.html", "scanner"]]);
+
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -356,6 +359,15 @@ export async function demarrer(
     }
 
     // ─── les fichiers de l'écran ───
+    // Un signet d'avant l'écran « Ajouter » ouvre le bon mode, et garde le reste de sa
+    // requête — le jeton compris.
+    const mode = ANCIENS_ECRANS.get(url.pathname);
+    if (mode) {
+      const vers = new URLSearchParams(url.search);
+      vers.set("mode", mode);
+      res.writeHead(302, { Location: `/saisir.html?${vers}` });
+      return void res.end();
+    }
     const demande = url.pathname === "/" ? "/index.html" : url.pathname;
     // `normalize` puis vérification du préfixe : sans elle, `/../../ibid.db` sort du
     // dossier public et sert la base elle-même.

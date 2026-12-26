@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ibid — Nouvelle citation</title>
+<title>ibid — Ajouter</title>
 <script src="/apparence.js"></script>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<!-- LA SAISIE (spécification des écrans, §6). Pleine largeur, à la demande d'Hugo : le
+<!-- AJOUTER (spécification des écrans, §5 et §6) : taper, scanner, importer. Pleine largeur, à la demande d'Hugo : le
      texte d'abord, puis où il se trouve et comment on le classe, puis ce qu'il donnera
      copié pour citer. Tout part en UNE transaction au noyau. -->
 <body class="coque">
@@ -19,28 +19,55 @@
   <nav class="navigation" aria-label="écrans">
     <a href="/">Bibliothèque</a>
     <a href="/travaux.html">Travaux</a>
-    <a href="/importer.html">Importer</a>
-    <a href="/oceriser.html">Océriser</a>
     <a href="/reviser.html">Réviser</a>
     <a href="/base.html">Base</a>
   </nav>
-  <a class="bouton plein" href="/saisir.html" aria-current="page">+ Nouvelle citation</a>
+  <a class="bouton plein" href="/saisir.html" aria-current="page">+ Ajouter</a>
 </header>
 
 <main class="saisie">
-  <form id="saisie" class="formulaire-saisie" novalidate>
-    <div class="titre-saisie">
-      <h1>Nouvelle citation</h1>
-      <span class="modes" role="group" aria-label="mode de saisie">
-        <button type="button" class="bascule" aria-pressed="true">Je tape le texte</button>
-        <a class="bouton" href="/oceriser.html">Je photographie la page</a>
-      </span>
+  <div class="formulaire-saisie titre-saisie">
+    <h1>Ajouter</h1>
+    <!-- LES TROIS FAÇONS D'AJOUTER, sous un seul bouton (Hugo, 26 décembre). Taper et
+         scanner partagent le formulaire ; importer a le sien. Le mode est dans l'adresse. -->
+    <div class="modes" role="group" aria-label="comment ajouter">
+      <button type="button" data-mode="taper" aria-pressed="true"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 4zM4.5 7h.01M7.5 7h.01M10.5 7h.01M13.5 7h.01M6 11h6"/></svg><span>Taper</span></button>
+      <button type="button" data-mode="scanner" aria-pressed="false"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V3.5A1.5 1.5 0 0 1 3.5 2H6M12 2h2.5A1.5 1.5 0 0 1 16 3.5V6M16 12v2.5a1.5 1.5 0 0 1-1.5 1.5H12M6 16H3.5A1.5 1.5 0 0 1 2 14.5V12M2 9h14"/></svg><span>Scanner</span></button>
+      <button type="button" data-mode="importer" aria-pressed="false"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v8M5.8 7.5L9 10.7l3.2-3.2M2.5 11.5V15h13v-3.5"/></svg><span>Importer</span></button>
     </div>
+  </div>
 
+  <form id="saisie" class="formulaire-saisie" novalidate>
     <p class="alerte" id="alerte" role="alert" hidden></p>
 
-    <label class="intitule-champ" for="texte">texte</label>
-    <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"></textarea>
+    <!-- SCANNER, avant la page. La langue n'a pas de défaut : une page de grec lue en
+         croyant lire du français rend du texte plausible et faux. -->
+    <div id="scan-vide" class="scan-vide" hidden>
+      <svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V3.5A1.5 1.5 0 0 1 3.5 2H6M12 2h2.5A1.5 1.5 0 0 1 16 3.5V6M16 12v2.5a1.5 1.5 0 0 1-1.5 1.5H12M6 16H3.5A1.5 1.5 0 0 1 2 14.5V12M2 9h14"/></svg>
+      <p id="scan-absent" hidden>La lecture de page n'est pas installée sur cet ordinateur. <a href="/base.html">Voir dans Base</a></p>
+      <div class="outils" id="scan-choix">
+        <label>langue de la page <input id="scan-langue" size="8" list="langues-connues" placeholder="fr, grc, la…"></label>
+        <button type="button" class="plein" id="scan-choisir">Choisir une image</button>
+      </div>
+      <p class="discret" id="scan-attente" role="status" hidden>Lecture de la page…</p>
+    </div>
+    <input type="file" id="scan-image" accept="image/*" hidden>
+
+    <div class="page-et-texte" id="page-et-texte">
+      <figure class="page-scannee" id="scan-figure" hidden>
+        <div id="scan-vue" tabindex="0" role="region" aria-label="la page, à faire défiler"><img id="scan-page" alt="la page scannée"></div>
+        <p class="alerte" id="scan-illisible" hidden>Ce navigateur ne sait pas afficher cette image. Safari le peut si elle est en HEIC.</p>
+        <span class="gestes-page">
+          <button type="button" class="icone" id="scan-loupe" aria-pressed="false" title="Agrandir" aria-label="Agrandir"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.8 7.8a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM11.5 11.5L16 16M7.8 5.8v4M5.8 7.8h4"/></svg></button>
+          <button type="button" class="icone" id="scan-autre" title="Changer de page" aria-label="Changer de page"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V3.5A1.5 1.5 0 0 1 3.5 2H6M12 2h2.5A1.5 1.5 0 0 1 16 3.5V6M16 12v2.5a1.5 1.5 0 0 1-1.5 1.5H12M6 16H3.5A1.5 1.5 0 0 1 2 14.5V12M2 9h14"/></svg></button>
+        </span>
+      </figure>
+      <div>
+        <label class="intitule-champ" for="texte">texte</label>
+        <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"></textarea>
+      </div>
+    </div>
+    <p class="alerte" id="scan-echecs" hidden></p>
     <!-- Ce que la saisie PROPOSE, sans jamais l'appliquer : les défauts d'un copier-coller,
          puis le doublon probable, approchant et annoncé comme tel (invariant 7). -->
     <div class="defauts" id="defauts" role="status" hidden>
@@ -59,7 +86,7 @@
       <span class="langue-proposee" id="langue-proposee" hidden>reconnue : <strong id="langue-proposee-nom"></strong>
         <button type="button" class="lien" id="langue-appliquer">l'appliquer</button></span>
       <span class="compteur" id="compteur" aria-live="polite"></span>
-      <button type="button" id="joindre">Joindre les lignes</button>
+      <button type="button" class="icone" id="joindre" title="Joindre les lignes" aria-label="Joindre les lignes"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h13M2.5 9H12a2.5 2.5 0 0 1 0 5H9M11 12l-2 2 2 2"/></svg></button>
     </div>
 
     <div class="approchant" id="doublons" role="status" hidden></div>
@@ -190,9 +217,88 @@
       <button type="button" class="lien" id="annuler">Annuler</button>
     </div>
   </form>
+
+  <section id="importer" class="formulaire-saisie page-importer" aria-label="importer" hidden>
+    <p class="alerte" id="import-alerte" role="alert" hidden></p>
+
+    <ul class="sources">
+      <li data-source="zotero"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h10L4 14.5h10"/></svg>
+        <div><h2>Zotero</h2><p class="discret" id="zotero-etat">…</p></div>
+        <button type="button" id="zotero-voir">Relire</button></li>
+      <li data-source="apple-books"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2C7.3 3 4.5 2.8 2 3.2v11c2.5-.4 5.3-.2 7 1 1.7-1.2 4.5-1.4 7-1v-11c-2.5-.4-5.3-.2-7 1zM9 4.2v11"/></svg>
+        <div><h2>Apple Books</h2><p class="discret">les surlignages de ce Mac</p></div>
+        <button type="button" id="apple-books">Relire</button></li>
+      <!-- Une seule entrée : le noyau reconnaît le format au contenu du fichier. -->
+      <li data-source="fichier" title="Sur la liseuse : documents/My Clippings.txt ou .kobo/KoboReader.sqlite. Depuis l'appli Kindle : le carnet reçu par courriel."><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.8h7A1.5 1.5 0 0 1 14 3.3v11.4a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 14.7V3.3a1.5 1.5 0 0 1 1.5-1.5zM7 13.8h4"/></svg>
+        <div><h2>Kindle ou Kobo</h2><p class="discret" id="fichier-dit">My Clippings.txt, KoboReader.sqlite, ou le carnet de l'appli</p></div>
+        <label class="fichier">Choisir un fichier <input type="file" id="fichier-surlignages" accept=".txt,.sqlite,.html,.htm,.csv,text/plain,text/html,text/csv"></label></li>
+    </ul>
+
+    <section class="etat-vide" id="etat" role="status" hidden>
+      <h2 id="etat-titre"></h2>
+      <p id="etat-phrase"></p>
+      <p class="discret" id="etat-detail"></p>
+      <p><button type="button" id="etat-action"></button></p>
+    </section>
+
+    <section id="annonce" class="annonce" hidden aria-labelledby="annonce-titre">
+      <div class="tete-annonce">
+        <h2 id="annonce-titre"></h2>
+        <p class="compte" id="annonce-compte"></p>
+      </div>
+      <div class="defile">
+        <table class="table table-annonce">
+          <thead><tr><th scope="col">Ouvrage</th><th scope="col" class="nombre">Surlignages</th>
+            <th scope="col" class="nombre" id="col-entreraient">Entreraient</th><th scope="col">Langue</th><th scope="col">Source</th></tr></thead>
+          <tbody id="ouvrages"></tbody>
+          <tfoot><tr id="pied"></tr></tfoot>
+        </table>
+      </div>
+      <datalist id="langues-import">
+        <option value="und"><option value="fr"><option value="en"><option value="de"><option value="la">
+        <option value="grc"><option value="it"><option value="es"><option value="he">
+      </datalist>
+      <div id="avis"></div>
+      <details class="lecture-du-fichier" id="details-lecture">
+        <summary>Ce que le fichier contenait</summary>
+        <label id="champ-nom" title="Deux liseuses du même genre se distinguent par leur nom">nom de la liseuse
+          <input id="nom" size="10" placeholder="kindle, kobo…"></label>
+        <dl id="lignes"></dl>
+      </details>
+    </section>
+
+    <section id="annonce-zotero" class="annonce" hidden aria-labelledby="zotero-titre">
+      <div class="tete-annonce">
+        <h2 id="zotero-titre"></h2>
+        <p class="compte" id="zotero-source"></p>
+      </div>
+      <dl id="lignes-zotero"></dl>
+      <div id="avis-zotero"></div>
+    </section>
+
+    <div class="barre-du-bas" id="barre" hidden>
+      <button type="button" class="plein" id="ecrire"></button>
+      <button type="button" id="import-annuler">Annuler</button>
+      <span class="fait" id="ecrit" role="status"></span>
+    </div>
+  </section>
 </main>
+
+<!-- Une question qui n'a de sens qu'au moment du geste : la page part de la machine, elle
+     remplace un texte, ou elle entre entière. -->
+<dialog class="fenetre" id="fenetre-scan" aria-labelledby="fenetre-scan-titre">
+  <form method="dialog">
+    <h2 id="fenetre-scan-titre"></h2>
+    <p id="fenetre-scan-phrase"></p>
+    <div class="gestes-fenetre">
+      <button value="" id="fenetre-scan-non">Annuler</button>
+      <button value="oui" class="plein" id="fenetre-scan-oui"></button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module" src="/bandeau.js"></script>
 <script type="module" src="/saisir.js"></script>
+<script type="module" src="/importer.js"></script>
 </body>
 </html>

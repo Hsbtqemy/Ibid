@@ -557,7 +557,7 @@ function dessinerLAriane() {
     ? precisionDuDossier(avecSous(), arbre.dossiers.some((n) => n.parent === lieu.id)) : null;
   if (precision) p.append(element("span", { classe: "precision", texte: ` — ${precision}` }));
   $("case-sous-dossiers").hidden = lieu.type !== "dossier";
-  // « + Nouvelle citation » emporte le dossier où l'on est : la saisie le préremplit.
+  // « + Ajouter » emporte le dossier où l'on est : la saisie le préremplit.
   const nouvelle = document.querySelector(".bandeau .bouton.plein");
   if (nouvelle) nouvelle.href = lieu.type === "dossier" ? `/saisir.html?dossier=${encodeURIComponent(lieu.id)}` : "/saisir.html";
 }

@@ -111,8 +111,6 @@ document.addEventListener("keydown", (ev) => {
 // constants et restent sous le pouce ; ce qui est rare va dans « Plus ».
 
 const PLUS = [
-  ["/importer.html", "Importer"],
-  ["/oceriser.html", "Océriser"],
   ["/tags.html", "Tags"],
   ["/base.html", "Base et sauvegarde"],
 ];
@@ -134,7 +132,7 @@ async function poserLesOnglets() {
   reviser.append(pastille);
 
   const nouvelle = onglet("/saisir.html", "", "saisie", courant, "onglet nouvelle");
-  nouvelle.setAttribute("aria-label", "Nouvelle citation");
+  nouvelle.setAttribute("aria-label", "Ajouter");
   nouvelle.firstChild.textContent = "+";
   nouvelle.firstChild.setAttribute("aria-hidden", "true");
 
