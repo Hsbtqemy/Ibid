@@ -5,7 +5,7 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — un seul écran « Ajouter » pour taper, scanner et importer, sans onglet Importer ni
+**Arrêté sur** — un seul écran « Ajouter » pour écrire, scanner et importer, sans onglet Importer ni
 Océriser (décision de Hugo), commit `a5bd4ec`, 26 décembre, conduit dans un navigateur sans tête avec un
 moteur d'essai ; la passe de Hugo reste à faire (zone « Ajouter, les trois modes » de `qa/refonte.md`).
 Avant lui, la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
@@ -152,7 +152,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Lot : « Apprendre les N » — attend MEM
 - [ ] Lot : suggestions de tags sous « ajouter un tag » — aujourd'hui la liste de tous les tags, sans choix
 - [x] Modifier une citation, version par version — l'écran 10 ; ce qui manque est ci-dessous
-- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Où ça se trouve » les montre sans les modifier
+- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Référence » les montre sans les modifier
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
@@ -182,7 +182,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
-- [x] « Ajouter » : taper, scanner, importer sous un seul bouton
+- [x] « Ajouter » : écrire, scanner, importer sous un seul bouton
 - [x] Ajouter sur iPad et téléphone : ce qui reste fixé, ce qui défile, textes raccourcis — vérifié au navigateur ; Safari reste à voir (`qa/refonte.md`)
 - [x] Les autres écrans sur iPad et téléphone : onglets du téléphone revenus en bas, liste qui défile sous ses noms de colonnes, volet qui se ferme, textes raccourcis
 - [ ] Réviser : créer des cartes depuis l'écran — elles ne se créent encore qu'en ligne de commande

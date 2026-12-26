@@ -50,16 +50,16 @@
     </details>
 
     <div class="deux-cadres">
-      <fieldset class="cadre">
-        <legend>Où ça se trouve</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-reference">
+        <h2 class="intitule-cadre" id="titre-reference">Référence</h2>
         <dl class="proprietes" id="ou"></dl>
         <div id="livres"></div>
-        <p class="sous-titre">page, dans chaque livre</p>
+        <p class="sous-titre">page dans chaque livre</p>
         <div id="pages" class="pages"></div>
-      </fieldset>
+      </div>
 
-      <fieldset class="cadre">
-        <legend>Classer</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-classement">
+        <h2 class="intitule-cadre" id="titre-classement">Classement</h2>
         <div class="champ-pastilles">
           <span class="sous-titre">tags</span>
           <span id="tags-poses"></span>
@@ -71,11 +71,11 @@
           <span id="dossiers-poses"></span>
           <select id="dossier" aria-label="ajouter un dossier"></select>
         </div>
-        <p class="sous-titre">dans les travaux</p>
+        <p class="intitule-champ">travaux</p>
         <ul id="usages" class="usages"></ul>
         <label class="intitule-champ" for="note">ma note</label>
         <textarea id="note" class="note-saisie"></textarea>
-      </fieldset>
+      </div>
     </div>
 
     <p class="suppression">

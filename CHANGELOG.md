@@ -14,16 +14,21 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 ### Un seul bouton pour ajouter
 
 - **« + Ajouter »** remplace « + Nouvelle citation » et réunit trois façons de faire entrer des
-  citations : **Taper**, **Scanner** et **Importer**. Les onglets Importer et Océriser
+  citations : **Écrire**, **Scanner** et **Importer**. Les onglets Importer et Océriser
   disparaissent ; leurs anciennes adresses ouvrent le bon mode.
 - **Scanner** a maintenant tout le formulaire de la saisie : recherche du livre, éditeur et
   date, tags, dossiers, travail, note et aperçu.
 - Décocher « à vérifier » devant la page dit qu'on l'a relue.
 - **Importer** tient en trois lignes. Un fichier Kindle, Kobo ou le carnet de l'appli Kindle se
   choisit au même endroit : Ibid le reconnaît.
-- Au téléphone, le « + » ouvre les trois modes.
+- Au téléphone, le « + » ouvre un menu : Écrire, Scanner, Importer.
+- Rappuyer sur « + Ajouter » dans Ajouter ne vide plus le formulaire en cours.
 - **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
   que Safari n'agrandisse plus la page à chaque saisie.
+- Les formulaires sont plus serrés, et les titres plus marqués : même taille et même filet sur
+  tous les écrans.
+- Au téléphone, la barre du bas a des **icônes**, avec leur nom en petit dessous, et deux champs
+  courts partagent une rangée.
 - Au téléphone, la barre d'enregistrement tient sur une ligne, et l'annonce d'un import dans la
   largeur de l'écran.
 - La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
@@ -36,6 +41,9 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Sur iPad et sur ordinateur, la liste défile seule : la recherche, les filtres et les noms des
   colonnes restent en place.
 - Les menus ouverts au bas de l'écran s'affichent en entier.
+- Dans Ajouter et Modifier, les titres sont écrits dans leur cadre, et non plus sur sa bordure.
+- « Où ça se trouve » s'appelle **« Référence »**, « Classer » « Classement », et les autres titres
+  sont raccourcis : « Répartition des citations », « Contenu du fichier », « Repère dans l'œuvre ».
 - **Des textes plus courts** dans Travaux, Réviser, Base et Tags. Base ne demande plus de taper
   une commande.
 

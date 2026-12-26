@@ -553,7 +553,7 @@ function vider(continuer) {
   ecartes = new Set();
   laisses = "";
   dessinerLesPropositions();
-  if (mode === "taper") $("texte").focus(); else $("scan-choisir").focus();
+  if (mode === "ecrire") $("texte").focus(); else $("scan-choisir").focus();
 }
 
 /** Le noyau a refusé, et l'adresse a des rangs sans système : le champ qui manque se
@@ -615,8 +615,8 @@ $("annuler").addEventListener("click", () => { dire("alerte", ""); vider(false);
 
 // ─── les trois modes ──────────────────────────────────────────────────────────
 
-const MODES = ["taper", "scanner", "importer"];
-let mode = MODES.includes(demande("mode")) ? demande("mode") : "taper";
+const MODES = ["ecrire", "scanner", "importer"];
+let mode = MODES.includes(demande("mode")) ? demande("mode") : "ecrire";
 
 /** Changer de mode ne perd rien : le formulaire reste là, caché. L'adresse suit, pour
  *  qu'un signet ou un rechargement revienne au même endroit. */
@@ -629,15 +629,15 @@ function montrerLeMode() {
 for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => {
   mode = b.dataset.mode;
   const ici = new URL(location.href);
-  if (mode === "taper") ici.searchParams.delete("mode"); else ici.searchParams.set("mode", mode);
+  if (mode === "ecrire") ici.searchParams.delete("mode"); else ici.searchParams.set("mode", mode);
   history.replaceState(null, "", ici);
   montrerLeMode();
   document.dispatchEvent(new CustomEvent("ibid:mode", { detail: mode }));
 });
 
-// Un texte effacé puis retapé dans « Taper » ne vient plus de la page.
+// Un texte effacé puis retapé dans « Écrire » ne vient plus de la page.
 $("texte").addEventListener("input", () => {
-  if (mode === "taper" && scan.lecture() && !$("texte").value.trim()) { scan.oublier(); $("a-verifier").checked = false; }
+  if (mode === "ecrire" && scan.lecture() && !$("texte").value.trim()) { scan.oublier(); $("a-verifier").checked = false; }
 });
 
 montrerLeMode();

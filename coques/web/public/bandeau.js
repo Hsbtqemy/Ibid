@@ -120,11 +120,59 @@ const PLUS = [
   ["/base.html", "Base et sauvegarde"],
 ];
 
+/** Dessinées, jamais un glyphe (§16). Le nom reste écrit dessous. */
+const ICONES = {
+  bibliotheque: "M8 4c-1.6-1-3.6-1.2-6-1v9.5c2.4-.2 4.4 0 6 1 1.6-1 3.6-1.2 6-1V3c-2.4-.2-4.4 0-6 1zM8 4v9.5",
+  travaux: "M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4",
+  saisie: "M8 3v10M3 8h10",
+  reviser: "M2.5 5.5h8.5v8H2.5zM5 5.5v-3h8.5v8H11",
+  plus: "M3.2 8h.01M8 8h.01M12.8 8h.01",
+};
+
+/** Les trois façons d'ajouter, avec les icônes de `saisir.html`, dessinées sur 18. */
+const FACONS = [
+  ["ecrire", "Écrire", "M3 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 4zM4.5 7h.01M7.5 7h.01M10.5 7h.01M13.5 7h.01M6 11h6"],
+  ["scanner", "Scanner", "M2 6V3.5A1.5 1.5 0 0 1 3.5 2H6M12 2h2.5A1.5 1.5 0 0 1 16 3.5V6M16 12v2.5a1.5 1.5 0 0 1-1.5 1.5H12M6 16H3.5A1.5 1.5 0 0 1 2 14.5V12M2 9h14"],
+  ["importer", "Importer", "M9 2.5v8M5.8 7.5L9 10.7l3.2-3.2M2.5 11.5V15h13v-3.5"],
+];
+
+function icone(nom, trace = ICONES[nom], cote = 16) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const p = document.createElementNS(ns, "path");
+  for (const [k, v] of Object.entries({ viewBox: `0 0 ${cote} ${cote}`, width: "22", height: "22", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ d: trace, fill: "none", stroke: "currentColor",
+    "stroke-width": nom === "plus" ? "2.4" : "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" })) p.setAttribute(k, v);
+  svg.append(p);
+  return svg;
+}
+
 function onglet(href, libelle, nom, courant, classe = "onglet") {
   const a = element("a", { class: classe, href, "data-onglet": nom });
   if (nom === courant) a.setAttribute("aria-current", "page");
-  a.append(element("span", { class: "libelle", texte: libelle }));
+  a.append(icone(nom));
+  if (libelle) a.append(element("span", { class: "libelle", texte: libelle }));
   return a;
+}
+
+/** Un bouton de la barre et la feuille qu'il ouvre au-dessus. Échap ou un appui ailleurs la ferme. */
+function lierLaFeuille(bouton, feuille, avant = () => {}) {
+  feuille.hidden = true;
+  const ouvrir = (oui) => {
+    if (oui) avant();
+    feuille.hidden = !oui;
+    bouton.setAttribute("aria-expanded", String(oui));
+    if (oui) feuille.querySelector("a")?.focus();
+  };
+  bouton.addEventListener("click", () => ouvrir(feuille.hidden));
+  document.addEventListener("click", (ev) => {
+    const la = /** @type {Node} */ (ev.target);
+    if (!feuille.hidden && !feuille.contains(la) && !bouton.contains(la)) ouvrir(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !feuille.hidden) { ouvrir(false); bouton.focus(); }
+  });
+  return ouvrir;
 }
 
 async function poserLesOnglets() {
@@ -136,10 +184,32 @@ async function poserLesOnglets() {
   pastille.hidden = true;
   reviser.append(pastille);
 
-  const nouvelle = onglet("/saisir.html", "", "saisie", courant, "onglet nouvelle");
-  nouvelle.setAttribute("aria-label", "Ajouter");
-  nouvelle.firstChild.textContent = "+";
-  nouvelle.firstChild.setAttribute("aria-hidden", "true");
+  // Le « + » demande d'abord comment (Hugo, 26 décembre).
+  const nouvelle = element("button", {
+    type: "button", class: "onglet nouvelle", "data-onglet": "saisie", "aria-label": "Ajouter",
+    "aria-expanded": "false", "aria-controls": "feuille-ajouter", "aria-haspopup": "menu",
+  }, icone("saisie"));
+  if (courant === "saisie") nouvelle.setAttribute("aria-current", "page");
+  const facons = element("div", { class: "feuille facons", id: "feuille-ajouter", role: "menu", "aria-label": "Ajouter" },
+    ...FACONS.map(([nom, libelle, trace]) => element("a",
+      { href: nom === "ecrire" ? "/saisir.html" : `/saisir.html?mode=${nom}`, role: "menuitem", "data-facon": nom },
+      icone(nom, trace, 18), element("span", { texte: libelle }))));
+  const boutonDuMode = (nom) => document.querySelector(`.modes [data-mode="${nom}"]`);
+  const ouvrirLesFacons = lierLaFeuille(nouvelle, facons, () => {
+    for (const a of facons.children) {
+      if (boutonDuMode(a.dataset.facon)?.getAttribute("aria-pressed") === "true") a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+  });
+  // Déjà dans Ajouter : on change de mode sur place. Recharger viderait la saisie en cours.
+  facons.addEventListener("click", (ev) => {
+    const mode = boutonDuMode(/** @type {Element} */ (ev.target).closest("a")?.dataset.facon);
+    if (!mode) return;
+    ev.preventDefault();
+    ouvrirLesFacons(false);
+    mode.click();
+    document.querySelector("main")?.scrollTo({ top: 0 });
+  });
 
   const feuille = element("div", { class: "feuille", id: "feuille-plus", role: "menu", "aria-label": "Plus" },
     ...PLUS.map(([href, libelle]) => {
@@ -147,30 +217,18 @@ async function poserLesOnglets() {
       if (href === ici) a.setAttribute("aria-current", "page");
       return a;
     }));
-  feuille.hidden = true;
 
   const plus = element("button", {
     type: "button", class: "onglet", "data-onglet": "plus",
     "aria-expanded": "false", "aria-controls": "feuille-plus", "aria-haspopup": "menu",
-  }, element("span", { class: "libelle", texte: "Plus" }));
+  }, icone("plus"), element("span", { class: "libelle", texte: "Plus" }));
   if (courant === "plus") plus.setAttribute("aria-current", "page");
 
-  const ouvrir = (oui) => {
-    feuille.hidden = !oui;
-    plus.setAttribute("aria-expanded", String(oui));
-    if (oui) feuille.querySelector("a")?.focus();
-  };
-  plus.addEventListener("click", (ev) => { ev.stopPropagation(); ouvrir(feuille.hidden); });
-  document.addEventListener("click", (ev) => {
-    if (!feuille.hidden && !feuille.contains(/** @type {Node} */ (ev.target))) ouvrir(false);
-  });
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !feuille.hidden) { ouvrir(false); plus.focus(); }
-  });
+  lierLaFeuille(plus, feuille);
 
   const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
     onglet("/", "Bibliothèque", "bibliotheque", courant), onglet("/travaux.html", "Travaux", "travaux", courant),
-    nouvelle, reviser, plus, feuille);
+    nouvelle, reviser, plus, facons, feuille);
   document.body.append(barre);
   document.body.classList.add("avec-onglets");
 
@@ -188,5 +246,14 @@ async function poserLesOnglets() {
     poser((await appeler("/api/memo/etat")).total);
   } catch { /* sans compte, sans pastille */ }
 }
+
+// « + Ajouter », déjà dans Ajouter : recharger la page viderait ce qu'on vient d'y écrire.
+// Le geste remonte en haut du formulaire. Un clic qui ouvre un autre onglet passe.
+document.addEventListener("click", (ev) => {
+  const lien = /** @type {Element} */ (ev.target).closest?.('a[href="/saisir.html"][aria-current="page"]');
+  if (!lien || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+  ev.preventDefault();
+  document.querySelector("main")?.scrollTo({ top: 0 });
+});
 
 void poserLesOnglets();
