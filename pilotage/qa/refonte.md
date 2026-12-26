@@ -64,14 +64,15 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
 - [ ] Chercher « psyche » propose « ψυχη », et le cliquer trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
 - [ ] « Affichage », traductions : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
-- [ ] « Affichage », trier : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
+- [ ] Un clic sur un en-tête (auteur, date…) range la liste, un second la renverse ; le chevron le dit, et les cases vides restent à la fin
 - [ ] « Affichage », texte entier : coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
-- [ ] « Affichage », colonnes : décocher langues puis tags les retire de la table, et le choix tient au rechargement
+- [ ] « Affichage », colonnes : en cocher et en décocher change la table ; colonnes et tri tiennent après avoir fermé et rouvert Ibid
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
-- [ ] La colonne « source » montre auteur, livre et page pour un roman, et le repère pour une citation qui en a un
-- [ ] « ordre du texte » : dans un même livre, la page 9 vient avant la page 12
+- [ ] Pour un livre de Zotero, auteur, éditeur, lieu et date sont ceux de sa notice
+- [ ] La colonne « page » montre la page, ou le repère pour une citation qui en a un ; le livre s'y précise quand l'œuvre est citée dans deux
+- [ ] Rangée par « page » : dans un même livre, la page 9 vient avant la page 12
 - [ ] Le filtre « livre » ne garde que ce livre, dans l'ordre des pages
 - [ ] Une base vide (`npm start -- --base vide.db`) dit « Cette base est vide » avec Importer de Zotero, D'une liseuse et Nouvelle citation ; aucune table vide, aucun réglage d'affichage
 - [ ] Chercher « apeikason » dans une base qui contient du grec : « Aucune citation ne contient… » et un bouton « Chercher « απεικασον » » ; le cliquer donne la liste
