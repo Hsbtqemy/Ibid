@@ -44,11 +44,19 @@ describe("les champs d'une ligne", () => {
     const c = champsDe(d.db, [d.s12.version, d.m.version, d.nu.version]);
     const nous = c.get(d.s12.version)!, zotero = c.get(d.m.version)!, nu = c.get(d.nu.version)!;
     assert.deepEqual([nous.auteur, nous.titre, nous.editeur, nous.lieu, nous.date, nous.livre],
-      ["Proust", "Du côté de chez Swann", "Gallimard", "Paris", "1988", "Swann, Folio"]);
+      ["Proust, Marcel", "Du côté de chez Swann", "Gallimard", "Paris", "1988", "Swann, Folio"]);
     assert.deepEqual([zotero.auteur, zotero.titre, zotero.editeur, zotero.lieu, zotero.date, zotero.traducteur],
-      ["Auerbach", "Mimésis", "Francke", "Bern", "1946", "Heim"]);
+      ["Auerbach, Erich", "Mimésis", "Francke", "Bern", "1946", "Heim, Cornélius"]);
     assert.deepEqual([nu.auteur, nu.titre, nu.editeur, nu.lieu, nu.date], [null, null, null, null, null]);
     assert.ok(nu.ajout);
+    // Deux auteurs, et un nom sans prénom.
+    const deux = oeuvreDeTitre(d.db, "Mille plateaux"), seul = oeuvreDeTitre(d.db, "La République");
+    auteurDeNom(d.db, deux, "Gilles Deleuze", "Deleuze, Gilles");
+    auteurDeNom(d.db, deux, "Félix Guattari", "Guattari, Félix");
+    auteurDeNom(d.db, seul, "Platon");
+    const v = [deux, seul].map((oeuvre) => saisir(d.db, { texte: "x", langue: "fr", oeuvre }).version);
+    const n = champsDe(d.db, v);
+    assert.deepEqual(v.map((x) => n.get(x)!.auteur), ["Deleuze, Gilles ; Guattari, Félix", "Platon"]);
     assert.equal(champsDe(d.db, []).size, 0);
   });
 

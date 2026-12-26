@@ -58,7 +58,6 @@ const CHAMPS = Object.keys(VALEURS) as Champ[];
 /** Les clés de tri. Une colonne qui n'est pas ici se range sur sa valeur repliée. */
 const CLES: Record<string, string> = {
   ...Object.fromEntries(CHAMPS.map((c) => [c, `nullif(ibid_plier(${VALEURS[c]}), '')`])),
-  // « Proust » s'affiche, « Proust, Marcel » range : deux homonymes ne se mêlent pas.
   auteur: `ibid_cle_noms(${VALEURS.auteur})`,
   traducteur: `ibid_cle_noms(${VALEURS.traducteur})`,
   titre: `nullif(ibid_plier(coalesce((SELECT sort_title FROM work WHERE id = ${OEUVRE}), ${VALEURS.livre})), '')`,
@@ -123,9 +122,10 @@ export function champsDe(db: DatabaseSync, versions: readonly string[]): Map<str
     `SELECT v.id, ${CHAMPS.map((c) => `${VALEURS[c]} AS "${c}"`).join(", ")}
        FROM text_version v WHERE v.id IN (${versions.map(() => "?").join(",")})`)
     .all(...versions as string[]) as Array<Record<string, string | null>>;
-  // Le nom de famille seul, comme dans une référence courte ; le tri a la forme entière.
-  const courts = (json: string | null) =>
-    lire<Nom[]>(json, []).map((n) => nomCourt(n.nom, n.tri)).join(", ") || null;
+  // « Proust, Marcel » : ce qui s'affiche est ce qui range. Le nom entier quand rien ne dit où
+  // s'arrête le nom de famille.
+  const enListe = (json: string | null) =>
+    lire<Nom[]>(json, []).map((n) => (nomCourt(n.nom, n.tri) === n.nom ? n.nom : n.tri)).join(" ; ") || null;
   return new Map(lignes.map(({ id, ...l }) =>
-    [String(id), { ...l, auteur: courts(l.auteur!), traducteur: courts(l.traducteur!) } as Champs]));
+    [String(id), { ...l, auteur: enListe(l.auteur!), traducteur: enListe(l.traducteur!) } as Champs]));
 }

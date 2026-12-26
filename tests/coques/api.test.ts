@@ -1154,7 +1154,7 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
       trouvailles: Array<{ champs: { auteur: string; titre: string }; precision: string | null }> })
       .trouvailles.map((t) => [t.champs.auteur, t.champs.titre, t.precision]);
     await poser(db, { ...swann, "livre-nomme": "Swann (Folio, 1988)" });
-    assert.deepEqual(await court(), [["Proust", "Swann", null]]);
+    assert.deepEqual(await court(), [["Proust, Marcel", "Swann", null]]);
     // Une traduction dans son propre livre ne crée pas d'ambiguïté : la langue diffère.
     await poser(db, { ...swann, langue: "en", texte: "For a long time", "livre-nomme": "Swann's Way (Penguin)" });
     assert.deepEqual((await court()).map((c) => c[2]), [null, null]);

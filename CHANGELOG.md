@@ -57,7 +57,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 - Une colonne par info : auteur, titre, citation, page, éditeur, lieu, date, tags, et, dans
   « Affichage », traducteur, collection, paru dans, livre, langues et date d'ajout. Pour un
-  livre de Zotero, elles se lisent dans sa notice.
+  livre de Zotero, elles se lisent dans sa notice. L'auteur s'écrit « Proust, Marcel ».
 - Un clic sur l'en-tête range la liste, un second renverse. Les pages suivent leur livre, et
   les cases vides viennent toujours à la fin.
 - Les colonnes et le tri choisis se retiennent d'une séance à l'autre, sur chaque appareil.

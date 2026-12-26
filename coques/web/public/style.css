@@ -310,7 +310,7 @@ body.coque {
 .table th .tri svg { opacity: 0; transform: rotate(180deg); }
 .table th[aria-sort] .tri svg { opacity: 1; }
 .table th[aria-sort="descending"] .tri svg { transform: none; }
-.col-auteur, .col-traducteur { min-width: 6rem; }
+.col-auteur, .col-traducteur { min-width: 7.5rem; }
 .table td.col-auteur, .table td.col-texte { color: var(--texte-1); }
 .col-titre { min-width: 8rem; }
 .col-page { min-width: 4rem; }
