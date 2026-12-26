@@ -5,8 +5,9 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le mode sombre, commit `95066d9`, 23 décembre (PR séparée vers `dev`).
-Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
+**Arrêté sur** — la saisie d'un livre courant (livre, auteur, page ; le reste replié), commit
+`e730700`, 26 décembre (PR séparée vers `dev`). Avant elle, le mode sombre, commit `95066d9`,
+23 décembre (PR séparée vers `dev`). Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
 23 décembre (PR séparée vers `dev`). Avant elle, les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
 séparée vers `dev`) : la décision de CON-1 portée dans Travaux et dans la barre latérale
 de la Bibliothèque. Vérifié dans un navigateur sans tête ; la passe de Hugo reste à faire
