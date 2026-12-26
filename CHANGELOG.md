@@ -22,6 +22,12 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Importer** tient en trois lignes. Un fichier Kindle, Kobo ou le carnet de l'appli Kindle se
   choisit au même endroit : Ibid le reconnaît.
 - Au téléphone, le « + » ouvre les trois modes.
+- **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
+  que Safari n'agrandisse plus la page à chaque saisie.
+- Au téléphone, la barre d'enregistrement tient sur une ligne, et l'annonce d'un import dans la
+  largeur de l'écran.
+- La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
+- Après « Enregistrer », l'écran montre la citation enregistrée.
 
 ### Italique, gras et surlignage
 

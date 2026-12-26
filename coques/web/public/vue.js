@@ -209,8 +209,6 @@ export function lignesDuRecu(recu) {
     // subdivisions. Les masquer quand elles « se ressemblent » cacherait la seule marque
     // qui dise que « Rép. 514a » contient bien sa ligne 3.
     ...(recu.adresse ? [["clé de tri", `${recu.debut} → ${recu.fin}`]] : []),
-    ["passage", recu.passage],
-    ["version", recu.version],
   ];
 }
 
@@ -331,18 +329,14 @@ export function avisDuRecueil(r) {
   if (!r.rapport.surlignages)
     avis.push("Ce fichier ne contient aucun surlignage reconnu : rien n'entrerait.");
   if (r.lecture.format === "carnet" && r.rapport.surlignages)
-    avis.push("Le carnet de l'appli entre sous l'appareil « kindle », comme le My Clippings.txt : " +
-              "un surlignage déjà recueilli depuis la liseuse est reconnu quand les deux l'écrivent " +
-              "de la même façon. Amazon peut tronquer le carnet d'un livre (limite de l'éditeur) " +
-              "sans le dire.");
+    avis.push("Amazon peut tronquer le carnet d'un livre sans le dire. Un surlignage déjà recueilli " +
+              "depuis la liseuse est reconnu s'il est écrit pareil.");
   if (r.langue === "und" && r.rapport.surlignages)
-    avis.push("La langue n'est pas dite : le fichier ne la donne pas. Les citations entreront " +
-              "en « und », non déterminée, et se corrigeront ensuite une à une.");
+    avis.push("Langue inconnue (« und ») : la choisir ici évite de la corriger ensuite, citation par citation.");
   // Les ouvrages qui ressemblent à une notice de Zotero ne se redisent pas ici : la table
   // les suggère, ligne par ligne, sous un filet pointillé, avec « Rattacher ».
   if (r.anciens)
-    avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu ` +
-              "depuis. Elles restent ; les retirer est un geste à part.");
+    avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu depuis. Elles restent.`);
   return avis;
 }
 
@@ -354,7 +348,7 @@ const accorde = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}
 
 /** Ce que la carte Zotero dit d'elle-même, avant qu'on la relise. */
 export function phraseDeZotero(z, maintenant = new Date()) {
-  if (!z.bibliotheque) return "Aucune bibliothèque connue : son numéro se pose à l'écran Base.";
+  if (!z.bibliotheque) return "À relier dans Base.";
   if (!z.derniere) return `Bibliothèque ${z.bibliotheque} · jamais lue depuis cette base`;
   return `Lue ${quandLisible(z.derniere, maintenant).replace(/^(\d)/, "le $1")}` +
     (z.annotations ? ` · ${accorde(z.annotations, "annotation")} en base` : "");
@@ -759,7 +753,7 @@ export function phraseDesDefauts(defauts) {
 
 /** Un doublon probable, en une ligne : où il est, d'où il vient, quand il est entré. */
 export function ligneDuDoublon(d) {
-  const ou = [d.adresse, d.oeuvre, d.source].filter(Boolean).join(", ");
+  const ou = [...new Set([d.adresse, d.oeuvre, d.source])].filter(Boolean).join(", ");
   const quand = new Date(d.creeeLe).toLocaleDateString("fr", { day: "numeric", month: "short", year: "numeric" });
   return `Déjà là${ou ? ` (${ou})` : ""} — ${nomDOrigine(d.origine)}, entrée le ${quand} : ${d.raison}.`;
 }

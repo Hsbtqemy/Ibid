@@ -53,7 +53,7 @@ export function poserLeScan({ quandLue, dire }) {
   const choisir = () => {
     dire("");
     if (!lue && !$("scan-langue").value.trim()) {
-      dire("Indiquer d'abord la langue de la page : le moteur ne la devine pas.");
+      dire("Indiquer d'abord la langue de la page.");
       $("scan-langue").focus();
       return;
     }

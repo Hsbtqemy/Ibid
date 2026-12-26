@@ -503,7 +503,9 @@ function montrerLeRecu(recu) {
   const t = phraseDeLaTrouvabilite(recu);
   const p = $("recu-trouvable");
   p.textContent = t.texte;
-  p.className = t.grave ? "alerte" : "discret";
+  p.className = "alerte";
+  // Trouvable, c'est le cas ordinaire : on ne dit que le contraire.
+  p.hidden = !t.grave;
   // DES MOTS ENTIERS : une coupe au milieu d'un mot donne un mot qui n'est dans aucun
   // index, et le lien qui promet de retrouver la citation ne retrouverait rien.
   const lien = $("recu-lien");
@@ -586,6 +588,9 @@ async function enregistrer(continuer) {
     tour++;
     montrerLeRecu(recu);
     vider(continuer);
+    // Sans cela rien à l'écran ne dit que c'est fait : le reçu est tout en bas. « Et
+    // continuer » ramène au texte, qui est ce qu'on fait ensuite.
+    (continuer ? $("alerte").parentElement : $("recu")).scrollIntoView({ block: continuer ? "start" : "nearest" });
     // Un livre neuf (notice de Zotero, nom donné à la main) est maintenant dans la base :
     // la liste le reprend, et « Continuer » le garde sous sa vraie forme.
     try {
