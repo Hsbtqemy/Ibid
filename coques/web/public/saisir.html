@@ -92,8 +92,13 @@
             </div>
             <p id="livre-dit" class="livre-dit" role="status"></p>
           </div>
-          <label>auteur <input id="auteur" list="auteurs-connus"></label>
-          <datalist id="auteurs-connus"></datalist>
+        </div>
+        <!-- NOM ET PRÉNOM À PART (Hugo, 26 décembre : « nom prénom ? prénom nom ? »). Le
+             noyau en tire la forme affichée, la forme rangée et le nom court des copies. -->
+        <div id="auteurs"></div>
+        <datalist id="auteurs-connus"></datalist>
+        <button type="button" class="lien" id="autre-auteur">+ un autre auteur</button>
+        <div class="grille-champs">
           <label>page <input id="page" size="8"></label>
         </div>
         <!-- DEUX QUESTIONS SÉPARÉES, posées à part (Hugo, 26 décembre) : « texte ancien ou
@@ -101,8 +106,8 @@
              « traduction » de la ligne d'outils : la cocher ou choisir le rôle, c'est pareil. -->
         <label class="case-travail"><input type="checkbox" id="est-traduction"> ce texte est une traduction</label>
         <div class="grille-champs" id="champs-traducteur" hidden>
-          <label>traducteur <input id="traducteur" list="traducteurs-connus"></label>
-          <label>traducteur rangé sous <input id="traducteur-tri" placeholder="ex. Bréan, Simon"></label>
+          <label>nom du traducteur <input id="traducteur" list="traducteurs-connus"></label>
+          <label>prénom <input id="traducteur-prenom"></label>
         </div>
         <!-- Replié : pour un livre courant, le livre et l'œuvre sont la même chose. -->
         <details class="plus-de-champs" id="par-lieu">
@@ -116,12 +121,6 @@
             <label>de <input id="composantes" size="8" placeholder="ex. 514 a"></label>
             <label>à <input id="jusqu-a" size="8" placeholder="ex. 517 a"></label>
             <label>libellé <input id="libelle" size="12" placeholder="ex. Rép. 514a"></label>
-          </div>
-        </details>
-        <details class="plus-de-champs" id="ordre-auteur">
-          <summary>ranger l'auteur à son nom de famille</summary>
-          <div class="grille-champs">
-            <label>auteur rangé sous <input id="auteur-tri" placeholder="ex. Proust, Marcel"></label>
           </div>
         </details>
       </fieldset>

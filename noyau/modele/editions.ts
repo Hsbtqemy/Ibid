@@ -36,8 +36,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
-import { auteurDeNom } from "./oeuvres.ts";
-import { plier } from "../typo/regles.ts";
+import { auteurDeNom, reconnaitreLAuteur } from "./oeuvres.ts";
 
 export class Introuvable extends Refusable {}
 export class Ambigue extends Refusable {}
@@ -151,30 +150,30 @@ export function nommerEdition(
  *  Un livre qui a déjà un AUTRE auteur refuse : ajouter le second donnerait deux auteurs à
  *  toutes les citations déjà prises dans ce livre, sans un mot. */
 export function auteurDuLivre(
-  db: DatabaseSync, edition: string, nom: string, tri?: string,
+  db: DatabaseSync, edition: string, auteurs: ReadonlyArray<{ nom: string; tri?: string }>,
 ): string {
   const e = editions(db).find((x) => x.id === edition);
   if (!e) throw new Introuvable(`aucune édition ${edition}`);
-  if (!e.oeuvre) {
-    const oeuvre = ulid();
+  let oeuvre = e.oeuvre;
+  if (!oeuvre) {
+    oeuvre = ulid();
     db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
       .run(oeuvre, e.libelle, e.libelle);
     db.prepare("UPDATE edition SET work_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
       .run(oeuvre, e.id);
-    auteurDeNom(db, oeuvre, nom, tri);
-    return oeuvre;
   }
   const connus = (db.prepare(`
     SELECT pe.name AS nom FROM work_creator wc JOIN person pe ON pe.id = wc.person_id
      WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`)
-    .all(e.oeuvre) as Array<{ nom: string }>).map((x) => String(x.nom));
-  const meme = connus.find((x) => plier(x) === plier(nom));
-  if (connus.length && !meme) throw new AutreAuteur(
+    .all(oeuvre) as Array<{ nom: string }>).map((x) => String(x.nom));
+  // Un seul reconnu suffit : « Deleuze » déjà là, « Guattari » le rejoint.
+  const nouveaux = auteurs.filter((a) => !reconnaitreLAuteur(db, oeuvre!, a));
+  if (connus.length && auteurs.length && nouveaux.length === auteurs.length) throw new AutreAuteur(
     `« ${e.libelle} » est déjà enregistré avec pour auteur ${connus.join(", ")}.\n` +
     "Si c'est la même personne, l'écrire de la même façon. Si le texte vient d'un livre " +
     "à plusieurs auteurs, donner aussi son titre dans « œuvre ».");
-  auteurDeNom(db, e.oeuvre, meme ?? nom, tri);
-  return e.oeuvre;
+  for (const a of nouveaux) auteurDeNom(db, oeuvre, a.nom, a.tri);
+  return oeuvre;
 }
 
 /** Reprend le libellé d'une édition qui nous appartient.

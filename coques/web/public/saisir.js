@@ -80,8 +80,9 @@ async function garnir() {
   $("role").value = "original";
   suivreLeRole();
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
-  datalist("auteurs-connus", auteurs.map((a) => a.nom));
-  datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
+  // Rangés « Nom, Prénom » : choisir une proposition remplit les deux champs.
+  datalist("auteurs-connus", auteurs.map((a) => a.tri));
+  datalist("traducteurs-connus", traducteurs.map((t) => t.tri));
   datalist("tags-connus", concepts.map((c) => c.label));
   // Le chemin entier : deux thèses ont chacune leur « Chapitre I ».
   datalist("travaux-connus", cols.map((c) => (c.chemin ?? [c.label]).join(" › ")));
@@ -284,6 +285,45 @@ function travailDeLAdresse() {
 }
 travailDeLAdresse();
 
+// ─── qui a écrit : un nom et un prénom par personne ───────────────────────────
+
+/** « Proust, Marcel », choisi dans la liste ou tapé d'un trait, se répartit. */
+function repartir(nom, prenom) {
+  const [famille, petit, ...reste] = nom.value.split(",").map((x) => x.trim());
+  if (prenom.value.trim() || !famille || !petit || reste.length) return;
+  nom.value = famille;
+  prenom.value = petit;
+  planifierLApercu();
+}
+
+function ajouterUnAuteur(focus = false) {
+  const n = $("auteurs").children.length;
+  const ligne = document.createElement("div");
+  ligne.className = "grille-champs un-auteur";
+  const champ = (libelle, classe) => {
+    const l = document.createElement("label");
+    const i = document.createElement("input");
+    i.className = classe;
+    l.append(`${libelle} `, i);
+    ligne.append(l);
+    return i;
+  };
+  const nom = champ(n ? "nom de l'autre auteur" : "nom de l'auteur", "nom");
+  const prenom = champ("prénom", "prenom");
+  if (!n) nom.id = "auteur";
+  nom.setAttribute("list", "auteurs-connus");
+  nom.addEventListener("change", () => repartir(nom, prenom));
+  $("auteurs").append(ligne);
+  if (focus) nom.focus();
+}
+ajouterUnAuteur();
+$("autre-auteur").addEventListener("click", () => ajouterUnAuteur(true));
+$("traducteur").addEventListener("change", () => repartir($("traducteur"), $("traducteur-prenom")));
+
+const lesAuteurs = () => [...$("auteurs").children].map((l) => ({
+  nom: l.querySelector(".nom").value, prenom: l.querySelector(".prenom").value,
+})).filter((a) => a.nom.trim() || a.prenom.trim());
+
 // ─── une traduction ? un texte cité par lieu ? ────────────────────────────────
 
 /** La case et le rôle disent la même chose, et le rôle seul part au noyau. Le champ se
@@ -323,12 +363,12 @@ function demandeDeSaisie() {
     texte: v("texte"), langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
-    auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
+    auteurs: lesAuteurs(),
     // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
     // le dit : un original avec un traducteur revient en refus, pas en 500.
     // Caché, le champ ne part pas : décocher la case suffit à retirer le traducteur.
     ...(v("role") === "original" ? {}
-      : { traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri") }),
+      : { traducteur: v("traducteur"), "traducteur-prenom": v("traducteur-prenom") }),
     note: v("note"),
     ...($("a-verifier").checked ? { "a-verifier": true } : {}),
     ...(traduction ? { traduction } : {}),
@@ -420,7 +460,7 @@ function vider(continuer) {
     $(id).value = "";
   $("a-verifier").checked = false;
   if (!continuer) {
-    for (const id of ["oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+    for (const id of ["oeuvre", "oeuvre-tri", "traducteur", "traducteur-prenom",
                       "trad-traducteur", "travail"]) $(id).value = "";
     for (const id of ["systeme", "trad-edition"]) $(id).value = "";
     livre?.vider();
@@ -430,7 +470,9 @@ function vider(continuer) {
     $("avec-travail").checked = false;
     $("champs-travail").hidden = true;
     $("avec-traduction").open = false;
-    $("par-lieu").open = $("ordre-auteur").open = false;
+    $("par-lieu").open = false;
+    $("auteurs").replaceChildren();
+    ajouterUnAuteur();
     dessinerLesTags();
     dessinerLesDossiers();
   }

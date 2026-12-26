@@ -65,7 +65,7 @@ import { auteurDuLivre, editions, nommerEdition } from "../../noyau/modele/editi
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
-  oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
+  oeuvreDeTitre, auteurDeNom, nomEtPrenom, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
   citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
@@ -1352,6 +1352,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
                                       "traducteur", "traducteur-tri",
+                                      // Nom et prénom donnés à part, un ou plusieurs.
+                                      "auteurs", "traducteur-prenom",
                                       // La saisie refaite (écran 3) : tout ce qui se
                                       // décide en saisissant entre dans la MÊME
                                       // transaction que le texte.
@@ -1397,7 +1399,24 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       }
       let edition = champ("edition") || undefined;
       const titre = champ("oeuvre")?.trim() || undefined;
-      const nomAuteur = champ("auteur")?.trim() || undefined;
+      // Qui a écrit : `auteur` et sa forme à trier, ou `auteurs`, nom et prénom à part. Le
+      // noyau compose les deux formes, pour que l'écran n'ait pas à savoir laquelle est où.
+      const personnesDites = dit.auteurs ?? [];
+      if (!Array.isArray(personnesDites) || personnesDites.some((a) =>
+        typeof a?.nom !== "string" || (a.prenom !== undefined && typeof a.prenom !== "string")))
+        throw new Refus("« auteurs » est une liste de noms, chacun avec « nom » et « prenom ».");
+      const sansNom = (personnesDites as Array<{ nom: string; prenom?: string }>)
+        .find((a) => !a.nom.trim() && a.prenom?.trim());
+      if (sansNom) throw new Refus(`« ${sansNom.prenom!.trim()} » est un prénom sans nom : remplir aussi le nom de l'auteur.`);
+      const auteurs: Array<{ nom: string; tri?: string }> = [
+        ...(champ("auteur")?.trim()
+          ? [{ nom: champ("auteur")!.trim(), ...(champ("auteur-tri")?.trim() ? { tri: champ("auteur-tri")!.trim() } : {}) }] : []),
+        ...(personnesDites as Array<{ nom: string; prenom?: string }>).filter((a) => a.nom.trim())
+          .map((a) => { const c = nomEtPrenom(a.nom, a.prenom); return c.tri === c.nom ? { nom: c.nom } : c; }),
+      ];
+      const traducteur = champ("traducteur-prenom")?.trim() && champ("traducteur")?.trim()
+        ? nomEtPrenom(champ("traducteur")!, champ("traducteur-prenom"))
+        : { nom: champ("traducteur")?.trim() ?? "", tri: champ("traducteur-tri")?.trim() ?? "" };
       // L'ÉCRAN NE DEMANDAIT NI L'ŒUVRE NI L'AUTEUR, que la ligne de commande demande
       // depuis toujours. Une citation saisie à l'écran ne pouvait donc jamais paraître
       // sous les niveaux « auteur » et « œuvre » de l'index locorum — celui que tout
@@ -1406,7 +1425,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       //
       // L'ŒUVRE NE SE DEMANDE PLUS POUR UN LIVRE COURANT : le livre suffit à porter son
       // auteur (`auteurDuLivre`). Sans livre ni œuvre, il n'y a rien à quoi l'attacher.
-      if (nomAuteur && !titre && !edition && !cleZotero && !livreNomme)
+      if (auteurs.length && !titre && !edition && !cleZotero && !livreNomme)
         throw new Refus("un auteur s'attache à une œuvre ou à un livre, pas à un passage : " +
                         "choisir le livre dans la liste, ou le nommer à la main.");
       // TOUT OU RIEN, comme à la ligne de commande : une citation refusée ne doit pas
@@ -1421,18 +1440,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // ensemble, ou rien.
         if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice, typeZotero).edition;
         else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
-        if (oeuvre && nomAuteur)
-          auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);
-        else if (edition && nomAuteur)
-          auteurDuLivre(db, edition, nomAuteur, champ("auteur-tri")?.trim() || undefined);
+        if (oeuvre) {
+          for (const a of auteurs) if (!reconnaitreLAuteur(db, oeuvre, a)) auteurDeNom(db, oeuvre, a.nom, a.tri);
+        } else if (edition && auteurs.length) auteurDuLivre(db, edition, auteurs);
         const pose = saisir(db, {
           ...(oeuvre ? { oeuvre } : {}),
           ...(champ("role") ? { role: champ("role") as Role } : {}),
           // QUI A FAIT CETTE VERSION, comme aux deux commandes : le noyau refuse un
           // original qui en nommerait un, et le refus arrive en phrase.
-          ...(champ("traducteur")?.trim()
-            ? { traducteur: champ("traducteur")!.trim(),
-                ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+          ...(traducteur.nom
+            ? { traducteur: traducteur.nom, ...(traducteur.tri ? { traducteurTri: traducteur.tri } : {}) }
             : {}),
           texte,
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit

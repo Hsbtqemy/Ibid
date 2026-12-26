@@ -85,6 +85,55 @@ function personneDeNom(db: DatabaseSync, nom: string, tri?: string): string {
   return id;
 }
 
+/** Le nom qu'on affiche et celui sous lequel on range, d'un nom et d'un prénom donnés à
+ *  part. « Proust » et « Marcel » font « Marcel Proust », rangé « Proust, Marcel ». La
+ *  particule se met avec le prénom, à l'usage français : « Beauvoir », « Simone de ».
+ *  Sans prénom, « Proust, Marcel » tapé d'un trait se lit pareil, et « Platon » reste seul. */
+export function nomEtPrenom(nom: string, prenom = ""): { nom: string; tri: string } {
+  let famille = nom.trim(), petit = prenom.trim();
+  if (!petit) {
+    const [avant, apres, ...reste] = famille.split(",").map((x) => x.trim());
+    if (!avant || !apres || reste.length) return { nom: famille, tri: famille };
+    famille = avant;
+    petit = apres;
+  }
+  return { nom: `${petit}${/['’]$/.test(petit) ? "" : " "}${famille}`, tri: `${famille}, ${petit}` };
+}
+
+/** Le nom de famille seul, pour une référence courte : « Proust ». La virgule de la forme
+ *  à trier est la seule chose qui dise où il s'arrête ; sans elle, le nom sort entier. */
+export function nomCourt(nom: string, tri: string): string {
+  const [famille, prenom, ...reste] = tri.split(",").map((x) => x.trim());
+  if (!famille || !prenom || reste.length) return nom;
+  return nom === tri || plier(nomEtPrenom(famille, prenom).nom) === plier(nom) ? famille : nom;
+}
+
+/** Attache un auteur à une œuvre, en reconnaissant celui qui y est déjà. « Proust » et
+ *  « Marcel Proust » sur la MÊME œuvre sont la même personne : le nom le plus complet
+ *  reste. Les autres œuvres de « Proust » ne changent pas. Rend faux quand l'œuvre a des
+ *  auteurs et qu'aucun n'est celui-là. */
+export function reconnaitreLAuteur(
+  db: DatabaseSync, oeuvre: string, a: { nom: string; tri?: string },
+): boolean {
+  const la = db.prepare(`SELECT pe.id, pe.name AS nom, pe.sort_name AS tri FROM work_creator wc
+      JOIN person pe ON pe.id = wc.person_id WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`)
+    .all(oeuvre) as Array<{ id: string; nom: string; tri: string }>;
+  const tri = a.tri ?? a.nom;
+  const court = plier(nomCourt(a.nom, tri));
+  const exact = la.find((x) => plier(x.nom) === plier(a.nom));
+  if (exact) {
+    if (a.tri) db.prepare("UPDATE person SET sort_name = ? WHERE id = ?").run(a.tri, exact.id);
+    return true;
+  }
+  if (la.some((x) => court === plier(a.nom) && plier(nomCourt(x.nom, x.tri)) === court)) return true;
+  const nu = la.find((x) => plier(x.nom) === court);
+  if (!nu) return false;
+  const id = personneDeNom(db, a.nom, a.tri);
+  db.prepare("UPDATE work_creator SET person_id = ? WHERE work_id = ? AND person_id = ? AND role = 'author'")
+    .run(id, oeuvre, nu.id);
+  return true;
+}
+
 export class SansTraducteur extends Refusable {}
 
 /** Le rôle que `text_version_creator` admet pour une version de ce rôle-là. On

@@ -14,7 +14,7 @@ import { encoderIntervalle, type Composante } from "./locus.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
-import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
+import { oeuvreDeTitre, auteurDeNom, nomCourt } from "./oeuvres.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
@@ -364,7 +364,7 @@ export type Trouvee = {
    *  est le piège que le dépôt s'est interdit sur `version`. */
   titreOeuvre: string | null;
   triOeuvre: string | null;
-  /** Les auteurs de l'œuvre, dans l'ordre. La référence sans style les écrit devant le
+  /** Les auteurs de l'œuvre, dans l'ordre, au NOM DE FAMILLE seul (`nomCourt`). La référence sans style les écrit devant le
    *  titre : sans eux, « Proust » saisi à l'écran ne se retrouvait pas dans la copie. */
   auteurs: string[];
   source: string | null;
@@ -426,7 +426,7 @@ const COLONNES = `
            (SELECT w.sort_title FROM passage p JOIN work w ON w.id = p.work_id
              WHERE p.id = v.passage_id) AS tri_oeuvre,
            (SELECT group_concat(nom, char(31)) FROM (
-              SELECT pe.name AS nom FROM passage p
+              SELECT pe.name || char(30) || pe.sort_name AS nom FROM passage p
                 JOIN work_creator wc ON wc.work_id = p.work_id AND wc.role = 'author'
                 JOIN person pe ON pe.id = wc.person_id
                WHERE p.id = v.passage_id ORDER BY wc.rank)) AS auteurs,
@@ -455,7 +455,10 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   tri: l.tri as string | null,
   titreOeuvre: l.oeuvre as string | null,
   triOeuvre: l.tri_oeuvre as string | null,
-  auteurs: l.auteurs ? String(l.auteurs).split("\u001f") : [],
+  auteurs: l.auteurs ? String(l.auteurs).split("\u001f").map((a) => {
+    const [nom, tri] = a.split("\u001e");
+    return nomCourt(nom!, tri!);
+  }) : [],
   source: l.source as string | null,
   bibliotheque: l.bibliotheque as string | null,
   typeBibliotheque: l.type_bibliotheque as "users" | "groups" | null,
@@ -701,7 +704,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (nomAuteur && !oeuvre && edition) {
     // Un livre courant EST son œuvre : `saisir` la relira de l'édition.
     const { auteurDuLivre } = await import("./editions.ts");
-    try { auteurDuLivre(db, edition, nomAuteur, arg("auteur-tri") || undefined); }
+    try { auteurDuLivre(db, edition, [{ nom: nomAuteur, ...(arg("auteur-tri") ? { tri: arg("auteur-tri")! } : {}) }]); }
     catch (e) {
       if (!(e instanceof Refusable)) throw e;
       console.error(e.message);
