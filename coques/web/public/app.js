@@ -238,7 +238,9 @@ function dessinerLArbre() {
   const choisi = lieu.type === "dossier" ? noeud(lieu.id) : null;
   if (choisi) $("nouveau-parent").value = choisi.id;
   $("geste-dossier").hidden = !choisi;
-  $("dossier-supprimer").textContent = annonceDeSuppression ? "Confirmer la suppression" : "Supprimer…";
+  // Ce qui efface se confirme en toutes lettres : une icône ne suffit pas.
+  $("dossier-supprimer").hidden = annonceDeSuppression;
+  $("dossier-confirmer").hidden = !annonceDeSuppression;
   if (choisi) {
     $("dossier-nom").value = choisi.label;
     remplirLesDossiers($("dossier-parent-nouveau"), "à la racine", choisi.id);
@@ -313,7 +315,7 @@ $("dossier-deplacer").addEventListener("click", async () => {
 
 /** La suppression se fait en deux clics : le premier annonce, le second confirme avec
  *  l'annonce sous les yeux. */
-$("dossier-supprimer").addEventListener("click", async () => {
+const supprimerLeDossier = async () => {
   const r = await gesteSurLeDossier("supprimer",
     { dossier: lieu.id, ...(annonceDeSuppression ? { ecrire: true } : {}) });
   if (!r) return;
@@ -321,7 +323,10 @@ $("dossier-supprimer").addEventListener("click", async () => {
   dire("dossier-dit", phraseDeLaSuppression(r));
   annonceDeSuppression = !r.sousDossiers;
   dessinerLArbre();
-});
+  if (annonceDeSuppression) $("dossier-confirmer").focus();
+};
+$("dossier-supprimer").addEventListener("click", supprimerLeDossier);
+$("dossier-confirmer").addEventListener("click", supprimerLeDossier);
 
 // La barre latérale en panneau, sur un écran étroit (§3.4).
 function fermerLaLaterale() {
@@ -417,6 +422,15 @@ function dessinerLAriane() {
   if (nouvelle) nouvelle.href = lieu.type === "dossier" ? `/saisir.html?dossier=${encodeURIComponent(lieu.id)}` : "/saisir.html";
 }
 
+const filtresPoses = () => Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v);
+/** Le panneau peut être replié sur un filtre posé : l'icône le dit. */
+function montrerLesFiltresPoses() {
+  const nom = filtresPoses() ? "Filtres, un filtre est posé" : "Filtres";
+  $("ouvrir-filtres").classList.toggle("pose", filtresPoses());
+  $("ouvrir-filtres").setAttribute("aria-label", nom);
+  $("ouvrir-filtres").title = nom;
+}
+
 let numero = 0;
 async function chercher(suite = false) {
   // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
@@ -435,6 +449,7 @@ async function chercher(suite = false) {
     $("suite").hidden = true;
     dessinerLAriane();
     $("oeuvre-auteur").textContent = "";
+    montrerLesFiltresPoses();
     return chercherDansLOeuvre();
   }
   // Un clic rapide sur deux lieux : seule la dernière réponse s'affiche.
@@ -444,6 +459,7 @@ async function chercher(suite = false) {
   if (!suite) { $("lignes").replaceChildren(); montrees = 0; }
   $("suite").hidden = true;
   dessinerLAriane();
+  montrerLesFiltresPoses();
   $("compte").textContent = "…";
 
   try {
@@ -456,7 +472,7 @@ async function chercher(suite = false) {
     montrees += r.trouvailles.length;
     const vide = suite ? null : etatDeLaListeVide({
       lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
-      filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
+      filtres: filtresPoses(),
     });
     $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees)
       : vide.titre ? "" : vide.phrase;
@@ -1396,6 +1412,15 @@ async function chercherDansLOeuvre() {
 // ─── mise en marche ───────────────────────────────────────────────────────────
 
 $("recherche").addEventListener("submit", (ev) => { ev.preventDefault(); void chercher(); });
+// Vider le champ, à la croix ou au clavier, rend la liste entière.
+$("mots").addEventListener("input", () => { if (!$("mots").value) void chercher(); });
+// Un filtre agit dès qu'on le choisit. Un repère, lui, attend d'être entier : un système
+// sans ses rangs serait refusé au milieu de la saisie.
+$("filtres").addEventListener("change", (ev) => {
+  const c = criteres();
+  if (ev.target.closest(".par-lieu") && !!c.systeme !== !!(c.composantes || c["jusqu-a"] || c.libelle)) return;
+  void chercher();
+});
 $("suite").addEventListener("click", () => void chercher(true));
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape") return;

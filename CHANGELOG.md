@@ -63,6 +63,9 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Les colonnes et le tri choisis se retiennent d'une séance à l'autre, sur chaque appareil.
 - « Trier » quitte le menu « Affichage » : la colonne « page » donne l'ordre du texte, et
   « ajoutée le » l'ajout récent. En ligne de commande : `chercher --trier date --sens desc`.
+- **Plus de place pour la liste** : la recherche tient à côté du compte. Chercher, filtres,
+  affichage et gestes sur un dossier sont des icônes, qui disent leur nom au survol.
+- Un filtre agit dès qu'on le choisit, et vider la recherche rend la liste entière.
 
 ### Le livre et la page d'abord
 

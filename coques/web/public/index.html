@@ -39,16 +39,17 @@
     <ul id="arbre" class="entrees"></ul>
     <div id="geste-dossier" class="geste-dossier" hidden>
       <input id="dossier-nom" aria-label="nouveau libellé">
-      <button type="button" id="dossier-renommer">Renommer</button>
+      <button type="button" class="bouton-icone" id="dossier-renommer" aria-label="Renommer le dossier" title="Renommer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="bouton-icone" id="dossier-supprimer" aria-label="Supprimer le dossier…" title="Supprimer le dossier…"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 4.5h10M6.2 4.5V3h3.6v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" id="dossier-confirmer" hidden>Confirmer la suppression</button>
       <select id="dossier-parent-nouveau" aria-label="déplacer sous"></select>
-      <button type="button" id="dossier-deplacer">Déplacer</button>
-      <button type="button" id="dossier-supprimer">Supprimer…</button>
+      <button type="button" class="bouton-icone" id="dossier-deplacer" aria-label="Déplacer le dossier" title="Déplacer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <p class="fait" id="dossier-dit" role="status"></p>
     </div>
     <form id="nouveau-dossier" class="nouveau-dossier">
-      <input id="nouveau-nom" placeholder="+ Nouveau dossier" aria-label="libellé du nouveau dossier">
+      <input id="nouveau-nom" placeholder="Nouveau dossier" aria-label="libellé du nouveau dossier">
       <select id="nouveau-parent" aria-label="où le ranger"></select>
-      <button>Créer</button>
+      <button class="bouton-icone" aria-label="Créer le dossier" title="Créer le dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </form>
   </details>
 
@@ -79,12 +80,45 @@
     <p class="auteur-de-l-oeuvre" id="oeuvre-auteur"></p>
     <h1 class="ariane" id="ariane"></h1>
 
-    <form id="recherche" class="recherche" role="search">
-      <input type="search" id="mots" aria-label="chercher dans ce lieu"
-             placeholder="chercher" title="des mots, du grec sans accents, une locution entière">
-      <button type="button" id="ouvrir-filtres" aria-expanded="false" aria-controls="filtres">Filtres</button>
-      <button>Chercher</button>
-    </form>
+    <div class="alerte etat-index" id="index" role="status" hidden>
+      <p><strong id="index-titre"></strong> <span id="index-phrase"></span></p>
+      <button type="button" id="indexer"></button>
+    </div>
+    <p class="alerte" id="muettes" hidden></p>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <!-- Une seule ligne : le compte, la recherche, et deux icônes qui disent leur nom au
+         survol (Hugo, 26 décembre : « pas des boutons texte mais plutôt des icônes »). -->
+    <div class="tete-liste">
+      <p class="compte" id="compte" role="status"></p>
+      <form id="recherche" class="recherche" role="search">
+        <button class="loupe" aria-label="Chercher" title="Chercher"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9zM10.3 10.3l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <input type="search" id="mots" aria-label="chercher dans ce lieu"
+               placeholder="chercher" title="des mots, du grec sans accents, une locution entière">
+      </form>
+      <button type="button" class="bouton-icone" id="ouvrir-filtres" aria-expanded="false" aria-controls="filtres"
+                aria-label="Filtres" title="Filtres"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 3h12l-4.7 5.4v4.1l-2.6 1.3V8.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="outils">
+        <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
+        <details class="colonnes" id="affichage">
+          <summary class="bouton-icone" aria-label="Affichage" title="Affichage"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 3h11v10h-11zM6.2 3v10M9.8 3v10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <div class="menu">
+            <fieldset id="colonnes"><legend>colonnes</legend></fieldset>
+            <fieldset>
+              <legend>traductions</legend>
+              <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
+              <label><input type="radio" name="traductions" value="masquees"> masquées</label>
+              <label><input type="radio" name="traductions" value="seules"> seules</label>
+              <label><input type="checkbox" id="en-regard-lignes"> en regard</label>
+            </fieldset>
+            <fieldset>
+              <legend>texte</legend>
+              <label><input type="checkbox" id="texte-entier"> entier</label>
+            </fieldset>
+          </div>
+        </details>
+      </div>
+    </div>
 
     <div id="filtres" class="filtres" hidden>
       <label>auteur <select id="auteurs"><option value="">tous</option></select></label>
@@ -106,39 +140,6 @@
         <label>à <input id="jusqu-a" size="7" placeholder="ex. 517 a"></label>
         <label>cote <input id="libelle" size="13" placeholder="ex. P.Oxy. 1234"></label>
       </details>
-    </div>
-
-    <div class="alerte etat-index" id="index" role="status" hidden>
-      <p><strong id="index-titre"></strong> <span id="index-phrase"></span></p>
-      <button type="button" id="indexer"></button>
-    </div>
-    <p class="alerte" id="muettes" hidden></p>
-    <p class="alerte" id="alerte" role="alert" hidden></p>
-
-    <!-- Le compte et un seul bouton : les réglages se changent rarement, et leur barre
-         prenait deux lignes au-dessus de la liste (Hugo, 26 décembre : « trop verbeux »). -->
-    <div class="tete-liste">
-      <p class="compte" id="compte" role="status"></p>
-      <div class="outils">
-        <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
-        <details class="colonnes" id="affichage">
-          <summary>Affichage</summary>
-          <div class="menu">
-            <fieldset id="colonnes"><legend>colonnes</legend></fieldset>
-            <fieldset>
-              <legend>traductions</legend>
-              <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
-              <label><input type="radio" name="traductions" value="masquees"> masquées</label>
-              <label><input type="radio" name="traductions" value="seules"> seules</label>
-              <label><input type="checkbox" id="en-regard-lignes"> en regard</label>
-            </fieldset>
-            <fieldset>
-              <legend>texte</legend>
-              <label><input type="checkbox" id="texte-entier"> entier</label>
-            </fieldset>
-          </div>
-        </details>
-      </div>
     </div>
 
     <!-- ÉTATS VIDES (§11) : un titre qui nomme la situation, une phrase, un ou deux gestes.
