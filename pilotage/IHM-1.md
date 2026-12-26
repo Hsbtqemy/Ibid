@@ -5,8 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la Bibliothèque en tableau, une colonne par champ et le tri par colonne, commit
-`2198d71`, 26 décembre (PR séparée vers `dev`). Avant elle, éditeur, lieu et date d'un livre nommé à la main (migration 036), commit
+**Arrêté sur** — la Bibliothèque en tableau, une colonne par champ et le tri par colonne, la barre en icônes, commit
+`8a3cdba`, 26 décembre (PR séparée vers `dev`). Avant elle, éditeur, lieu et date d'un livre nommé à la main (migration 036), commit
 `25dc4f0`, 26 décembre (PR séparée vers `dev`). Avant eux, la Bibliothèque au livre et à la page, allégée, commit `1a0a843`, 26 décembre (PR
 séparée vers `dev`). Avant elle, la saisie d'un livre courant (livre, auteur en nom et prénom, page ; le
 reste replié), commit `7fa2cd0`, 26 décembre (PR séparée vers `dev`). Avant elle, le mode sombre, commit `95066d9`,

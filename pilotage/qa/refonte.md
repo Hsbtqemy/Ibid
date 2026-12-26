@@ -61,6 +61,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Bibliothèque, liste
 
 - [ ] La ligne de compte dit « N citations » et N est le nombre de lignes une fois tout déplié
+- [ ] La recherche tient sur la ligne du compte ; chaque icône dit son nom au survol, et l'entonnoir reste bleu tant qu'un filtre est posé
+- [ ] Choisir un filtre change la liste aussitôt ; vider le champ de recherche la rend entière
 - [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
 - [ ] Chercher « psyche » propose « ψυχη », et le cliquer trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
 - [ ] « Affichage », traductions : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
