@@ -129,6 +129,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « Ajouter sa traduction » : la traduction entre avec son livre et sa page, dans la même citation
 - [ ] Tags, dossiers, « dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
 - [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
+- [ ] Quatre icônes au-dessus du texte ; chacune dit son nom au survol, et Ctrl+I, Ctrl+B, Ctrl+Z marchent
+- [ ] « Je souligne » : l'aperçu met le mot en italique et finit la référence par « je souligne » ; le surlignage n'y paraît pas
+- [ ] Coller depuis Word un passage avec de l'italique, une police et une couleur : seul l'italique reste
+- [ ] Copier pour citer et coller dans Word : l'italique et le gras y sont, le surlignage non
 - [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte
 - [ ] « + Nouvelle citation, ici » depuis un travail préremplit ce travail
 
@@ -138,6 +142,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Corriger le texte d'une version ne change que cette version ; la Bibliothèque montre la correction
 - [ ] Sur une annotation Zotero corrigée : « Ce que Zotero avait donné » montre la différence, et « revenir à ce texte » la défait
 - [ ] Corriger un texte qu'une carte de révision masque : le bandeau ambre dit que la carte sera à refaire
+- [ ] Mettre un mot en gras : « 1 changement : la mise en forme », et la Bibliothèque le montre
 - [ ] « garder la typographie telle quelle » : copiée, la version n'est plus retouchée par le profil
 - [ ] La barre du bas compte les changements (« 2 changements : le texte grec, un tag ») ; Annuler n'écrit rien
 - [ ] « Supprimer cette citation… » annonce d'abord, dit si elle est citée dans un travail
@@ -195,6 +200,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Passer l'ordinateur en sombre : l'écran ouvert suit sans recharger, et aucun écran ne s'affiche en clair avant de basculer
 - [ ] Base › Apparence : « clair » et « sombre » l'emportent sur l'ordinateur, sur tous les écrans, et tiennent après fermeture ; « comme le système » rend la main
 - [ ] En sombre, le grec, l'hébreu et les vers se lisent sans effort dans la liste, la fiche et la saisie
+- [ ] En sombre, un passage surligné se lit sans effort
 - [ ] En sombre, la page d'une œuvre (la frise) et une correction affichée dans « Modifier » restent lisibles
 
 ### Importer, Réviser, Océriser
@@ -206,6 +212,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Importer : un ouvrage qui ressemble à une notice Zotero montre la suggestion en pointillé ; « Rattacher » change la source ; écrites, ses citations sont dans ce livre de Zotero
 - [ ] Importer : « voir les N » déplie les surlignages d'un ouvrage, avec leur page et leur note ; rien n'est écrit
 - [ ] Importer, Zotero ouvert : « Voir ce qui entrerait » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la carte se date
+- [ ] Mettre un mot en italique dans le lecteur de Zotero, relire : le mot arrive en italique, sans balises
 - [ ] Importer, Zotero fermé : « Zotero ne répond pas », avec « Réessayer » ; la Bibliothèque reste lisible
 - [ ] Importer : un fichier qui n'est pas une liseuse (une image renommée en .sqlite) donne un titre, « Rien n'a été écrit dans Ibid » et « Choisir le fichier… »
 - [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante

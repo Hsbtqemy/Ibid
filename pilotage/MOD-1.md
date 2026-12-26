@@ -5,7 +5,7 @@ statut: livré
 
 # MOD-1 — le schéma noyau
 
-**Arrêté sur** — `voir`, qui lit en un seul endroit tout ce qui pend d'une citation, commit `3174b10`, 22 septembre : le seul relevé complet était l'annonce de `supprimer`. Avant lui, cette annonce rattrapée sur ce que les chantiers suivants ont fait pendre d'une citation, commit `e28bf60`, même jour. Le chantier était complet avant ça : Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
+**Arrêté sur** — la mise en forme à côté du texte (table `text_format`, migration 037), commit `ce35157`, 26 décembre (PR séparée vers `dev`). Avant elle, `voir`, qui lit en un seul endroit tout ce qui pend d'une citation, commit `3174b10`, 22 septembre : le seul relevé complet était l'annonce de `supprimer`. Avant lui, cette annonce rattrapée sur ce que les chantiers suivants ont fait pendre d'une citation, commit `e28bf60`, même jour. Le chantier était complet avant ça : Schéma, clés de tri, jeu des six cas, puis le chemin d'écriture qui manquait entièrement : rapatriement d'une source Zotero, saisie d'une citation, et les commandes pour s'en servir — `corriger`, `supprimer`, la saisie d'un intervalle, le mode de journalisation. La dernière case était la seule règle du chantier que rien ne vérifiait : « une référence à un passage reste repointable ». Elle est vérifiée depuis le commit `3749714`, par un balayage générique de toutes les colonnes texte de toutes les tables après la fusion que MOD-3 fera — une dénormalisation future y tombe sans que personne ait pensé à l'y chercher. L'essai a montré au passage que « repointable » ne veut pas dire « repointable par un UPDATE » : trois unicités portent sur `passage_id`, dont une que MOD-3 doit trancher.
 
 ## Reste
 
@@ -49,6 +49,7 @@ statut: livré
 - [x] La base entière sort dans un fichier lisible, et y rentre à l'identique
 - [x] Une restauration refuse une base déjà peuplée plutôt que de mélanger deux états
 - [x] Une sauvegarde refuse d'écrire sur une base, et une écriture interrompue laisse la précédente entière
+- [x] L'italique, le gras, « je souligne » et le surlignage se posent sans toucher à `text_raw`, et ne glissent jamais sur d'autres mots quand le texte change
 - [x] Le jeu d'essai ne se charge que dans une base neuve, et son chemin est exigé
 
 ### Migrations

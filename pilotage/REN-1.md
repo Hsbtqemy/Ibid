@@ -5,7 +5,8 @@ statut: interrompu
 
 # REN-1 — profils de rendu et presse-papier
 
-**Arrêté sur** — l'export LaTeX, commit `9216d1d`, 16 octobre : le même document que le
+**Arrêté sur** — la mise en forme au rendu, commit `ce35157`, 26 décembre (PR séparée vers `dev`) : italique, gras et
+« je souligne » sortent, le surlignage jamais. Avant elle, l'export LaTeX, commit `9216d1d`, 16 octobre : le même document que le
 docx, compilé pour de bon sous LuaLaTeX, grec et hébreu compris. Avant lui, le saut de
 ligne, tranché et rendu, commit `97f553e`, 20 septembre : une
 citation en vers reste en vers, dans le presse-papier comme dans le docx. Avant lui, un
@@ -51,6 +52,9 @@ dans LibreOffice.
 ### Sortie
 - [x] Le presse-papier porte simultanément une représentation HTML et une représentation texte
 - [x] Un collage dans Word conserve les italiques et les insécables
+- [x] L'italique et le gras d'une citation sortent en HTML, docx et LaTeX, et le surlignage ne sort d'aucune façon
+- [x] « je souligne » s'écrit après la référence, dans la langue du style, et reste dans le champ Zotero
+- [ ] « je souligne » tient dans Word après un « Refresh » du greffon Zotero — le suffixe est écrit dans le champ, à voir dans Word
 - [ ] Un collage dans LibreOffice donne le même résultat que dans Word
 - [x] Un export docx de 500 citations s'exécute en moins de 100 ms
 - [x] Un export LaTeX produit un fichier qui compile sans intervention
