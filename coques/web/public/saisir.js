@@ -308,7 +308,7 @@ $("dossier").addEventListener("change", () => {
 
 $("avec-travail").addEventListener("change", () => { $("champs-travail").hidden = !$("avec-travail").checked; });
 
-/** Venue de l'écran Travaux (« + Nouvelle citation, ici ») : le travail est déjà nommé. */
+/** Venue de l'écran Travaux (« + Ajouter ici ») : le travail est déjà nommé. */
 function travailDeLAdresse() {
   const nom = new URLSearchParams(location.search).get("travail")?.trim();
   if (!nom) return;

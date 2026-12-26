@@ -138,7 +138,7 @@ body.coque {
   max-width: none; margin: 0; padding: 0;
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   /* `dvh` : sur iPhone, 100vh compte aussi la barre d'adresse, et le bas de l'écran passe dessous. */
-  height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box;
+  height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box; position: relative;
   /* Un téléphone couché : rien sous l'encoche. */
   padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   scrollbar-color: var(--filet-lateral) transparent;
@@ -205,7 +205,7 @@ body.coque {
   font-weight: 600; white-space: nowrap; }
 
 /* ─── la barre latérale ─── */
-.coque > .laterale { grid-column: 1; width: 250px; overflow-y: auto; background: var(--lateral);
+.coque > .laterale { grid-column: 1; margin: 0; width: 250px; overflow-y: auto; background: var(--lateral);
   border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 0; box-sizing: border-box; }
 /* La Bibliothèque : l'arbre défile, les tags restent en bas. */
 .coque > .laterale:has(> .tags-du-lieu) { display: flex; flex-flow: column; overflow: hidden; }
@@ -407,7 +407,7 @@ body.coque {
   box-sizing: border-box; padding: .3rem .45rem; border-radius: 0 6px 6px 0; border-left: 1px solid var(--sur-encre-doux);
   display: flex; align-items: center; }
 .menu-copie > summary::-webkit-details-marker { display: none; }
-.menu-copie .menu { left: 0; top: 2.2rem; min-width: 15rem; }
+.menu-copie .menu { left: 0; top: calc(100% + .2rem); min-width: 15rem; }
 .menu-copie fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .2rem; }
 .menu-copie legend { padding: 0; color: var(--texte-3); font-size: 12px; opacity: 1; }
 .fiche .en-ligne { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; }
@@ -420,9 +420,12 @@ body.coque {
   .coque > .laterale { width: 210px; }
 }
 @media (max-width: 1000px) {
-  .coque > .laterale { display: none; }
-  .coque > .laterale.ouverte { display: flex; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
-    width: 280px; box-shadow: 0 0 2rem var(--ombre); }
+  /* `:not(.ouverte)` : sans lui, la disposition « l'arbre défile » l'emportait, et la barre
+     fermée gardait une rangée — les onglets du téléphone remontaient sous le bandeau. */
+  .coque > .laterale:not(.ouverte) { display: none; }
+  /* Posée sur la rangée du contenu : ni le bandeau ni les onglets du bas ne sont couverts. */
+  .coque > .laterale.ouverte { display: flex; position: absolute; z-index: 5; grid-row: 2 / 3; grid-column: 1 / -1;
+    top: 0; bottom: 0; left: 0; width: 280px; box-shadow: 0 0 2rem var(--ombre); }
   .coque > .bibliotheque { grid-column: 1 / -1; }
   .ouvrir-laterale { display: inline-block; margin-bottom: .6rem; }
 }
@@ -432,7 +435,7 @@ body.coque {
      et la liste passait sous la fiche. */
   .bibliotheque.avec-fiche { grid-template-rows: auto 1fr; }
   .bibliotheque.avec-fiche .centre { overflow: visible; min-height: auto; }
-  .fiche, .fiche.en-regard { width: 100%; border-left: 0; border-top: 1px solid var(--filet); overflow: visible; }
+  .fiche, .fiche.en-regard { width: 100%; min-height: auto; border-left: 0; border-top: 1px solid var(--filet); overflow: visible; }
 }
 @media (max-width: 640px) {
   .coque .navigation, .coque .bandeau .bouton { display: none; }
@@ -471,14 +474,28 @@ body.coque {
     color: var(--texte-1); text-decoration: none; font-size: 15px; }
   .onglets .feuille a:hover, .onglets .feuille a[aria-current="page"] { background: var(--choisi); color: var(--encre); }
   .onglets :focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
-  /* La barre latérale ouverte en panneau s'arrête au-dessus de la barre. */
-  .coque > .laterale.ouverte { bottom: calc(3.6rem + env(safe-area-inset-bottom)); }
   /* L'ancienne navigation des écrans pas encore refaits disparaît comme celle du bandeau. */
   body:not(.coque) > header > nav { display: none; }
 }
 .fiche .tete h2.absent { color: var(--texte-3); font-size: 15px; font-weight: 500; }
 /* La table défile de côté plutôt que de passer sous la fiche quand la place manque. */
 .defile { overflow-x: auto; border-radius: 12px; }
+/* Quand la hauteur le permet, la liste défile seule : la recherche, les filtres et les noms
+   des colonnes restent. Sous une fiche posée au-dessous, c'est l'écran entier qui défile. */
+@media (min-width: 641px) and (min-height: 700px) {
+  .bibliotheque .centre { display: flex; flex-flow: column; padding-bottom: 1rem; }
+  .bibliotheque .centre > * { flex: none; }
+  .bibliotheque .centre > .ouvrir-laterale { align-self: start; }
+  .bibliotheque .centre > .defile { flex: 0 1 auto; min-height: 14rem; overflow: auto; }
+  .bibliotheque .centre > .defile > .table { overflow: visible; }
+  .bibliotheque .centre > .defile th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+  .bibliotheque .centre > .defile th:first-child { border-top-left-radius: 11px; }
+  .bibliotheque .centre > .defile th:last-child { border-top-right-radius: 11px; }
+}
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 700px) {
+  .bibliotheque.avec-fiche .centre { display: block; }
+  .bibliotheque.avec-fiche .centre > .defile { overflow-y: visible; }
+}
 .col-texte { min-width: 14rem; }
 /* Au téléphone, auteur, titre et citation tiennent ensemble à l'écran. */
 @media (max-width: 640px) {
@@ -845,7 +862,9 @@ body.coque {
 .gestes-carte { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin-top: .5rem; align-items: center; }
 .gestes-carte a { font-size: 13px; }
 .rien-ici { color: var(--texte-3); padding: 1rem 0; }
-.coque .panneau-export { margin: 0; position: sticky; top: 0; display: grid; gap: .5rem; }
+.coque .panneau-export { margin: 0; position: sticky; top: 0; display: grid; gap: .5rem;
+  max-height: calc(100dvh - 7rem); overflow-y: auto; }
+.panneau-export:not(:has(#index:checked)) .aide-index { display: none; }
 .panneau-export > label:not(.case) { display: grid; gap: .15rem; font-size: 12.5px; color: var(--texte-2); }
 .panneau-export .formats { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .panneau-export .formats legend { padding: 0; font-size: 12.5px; color: var(--texte-2); }
@@ -863,7 +882,7 @@ body.coque {
 }
 @media (max-width: 900px) {
   .coque > .travaux { grid-template-columns: minmax(0, 1fr); }
-  .coque .panneau-export { position: static; margin-top: 1.2rem; }
+  .coque .panneau-export { position: static; margin-top: 1.2rem; max-height: none; }
 }
 @media (max-width: 640px) {
   .coque > .travaux { padding: 1rem; }
@@ -964,6 +983,7 @@ body.coque {
 :where(.coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio])) {
   display: inline-block; min-height: 24px; }
 /* Plus haut que son texte, un bouton qui n'en est pas un le garde au milieu. */
+.coque label.fichier { position: relative; }
 .coque a.bouton, .coque label.fichier, .coque .choix-base summary, .coque .colonnes summary {
   display: inline-flex; align-items: center; gap: .25rem; }
 .carte-usage .citation { max-width: 75ch; }
@@ -1010,6 +1030,7 @@ body.coque {
   .coque .recherche input { padding-left: 2.4rem; }
   .coque .recherche .loupe { width: 2.4rem; min-height: 0; }
   .coque button.lien, .coque button.pastille { min-height: 32px; }
+  .coque kbd { display: none; }
   .coque button.icone { min-width: 44px; min-height: 44px; }
   .coque a.icone { width: 44px; height: 44px; }
   .coque .laterale .entrees .plier { width: 32px; }

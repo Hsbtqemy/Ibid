@@ -250,6 +250,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
 - [ ] Travaux : créer un travail depuis le téléphone
 - [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne
+- [ ] Bibliothèque, iPad : la liste défile, la recherche et les noms des colonnes restent ; de côté, les colonnes suivent leurs noms
+- [ ] Bibliothèque, téléphone : le volet « Dossiers » va du bandeau aux onglets, et se ferme en touchant à côté
+- [ ] Travaux, iPad couché : le panneau d'export reste à droite pendant que les cartes défilent
 - [ ] Safari, iPhone : barre d'adresse visible, la barre d'onglets reste entière au-dessus d'elle
 - [ ] Safari, iPhone et iPad : toucher un champ n'agrandit pas la page ; clavier ouvert, le champ touché reste visible
 - [ ] Ajouter, Scanner sur iPad : la page reste en vue pendant que le texte défile ; la loupe l'agrandit dans son cadre

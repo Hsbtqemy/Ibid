@@ -29,6 +29,16 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
 - Après « Enregistrer », l'écran montre la citation enregistrée.
 
+### Sur iPad et sur téléphone
+
+- **Bibliothèque** : au téléphone, la barre d'onglets revient en bas ; elle était montée sous le
+  bandeau. Le volet des dossiers se ferme en touchant à côté.
+- Sur iPad et sur ordinateur, la liste défile seule : la recherche, les filtres et les noms des
+  colonnes restent en place.
+- Les menus ouverts au bas de l'écran s'affichent en entier.
+- **Des textes plus courts** dans Travaux, Réviser, Base et Tags. Base ne demande plus de taper
+  une commande.
+
 ### Italique, gras et surlignage
 
 - Quatre boutons au-dessus du texte, dans Ajouter et dans Modifier : italique, gras,

@@ -91,6 +91,11 @@ document.addEventListener("click", (ev) => {
   for (const m of document.querySelectorAll(MENUS))
     if (!m.contains(/** @type {Node} */ (ev.target))) m.removeAttribute("open");
 }, true);
+// Ouvert au bas de l'écran, il s'ouvrait dessous : on l'amène. (`toggle` ne remonte pas.)
+document.addEventListener("toggle", (ev) => {
+  const m = /** @type {Element} */ (ev.target);
+  if (m.matches(MENUS)) m.querySelector(".menu")?.scrollIntoView({ block: "nearest" });
+}, true);
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape") return;
   const m = document.querySelector(MENUS);
