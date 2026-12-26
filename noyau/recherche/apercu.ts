@@ -10,13 +10,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { trier } from "../typo/collation.ts";
-import { nomCourt } from "../modele/oeuvres.ts";
 
 export type Apercu = {
   oeuvre: string | null;
   auteurs: string[];
-  /** Les mêmes, au nom de famille seul. */
-  nomsCourts: string[];
   /** Les langues où cette œuvre est citée dans PLUS D'UN livre : son titre seul n'y dit
    *  plus dans lequel se trouve la page. */
   plusieursLivres: string[];
@@ -29,16 +26,14 @@ export type Apercu = {
   traduction: { version: string; texte: string; langue: string } | null;
 };
 
-const vide = (): Apercu => ({ oeuvre: null, auteurs: [], nomsCourts: [], plusieursLivres: [], langues: [], tags: [], traduction: null });
+const vide = (): Apercu => ({ oeuvre: null, auteurs: [], plusieursLivres: [], langues: [], tags: [], traduction: null });
 
-/** La provenance en une ligne : « Proust », « Du côté de chez Swann ». L'édition est dans
- *  la fiche ; elle ne revient ici que si l'œuvre est citée dans deux livres de la même
- *  langue, où « p. 12 » ne désignerait plus une seule page. */
-export function sourceCourte(
+/** Le livre à nommer sous la page, quand l'œuvre est citée dans deux livres de la même
+ *  langue : « p. 12 » n'y désigne plus une seule page. `null` partout ailleurs. */
+export function livreAPreciser(
   a: Apercu, t: { source: string | null; adresse: string | null; langue: string },
-): { auteurs: string[]; titre: string | null } {
-  const lOeuvre = t.adresse !== null || !a.plusieursLivres.includes(t.langue);
-  return { auteurs: a.nomsCourts, titre: lOeuvre ? a.oeuvre ?? t.source : t.source ?? a.oeuvre };
+): string | null {
+  return t.adresse === null && a.plusieursLivres.includes(t.langue) ? t.source : null;
 }
 
 export function apercus(db: DatabaseSync, passages: readonly string[], langue = "fr"): Map<string, Apercu> {
@@ -53,13 +48,11 @@ export function apercus(db: DatabaseSync, passages: readonly string[], langue = 
     r.get(String(l.passage))!.oeuvre = String(l.titre);
 
   for (const l of db.prepare(
-    `SELECT p.id AS passage, pe.name AS nom, pe.sort_name AS tri FROM passage p
+    `SELECT p.id AS passage, pe.name AS nom FROM passage p
        JOIN work_creator wc ON wc.work_id = p.work_id AND wc.role = 'author'
        JOIN person pe ON pe.id = wc.person_id
-      WHERE p.id IN (${marques}) ORDER BY wc.rank`).all(...ids) as Array<{ passage: string; nom: string; tri: string }>) {
-    const a = r.get(String(l.passage))!;
-    a.auteurs.push(String(l.nom));
-    a.nomsCourts.push(nomCourt(String(l.nom), String(l.tri)));
+      WHERE p.id IN (${marques}) ORDER BY wc.rank`).all(...ids) as Array<{ passage: string; nom: string }>) {
+    r.get(String(l.passage))!.auteurs.push(String(l.nom));
   }
 
   for (const l of db.prepare(

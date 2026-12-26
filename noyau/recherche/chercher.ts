@@ -48,6 +48,7 @@ import { encoderIntervalle } from "../modele/locus.ts";
 import { verifierVocabulaire } from "../modele/saisie.ts";
 import { Refusable } from "../refus.ts";
 import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
+import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes } from "./colonnes.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
@@ -195,22 +196,35 @@ function fonctionPli(db: DatabaseSync): void {
  *    courant. La page ne se compare que dans son édition. Ce qui n'a ni l'un ni l'autre
  *    vient après : le mettre devant le donnerait pour le premier.
  *  - `recent` : l'ajout le plus récent d'abord, par la date du passage.
+ *  - une colonne de la Bibliothèque (`colonnes.ts`) : sa valeur, puis l'ordre du texte entre
+ *    les lignes qui ont la même. Une case vide vient après, dans les deux sens.
  *
  *  Sans ordre demandé, la liste garde le sien : celui de l'adresse quand il y en a une,
  *  celui des identifiants sinon. */
-export type Ordre = "texte" | "recent";
-export const ORDRES: readonly Ordre[] = ["texte", "recent"];
+export type Ordre = string;
+export type Sens = "asc" | "desc";
+export const ORDRES: readonly Ordre[] = ["texte", "recent", ...COLONNES_TRIABLES];
 export class OrdreInconnu extends Refusable {}
 
 type Cle = { sql: string; valeurs: unknown[]; sens?: "DESC" };
 
-function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, adresse: Cle | null,
+function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, sens: Sens | undefined, adresse: Cle | null,
                     editions: readonly string[] = []): Cle[] {
   if (ordre !== undefined && !ORDRES.includes(ordre))
     throw new OrdreInconnu(`ordre inconnu : « ${ordre} ». Ceux qui existent : ${ORDRES.join(", ")}.`);
-  if (ordre === "recent")
-    return [{ sql: "(SELECT created_at FROM passage WHERE id = v.passage_id)", valeurs: [], sens: "DESC" }];
-  if (ordre !== "texte") return adresse ? [adresse] : [];
+  if (sens !== undefined && sens !== "asc" && sens !== "desc")
+    throw new OrdreInconnu(`sens inconnu : « ${sens} ». Ceux qui existent : asc, desc.`);
+  if (sens !== undefined && (ordre === undefined || ordre === "recent"))
+    throw new OrdreInconnu("un sens va avec un ordre qui en a deux : « texte », ou une colonne.");
+  const inverse = (c: Cle): Cle => (sens === "desc" ? { ...c, sens: "DESC" } : c);
+  if (ordre === "recent") return [{ sql: cleDeColonne("ajout")!, valeurs: [], sens: "DESC" }];
+  if (ordre === undefined) return adresse ? [adresse] : [];
+  if (ordre === "texte") return clesDuTexte(db, adresse, editions).map(inverse);
+  fonctionsDesColonnes(db);
+  return [inverse({ sql: cleDeColonne(ordre)!, valeurs: [] }), ...clesDuTexte(db, adresse, editions)];
+}
+
+function clesDuTexte(db: DatabaseSync, adresse: Cle | null, editions: readonly string[]): Cle[] {
   fonctionPli(db);
   fonctionPage(db);
   // Le livre et la page viennent de la MÊME version (invariant 3) : celle du livre demandé
@@ -421,14 +435,14 @@ const DE = (fold: boolean) =>
 
 /** Exécute un prédicat. `page` borne les lignes rendues, jamais le total. */
 export function chercher(
-  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number; ordre?: Ordre } = {},
+  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number; ordre?: Ordre; sens?: Sens } = {},
 ): Reponse {
   // Une recherche sans critère rendrait la base entière sous couleur de résultat. Ce
   // n'est pas une recherche, et la refuser vaut mieux que de sortir dix mille lignes.
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
   const { sql, valeurs, fold, ordre } = clause(db, p);
-  const cles = clesDOrdre(db, o.ordre, ordre, p.editions);
+  const cles = clesDOrdre(db, o.ordre, o.sens, ordre, p.editions);
   // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
   // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
   // message de moteur de base de données.
@@ -447,13 +461,16 @@ export function chercher(
   // identifiants — stable d'un appel à l'autre, ce que la pagination exige.
   // Chaque clé est une colonne nommée du SELECT, rangée sans valeur après celles qui en
   // ont : un passage sans adresse n'a pas de place dans l'ordre du texte, il vient après.
+  // Les clés se lisent sur la version que la ligne montrera, choisie comme plus bas.
   const passages = db.prepare(
-    `SELECT DISTINCT v.passage_id AS p${cles.map((c, i) => `, ${c.sql} AS o${i}`).join("")}
-       ${DE(fold)} WHERE ${sql}
+    `WITH r AS (SELECT v.id, row_number() OVER (PARTITION BY v.passage_id ORDER BY v.is_base DESC, v.id) AS n
+                  ${DE(fold)} WHERE ${sql})
+     SELECT v.passage_id AS p${cles.map((c, i) => `, ${c.sql} AS o${i}`).join("")}
+       FROM r JOIN text_version v ON v.id = r.id WHERE r.n = 1
       ORDER BY ${cles.map((c, i) => `o${i} ${c.sens ?? "ASC"} NULLS LAST, `).join("")}v.passage_id
       LIMIT ? OFFSET ?`)
-    // Les paramètres de l'ordre vivent dans le SELECT, donc ils précèdent ceux du WHERE.
-    .all(...cles.flatMap((c) => c.valeurs) as never[], ...valeurs as never[], taille, depuis)
+    // Dans l'ordre où ils s'écrivent : la clause, puis les clés.
+    .all(...valeurs as never[], ...cles.flatMap((c) => c.valeurs) as never[], taille, depuis)
     .map((l) => String((l as { p: unknown }).p));
 
   // Pour chaque passage, LA version qui a répondu. Le texte de base d'abord : c'est

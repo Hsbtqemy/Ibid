@@ -12,7 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
 import { trier } from "../typo/collation.ts";
 import { cleDeTexte, ecrire, lire, vide, type Predicat } from "./predicat.ts";
-import { chercher, type Reponse } from "./chercher.ts";
+import { chercher, type Ordre, type Reponse, type Sens } from "./chercher.ts";
 import { Refusable } from "../refus.ts";
 
 export type Recherche = {
@@ -107,7 +107,7 @@ export function supprimerRecherche(db: DatabaseSync, id: string): void {
 /** Rejoue une recherche. La réponse est refaite, jamais relue : c'est ce qui fait qu'une
  *  recherche sauvegardée intègre les citations ajoutées depuis. */
 export function rejouer(
-  db: DatabaseSync, id: string, o: { page?: number; depuis?: number } = {},
+  db: DatabaseSync, id: string, o: { page?: number; depuis?: number; ordre?: Ordre; sens?: Sens } = {},
 ): Reponse {
   return chercher(db, recherche(db, id).predicat, o);
 }
