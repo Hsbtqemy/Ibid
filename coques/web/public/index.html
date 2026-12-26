@@ -34,47 +34,21 @@
 <!-- Un seul niveau de rubriques, un seul corps de texte, un seul signe pour le lieu choisi
      (Hugo, 26 décembre : « la hiérarchie n'est pas claire »). -->
 <nav class="laterale" id="laterale" aria-label="Bibliothèque">
-  <ul class="entrees" id="fixes"></ul>
-
-  <div class="rubrique" id="rubrique-dossiers">
-    <details open>
-      <summary>Dossiers <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="arbre" class="entrees"></ul>
-      <p class="fait" id="dossier-dit" role="status" hidden></p>
-    </details>
-    <button type="button" class="icone geste-rubrique" id="nouveau-dossier" aria-label="Nouveau dossier" title="Nouveau dossier"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <!-- Un seul arbre, comme dans Zotero (Hugo, 26 décembre) : la base et ses dossiers, puis
+       les travaux, les auteurs, les œuvres et les recherches enregistrées. -->
+  <div class="defile-arbre">
+    <ul id="arbre" class="entrees"></ul>
+    <p class="fait" id="dossier-dit" role="status" hidden></p>
   </div>
-  <div class="rubrique" id="rubrique-travaux">
-    <details open>
-      <summary>Travaux <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="liste-travaux" class="entrees"></ul>
-    </details>
-  </div>
-  <div class="rubrique" id="rubrique-auteurs">
-    <details>
-      <summary>Auteurs <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="liste-auteurs" class="entrees"></ul>
-    </details>
-  </div>
-  <div class="rubrique" id="rubrique-oeuvres">
-    <details>
-      <summary>Œuvres <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="liste-oeuvres" class="entrees"></ul>
-    </details>
-  </div>
-  <div class="rubrique" id="rubrique-tags">
-    <details>
-      <summary>Tags <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="liste-tags" class="entrees"></ul>
-    </details>
-    <a class="icone geste-rubrique" href="/tags.html" aria-label="Ranger et fusionner les tags" title="Ranger et fusionner les tags"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-  </div>
-  <div class="rubrique" id="rubrique-vues">
-    <details open>
-      <summary>Recherches enregistrées <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul id="liste-vues" class="entrees"></ul>
-    </details>
-  </div>
+  <!-- Les tags de ce que la liste montre : un clic y resserre la liste, un autre le lève. -->
+  <section class="tags-du-lieu" id="tags-du-lieu" aria-label="Tags" hidden>
+    <div class="nuage" id="nuage"></div>
+    <p class="rien" id="nuage-vide" hidden></p>
+    <div class="pied-tags">
+      <input type="search" id="filtrer-tags" aria-label="filtrer les tags" placeholder="filtrer les tags" autocomplete="off">
+      <a class="icone" href="/tags.html" aria-label="Ranger et fusionner les tags" title="Ranger et fusionner les tags"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </section>
 </nav>
 
 <main class="bibliotheque" id="bibliotheque">
@@ -123,10 +97,11 @@
       </div>
     </div>
 
+    <p class="tags-choisis" id="tags-choisis" aria-label="tags choisis" hidden></p>
+
     <div id="filtres" class="filtres" hidden>
       <label>auteur <select id="auteurs"><option value="">tous</option></select></label>
       <label>livre <select id="editions"><option value="">tous</option></select></label>
-      <label>tag <select id="tags"><option value="">tous</option></select></label>
       <label>œuvre <select id="oeuvres"><option value="">toutes</option></select></label>
       <label>traduction de <select id="traducteurs"><option value="">toutes</option></select></label>
       <label>langue <select id="langues"><option value="">toutes</option></select></label>

@@ -599,6 +599,22 @@ export function provenanceLisible({ auteurs, oeuvre, source, adresse, annonce })
   };
 }
 
+/** Ce qu'un arbre replié laisse voir. `items` est à plat, dans l'ordre, chacun avec sa
+ *  `profondeur` ; `ouvert(item)` dit si sa branche est dépliée. */
+export function lignesVisibles(items, ouvert) {
+  const lignes = [];
+  let sous = Infinity;
+  items.forEach((item, i) => {
+    if (item.profondeur > sous) return;
+    sous = Infinity;
+    const enfants = (items[i + 1]?.profondeur ?? 0) > item.profondeur;
+    const deplie = enfants && ouvert(item);
+    if (enfants && !deplie) sous = item.profondeur;
+    lignes.push({ item, enfants, ouvert: deplie });
+  });
+  return lignes;
+}
+
 /** Le fil d'Ariane du lieu choisi, en segments. */
 export function arianeDuLieu(lieu) {
   if (!lieu || lieu.type === "tout") return ["Toute la base"];

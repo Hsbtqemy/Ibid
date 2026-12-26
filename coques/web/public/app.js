@@ -9,7 +9,7 @@ import {
   presseCitation, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
+  lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
   provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "/vue.js";
@@ -44,6 +44,16 @@ function icone(nom) {
     croix: "M4 4l8 8M12 4l-8 8",
     chevron: "M4 6l4 4 4-4",
     crayon: "M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z",
+    deplier: "M6 4l4 4-4 4",
+    base: "M2 6l6-3.5L14 6zM3.8 6v6M6.6 6v6M9.4 6v6M12.2 6v6M2 13h12",
+    dossier: "M2 12.8V3.2h4.2l1.4 1.9H14v7.7z",
+    ajouter: "M8 13H2V3h4.2l1.4 1.9H14V8M12 9.5v5M9.5 12h5",
+    nonClassees: "M2 9l2-5.5h8L14 9v4H2zM2 9h3.5l1 1.6h3l1-1.6H14",
+    aVerifier: "M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zM5.6 8.2l1.7 1.7 3.1-3.5",
+    travail: "M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4",
+    auteur: "M8 2.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5zM3 13.5c.4-2.8 2.4-4 5-4s4.6 1.2 5 4",
+    oeuvre: "M8 4c-1.6-1-3.6-1.2-6-1v9.5c2.4-.2 4.4 0 6 1 1.6-1 3.6-1.2 6-1V3c-2.4-.2-4.4 0-6 1zM8 4v9.5",
+    recherche: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9zM10.3 10.3l3.2 3.2",
   };
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -57,6 +67,7 @@ function icone(nom) {
   p.setAttribute("stroke", "currentColor");
   p.setAttribute("stroke-width", "1.5");
   p.setAttribute("stroke-linecap", "round");
+  p.setAttribute("stroke-linejoin", "round");
   svg.append(p);
   return svg;
 }
@@ -113,6 +124,15 @@ let arbre = { total: 0, nonClasses: 0, dossiers: [] };
 /** Le lieu choisi — voir `Lieu` dans `vue.d.ts`. */
 // Le lieu se retient pour la session : on revient de « Modifier » là où l'on était.
 let lieu = retenu("lieu", { type: "tout" });
+/** Les tags cliqués, qui resserrent la liste du lieu : `[{ id, libelle }]`. */
+let tagsChoisis = retenu("tags", []);
+// La page des tags renvoie ici par « voir les citations » : le tag, dans toute la base.
+if (lieu.type === "tag") {
+  tagsChoisis = [{ id: lieu.id, libelle: lieu.libelle }];
+  lieu = { type: "tout" };
+  retenir("lieu", lieu);
+  retenir("tags", tagsChoisis);
+}
 /** Les listes de la barre latérale, gardées pour retrouver un libellé. */
 const listes = { auteurs: [], oeuvres: [], tags: [], travaux: [], vues: [] };
 
@@ -141,7 +161,6 @@ async function poserLesFacettes() {
   montrerLIndex(etat);
   dire("muettes", phraseDesMuettes(etat));
 
-  reposer("tags", concepts.map((c) => new Option(`${c.label} (${c.citations})`, c.id)));
   // Deux listes, pas une : « Platon » et « La République » ne sont pas la même question.
   reposer("auteurs", auteurs.map((a) => new Option(`${a.nom} (${a.citations})`, a.id)));
   reposer("oeuvres", oeuvres.map((o) => new Option(`${o.titre} (${o.citations})`, o.id)));
@@ -153,13 +172,17 @@ async function poserLesFacettes() {
 
   listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.enListe, nom: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
-  listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations }));
+  listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label }));
   // Dans l'ordre de l'arbre : une thèse, puis ses chapitres en retrait. Le chemin entier
   // sert aux listes à taper — deux « Chapitre I » ne se distinguent que par là.
   listes.travaux = cols.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations,
     profondeur: c.profondeur ?? 0, nom: (c.chemin ?? [c.label]).join(SEPARATEUR) }));
   listes.vues = vues.map((v) => ({ id: v.id, libelle: v.label }));
-  dessinerLesListes();
+  dessinerLArbre();
+  // Un tag choisi puis fusionné ou supprimé ailleurs ne filtre plus rien.
+  const restants = tagsChoisis.filter((t) => listes.tags.some((c) => c.id === t.id));
+  if (restants.length < tagsChoisis.length) choisirLesTags(restants);
+  else void poserLesTagsDuLieu();
   return etat;
 }
 
@@ -176,30 +199,34 @@ async function poserLesStyles(etat) {
 
 // ─── la barre latérale ────────────────────────────────────────────────────────
 
-/** Une entrée de la barre latérale : un bouton, son compte, et l'état choisi. */
-function entree(ul, libelle, compte, choisi, quand, profondeur = 0, geste = null) {
-  const b = element("button", { type: "button", "aria-current": choisi ? "true" : "false", onclick: quand },
-    element("span", { classe: "libelle", texte: libelle }),
-    compte === undefined ? null : element("span", { classe: "nombre", texte: String(compte) }));
-  if (profondeur) b.style.paddingLeft = `${0.6 + profondeur * 0.9}rem`;
-  ul.append(element("li", {}, b, geste));
+// Ce qu'on a replié ou déplié se retient d'une séance à l'autre, par branche. Les listes
+// longues commencent repliées.
+const plis = garde("plis", {});
+const estOuvert = (cle) => plis[cle] ?? !["auteurs", "oeuvres"].includes(cle);
+function plier(cle, ouvert) {
+  plis[cle] = ouvert;
+  garder("plis", plis);
+  dessinerLArbre();
 }
 
-function dessinerLesListes() {
-  const est = (type, id) => lieu.type === type && lieu.id === id;
-  const remplir = (ul, items, type) => {
-    ul.replaceChildren();
-    for (const x of items)
-      entree(ul, x.libelle, x.compte, est(type, x.id), () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }),
-        x.profondeur ?? 0);
-    // Une rubrique sans rien dedans n'apprend rien : elle paraît avec sa première entrée.
-    ul.closest(".rubrique").hidden = !items.length;
-  };
-  remplir($("liste-auteurs"), listes.auteurs, "auteur");
-  remplir($("liste-oeuvres"), listes.oeuvres, "oeuvre");
-  remplir($("liste-tags"), listes.tags, "tag");
-  remplir($("liste-travaux"), listes.travaux, "travail");
-  remplir($("liste-vues"), listes.vues, "recherche");
+/** Une ligne de l'arbre : son retrait, son chevron si elle a une branche, son icône, son
+ *  nom et son compte. Une ligne sans lieu (« Auteurs ») n'a qu'un geste : se déplier. */
+function entree({ cle, dessin, libelle, compte, choisi = false, quand, niveau, branche = null, geste = null }) {
+  const bascule = branche === null ? null : () => plier(cle, !branche);
+  const chevron = () => element("span", { classe: branche ? "pli ouvert" : "pli" }, icone("deplier"));
+  const b = element("button", { type: "button", classe: "nom", title: libelle, "data-cle": cle,
+    "aria-current": choisi ? "true" : null, "aria-expanded": quand ? null : String(branche), onclick: quand ?? bascule },
+    quand ? null : chevron(), icone(dessin),
+    element("span", { classe: "libelle", texte: libelle }),
+    compte === undefined ? null : element("span", { classe: "nombre", texte: String(compte) }));
+  const li = element("li", { classe: geste ? "avec-geste" : null },
+    !quand ? null : bascule
+      ? element("button", { type: "button", classe: "plier", "data-cle": `pli:${cle}`, "aria-expanded": String(branche),
+        "aria-label": `${branche ? "Replier" : "Déplier"} ${libelle}`, onclick: bascule }, chevron())
+      : element("span", { classe: "pli" }),
+    b, geste);
+  li.style.paddingLeft = `${0.2 + niveau}rem`;
+  return li;
 }
 
 /** Une liste déroulante de dossiers, chacun par son chemin entier : deux « Livre VII »
@@ -215,24 +242,114 @@ function remplirLesDossiers(select, premier, sauf = null) {
 }
 
 function dessinerLArbre() {
-  const fixes = $("fixes");
-  fixes.replaceChildren();
-  entree(fixes, "Toute la base", arbre.total, lieu.type === "tout", () => choisir({ type: "tout" }));
-  entree(fixes, "Non classées", arbre.nonClasses, lieu.type === "nonClassees", () => choisir({ type: "nonClassees" }));
-  entree(fixes, "À vérifier", undefined, lieu.type === "aVerifier",
-    () => choisir({ type: "aVerifier", libelle: "À vérifier" }));
-
-  const ul = $("arbre");
-  ul.replaceChildren();
-  for (const n of arbre.dossiers) {
-    const ici = lieu.type === "dossier" && lieu.id === n.id;
-    entree(ul, n.label, compteDuDossier(n, avecSous()), ici,
-      () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }), n.profondeur,
-      ici ? element("button", { type: "button", classe: "icone", "aria-label": `Modifier le dossier ${n.label}`,
-        title: "Modifier le dossier", onclick: () => ouvrirLeDossier(n) }, icone("crayon")) : null);
+  const est = (type, id) => lieu.type === type && lieu.id === id;
+  const lignes = [];
+  const base = estOuvert("base");
+  lignes.push(entree({ cle: "base", dessin: "base", libelle: "Toute la base", compte: arbre.total, niveau: 0,
+    choisi: lieu.type === "tout", quand: () => choisir({ type: "tout" }), branche: base,
+    geste: element("button", { type: "button", classe: "icone", id: "nouveau-dossier", "data-cle": "nouveau",
+      "aria-label": "Nouveau dossier", title: "Nouveau dossier", onclick: () => ouvrirLeDossier(null) }, icone("ajouter")) }));
+  if (base) {
+    for (const { item: n, enfants, ouvert } of lignesVisibles(arbre.dossiers, (x) => estOuvert(`dossier:${x.id}`))) {
+      const ici = est("dossier", n.id);
+      lignes.push(entree({ cle: `dossier:${n.id}`, dessin: "dossier", libelle: n.label, compte: compteDuDossier(n, avecSous()),
+        niveau: 1 + n.profondeur, choisi: ici, branche: enfants ? ouvert : null,
+        quand: () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }),
+        geste: ici ? element("button", { type: "button", classe: "icone", "data-cle": "modifier",
+          "aria-label": `Modifier le dossier ${n.label}`, title: "Modifier le dossier",
+          onclick: () => ouvrirLeDossier(n) }, icone("crayon")) : null }));
+    }
+    lignes.push(
+      entree({ cle: "nonClassees", dessin: "nonClassees", libelle: "Non classées", compte: arbre.nonClasses, niveau: 1,
+        choisi: lieu.type === "nonClassees", quand: () => choisir({ type: "nonClassees" }) }),
+      entree({ cle: "aVerifier", dessin: "aVerifier", libelle: "À vérifier", niveau: 1,
+        choisi: lieu.type === "aVerifier", quand: () => choisir({ type: "aVerifier", libelle: "À vérifier" }) }));
   }
-  if (!arbre.dossiers.length) ul.append(element("li", { classe: "rien", texte: "aucun dossier" }));
+  const rubrique = (cle, libelle, type, items) => {
+    // Une rubrique sans rien dedans n'apprend rien : elle paraît avec sa première entrée.
+    if (!items.length) return;
+    const ouverte = estOuvert(cle);
+    lignes.push(entree({ cle, dessin: type, libelle, niveau: 0, branche: ouverte }));
+    if (!ouverte) return;
+    for (const { item: x, enfants, ouvert } of lignesVisibles(items.map((y) => ({ profondeur: 0, ...y })), (y) => estOuvert(`${type}:${y.id}`)))
+      lignes.push(entree({ cle: `${type}:${x.id}`, dessin: type, libelle: x.libelle, compte: x.compte, niveau: 1 + x.profondeur,
+        choisi: est(type, x.id), branche: enfants ? ouvert : null,
+        quand: () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }) }));
+  };
+  rubrique("travaux", "Travaux", "travail", listes.travaux);
+  rubrique("auteurs", "Auteurs", "auteur", listes.auteurs);
+  rubrique("oeuvres", "Œuvres", "oeuvre", listes.oeuvres);
+  rubrique("recherches", "Recherches enregistrées", "recherche", listes.vues);
+
+  // L'arbre se redessine à chaque geste : le clavier reste où il était.
+  const cle = $("arbre").contains(document.activeElement) ? document.activeElement.dataset.cle : null;
+  $("arbre").replaceChildren(...lignes);
+  if (cle) $("arbre").querySelector(`[data-cle="${CSS.escape(cle)}"]`)?.focus();
 }
+
+/** Déplie ce qui cache le dossier où l'on va : on voit toujours où l'on est. */
+function montrerLeDossier(id) {
+  let change = false;
+  for (let n = noeud(id)?.parent; n; n = noeud(n)?.parent) { plis[`dossier:${n}`] = true; change = true; }
+  if (plis.base === false) { plis.base = true; change = true; }
+  if (change) garder("plis", plis);
+}
+
+// ─── les tags du lieu ─────────────────────────────────────────────────────────
+
+/** Les tags que portent les citations de la liste, avec leur compte. */
+let tagsDIci = [];
+
+function dessinerLesTags() {
+  // Une recherche enregistrée se rejoue telle quelle : aucun filtre n'y entre.
+  $("tags-du-lieu").hidden = !listes.tags.length || lieu.type === "recherche";
+  const choisi = (id) => tagsChoisis.some((t) => t.id === id);
+  const requete = $("filtrer-tags").value;
+  const ici = listes.tags.filter((t) => choisi(t.id) || tagsDIci.some((x) => x.id === t.id));
+  const vus = ici.filter((t) => tagCorrespond(t.libelle, requete));
+  $("nuage").replaceChildren(...vus.map((t) => {
+    const n = tagsDIci.find((x) => x.id === t.id)?.passages ?? 0;
+    return element("button", { type: "button", "aria-pressed": String(choisi(t.id)), texte: t.libelle,
+      title: `${n} ${n > 1 ? "citations" : "citation"}`, onclick: () => basculerLeTag(t) });
+  }));
+  dire("nuage-vide", vus.length ? null : ici.length ? "aucun tag de ce nom ici" : "aucun tag ici");
+  $("tags-choisis").hidden = !tagsChoisis.length || lieu.type === "recherche";
+  $("tags-choisis").replaceChildren(...tagsChoisis.map((t) =>
+    element("button", { type: "button", classe: "pastille", "aria-label": `Retirer le tag ${t.libelle}`,
+      title: "Retirer", onclick: () => basculerLeTag(t) }, t.libelle, icone("croix"))));
+}
+
+let numeroDesTags = 0;
+async function poserLesTagsDuLieu() {
+  const moi = ++numeroDesTags;
+  if (lieu.type === "recherche") return dessinerLesTags();
+  try {
+    const r = await appeler(`/api/tags-du-lieu?${parametres()}`);
+    if (moi !== numeroDesTags) return;
+    tagsDIci = r;
+  } catch {
+    // La liste a la même question et dit déjà le refus.
+    if (moi !== numeroDesTags) return;
+    tagsDIci = [];
+  }
+  dessinerLesTags();
+}
+
+function choisirLesTags(tags) {
+  tagsChoisis = tags;
+  retenir("tags", tags);
+  dessinerLesTags();
+  fermerLaFiche();
+  cochees.clear();
+  void chercher();
+}
+function basculerLeTag(t) {
+  // Depuis une recherche enregistrée, le tag se cherche dans toute la base.
+  if (lieu.type === "recherche") return choisir({ type: "tout" }, [{ id: t.id, libelle: t.libelle }]);
+  choisirLesTags(tagsChoisis.some((x) => x.id === t.id)
+    ? tagsChoisis.filter((x) => x.id !== t.id) : [...tagsChoisis, { id: t.id, libelle: t.libelle }]);
+}
+$("filtrer-tags").addEventListener("input", dessinerLesTags);
 
 async function poserLesDossiers() {
   arbre = await appeler("/api/dossiers");
@@ -244,12 +361,17 @@ async function poserLesDossiers() {
   dessinerLArbre();
 }
 
-function choisir(nouveau) {
+function choisir(nouveau, tags = []) {
   lieu = nouveau;
   retenir("lieu", nouveau);
+  // Un autre lieu, d'autres tags : ceux d'avant ne le vident pas en silence.
+  tagsChoisis = tags;
+  retenir("tags", tags);
+  $("filtrer-tags").value = "";
   dire("dossier-dit", null);
+  if (nouveau.type === "dossier") montrerLeDossier(nouveau.id);
   dessinerLArbre();
-  dessinerLesListes();
+  dessinerLesTags();
   fermerLaLaterale();
   // Un autre lieu, une autre liste : la fiche d'avant n'y est plus. Un geste fait DEPUIS
   // la fiche, lui, la laisse ouverte même si la citation sort de la liste — on vient
@@ -297,7 +419,6 @@ function ouvrirLeDossier(n) {
 }
 const fermerLeDossier = () => $("fenetre-dossier").close();
 
-$("nouveau-dossier").addEventListener("click", () => ouvrirLeDossier(null));
 $("dossier-annuler").addEventListener("click", fermerLeDossier);
 // Un clic à côté ferme, comme pour les menus. Le fond appartient à la fenêtre elle-même.
 $("fenetre-dossier").addEventListener("mousedown", (ev) => { if (ev.target === $("fenetre-dossier")) fermerLeDossier(); });
@@ -365,7 +486,6 @@ let choisie = null;
 function criteres() {
   return {
     texte: $("mots").value,
-    tag: $("tags").value,
     auteur: $("auteurs").value,
     oeuvre: $("oeuvres").value,
     edition: $("editions").value,
@@ -391,7 +511,6 @@ function parametresDuLieu() {
     case "nonClassees": return { "non-classees": "1" };
     case "dossier": return { dossier: lieu.id, "sous-dossiers": avecSous() ? "" : "0" };
     case "travail": return { collection: lieu.id };
-    case "tag": return { tag: lieu.id };
     case "auteur": return { auteur: lieu.id };
     case "oeuvre": return { oeuvre: lieu.id };
     case "aVerifier": return { "a-verifier": "1" };
@@ -410,6 +529,10 @@ function parametres() {
   for (const [k, v] of Object.entries(parametresDuLieu())) if (v) q.append(k, v);
   if (avecFiltres)
     for (const [k, v] of Object.entries(criteres())) if (v && !(q.get(k) === v)) q.append(k, v);
+  if (avecFiltres && tagsChoisis.length) {
+    for (const t of tagsChoisis) q.append("tag", t.id);
+    q.set("tous-les-tags", "1");
+  }
   // Un critère posé sur « Toute la base » en fait une recherche : `tout` n'ajoute rien.
   if (q.has("tout") && [...q.keys()].length > 1) q.delete("tout");
   q.set("ordre", reglages.tri.ordre);
@@ -450,7 +573,7 @@ let numero = 0;
 async function chercher(suite = false) {
   // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
   const oeuvre = lieu.type === "oeuvre";
-  if (!suite) { $("vide").hidden = true; outilsSurListeVide(false); }
+  if (!suite) { $("vide").hidden = true; outilsSurListeVide(false); void poserLesTagsDuLieu(); }
   $("oeuvre").hidden = !oeuvre;
   $("bibliotheque").classList.toggle("en-oeuvre", oeuvre);
   $("defile").hidden = oeuvre;
@@ -487,7 +610,7 @@ async function chercher(suite = false) {
     montrees += r.trouvailles.length;
     const vide = suite ? null : etatDeLaListeVide({
       lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
-      filtres: filtresPoses(),
+      filtres: filtresPoses() || tagsChoisis.length > 0,
     });
     $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees)
       : vide.titre ? "" : vide.phrase;
@@ -552,7 +675,7 @@ const GESTES_DU_VIDE = {
     for (const el of $("filtres").querySelectorAll("select, input")) {
       if (el.type === "checkbox") el.checked = false; else el.value = "";
     }
-    void chercher();
+    choisirLesTags([]);
   },
   "supprimer-dossier": async (_s, bouton) => {
     // Deux clics, comme dans la barre latérale : le premier annonce, le second écrit.
@@ -609,7 +732,7 @@ function caseDesTags(lesTags) {
       const concept = listes.tags.find((c) => c.libelle === x);
       return element("button", {
         type: "button", classe: "pastille", texte: x,
-        onclick: (ev) => { ev.stopPropagation(); if (concept) choisir({ type: "tag", id: concept.id, libelle: x }); },
+        onclick: (ev) => { ev.stopPropagation(); if (concept && !tagsChoisis.some((t) => t.id === concept.id)) basculerLeTag(concept); },
       });
     }),
     reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: lesTags.slice(2).join(", ") }) : null);
@@ -1454,7 +1577,7 @@ poserLesFacettes().then(poserLesStyles).catch((e) => dire("alerte", e.message));
 poserLesDossiers().then(() => {
   // Un dossier retenu qui n'existe plus : on repart de toute la base plutôt que d'un refus.
   if (lieu.type === "dossier" && !noeud(lieu.id)) lieu = { type: "tout" };
+  if (lieu.type === "dossier") montrerLeDossier(lieu.id);
   dessinerLArbre();
-  dessinerLesListes();
   return chercher();
 }).catch((e) => dire("alerte", e.message));

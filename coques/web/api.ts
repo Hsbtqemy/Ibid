@@ -13,7 +13,7 @@
 // qu'on ne retrouve plus.
 
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
+import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
@@ -233,6 +233,7 @@ function predicat(p: URLSearchParams): Predicat {
     accentsExacts: p.get("accents") === "1",
     concepts: p.getAll("tag"),
     conceptsStricts: p.get("strict") === "1",
+    conceptsTous: p.get("tous-les-tags") === "1",
     collections: p.getAll("collection"),
     // Les dossiers, sous-dossiers compris sauf demande contraire : la case « avec les
     // sous-dossiers » est cochée d'office, et c'est sa forme décochée qui voyage.
@@ -475,6 +476,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           })),
         },
       };
+    }
+
+    // Les tags du lieu : ceux que portent les citations de la liste, toutes pages
+    // confondues. Les mêmes paramètres que la liste, donc le même prédicat.
+    if (r.methode === "GET" && chemin === "/api/tags-du-lieu") {
+      try { return { statut: 200, corps: conceptsPortes(db, predicat(p)) }; }
+      catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
     }
 
     // LA FICHE : une citation, toutes ses versions avec CHACUNE son livre et sa page

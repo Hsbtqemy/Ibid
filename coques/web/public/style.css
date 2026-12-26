@@ -214,37 +214,53 @@ body.coque {
 
 /* ─── la barre latérale ─── */
 .coque > .laterale { grid-column: 1; width: 250px; overflow-y: auto; background: var(--lateral);
-  border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 2rem; box-sizing: border-box; }
-/* Deux tailles et pas plus : 14 px pour ce qu'on choisit, 12 px pour ce qui l'annonce ou le
-   compte. Tout part du même bord gauche ; seul un sous-dossier est en retrait. */
-.laterale .entrees { list-style: none; margin: 0 0 .8rem; padding: 0; }
-.laterale .entrees li { margin: 0; display: flex; align-items: center; border-radius: 6px; }
-.laterale .entrees li > button:first-child { display: flex; flex: 1; min-width: 0; align-items: center; gap: .5rem;
-  border: 0; background: none; text-align: left; padding: .25rem .6rem; color: var(--texte-1); font-size: 14px; }
+  border-right: 1px solid var(--filet-lateral); padding: .8rem .6rem 0; box-sizing: border-box; }
+/* La Bibliothèque : l'arbre défile, les tags restent en bas. */
+.coque > .laterale:has(> .tags-du-lieu) { display: flex; flex-flow: column; overflow: hidden; }
+.defile-arbre { flex: 1 1 0; min-height: 8rem; overflow-y: auto; margin: 0 -.6rem; padding: 0 .6rem .8rem; }
+/* Une ligne : retrait, chevron, icône, nom, compte. Une seule taille de texte ; la
+   hiérarchie se lit au retrait et au chevron, pas à la police. */
+.laterale .entrees { list-style: none; margin: 0; padding: 0; }
+.laterale .entrees li { position: relative; margin: 0; display: flex; align-items: center; border-radius: 6px; }
+.laterale .entrees li > button { border: 0; background: none; color: var(--texte-1); font-size: 14px; }
+.laterale .entrees li > button:not(.plier, .icone) { display: flex; flex: 1; min-width: 0; align-items: center; gap: .45rem;
+  text-align: left; padding: .2rem .5rem .2rem .1rem; }
+.laterale .entrees li > button:first-child:not(.plier, .nom) { padding-left: .6rem; }
+.laterale .pli { display: grid; place-items: center; flex: none; width: 16px; color: var(--texte-3); }
+.laterale .pli.ouvert svg { transform: rotate(90deg); }
+.coque .laterale .entrees .plier { flex: none; align-self: stretch; padding: 0; display: grid; place-items: center; }
+.laterale .nom > .pli { margin-right: calc(.1rem - .45rem); margin-left: -.1rem; }
+.laterale .nom > svg { flex: none; width: 16px; height: 16px; color: var(--encre); }
 .laterale .entrees li:hover { background: var(--survol-lateral); }
 /* Le lieu choisi : le même bleu que l'écran choisi dans le bandeau, à plat. */
 .laterale .entrees li:has(> [aria-current="true"]) { background: var(--choisi); }
-.laterale .entrees li > button[aria-current="true"]:first-child { color: var(--encre); font-weight: 600; }
+.laterale .entrees li > button[aria-current="true"] { color: var(--encre); font-weight: 600; }
 .laterale .entrees button[aria-current="true"] .nombre { color: var(--encre); font-weight: 400; }
-.laterale .entrees .icone { margin-right: .3rem; }
-.laterale .icone:hover { color: var(--encre); }
+/* Le geste d'une ligne tient entre le nom et le compte : les comptes restent alignés. */
+.laterale .entrees li > .icone { position: absolute; right: 2rem; width: 24px; padding: 0; display: grid; place-items: center;
+  color: var(--texte-3); }
+.laterale .entrees .avec-geste .libelle { margin-right: 26px; }
+.laterale .icone:hover, .laterale .entrees li > .icone:hover { color: var(--encre); }
 .laterale .libelle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.laterale .nombre { color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.laterale .rien, .laterale .fait { color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
-/* Les intitulés de rubrique. Ni capitales ni petites capitales posées par la feuille : la
-   règle du dépôt (`tests/coques/style.test.ts`) interdit à la CSS de toucher à la casse et à
-   l'espacement, et elle prime sur la maquette. La taille et la couleur les distinguent. */
-.laterale .rubrique { position: relative; margin-top: .4rem; }
-.laterale summary, .laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); }
-.laterale summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .25rem;
-  padding: 0 2.4rem 0 .6rem; margin-bottom: .15rem; border-radius: 6px; }
-.laterale summary:hover { color: var(--texte-1); }
-.laterale summary::-webkit-details-marker { display: none; }
-.laterale details[open] > summary svg { transform: rotate(90deg); }
-/* Le geste d'une rubrique, au bout de son intitulé et non dedans : un bouton dans un
-   `summary` se lirait comme son repli. */
-.laterale .geste-rubrique { position: absolute; top: 0; right: .3rem; }
+.laterale .nombre { min-width: 1.2rem; text-align: right; color: var(--texte-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.laterale .rien, .laterale .fait { margin: 0; color: var(--texte-3); font-size: 12px; padding: .2rem .6rem; }
+.laterale .titre-laterale { font-size: 12px; font-weight: 600; color: var(--texte-3); }
 .coque a.icone { display: grid; place-items: center; width: 24px; height: 24px; color: var(--texte-3); }
+
+/* Les tags de la liste, au pied du volet : des mots à la suite, que l'on coche. */
+.tags-du-lieu { flex: 0 1 auto; max-height: 38%; display: flex; flex-flow: column; margin: 0 -.6rem;
+  padding: .5rem .6rem; border-top: 1px solid var(--filet-lateral); }
+.tags-du-lieu[hidden] { display: none; }
+.nuage { display: flex; flex-wrap: wrap; gap: 0 .1rem; overflow-y: auto; min-height: 0; }
+.coque .nuage button { max-width: 100%; border: 0; background: none; padding: .1rem .5rem; border-radius: 6px;
+  color: var(--texte-1); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coque .nuage button:hover { background: var(--survol-lateral); }
+.coque .nuage button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
+.pied-tags { display: flex; align-items: center; gap: .3rem; margin-top: .4rem; }
+.coque .pied-tags input { flex: 1; min-width: 0; font-size: 14px; padding: .25rem .5rem; }
+.tags-choisis { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0 0 .6rem; }
+.tags-choisis[hidden] { display: none; }
+.coque .tags-choisis .pastille { background: var(--choisi); color: var(--encre); cursor: pointer; }
 .laterale .nouveau-dossier { display: flex; flex-wrap: wrap; gap: .3rem; padding: .2rem .6rem; }
 .laterale .nouveau-dossier input { flex: 1 1 8rem; }
 
@@ -412,7 +428,7 @@ body.coque {
 }
 @media (max-width: 1000px) {
   .coque > .laterale { display: none; }
-  .coque > .laterale.ouverte { display: block; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
+  .coque > .laterale.ouverte { display: flex; position: fixed; z-index: 5; top: 3.2rem; bottom: 0; left: 0;
     width: 280px; box-shadow: 0 0 2rem var(--ombre); }
   .coque > .bibliotheque { grid-column: 1 / -1; }
   .ouvrir-laterale { display: inline-block; margin-bottom: .6rem; }
@@ -915,7 +931,12 @@ body.coque {
   .coque button.lien, .coque button.pastille { min-height: 32px; }
   .coque button.icone { min-width: 44px; min-height: 44px; }
   .coque a.icone { width: 44px; height: 44px; }
-  .coque .laterale summary { min-height: 44px; padding-block: 0; }
+  .coque .laterale .entrees .plier { width: 32px; }
+  .laterale .entrees li > .pli { width: 32px; }
+  .laterale .nom > .pli { width: 32px; }
+  .laterale .entrees li > .icone { width: 44px; }
+  .laterale .entrees .avec-geste .libelle { margin-right: 46px; }
+  .coque .nuage button { min-height: 36px; }
   .coque .retour a, .gestes-carte a { line-height: 32px; }
   .coque .col-case input { width: 24px; height: 24px; }
   .coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio]) { padding-block: .45rem; }

@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
+  lignesVisibles, arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -287,6 +287,16 @@ describe("la Bibliothèque, en phrases", () => {
     assert.deepEqual(e, { gauche: "français · traduction, trad. Leroux", droite: "GF · p. 273" });
     assert.equal(enteteDeVersion({ langue: "grc", role: "original", base: true, source: null, annonce: null }).gauche,
                  "grec ancien · original, texte de base");
+  });
+
+  test("un arbre replié cache toute la branche, et rien d'autre", () => {
+    const items = [["thèse", 0], ["partie", 1], ["chapitre", 2], ["annexe", 1], ["postdoc", 0]]
+      .map(([nom, profondeur]) => ({ nom: String(nom), profondeur: Number(profondeur) }));
+    const noms = (replie: string) => lignesVisibles(items, (x) => x.nom !== replie)
+      .map((l) => l.item.nom + (l.enfants ? (l.ouvert ? " -" : " +") : ""));
+    assert.deepEqual(noms(""), ["thèse -", "partie -", "chapitre", "annexe", "postdoc"]);
+    assert.deepEqual(noms("partie"), ["thèse -", "partie +", "annexe", "postdoc"]);
+    assert.deepEqual(noms("thèse"), ["thèse +", "postdoc"]);
   });
 
   test("le fil d'Ariane du lieu", () => {
