@@ -132,6 +132,11 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
       assert.match(readFileSync(join(PUBLIC, f), "utf8"), /<h1\b/, f);
   });
 
+  test("au téléphone, la Bibliothèque est une liste : ni en-têtes, ni colonnes de côté", () => {
+    assert.match(STYLE, /\.bibliotheque \.table thead, \.bibliotheque \.table td \{ display: none; \}/);
+    assert.match(STYLE, /\.bibliotheque \.table tbody td\.col-texte \{ display: block; \}/);
+  });
+
   test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {
     assert.match(STYLE, /\.coque textarea \{ font-size: 16px; \}/);
   });

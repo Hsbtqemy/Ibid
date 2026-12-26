@@ -541,6 +541,26 @@ export function lesLangues(langues) {
   return (langues ?? []).join(" · ");
 }
 
+/** La source d'une citation, en une ligne, pour la liste du téléphone : les mêmes champs que
+ *  la table, ceux que l'on a choisis, dans l'ordre d'une référence. Des morceaux et non une
+ *  phrase, parce que l'auteur et le titre n'ont pas le même dessin ; chacun porte la virgule
+ *  qui le sépare du suivant. */
+export function sourceEnLigne(t, choisis, { dansLOeuvre = false } = {}) {
+  const c = t.champs ?? {};
+  const dit = (avant, v) => (v ? `${avant}${v}` : null);
+  const morceaux = [
+    // Sur la page d'une œuvre, l'auteur et le titre sont déjà en tête.
+    ["auteur", dansLOeuvre ? null : c.auteur], ["titre", dansLOeuvre ? null : c.titre],
+    ["traducteur", dit("trad. ", c.traducteur)], ["paru-dans", dit("dans ", c["paru-dans"])],
+    ["livre", c.livre === c.titre ? null : c.livre], ["collection", c.collection],
+    ["lieu", c.lieu], ["editeur", c.editeur], ["date", c.date],
+    ["page", [t.adresse ?? t.annonce, t.precision].filter(Boolean).join(", ")],
+    ["langues", lesLangues(t.langues)],
+    ["ajout", c.ajout ? `ajoutée le ${new Date(c.ajout).toLocaleDateString("fr")}` : null],
+  ].filter(([id, texte]) => texte && choisis.includes(id));
+  return morceaux.map(([id, texte], i) => ({ id, texte, suite: i < morceaux.length - 1 ? ", " : "" }));
+}
+
 /** Les tags d'une ligne : deux pastilles, puis « +n ». */
 export function tagsDeLaLigne(tags, place = 2) {
   const t = tags ?? [];

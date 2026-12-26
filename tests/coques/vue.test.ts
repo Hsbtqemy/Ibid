@@ -8,7 +8,7 @@ import {
   libelleSansSource,
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
-  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
+  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, sourceEnLigne, nomDeLangue, enteteDeVersion,
   lignesVisibles, arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse, formeChangee, phraseDesMarquesPerdues,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
@@ -273,6 +273,18 @@ describe("la Bibliothèque, en phrases", () => {
     assert.equal(libelleDeLaSuite(37, 30, 30), "Montrer les 7 dernières");
     assert.equal(libelleDeLaSuite(100, 30, 30), "Montrer les 30 suivantes (sur 70)");
     assert.equal(libelleDeLaSuite(31, 30, 30), "Montrer la dernière");
+  });
+
+  test("la source d'une citation tient en une ligne, sans virgule orpheline", () => {
+    const t = { champs: { auteur: "Proust, Marcel", titre: "Du côté de chez Swann", livre: "Du côté de chez Swann",
+                          editeur: "Gallimard", traducteur: null }, annonce: "p. 3", langues: ["fr"] };
+    const dite = (choisis: string[], ou = {}) => sourceEnLigne(t, choisis, ou).map((m) => m.texte + m.suite).join("");
+    assert.equal(dite(["auteur", "titre", "texte", "page", "tags"]), "Proust, Marcel, Du côté de chez Swann, p. 3");
+    // Le livre qui porte le nom de l'œuvre ne se répète pas ; un champ vide ne laisse rien.
+    assert.equal(dite(["titre", "livre", "traducteur", "editeur"]), "Du côté de chez Swann, Gallimard");
+    // Sur la page d'une œuvre, l'auteur et le titre sont déjà en tête.
+    assert.equal(dite(["auteur", "titre", "page"], { dansLOeuvre: true }), "p. 3");
+    assert.deepEqual(sourceEnLigne({}, ["auteur", "page"]), []);
   });
 
   test("langues, tags, origine et en-tête de version", () => {
