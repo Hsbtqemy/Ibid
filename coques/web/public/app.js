@@ -1084,7 +1084,7 @@ function copie(f) {
     new Option("forme minimale", "", false, pourCiter.style === ""),
     ...pourCiter.styles.map((s) => new Option(s, s, false, s === pourCiter.style)));
   const menu = element("details", { classe: "menu-copie" },
-    element("summary", { "aria-label": "que copier, et comment" }, icone("chevron")),
+    element("summary", { "aria-label": "options de copie" }, icone("chevron")),
     element("div", { classe: "menu" },
       element("fieldset", { role: "radiogroup" }, element("legend", { texte: "copier" }),
         option("original", "l'original"),
@@ -1440,7 +1440,7 @@ function dessinerLaFrise(f) {
     element("button", { type: "button", classe: "lien", style: `left:${((d.de + d.a) / 2) * 100}%`,
       texte: d.libelle.replace(/^(livre|chant|book)\s+/i, ""), title: d.libelle,
       onclick: () => ouvrirLeGroupe(f.divisions[i].id) })));
-  div.replaceChildren(element("p", { classe: "sous-titre", texte: "Où tombent mes citations" }), svg, libelles);
+  div.replaceChildren(element("p", { classe: "sous-titre", texte: "Répartition des citations" }), svg, libelles);
 }
 
 function ouvrirLeGroupe(division) {
@@ -1509,7 +1509,7 @@ function montrerCetteOeuvre() {
       } }, icone("croix")))));
 
   aside.replaceChildren(...[
-    element("header", { classe: "tete" }, element("h2", { texte: "Cette œuvre" })),
+    element("header", { classe: "tete" }, element("h2", { texte: "Œuvre" })),
     element("dl", { classe: "proprietes" },
       element("dt", { texte: "auteur" }), element("dd", { texte: f.auteurs.join(", ") || "—" }),
       element("dt", { texte: "abrégée" }), element("dd", {}, abreviation),
@@ -1518,11 +1518,11 @@ function montrerCetteOeuvre() {
       ...(f.systeme ? [element("dt", { texte: "découpée en" }), element("dd", {},
         element("p", { classe: "discret", texte: `livres · ${f.systeme.libelle}` }),
         divisions, diviser)] : [])),
-    element("p", { classe: "sous-titre", texte: "Ses livres" }),
+    element("p", { classe: "sous-titre", texte: "Livres" }),
     f.livres.length ? element("ul", { classe: "usages" }, ...f.livres.map((l) =>
       element("li", { texte: `${l.libelle} · ${l.citations} · ${l.zotero ? "Zotero" : "pas dans Zotero"}` })))
       : element("p", { classe: "discret", texte: "aucun livre nommé" }),
-    element("p", { classe: "sous-titre", texte: "Dans mes travaux" }),
+    element("p", { classe: "sous-titre", texte: "Travaux" }),
     f.travaux.length ? element("ul", { classe: "usages" }, ...f.travaux.map((t) =>
       element("li", { texte: `${t.libelle} · ${t.citations} ${t.citations > 1 ? "citées" : "citée"}` })))
       : element("p", { classe: "discret", texte: "citée dans aucun travail" }),

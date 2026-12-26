@@ -92,7 +92,7 @@
     <div class="approchant" id="doublons" role="status" hidden></div>
 
     <details class="cadre traduction-tout-de-suite" id="avec-traduction">
-      <summary>Ajouter sa traduction</summary>
+      <summary>Traduction</summary>
       <textarea id="trad-texte" class="texte-saisi petit" aria-label="texte de la traduction"></textarea>
       <div class="outils">
         <label>langue <input id="trad-langue" value="fr" size="6" list="langues-connues"></label>
@@ -104,8 +104,8 @@
     </details>
 
     <div class="deux-cadres">
-      <fieldset class="cadre">
-        <legend>Où ça se trouve</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-reference">
+        <h2 class="intitule-cadre" id="titre-reference">Référence</h2>
         <div class="grille-champs">
           <!-- Le livre : un champ de recherche, et sa liste PAR-DESSUS le formulaire
                (spécification des écrans, §6). Rempli par `livre.js`. -->
@@ -137,7 +137,7 @@
           <datalist id="editeurs-connus"></datalist>
           <datalist id="lieux-connus"></datalist>
           <details class="plus-de-champs" id="autres-infos">
-            <summary>autres infos <span class="discret" id="autres-infos-dit"></span></summary>
+            <summary>détails de l'édition <span class="discret" id="autres-infos-dit"></span></summary>
             <div class="grille-champs">
               <label>collection <input id="collection"></label>
               <label>volume <input id="volume"></label>
@@ -159,7 +159,7 @@
         </div>
         <!-- Replié : pour un livre courant, le livre et l'œuvre sont la même chose. -->
         <details class="plus-de-champs" id="par-lieu">
-          <summary>autre repère que la page <span class="discret" id="par-lieu-dit"></span></summary>
+          <summary>repère dans l'œuvre <span class="discret" id="par-lieu-dit"></span></summary>
           <p class="discret">Chant, vers ou paragraphe : « Rép. 514a ».</p>
           <div class="grille-champs">
             <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="ex. La République"></label>
@@ -171,10 +171,10 @@
             <label>libellé <input id="libelle" size="12" placeholder="ex. Rép. 514a"></label>
           </div>
         </details>
-      </fieldset>
+      </div>
 
-      <fieldset class="cadre">
-        <legend>Classer</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-classement">
+        <h2 class="intitule-cadre" id="titre-classement">Classement</h2>
         <div class="champ-pastilles">
           <span class="sous-titre">tags</span>
           <span id="tags-poses"></span>
@@ -190,20 +190,20 @@
         <div class="grille-champs" id="champs-travail" hidden>
           <label>travail <input id="travail" list="travaux-connus" placeholder="Chapitre II"></label>
           <datalist id="travaux-connus"></datalist>
-          <label>ce que j'en fais <input id="claim"></label>
+          <label>ce qu'elle établit <input id="claim"></label>
         </div>
         <label class="intitule-champ" for="note">ma note</label>
         <textarea id="note" class="note-saisie"></textarea>
-      </fieldset>
+      </div>
     </div>
 
     <section class="cadre apercu" aria-live="polite">
-      <p class="sous-titre">Aperçu · <select id="profil" aria-label="profil"></select></p>
+      <div class="tete-apercu"><h2 class="intitule-cadre">Aperçu</h2> <select id="profil" aria-label="profil"></select></div>
       <div id="apercu" class="rendu"></div>
     </section>
 
     <section class="cadre recu" id="recu" hidden>
-      <p class="sous-titre">Dernière enregistrée</p>
+      <h2 class="intitule-cadre">Dernière enregistrée</h2>
       <blockquote id="recu-texte" class="citation"></blockquote>
       <dl id="recu-lignes"></dl>
       <p id="recu-trouvable" class="discret"></p>
@@ -260,7 +260,7 @@
       </datalist>
       <div id="avis"></div>
       <details class="lecture-du-fichier" id="details-lecture">
-        <summary>Ce que le fichier contenait</summary>
+        <summary>Contenu du fichier</summary>
         <label id="champ-nom" title="Deux liseuses du même genre se distinguent par leur nom">nom de la liseuse
           <input id="nom" size="10" placeholder="kindle, kobo…"></label>
         <dl id="lignes"></dl>

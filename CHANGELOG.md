@@ -36,6 +36,9 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Sur iPad et sur ordinateur, la liste défile seule : la recherche, les filtres et les noms des
   colonnes restent en place.
 - Les menus ouverts au bas de l'écran s'affichent en entier.
+- Dans Ajouter et Modifier, les titres sont écrits dans leur cadre, et non plus sur sa bordure.
+- « Où ça se trouve » s'appelle **« Référence »**, « Classer » « Classement », et les autres titres
+  sont raccourcis : « Répartition des citations », « Contenu du fichier », « Repère dans l'œuvre ».
 - **Des textes plus courts** dans Travaux, Réviser, Base et Tags. Base ne demande plus de taper
   une commande.
 

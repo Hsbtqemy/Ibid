@@ -426,7 +426,7 @@ describe("la page d'une œuvre, en phrases", () => {
     assert.equal(phraseDeLOeuvre({ citations: 3, placees: 3, travaux: [] }), "3 citations · toutes placées dans le texte");
     assert.equal(phraseDeLOeuvre({ citations: 0, placees: 0 }), "0 citation");
     assert.equal(phraseDeLaFrise({ divisions: [1, 2], systeme: { libelle: "Stephanus" }, frise: { marques: [1, 2, 3] } }),
-                 "Où tombent mes citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
+                 "Répartition des citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 541b" }), "Rép. 514a–Rép. 541b");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 514a" }), "Rép. 514a");
   });

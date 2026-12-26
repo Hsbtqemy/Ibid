@@ -593,7 +593,6 @@ body.coque {
 .compteur { color: var(--texte-3); font-variant-numeric: tabular-nums; }
 .coque .cadre { background: var(--surface); border: 1px solid var(--filet); border-radius: 12px; padding: .8rem 1rem;
   margin: 1rem 0 0; min-width: 0; }
-.coque fieldset.cadre legend { font-size: 15px; font-weight: 600; padding: 0 .3rem; opacity: 1; color: var(--texte-1); }
 .coque details.cadre > summary { cursor: pointer; font-weight: 600; color: var(--encre); }
 .coque details.cadre[open] > summary { margin-bottom: .6rem; }
 .deux-cadres { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -627,6 +626,8 @@ body.coque {
 .champ-pastilles .sous-titre { flex-basis: 100%; margin: 0; }
 .champ-pastilles input, .champ-pastilles select { flex: 1 1 10rem; }
 .case-travail { display: block; margin: .3rem 0; }
+.tete-apercu { display: flex; align-items: center; gap: .6rem; margin: 0 0 .5rem; }
+.tete-apercu .intitule-cadre { margin: 0; }
 .apercu .rendu { background: var(--teinte); border-radius: 8px; padding: .7rem .9rem; min-height: 1.5rem; font-size: 14.5px; }
 .apercu .rendu p { margin: 0 0 .4rem; }
 .apercu .rendu.vide { display: none; }

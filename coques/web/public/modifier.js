@@ -6,7 +6,7 @@
 // qui le formule ; l'enregistrement est UNE requête, donc une transaction.
 //
 // Corriger ne change que la version qu'on corrige : chaque version a sa section, son
-// texte, sa langue, ses marques — et sa page, dans « Où ça se trouve » (invariant 3).
+// texte, sa langue, ses marques — et sa page, dans « Référence » (invariant 3).
 
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
@@ -116,9 +116,9 @@ function encadreImporte(v, zone) {
       : element(s.genre === "retire" ? "del" : "ins", { texte: s.texte })));
   dessiner();
   zone.addEventListener("input", dessiner);
-  const qui = v.importe.de === "zotero" ? "Zotero" : "la liseuse";
+  const qui = v.importe.de === "zotero" ? "Zotero" : "liseuse";
   return element("div", { classe: "importe" },
-    element("p", { classe: "sous-titre", texte: `Ce que ${qui} avait donné` }),
+    element("p", { classe: "sous-titre", texte: `texte d'origine · ${qui}` }),
     diff,
     element("p", { classe: "discret" },
       element("button", { type: "button", classe: "lien", texte: "revenir à ce texte",
@@ -162,7 +162,7 @@ function sectionDeVersion(v, ouverte) {
       element("label", { title: "le profil ne la retouchera pas à la copie" }, fige, " garder la typographie telle quelle")));
 }
 
-// ─── où ça se trouve ──────────────────────────────────────────────────────────
+// ─── la référence ──────────────────────────────────────────────────────────
 
 const INFOS = [["editeur", "éditeur"], ["lieu", "lieu"], ["date", "date"], ["collection", "collection"],
   ["volume", "volume"], ["mention", "édition"], ["isbn", "ISBN"]];

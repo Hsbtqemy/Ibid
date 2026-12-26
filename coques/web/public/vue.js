@@ -947,7 +947,7 @@ export function phraseDeLOeuvre(f) {
 /** Ce que la frise dit au lecteur d'écran, qui ne la voit pas. */
 export function phraseDeLaFrise(f) {
   const livres = f.divisions.length ? `, découpée en ${f.divisions.length} ${f.divisions.length > 1 ? "livres" : "livre"}` : "";
-  return `Où tombent mes citations : ${f.frise.marques.length} ${f.frise.marques.length > 1 ? "citations placées" : "citation placée"}` +
+  return `Répartition des citations : ${f.frise.marques.length} ${f.frise.marques.length > 1 ? "citations placées" : "citation placée"}` +
     ` dans l'œuvre${f.systeme ? ` (${f.systeme.libelle})` : ""}${livres}.`;
 }
 

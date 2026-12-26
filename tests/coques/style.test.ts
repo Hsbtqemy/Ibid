@@ -43,6 +43,16 @@ describe("la feuille de style", () => {
   });
 });
 
+describe("les titres des cadres", () => {
+  test("aucun n'est posé sur la bordure : un cadre se titre à l'intérieur", () => {
+    // Une `legend` se dessine à cheval sur la bordure de son `fieldset`. Le groupe se dit
+    // au lecteur d'écran par `role="group"` et le titre qui le nomme.
+    const public_ = join(import.meta.dirname, "..", "..", "coques", "web", "public");
+    for (const f of readdirSync(public_).filter((x) => x.endsWith(".html")))
+      assert.doesNotMatch(readFileSync(join(public_, f), "utf8"), /<fieldset class="[^"]*\bcadre\b/, f);
+  });
+});
+
 describe("les écrans étroits", () => {
   test("rien ne cache la barre latérale de la Bibliothèque une fois ouverte", () => {
     // Travaux et la Bibliothèque ont la même barre, `#laterale`. Une règle de Travaux qui la
