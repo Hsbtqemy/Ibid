@@ -8,7 +8,7 @@
 import {
   presseCitation, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
-  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
+  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, sourceEnLigne, enteteDeVersion,
   lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
   provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
@@ -103,8 +103,11 @@ const COLONNES = [
   { id: "langues", nom: "langues" }, { id: "ajout", nom: "ajoutée le" },
 ];
 const triDe = (c) => c.ordre ?? c.id;
-const COLONNES_DU_DEBUT = matchMedia("(max-width: 640px)").matches
-  ? ["auteur", "titre", "texte", "page"]
+/** Au téléphone, la table devient une liste à lire (Hugo, 26 décembre) : la citation, puis
+ *  sa source en une ligne. Les « colonnes » y sont ce que cette ligne dit. */
+const telephone = matchMedia("(max-width: 640px)");
+const COLONNES_DU_DEBUT = telephone.matches
+  ? ["auteur", "titre", "texte", "page", "tags"]
   : ["auteur", "titre", "texte", "page", "editeur", "lieu", "date", "tags"];
 const TRI_DU_DEBUT = { ordre: "texte", sens: "asc" };
 
@@ -766,6 +769,16 @@ const CASES = {
   ajout: (t) => element("td", { classe: "col-ajout", texte: new Date(t.champs.ajout).toLocaleDateString("fr") }),
 };
 
+/** La source sous la citation, pour le téléphone. La trouvaille reste attachée à sa ligne :
+ *  changer ce qu'on affiche redessine la source sans relire la liste. */
+const trouvailleDe = new WeakMap();
+function poserLaSource(tr) {
+  const morceaux = sourceEnLigne(trouvailleDe.get(tr), reglages.colonnes, { dansLOeuvre: lieu.type === "oeuvre" });
+  const p = tr.querySelector(".source");
+  p.replaceChildren(...morceaux.flatMap((m) => [element("span", { classe: `source-${m.id}`, texte: m.texte }), m.suite]));
+  p.hidden = !morceaux.length;
+}
+
 function ligne(t) {
   // L'original et la traduction : quand c'est une traduction qui a répondu, l'original
   // est `base`. Le texte transmis est toujours complet ; la coupe est seulement visuelle.
@@ -778,6 +791,7 @@ function ligne(t) {
     texteCite("original", original),
     // En regard, une version qui manque se dit en clair dans sa colonne.
     traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
+    element("p", { classe: "source" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
   const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
@@ -787,10 +801,12 @@ function ligne(t) {
     element("td", { classe: "col-case", onclick: (ev) => ev.stopPropagation() }, caseDeLigne),
     ...COLONNES.map((c) => CASES[c.id]?.(t, texte) ?? element("td", { classe: `col-${c.id}`, texte: t.champs[c.id] ?? "" })),
   );
+  trouvailleDe.set(tr, t);
+  poserLaSource(tr);
   // Tant que des lignes sont cochées, un clic sur une ligne la coche ou la décoche : le
   // panneau du lot tient la place de la fiche, et l'ouvrir le ferait disparaître.
   const ouvrir = () => {
-    if (cochees.size) { caseDeLigne.checked = !caseDeLigne.checked; cocher(t.version, caseDeLigne.checked, false); }
+    if (cochees.size || enChoix) { caseDeLigne.checked = !caseDeLigne.checked; cocher(t.version, caseDeLigne.checked, false); }
     else void ouvrirLaFiche(t.version);
   };
   tr.addEventListener("click", ouvrir);
@@ -823,6 +839,10 @@ function appliquerLesReglages() {
     else th.removeAttribute("aria-sort");
   }
   for (const i of document.querySelectorAll("input[name=traductions]")) i.checked = i.value === reglages.traductions;
+  $("colonnes-titre").textContent = telephone.matches ? "sous la citation" : "colonnes";
+  $("trier-par").value = reglages.tri.ordre;
+  $("sens-du-tri").textContent = reglages.tri.sens === "desc" ? "décroissant" : "croissant";
+  for (const tr of lignesAffichees()) poserLaSource(tr);
 }
 
 // « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
@@ -853,12 +873,16 @@ function trierPar(ordre) {
 $("en-tetes").append(...COLONNES.map((c) =>
   element("th", { classe: `col-${c.id}`, scope: "col", "data-ordre": triDe(c) },
     element("button", { type: "button", classe: "tri", onclick: () => trierPar(triDe(c)) }, c.nom, icone("chevron")))));
-$("colonnes").append(...COLONNES.map((c) => element("label", {},
+$("trier-par").append(...COLONNES.map((c) => new Option(c.nom, triDe(c))));
+$("trier-par").addEventListener("change", () => trierPar($("trier-par").value));
+$("sens-du-tri").addEventListener("click", () => trierPar(reglages.tri.ordre));
+$("colonnes").append(...COLONNES.map((c) => element("label", { classe: `choix-${c.id}` },
   element("input", { type: "checkbox", value: c.id, onchange: () => {
     reglages.colonnes = [...$("colonnes").querySelectorAll("input:checked")].map((x) => x.value);
     garder("table.colonnes", reglages.colonnes);
-    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre.
-    const cachee = COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
+    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre. Au
+    // téléphone, le tri se choisit à part, dans le même menu : il se lit là.
+    const cachee = !telephone.matches && COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
     if (cachee && reglages.tri.ordre !== TRI_DU_DEBUT.ordre) {
       reglages.tri = TRI_DU_DEBUT;
       garder("table.tri", reglages.tri);
@@ -880,7 +904,8 @@ $("ouvrir-filtres").addEventListener("click", () => {
 const sousLaListe = () => matchMedia("(max-width: 900px)").matches;
 
 function fermerLaFiche() {
-  const ligne = sousLaListe() && choisie ? lignesAffichees().find((tr) => tr.dataset.version === choisie) : null;
+  const ouverte = choisie !== null;
+  const ligne = !telephone.matches && sousLaListe() && choisie ? lignesAffichees().find((tr) => tr.dataset.version === choisie) : null;
   choisie = null;
   $("fiche").hidden = true;
   $("fiche").replaceChildren();
@@ -889,7 +914,15 @@ function fermerLaFiche() {
   montrerCetteOeuvre();
   // On revient à la ligne d'où l'on était descendu.
   ligne?.scrollIntoView({ block: "center" });
+  if (ouverte && telephone.matches) document.querySelector(".centre").scrollTop = hauteurQuittee;
+  // Fermée par un bouton, la fiche rend aussi l'entrée d'historique qu'elle avait prise.
+  if (history.state?.fiche) history.back();
 }
+
+/** Au téléphone, la fiche prend la place de la liste. « Précédent » en revient, comme d'un
+ *  écran à l'autre : sans cette entrée, il quitterait la Bibliothèque. */
+let hauteurQuittee = 0;
+window.addEventListener("popstate", (ev) => { if (choisie && !ev.state?.fiche) fermerLaFiche(); });
 
 /** La colonne de droite existe si la fiche ou le panneau du lot est ouvert. */
 const cote = () => $("bibliotheque").classList.toggle("avec-fiche",
@@ -902,8 +935,13 @@ async function ouvrirLaFiche(version) {
   try { f = await appeler("/api/fiche", { version }); }
   catch (e) { dire("alerte", e.message); return; }
   if (choisie !== version) return;
+  if (telephone.matches && $("fiche").hidden) {
+    hauteurQuittee = document.querySelector(".centre").scrollTop;
+    if (!history.state?.fiche) history.pushState({ fiche: true }, "");
+  }
   dessinerLaFiche(f);
-  if (sousLaListe()) $("fiche").scrollIntoView({ block: "start" });
+  if (telephone.matches) $("bibliotheque").scrollTop = 0;
+  else if (sousLaListe()) $("fiche").scrollIntoView({ block: "start" });
 }
 
 function dessinerLaFiche(f) {
@@ -916,6 +954,7 @@ function dessinerLaFiche(f) {
   // Le livre et la page du texte de base : chaque version a les siens, dits plus bas.
   const premiere = f.versions.find((v) => v.base) ?? f.versions[0];
   const d = provenanceLisible({ ...f, source: premiere?.source, annonce: premiere?.annonce });
+  const retour = element("button", { type: "button", classe: "lien retour-liste", onclick: fermerLaFiche }, icone("chevron"), "Retour à la liste");
   const fermer = element("button", { type: "button", classe: "icone", "aria-label": "fermer la fiche", onclick: fermerLaFiche }, icone("croix"));
   const tete = element("header", { classe: "tete" },
     ...(d.place
@@ -957,6 +996,7 @@ function dessinerLaFiche(f) {
     element("dt", { texte: "à vérifier" }), element("dd", {}, caseAVerifier(f, original)));
 
   aside.replaceChildren(...[
+    retour,
     tete,
     versions,
     element("p", { classe: "sous-versions" }, autreVersion, regard),
@@ -1251,6 +1291,21 @@ function fermerLeLot() {
   cote();
   montrerCetteOeuvre();
 }
+
+/** Au téléphone, les cases n'apparaissent que si l'on veut choisir : le reste du temps, la
+ *  largeur est au texte. En sortir décoche tout. */
+let enChoix = false;
+function poserLeChoix(oui) {
+  enChoix = oui;
+  $("bibliotheque").classList.toggle("en-choix", oui);
+  $("choisir-lignes").setAttribute("aria-pressed", String(oui));
+  $("choisir-lignes").textContent = oui ? "Terminer" : "Sélectionner";
+}
+$("choisir-lignes").addEventListener("click", () => {
+  poserLeChoix(!enChoix);
+  if (!enChoix && cochees.size) { cochees.clear(); majSelection(); }
+});
+telephone.addEventListener("change", () => { poserLeChoix(telephone.matches && cochees.size > 0); appliquerLesReglages(); });
 
 $("cocher-page").addEventListener("change", () => {
   const oui = $("cocher-page").checked;

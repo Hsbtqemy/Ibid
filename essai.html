@@ -19,7 +19,10 @@ li{margin:.5rem 0}a.b{display:inline-block;margin-top:1.2rem;padding:12px 18px;b
 <h2>À vérifier</h2>
 <ol>
 <li>« Version de l'essai » ci-dessus est bien la nouvelle, et tes citations d'essai sont là. Sinon, ferme Ibid et rouvre-le.</li>
-<li>Bibliothèque : la liste défile, la recherche et les noms des colonnes restent.</li>
+<li>Au téléphone, Bibliothèque : les citations se lisent en liste, sans rien qui défile de côté.</li>
+<li>Au téléphone : touche une citation, puis reviens par « Retour à la liste », et une autre fois par le geste « précédent ». Tu retrouves la même place.</li>
+<li>Au téléphone : « Sélectionner » montre les cases, « Terminer » les retire.</li>
+<li>Sur iPad, Bibliothèque : la liste défile, la recherche et les noms des colonnes restent.</li>
 <li>Touche une citation, puis tourne l'iPad : la fiche passe à côté ou au-dessous.</li>
 <li>Ajouter : touche le texte, puis « page ». La page ne zoome pas, et le champ reste visible au-dessus du clavier.</li>
 <li>Clavier ouvert, puis refermé : « Enregistrer » est toujours atteignable. Enregistre : la citation s'affiche.</li>
@@ -33,7 +36,7 @@ const accueil = navigator.standalone === true || matchMedia("(display-mode: stan
 dire("Ouvert depuis", accueil ? "l'écran d'accueil" : "le navigateur");
 dire("Réseau", "…"); dire("Fichiers gardés", "…"); dire("Base", "…"); dire("Citations", "…"); dire("Stockage protégé", "…");
 dire("Écran", innerWidth + " × " + innerHeight); addEventListener("resize", () => dire("Écran", innerWidth + " × " + innerHeight));
-dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "5a0650c3");
+dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "48de854c");
 const reseau = () => dire("Réseau", navigator.onLine ? "oui" : "non, hors ligne"); reseau(); addEventListener("online", reseau); addEventListener("offline", reseau);
 fetch("/__pret").then(async (r) => { const p = await r.json(); if (!r.ok) throw new Error(p.erreur);
   dire("Base", (p.neuve ? "créée à l'instant" : "retrouvée") + " en " + p.ms + " ms" + (p.refus.length ? " ; refus : " + JSON.stringify(p.refus) : ""), !p.refus.length); dire("Citations", String(p.citations)); })
