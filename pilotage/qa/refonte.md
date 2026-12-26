@@ -40,7 +40,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
 - [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
 - [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
-- [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « colonnes » et le menu de copie
+- [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « Affichage » et le menu de copie
 
 ### Bibliothèque, barre latérale et dossiers
 
@@ -60,13 +60,13 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Bibliothèque, liste
 
-- [ ] La ligne de compte dit « N citations — toutes, dans l'ordre du texte » et N est le nombre de lignes une fois tout déplié
+- [ ] La ligne de compte dit « N citations » et N est le nombre de lignes une fois tout déplié
 - [ ] Au-delà d'une page, « Montrer les … suivantes » apparaît ; jamais de défilement sans total
 - [ ] Chercher « psyche » propose « ψυχη », et le cliquer trouve ψυχή ; une recherche sans résultat dit qu'il n'y a rien, sans laisser l'ancienne liste
-- [ ] « traductions » : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
-- [ ] « trier » : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
-- [ ] « texte entier » coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
-- [ ] « colonnes » : décocher langues puis tags les retire de la table, et le choix tient au rechargement
+- [ ] « Affichage », traductions : sous l'original (la traduction en petit sous le texte), masquées (elle disparaît), seules (seules les traductions restent)
+- [ ] « Affichage », trier : ordre du texte, puis ajout récent ; les deux changent l'ordre de façon visible
+- [ ] « Affichage », texte entier : coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
+- [ ] « Affichage », colonnes : décocher langues puis tags les retire de la table, et le choix tient au rechargement
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
