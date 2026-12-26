@@ -245,6 +245,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Travaux · (+) · Réviser · Plus
 - [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Base et sauvegarde
 - [ ] Barre du bas : chaque onglet a son icône et son nom dessous, en petit ; la pastille des cartes dues ne couvre ni l'un ni l'autre
+- [ ] Ajouter : taper un texte sans enregistrer, puis rappuyer sur « + » : l'écran remonte et le texte est toujours là
 - [ ] Ajouter : nom et prénom, éditeur et lieu vont par deux, et aucun texte tapé n'y est coupé trop court
 - [ ] D'un écran à l'autre, le titre de l'écran, les titres de cadre et les libellés gardent les mêmes tailles
 - [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
