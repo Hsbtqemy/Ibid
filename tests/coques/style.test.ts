@@ -53,6 +53,14 @@ describe("les titres des cadres", () => {
   });
 });
 
+describe("la barre du bas", () => {
+  test("chaque icône garde son nom écrit : seule, elle ne se devinerait pas", () => {
+    const js = readFileSync(join(import.meta.dirname, "..", "..", "coques", "web", "public", "bandeau.js"), "utf8");
+    assert.match(js, /a\.append\(icone\(nom\)\);\s*if \(libelle\) a\.append\(element\("span", \{ class: "libelle"/);
+    assert.doesNotMatch(STYLE, /\.onglets[^{}]*\.libelle[^{}]*\{[^}]*display:\s*none/);
+  });
+});
+
 describe("les écrans étroits", () => {
   test("rien ne cache la barre latérale de la Bibliothèque une fois ouverte", () => {
     // Travaux et la Bibliothèque ont la même barre, `#laterale`. Une règle de Travaux qui la

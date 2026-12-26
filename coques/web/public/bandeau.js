@@ -120,10 +120,31 @@ const PLUS = [
   ["/base.html", "Base et sauvegarde"],
 ];
 
+/** Dessinées, jamais un glyphe (§16). Le nom reste écrit dessous. */
+const ICONES = {
+  bibliotheque: "M8 4c-1.6-1-3.6-1.2-6-1v9.5c2.4-.2 4.4 0 6 1 1.6-1 3.6-1.2 6-1V3c-2.4-.2-4.4 0-6 1zM8 4v9.5",
+  travaux: "M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4",
+  saisie: "M8 3v10M3 8h10",
+  reviser: "M2.5 5.5h8.5v8H2.5zM5 5.5v-3h8.5v8H11",
+  plus: "M3.2 8h.01M8 8h.01M12.8 8h.01",
+};
+
+function icone(nom) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const p = document.createElementNS(ns, "path");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 16 16", width: "22", height: "22", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ d: ICONES[nom], fill: "none", stroke: "currentColor",
+    "stroke-width": nom === "plus" ? "2.4" : "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" })) p.setAttribute(k, v);
+  svg.append(p);
+  return svg;
+}
+
 function onglet(href, libelle, nom, courant, classe = "onglet") {
   const a = element("a", { class: classe, href, "data-onglet": nom });
   if (nom === courant) a.setAttribute("aria-current", "page");
-  a.append(element("span", { class: "libelle", texte: libelle }));
+  a.append(icone(nom));
+  if (libelle) a.append(element("span", { class: "libelle", texte: libelle }));
   return a;
 }
 
@@ -138,8 +159,6 @@ async function poserLesOnglets() {
 
   const nouvelle = onglet("/saisir.html", "", "saisie", courant, "onglet nouvelle");
   nouvelle.setAttribute("aria-label", "Ajouter");
-  nouvelle.firstChild.textContent = "+";
-  nouvelle.firstChild.setAttribute("aria-hidden", "true");
 
   const feuille = element("div", { class: "feuille", id: "feuille-plus", role: "menu", "aria-label": "Plus" },
     ...PLUS.map(([href, libelle]) => {
@@ -152,7 +171,7 @@ async function poserLesOnglets() {
   const plus = element("button", {
     type: "button", class: "onglet", "data-onglet": "plus",
     "aria-expanded": "false", "aria-controls": "feuille-plus", "aria-haspopup": "menu",
-  }, element("span", { class: "libelle", texte: "Plus" }));
+  }, icone("plus"), element("span", { class: "libelle", texte: "Plus" }));
   if (courant === "plus") plus.setAttribute("aria-current", "page");
 
   const ouvrir = (oui) => {

@@ -24,6 +24,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Au téléphone, le « + » ouvre les trois modes.
 - **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
   que Safari n'agrandisse plus la page à chaque saisie.
+- Les formulaires sont plus serrés, et les titres plus marqués : même taille et même filet sur
+  tous les écrans.
+- Au téléphone, la barre du bas a des **icônes**, avec leur nom en petit dessous, et deux champs
+  courts partagent une rangée.
 - Au téléphone, la barre d'enregistrement tient sur une ligne, et l'annonce d'un import dans la
   largeur de l'écran.
 - La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
