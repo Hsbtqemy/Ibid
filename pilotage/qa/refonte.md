@@ -135,6 +135,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
 - [ ] Quatre icônes au-dessus du texte ; chacune dit son nom au survol, et Ctrl+I, Ctrl+B, Ctrl+Z marchent
 - [ ] « Je souligne » : l'aperçu met le mot en italique et finit la référence par « je souligne » ; le surlignage n'y paraît pas
+- [ ] Une citation mise en forme se montre pareille dans la liste, la fiche, la page de l'œuvre, Travaux et Réviser ; une carte à trous ne montre rien au recto
 - [ ] Coller depuis Word un passage avec de l'italique, une police et une couleur : seul l'italique reste
 - [ ] Copier pour citer et coller dans Word : l'italique et le gras y sont, le surlignage non
 - [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte

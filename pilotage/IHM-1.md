@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la barre de mise en forme sur la saisie et Modifier, commit `ce35157`, 26 décembre (PR séparée vers `dev`). Avant elle,
+**Arrêté sur** — la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
+après sa barre sur la saisie et Modifier (`ce35157`). Avant elle,
 le volet gauche en un seul arbre et les tags à son pied, comme dans Zotero,
 commit `4e91b27`, 26 décembre (PR 58 vers `dev`), après la fenêtre des dossiers (`1e2e820`). Avant lui, la Bibliothèque en tableau, une colonne par champ et le tri par colonne, la barre en icônes, commit
 `6ca9be5`, 26 décembre (PR séparée vers `dev`). Avant elle, éditeur, lieu et date d'un livre nommé à la main (migration 036), commit
@@ -193,7 +194,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Mode sombre — d'après le système ou au choix dans Base, commit `95066d9`
 - [x] Mode sombre : la teinte — noir profond, choisie par Hugo sur captures le 23 décembre
 - [x] Mise en forme : italique, gras, « je souligne », surlignage à la saisie et dans Modifier, montrés partout ; le collage garde l'italique et le gras de Word
-- [ ] Mise en forme : le petit formulaire « + autre version » de la fiche et la relecture d'Océriser restent en texte nu — Modifier la pose ensuite
+- [x] Mise en forme : aussi dans « + autre version » de la fiche, Océriser, le reçu, le doublon signalé et la section Ibid de Zotero
 - [ ] Éprouver les écrans avec un vrai lecteur d'écran — seul le contrôle automatique est passé
 - [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
 - [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone
