@@ -437,13 +437,13 @@ describe("la barre d'onglets du téléphone", () => {
 });
 
 describe("le livre, à la saisie", () => {
-  test("chaque sorte de livre dit ce que l'enregistrement en fera", () => {
+  test("chaque sorte de livre se dit en deux mots", () => {
     assert.equal(phraseDuLivre(null), "");
     assert.match(phraseDuLivre(null, "Folio"), /« Folio » n'est pas choisi .* sans livre/);
     assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 3 }), "dans Ibid · 3 citations");
     assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 0 }), "dans Ibid · aucune citation encore");
-    assert.match(phraseDuLivre({ genre: "zotero", cle: "K", bibliotheque: "1", libelle: "x" }), /à l'enregistrement/);
-    assert.match(phraseDuLivre({ genre: "nomme", libelle: "x" }), /sans notice/);
+    assert.match(phraseDuLivre({ genre: "zotero", cle: "K", bibliotheque: "1", libelle: "x" }), /^notice Zotero$/);
+    assert.match(phraseDuLivre({ genre: "nomme", libelle: "x" }), /^nouveau livre$/);
   });
 
   test("le groupe Zotero compte les AUTRES notices", () => {

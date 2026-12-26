@@ -477,7 +477,7 @@ body.coque {
 .livre-dit.avertir { color: var(--ambre); }
 @media (max-width: 640px) { .champ-livre { grid-column: 1 / -1; } }
 .coque .sous-titre { font-size: 12.5px; color: var(--texte-2); font-weight: 600; margin: .6rem 0 .3rem; }
-.formes-de-tri summary { cursor: pointer; font-size: 12.5px; color: var(--encre); }
+.plus-de-champs summary { cursor: pointer; font-size: 12.5px; color: var(--encre); }
 .champ-pastilles { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .2rem 0 .7rem; }
 .champ-pastilles .sous-titre { flex-basis: 100%; margin: 0; }
 .champ-pastilles input, .champ-pastilles select { flex: 1 1 10rem; }

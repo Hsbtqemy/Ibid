@@ -37,6 +37,18 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Une sauvegarde faite avec la 1.0.0 se relit, livres de Zotero compris : elle était refusée.
 - Un chapitre rangé sous une thèse créée après lui ne fait plus échouer la restauration.
 
+### Saisir un livre courant
+
+- **Livre, auteur et page suffisent.** Le traducteur se montre en
+  cochant « traduction » ; l'œuvre et l'endroit du texte sont repliés sous
+  « autre repère que la page ». Un auteur sans œuvre était refusé : il
+  s'attache maintenant au livre.
+- Les libellés de Nouvelle citation tiennent en un ou deux mots.
+- **Le nom et le prénom de l'auteur se donnent à part**, et un livre peut avoir plusieurs
+  auteurs. La copie porte le nom seul, les listes se rangent à « Proust, Marcel ».
+- « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
+  recherche du temps perdu, p. 12) ».
+
 ### Le livre et la page d'abord
 
 - **Bibliothèque** : la colonne « source » montre l'auteur, le livre et la page. Elle ne
