@@ -23,6 +23,7 @@ li{margin:.5rem 0}a.b{display:inline-block;margin-top:1.2rem;padding:12px 18px;b
 <li>Touche une citation, puis tourne l'iPad : la fiche passe à côté ou au-dessous.</li>
 <li>Ajouter : touche le texte, puis « page ». La page ne zoome pas, et le champ reste visible au-dessus du clavier.</li>
 <li>Clavier ouvert, puis refermé : « Enregistrer » est toujours atteignable. Enregistre : la citation s'affiche.</li>
+<li>Au téléphone : « + » ouvre Écrire, Scanner, Importer. Choisir un autre mode garde ce que tu as commencé.</li>
 <li>Le haut de l'écran est net, et le bas n'est pas coupé.</li>
 </ol>
 <script>
@@ -32,7 +33,7 @@ const accueil = navigator.standalone === true || matchMedia("(display-mode: stan
 dire("Ouvert depuis", accueil ? "l'écran d'accueil" : "le navigateur");
 dire("Réseau", "…"); dire("Fichiers gardés", "…"); dire("Base", "…"); dire("Citations", "…"); dire("Stockage protégé", "…");
 dire("Écran", innerWidth + " × " + innerHeight); addEventListener("resize", () => dire("Écran", innerWidth + " × " + innerHeight));
-dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "3dcd6603");
+dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "5a0650c3");
 const reseau = () => dire("Réseau", navigator.onLine ? "oui" : "non, hors ligne"); reseau(); addEventListener("online", reseau); addEventListener("offline", reseau);
 fetch("/__pret").then(async (r) => { const p = await r.json(); if (!r.ok) throw new Error(p.erreur);
   dire("Base", (p.neuve ? "créée à l'instant" : "retrouvée") + " en " + p.ms + " ms" + (p.refus.length ? " ; refus : " + JSON.stringify(p.refus) : ""), !p.refus.length); dire("Citations", String(p.citations)); })

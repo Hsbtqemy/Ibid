@@ -1,6 +1,6 @@
 # Ibid sur iPad — essai du 26 décembre 2026
 
-Une web app statique : les écrans de `dev` (bfd8baa, version 3dcd6603), le noyau inchangé et SQLite WebAssembly
+Une web app statique : les écrans de `dev` (PR 62 comprise, version 5a0650c3), le noyau inchangé et SQLite WebAssembly
 (fichier OPFS) dans un worker, un service worker qui garde tout, un manifeste pour l'écran d'accueil.
 Adresses relatives : le dossier peut se poser sous n'importe quel chemin, en HTTPS.
 
@@ -12,6 +12,30 @@ Adresses relatives : le dossier peut se poser sous n'importe quel chemin, en HTT
 **Éprouvé** (WebKitGTK 2.52, 1180 × 820 et 820 × 1180) : l'affichage des écrans, avec une base en
 mémoire, car WebKitGTK n'a pas `createSyncAccessHandle`.
 
+**Éprouvé** (Chromium, 1389 × 938) : une base créée par la version 3dcd6603 s'ouvre avec 5a0650c3, citations
+gardées ; tous les écrans et une saisie serveur éteint.
+`site/importer.html`, `oceriser.html` et `oceriser.js` sont des restes de 495b3272, sans usage.
+
 « Copier pour citer » attend le noyau
-avant d'écrire dans le presse-papier ; Safari l'accepte.
+avant d'écrire dans le presse-papier ; Safari l'accepte (voir plus bas).
 Hors de l'essai : océrisation, sauvegarde en fichier, Zotero.
+
+## Résultat sur l'iPad de Hugo (Safari 27.2, 26 décembre 2026)
+
+En ligne : https://hsbtqemy.github.io/Ibid/essai.html (branche `gh-pages`, à supprimer pour retirer l'essai).
+
+- Écran d'accueil, base OPFS, fichiers gardés : oui (capture). Affichage en paysage : bon.
+- Saisie et « Copier pour citer » vers Notes, mode avion et sans Wi-Fi : oui (capture).
+- Citation retrouvée après fermeture, sans réseau : oui (dit par Hugo, sans capture).
+- Stockage protégé (`navigator.storage.persist()`) : refusé. Prévoir copie de secours ou synchronisation.
+- Haut de l'écran flouté par iPadOS : bande fixe ajoutée dans `pont.js` (version 495b3272), net sur l'iPad, confirmé par Hugo.
+- Portrait : pas encore confirmé sur l'appareil.
+- Version 5a0650c3 (PR 60, 61 et 62) : à vérifier, liste dans `essai.html`.
+
+## Pour la reprise (Hugo a choisi « Plus tard » pour la vraie version)
+
+1. Copie de secours en fichier, puis synchronisation : l'iPad ne protège pas le stockage.
+2. Reprendre dans les écrans eux-mêmes la bande du haut et `100dvh`, posées ici par `pont.js`.
+3. Un seul worker peut tenir la base : `pont.js` le ferme en quittant la page, le suivant insiste 10 s.
+4. En portrait, vérifier sur l'appareil.
+5. Adapter ce qui suppose un ordinateur : océrisation, Zotero, chemins de fichiers, « npm run … ».

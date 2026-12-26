@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
-<!-- AJOUTER (spécification des écrans, §5 et §6) : taper, scanner, importer. Pleine largeur, à la demande d'Hugo : le
+<!-- AJOUTER (spécification des écrans, §5 et §6) : écrire, scanner, importer. Pleine largeur, à la demande d'Hugo : le
      texte d'abord, puis où il se trouve et comment on le classe, puis ce qu'il donnera
      copié pour citer. Tout part en UNE transaction au noyau. -->
 <body class="coque">
@@ -28,10 +28,10 @@
 <main class="saisie">
   <div class="formulaire-saisie titre-saisie">
     <h1>Ajouter</h1>
-    <!-- LES TROIS FAÇONS D'AJOUTER, sous un seul bouton (Hugo, 26 décembre). Taper et
+    <!-- LES TROIS FAÇONS D'AJOUTER, sous un seul bouton (Hugo, 26 décembre). Écrire et
          scanner partagent le formulaire ; importer a le sien. Le mode est dans l'adresse. -->
     <div class="modes" role="group" aria-label="comment ajouter">
-      <button type="button" data-mode="taper" aria-pressed="true"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 4zM4.5 7h.01M7.5 7h.01M10.5 7h.01M13.5 7h.01M6 11h6"/></svg><span>Taper</span></button>
+      <button type="button" data-mode="ecrire" aria-pressed="true"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 4zM4.5 7h.01M7.5 7h.01M10.5 7h.01M13.5 7h.01M6 11h6"/></svg><span>Écrire</span></button>
       <button type="button" data-mode="scanner" aria-pressed="false"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V3.5A1.5 1.5 0 0 1 3.5 2H6M12 2h2.5A1.5 1.5 0 0 1 16 3.5V6M16 12v2.5a1.5 1.5 0 0 1-1.5 1.5H12M6 16H3.5A1.5 1.5 0 0 1 2 14.5V12M2 9h14"/></svg><span>Scanner</span></button>
       <button type="button" data-mode="importer" aria-pressed="false"><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v8M5.8 7.5L9 10.7l3.2-3.2M2.5 11.5V15h13v-3.5"/></svg><span>Importer</span></button>
     </div>
@@ -92,7 +92,7 @@
     <div class="approchant" id="doublons" role="status" hidden></div>
 
     <details class="cadre traduction-tout-de-suite" id="avec-traduction">
-      <summary>Ajouter sa traduction</summary>
+      <summary>Traduction</summary>
       <textarea id="trad-texte" class="texte-saisi petit" aria-label="texte de la traduction"></textarea>
       <div class="outils">
         <label>langue <input id="trad-langue" value="fr" size="6" list="langues-connues"></label>
@@ -104,8 +104,8 @@
     </details>
 
     <div class="deux-cadres">
-      <fieldset class="cadre">
-        <legend>Où ça se trouve</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-reference">
+        <h2 class="intitule-cadre" id="titre-reference">Référence</h2>
         <div class="grille-champs">
           <!-- Le livre : un champ de recherche, et sa liste PAR-DESSUS le formulaire
                (spécification des écrans, §6). Rempli par `livre.js`. -->
@@ -137,7 +137,7 @@
           <datalist id="editeurs-connus"></datalist>
           <datalist id="lieux-connus"></datalist>
           <details class="plus-de-champs" id="autres-infos">
-            <summary>autres infos <span class="discret" id="autres-infos-dit"></span></summary>
+            <summary>détails de l'édition <span class="discret" id="autres-infos-dit"></span></summary>
             <div class="grille-champs">
               <label>collection <input id="collection"></label>
               <label>volume <input id="volume"></label>
@@ -159,7 +159,7 @@
         </div>
         <!-- Replié : pour un livre courant, le livre et l'œuvre sont la même chose. -->
         <details class="plus-de-champs" id="par-lieu">
-          <summary>autre repère que la page <span class="discret" id="par-lieu-dit"></span></summary>
+          <summary>repère dans l'œuvre <span class="discret" id="par-lieu-dit"></span></summary>
           <p class="discret">Chant, vers ou paragraphe : « Rép. 514a ».</p>
           <div class="grille-champs">
             <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="ex. La République"></label>
@@ -171,10 +171,10 @@
             <label>libellé <input id="libelle" size="12" placeholder="ex. Rép. 514a"></label>
           </div>
         </details>
-      </fieldset>
+      </div>
 
-      <fieldset class="cadre">
-        <legend>Classer</legend>
+      <div class="cadre" role="group" aria-labelledby="titre-classement">
+        <h2 class="intitule-cadre" id="titre-classement">Classement</h2>
         <div class="champ-pastilles">
           <span class="sous-titre">tags</span>
           <span id="tags-poses"></span>
@@ -190,20 +190,20 @@
         <div class="grille-champs" id="champs-travail" hidden>
           <label>travail <input id="travail" list="travaux-connus" placeholder="Chapitre II"></label>
           <datalist id="travaux-connus"></datalist>
-          <label>ce que j'en fais <input id="claim"></label>
+          <label>ce qu'elle établit <input id="claim"></label>
         </div>
         <label class="intitule-champ" for="note">ma note</label>
         <textarea id="note" class="note-saisie"></textarea>
-      </fieldset>
+      </div>
     </div>
 
     <section class="cadre apercu" aria-live="polite">
-      <p class="sous-titre">Aperçu · <select id="profil" aria-label="profil"></select></p>
+      <div class="tete-apercu"><h2 class="intitule-cadre">Aperçu</h2> <select id="profil" aria-label="profil"></select></div>
       <div id="apercu" class="rendu"></div>
     </section>
 
     <section class="cadre recu" id="recu" hidden>
-      <p class="sous-titre">Dernière enregistrée</p>
+      <h2 class="intitule-cadre">Dernière enregistrée</h2>
       <blockquote id="recu-texte" class="citation"></blockquote>
       <dl id="recu-lignes"></dl>
       <p id="recu-trouvable" class="discret"></p>
@@ -260,7 +260,7 @@
       </datalist>
       <div id="avis"></div>
       <details class="lecture-du-fichier" id="details-lecture">
-        <summary>Ce que le fichier contenait</summary>
+        <summary>Contenu du fichier</summary>
         <label id="champ-nom" title="Deux liseuses du même genre se distinguent par leur nom">nom de la liseuse
           <input id="nom" size="10" placeholder="kindle, kobo…"></label>
         <dl id="lignes"></dl>
