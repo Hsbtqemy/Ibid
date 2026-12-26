@@ -23,6 +23,13 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", ici)).catch((e) => console.error("service worker", e));
 
   addEventListener("DOMContentLoaded", () => {
+    // iPadOS floute le haut d'une web app, sous la barre d'état, tant qu'aucun élément fixe
+    // et opaque ne touche ce bord. Cette bande donne sa couleur au système sans rien peindre.
+    // 100dvh : dans une web app installée, 100vh peut compter aussi la barre d'état.
+    const s = document.createElement("style");
+    s.textContent = "#bande-haut{position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--surface,Canvas);-webkit-background-clip:text;background-clip:text}body.coque{height:100dvh}";
+    const bande = document.createElement("div"); bande.id = "bande-haut"; bande.setAttribute("aria-hidden", "true");
+    document.head.append(s); document.body.append(bande);
     if (/essai\.html$/.test(location.pathname)) return;
     const a = document.createElement("a");
     a.href = new URL("essai.html", ici); a.textContent = "Essai"; a.id = "pastille-essai";

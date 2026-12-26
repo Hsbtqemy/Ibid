@@ -32,7 +32,7 @@ const accueil = navigator.standalone === true || matchMedia("(display-mode: stan
 dire("Ouvert depuis", accueil ? "l'écran d'accueil" : "le navigateur");
 dire("Réseau", "…"); dire("Fichiers gardés", "…"); dire("Base", "…"); dire("Citations", "…"); dire("Stockage protégé", "…");
 dire("Écran", innerWidth + " × " + innerHeight); addEventListener("resize", () => dire("Écran", innerWidth + " × " + innerHeight));
-dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "7aece450");
+dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "495b3272");
 const reseau = () => dire("Réseau", navigator.onLine ? "oui" : "non, hors ligne"); reseau(); addEventListener("online", reseau); addEventListener("offline", reseau);
 fetch("/__pret").then(async (r) => { const p = await r.json(); if (!r.ok) throw new Error(p.erreur);
   dire("Base", (p.neuve ? "créée à l'instant" : "retrouvée") + " en " + p.ms + " ms" + (p.refus.length ? " ; refus : " + JSON.stringify(p.refus) : ""), !p.refus.length); dire("Citations", String(p.citations)); })
