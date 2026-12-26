@@ -5,7 +5,10 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
+**Arrêté sur** — un seul écran « Ajouter » pour taper, scanner et importer, sans onglet Importer ni
+Océriser (décision de Hugo), commit `a5bd4ec`, 26 décembre, conduit dans un navigateur sans tête avec un
+moteur d'essai ; la passe de Hugo reste à faire (zone « Ajouter, les trois modes » de `qa/refonte.md`).
+Avant lui, la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
 après sa barre sur la saisie et Modifier (`ce35157`). Avant elle,
 le volet gauche en un seul arbre et les tags à son pied, comme dans Zotero,
 commit `4e91b27`, 26 décembre (PR 58 vers `dev`), après la fenêtre des dossiers (`1e2e820`). Avant lui, la Bibliothèque en tableau, une colonne par champ et le tri par colonne, la barre en icônes, commit
@@ -138,7 +141,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Bibliothèque, fiche : « et la ranger dans le travail en cours » et « Apprendre » — le travail en cours est à écrire, Apprendre attend MEM
 - [ ] Les intitulés de la barre latérale en petites capitales, comme la maquette — trancher contre `style.test.ts`, qui interdit à la feuille de toucher à la casse
 - [x] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main — mode « je tape le texte » ; ce qui manque est ci-dessous
-- [ ] Saisie, mode « je photographie la page » dans le même écran — il renvoie aujourd'hui à l'écran d'océrisation
+- [x] Saisie, mode « Scanner » dans le même écran, avec tout le formulaire
 - [ ] Saisie, le livre en liste de choix à trois groupes (déjà dans Ibid, dans Zotero, à la main) — attend la route de recherche Zotero
 - [ ] Saisie, l'encadré « s'affichera Il. I, 1–7 · ordre du texte : 1.1 → 1.7 » avant d'enregistrer, et « déjà sur cette œuvre » sous les tags
 - [x] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
@@ -179,6 +182,9 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
+- [x] « Ajouter » : taper, scanner, importer sous un seul bouton
+- [ ] Scanner : prendre plusieurs passages de la même page — une lecture ne s'enregistre aujourd'hui qu'une fois
+- [ ] Base : dire comment installer la lecture de page sans commande à taper
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
 - [x] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée ; ce qui manque est ci-dessous
 - [ ] Importer : la source « aucune · choisir… » — rattacher un ouvrage à n'importe quelle édition, pas seulement à la notice suggérée
