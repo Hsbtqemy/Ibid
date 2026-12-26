@@ -11,9 +11,27 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Un seul bouton pour ajouter
+
+- **« + Ajouter »** remplace « + Nouvelle citation » et réunit trois façons de faire entrer des
+  citations : **Taper**, **Scanner** et **Importer**. Les onglets Importer et Océriser
+  disparaissent ; leurs anciennes adresses ouvrent le bon mode.
+- **Scanner** a maintenant tout le formulaire de la saisie : recherche du livre, éditeur et
+  date, tags, dossiers, travail, note et aperçu.
+- Décocher « à vérifier » devant la page dit qu'on l'a relue.
+- **Importer** tient en trois lignes. Un fichier Kindle, Kobo ou le carnet de l'appli Kindle se
+  choisit au même endroit : Ibid le reconnaît.
+- Au téléphone, le « + » ouvre les trois modes.
+- **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
+  que Safari n'agrandisse plus la page à chaque saisie.
+- Au téléphone, la barre d'enregistrement tient sur une ligne, et l'annonce d'un import dans la
+  largeur de l'écran.
+- La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
+- Après « Enregistrer », l'écran montre la citation enregistrée.
+
 ### Italique, gras et surlignage
 
-- Quatre boutons au-dessus du texte, dans Nouvelle citation et dans Modifier : italique, gras,
+- Quatre boutons au-dessus du texte, dans Ajouter et dans Modifier : italique, gras,
   « je souligne » et surlignage. Ctrl+I et Ctrl+B marchent aussi.
 - **L'italique et le gras sortent** à la copie, en Word et en LaTeX.
 - **« Je souligne »** met en italique des mots que vous soulignez vous-même, et la référence
@@ -27,7 +45,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   s'affichaient en balises, `<i>Cratyle</i>`. Pour les citations déjà importées, relancer
   un import complet suffit.
 - La mise en forme se voit partout où une citation s'affiche, dans la section Ibid de Zotero
-  aussi (sans le surlignage), et se pose aussi dans « + autre version » et dans Océriser.
+  aussi (sans le surlignage), et se pose aussi dans « + autre version » et dans Scanner.
 - En ligne de commande : `npm run mettre-en-forme`.
 
 ### Le greffon Zotero, après un essai dans Zotero 10
@@ -39,7 +57,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ### L'océrisation a ses moteurs
 
-- L'écran **Océriser** peut lire une page une fois RapidOCR et Tesseract installés :
+- Le mode **Scanner** peut lire une page une fois RapidOCR et Tesseract installés :
   `--executant outils/ocr/moteurs/ibid-ocr.json` au lancement, et le guide est dans
   `outils/ocr/moteurs/LISEZMOI.md`.
 - Le moteur se choisit d'après la langue : RapidOCR pour le français, l'anglais,
@@ -62,7 +80,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   cochant « traduction » ; l'œuvre et l'endroit du texte sont repliés sous
   « autre repère que la page ». Un auteur sans œuvre était refusé : il
   s'attache maintenant au livre.
-- Les libellés de Nouvelle citation tiennent en un ou deux mots.
+- Les libellés de la saisie tiennent en un ou deux mots.
 - **Le nom et le prénom de l'auteur se donnent à part**, et un livre peut avoir plusieurs
   auteurs. La copie porte le nom seul, les listes se rangent à « Proust, Marcel ».
 - **Éditeur, lieu et date** d'un livre nommé à la main, et au besoin collection, volume,

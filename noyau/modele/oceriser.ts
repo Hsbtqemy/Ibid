@@ -29,7 +29,7 @@
 // qu'on quitte sans rien enregistrer, ou qu'on ferme en laissant le texte vide, est un
 // renoncement — pas une citation vide de plus dans la base.
 
-import { rogner } from "./mise-en-forme.ts";
+import { rogner, type Marque } from "./mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { saisir, SystemeInconnu, EditionInconnue, LocusSansOrdre, type Citation, type Saisie }
   from "./saisie.ts";
@@ -163,19 +163,21 @@ export function creerAttente(maintenant: () => number = Date.now) {
 
 export type Attente = ReturnType<typeof creerAttente>;
 
-/** Le second temps : ce que l'humain a retenu entre en base, avec la provenance de la
- *  lecture — celle qu'on a gardée, pas celle qu'on nous dit. */
-export function ecrireRetenu(
-  db: DatabaseSync,
+/** Le second temps : ce que l'humain a retenu, avec la provenance de la lecture — celle
+ *  qu'on a gardée, pas celle qu'on nous dit.
+ *
+ *  Rien ne s'écrit ici : l'appelant pose ces champs dans SA citation, avec le livre, les
+ *  tags et la note, en une transaction, puis rend le jeton (`attente.rendre`) une fois
+ *  l'écriture validée. Un refus laisse donc la lecture en attente. */
+export function passageRetenu(
   attente: Attente,
   jeton: string,
   retenu: string,
-  citation: Partial<Omit<Citation, "texte" | "ocr">> = {},
+  marquesPosees: readonly Marque[] = [],
   tout = false,
-  oeuvre?: OeuvreDemandee,
-): Saisie {
+): Pick<Citation, "texte" | "langue"> & { marques: Marque[]; ocr: NonNullable<Citation["ocr"]> } {
   const r = attente.reprendre(jeton);
-  const { texte, marques } = rogner(retenu, citation.marques ?? []);
+  const { texte, marques } = rogner(retenu, marquesPosees);
   if (!texte)
     throw new RienAEnregistrer(
       "aucun passage retenu : rien n'est enregistré.\n" +
@@ -195,18 +197,13 @@ export function ecrireRetenu(
       "le texte proposé n'a pas été touché : c'est la page entière qui entrerait.\n" +
       "Une page porte son en-tête, sa pagination et souvent la fin du paragraphe d'avant.\n" +
       "Couper le passage, ou dire que la page EST le passage.");
-  const saisie = enEcrivant(db, oeuvre, (id) => saisir(db, {
-    ...citation,
-    ...(id ? { oeuvre: id } : {}),
-    texte, marques,
-    langue: citation.langue ?? r.langue,
+  return {
+    texte, marques, langue: r.langue,
     ocr: {
       moteur: p.moteur, versionMoteur: p.versionMoteur, langue: r.langue,
       ...(p.confiance !== null ? { confiance: p.confiance } : {}),
     },
-  }));
-  attente.rendre(jeton);
-  return saisie;
+  };
 }
 
 /** Un intervalle de lignes, bornes comprises, numérotées à partir de 1 — comme un éditeur

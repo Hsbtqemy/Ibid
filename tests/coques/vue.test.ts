@@ -440,7 +440,7 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
     assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
     assert.equal(ongletDeLaPage("/travaux.html"), "travaux");
-    for (const p of ["/importer.html", "/oceriser.html", "/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
+    for (const p of ["/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
     assert.equal(ongletDeLaPage("/inconnue.html"), null);
   });
 
@@ -747,7 +747,7 @@ describe("l'écran Importer (écran 2)", async () => {
 
   test("la carte Zotero date sa dernière lecture, ou dit qu'il n'y en a pas eu", () => {
     const maintenant = new Date(2026, 11, 16, 18, 0);
-    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /écran Base/);
+    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /dans Base/);
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: null, annotations: 0 }),
                  "Bibliothèque 1 · jamais lue depuis cette base");
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: new Date(2026, 11, 16, 8, 40).toISOString(), annotations: 3 }, maintenant),

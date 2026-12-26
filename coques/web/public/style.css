@@ -63,20 +63,6 @@ nav a { color: inherit; }
 button.note { margin-right: .4rem; }
 
 
-/* La page et le texte proposé côte à côte : c'est la forme du geste. Sur un écran
-   étroit, l'un sous l'autre — mais l'image d'abord, parce qu'on coupe en la regardant. */
-.cote-a-cote { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-.cote-a-cote > * { flex: 1 1 18rem; min-width: 0; }
-#cadre { margin: 0; }
-/* La page et le texte tiennent ensemble dans la fenêtre, et la page défile dans son cadre :
-   relire le bas d'une photo en hauteur ne doit pas faire sortir le texte de l'écran. */
-#vue { max-height: 75vh; overflow: auto; border: 1px solid; }
-#vue #page { display: block; max-width: 100%; }
-#retenu { height: 75vh; }
-@media (max-width: 700px) {
-  #vue { max-height: 40vh; }
-  #retenu { height: 40vh; }
-}
 textarea { width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .8rem; margin: .6rem 0; }
 dt { opacity: .7; font-size: .9em; }
@@ -151,7 +137,10 @@ body.coque {
   font: 14px/1.5 var(--interface); color: var(--texte-1); background: var(--fond);
   max-width: none; margin: 0; padding: 0;
   display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-  height: 100vh; overflow: hidden;
+  /* `dvh` : sur iPhone, 100vh compte aussi la barre d'adresse, et le bas de l'écran passe dessous. */
+  height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box;
+  /* Un téléphone couché : rien sous l'encoche. */
+  padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   scrollbar-color: var(--filet-lateral) transparent;
 }
 /* Le sombre : les mêmes noms, d'autres valeurs, et rien d'autre dans la feuille n'en sait
@@ -199,14 +188,15 @@ body.coque {
 
 /* ─── le bandeau ─── */
 .coque > .bandeau { grid-column: 1 / -1; display: flex; align-items: center; gap: 1.2rem; flex-wrap: nowrap;
-  padding: .55rem 1.2rem; background: var(--surface); border-bottom: 1px solid var(--filet); }
+  padding: calc(.55rem + env(safe-area-inset-top)) 1.2rem .55rem; background: var(--surface); border-bottom: 1px solid var(--filet); }
 .coque .logo { font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--texte-1);
   text-decoration: none; font-weight: 600; }
 .coque #choix-base { margin-left: 0; }
 /* Le corps et l'interligne des onglets d'à côté : à 12,6 px, le nom flottait au-dessus du milieu. */
 .coque .choix-base summary { border-color: var(--filet-lateral); border-radius: 6px; font-size: 14px; line-height: 21px;
   padding: calc(.3rem - 1px) .6rem; min-height: 0; }
-.coque .choix-base .menu { background: var(--surface); color: var(--texte-1); left: 0; right: auto; }
+.coque .choix-base .menu { background: var(--surface); color: var(--texte-1); left: 0; right: auto; z-index: 7; border-color: var(--filet);
+  max-height: calc(100dvh - 9rem); overflow-y: auto; box-sizing: border-box; }
 .coque .navigation { display: flex; gap: .2rem; margin: 0; font-size: 14px; }
 .coque .navigation a { color: var(--texte-2); text-decoration: none; padding: .3rem .6rem; border-radius: 6px; }
 .coque .navigation a:hover { background: var(--teinte); }
@@ -275,7 +265,8 @@ body.coque {
 .fenetre label { display: grid; gap: .2rem; font-size: 13px; opacity: 1; color: var(--texte-2); }
 .coque .fenetre label input, .coque .fenetre label select { font-size: 14px; padding: .4rem .6rem; color: var(--texte-1); }
 .gestes-fenetre { display: flex; align-items: center; gap: .5rem; margin-top: .3rem; }
-.gestes-fenetre #dossier-annuler { margin-left: auto; }
+.fenetre p { margin: 0; }
+.gestes-fenetre #dossier-annuler, .gestes-fenetre #fenetre-scan-non { margin-left: auto; }
 .coque button.lien.danger { color: var(--erreur); white-space: nowrap; }
 .coque .bouton-icone[hidden] { display: none; }
 
@@ -507,7 +498,50 @@ body.coque {
 .formulaire-saisie { padding: 1.2rem 1.8rem 0; }
 .titre-saisie { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
 .titre-saisie h1 { font-size: 22px; font-weight: 600; margin: 0; }
-.titre-saisie .modes { margin-left: auto; display: inline-flex; gap: .3rem; }
+.titre-saisie .modes { margin-left: auto; display: inline-flex; border: 1px solid var(--filet-lateral);
+  border-radius: 8px; background: var(--surface); overflow: hidden; }
+.coque .modes button { white-space: nowrap; border: 0; border-radius: 0;
+  font-size: 14px; padding: .35rem .85rem; color: var(--texte-2); }
+.modes svg { vertical-align: -4px; margin-right: .45rem; }
+.coque .modes button + button { border-left: 1px solid var(--filet-lateral); }
+.coque .modes button:hover { background: var(--teinte); }
+.coque .modes button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
+.coque .modes button:focus-visible { outline-offset: -2px; }
+/* Le titre et les modes, au-dessus de deux formulaires qui commencent sans marge. */
+.formulaire-saisie.titre-saisie { margin: 0; padding-bottom: .8rem; }
+.titre-saisie ~ .formulaire-saisie { margin-top: 0; padding-top: 0; }
+/* ─── scanner : la page à gauche, ce que la machine a lu à droite ─── */
+.scan-vide { display: grid; justify-items: center; gap: .9rem; padding: 2.6rem 1rem; text-align: center;
+  background: var(--surface); border: 1.5px dashed var(--filet-lateral); border-radius: 12px; }
+.scan-vide > svg { width: 34px; height: 34px; color: var(--encre); }
+.scan-vide p { margin: 0; }
+/* Tant qu'aucune page n'est lue, il n'y a qu'une chose à faire. Le reçu de la dernière reste. */
+.sans-page > :not(#alerte, #scan-vide, #recu) { display: none; }
+.en-regard { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; }
+.en-regard .intitule-champ { display: none; }
+/* Le texte grandit et c'est l'écran qui défile ; la page scannée, entière, reste en vue. */
+.coque .en-regard .texte-saisi { min-height: 60vh; max-height: none; }
+.page-scannee { position: sticky; top: .5rem; align-self: start; margin: 0; }
+#scan-vue { overflow: hidden; border: 1px solid var(--filet-lateral); border-radius: 10px;
+  background: var(--teinte); box-sizing: border-box; }
+#scan-page { display: block; width: 100%; max-height: max(18rem, calc(60vh + 35px)); object-fit: contain; }
+/* Agrandie, et alors seulement, la page se parcourt dans son cadre. */
+.agrandie #scan-vue { overflow: auto; height: max(18rem, calc(60vh + 37px)); }
+.agrandie #scan-page { width: 200%; max-height: none; }
+@media (max-width: 900px) { .en-regard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.gestes-page { position: absolute; top: .5rem; right: 1.2rem; display: flex; gap: .3rem; }
+.coque .gestes-page button.icone { background: var(--surface); border: 1px solid var(--filet-lateral); border-radius: 6px; padding: .35rem; }
+.coque .gestes-page button[aria-pressed="true"] { background: var(--choisi); color: var(--encre); }
+@media (max-width: 640px) {
+  .en-regard { grid-template-columns: minmax(0, 1fr); }
+  .coque .en-regard .texte-saisi { min-height: 200px; }
+  .page-scannee { position: relative; top: 0; }
+  #scan-page { max-height: 50vh; }
+  .agrandie #scan-vue { height: 50vh; }
+  .titre-saisie .modes { margin-left: 0; width: 100%; }
+  .coque .modes button { flex: 1; min-height: 44px; padding: .3rem; }
+  .scan-vide .outils { display: grid; justify-items: center; gap: .9rem; }
+}
 .coque a.bouton { display: inline-block; border: 1px solid var(--filet-lateral); border-radius: 6px; padding: .3rem .65rem;
   color: var(--texte-1); text-decoration: none; background: var(--surface); font-size: 13px; }
 .intitule-champ { display: block; font-size: 12.5px; color: var(--texte-2); opacity: 1; margin: 0 0 .25rem; }
@@ -584,14 +618,20 @@ body.coque {
 .recu dl { font-size: 12.5px; }
 /* La barre collée en bas : l'enregistrement reste à portée, quelle que soit la longueur. */
 .barre-du-bas { position: sticky; bottom: 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
-  margin: 1.2rem -1.8rem 0; padding: .7rem 1.8rem; background: var(--surface); border-top: 1px solid var(--filet); }
+  margin: 1.2rem -1.8rem 0; padding: .7rem 1.8rem calc(.7rem + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--filet); }
+/* Un champ qu'on atteint au clavier s'arrête au-dessus de cette barre, pas dessous. */
+.coque > .saisie:has(.barre-du-bas) { scroll-padding-bottom: 6rem; }
+.formulaire-saisie:has(> .barre-du-bas) { margin-bottom: 0; }
 .barre-du-bas label { font-size: 13px; color: var(--texte-2); opacity: 1; }
 @media (max-width: 900px) {
   .deux-cadres { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .formulaire-saisie { padding: 1rem 1rem 0; }
-  .barre-du-bas { margin: 1rem -1rem 0; padding: .7rem 1rem; }
+  /* Sur une ligne : deux rangées prenaient un sixième de l'écran. */
+  .barre-du-bas { margin: 1rem -1rem 0; padding: .5rem 1rem; gap: .5rem; }
+  .barre-du-bas .en-large { display: none; }
 }
 .coque a.bouton.plein { background: var(--encre); border-color: var(--encre); color: var(--sur-encre); font-size: 14px; }
 .coque a.bouton.plein:hover { background: var(--encre-survol); }
@@ -859,15 +899,17 @@ body.coque {
 .carte-usage .copiee { display: inline-block; margin: .3rem 0 0 .5rem; font-size: 12px; color: var(--texte-3); }
 .carte-usage .copiee.absente { color: var(--ambre); background: var(--ambre-fond); border-radius: 4px; padding: 0 .35rem; }
 
-/* ─── Importer (§5) : cinq cartes de source, l'annonce en table, la barre collée ─── */
-.page-importer > :not(.barre-du-bas) { max-width: 1180px; }
-.sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .8rem; }
-.coque .sources .cadre { margin: 0; display: flex; flex-flow: column; }
-.sources .cadre h2 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
-.sources .cadre p { margin: 0 0 .5rem; }
-.sources .cadre p:last-child { margin: auto 0 0; padding-top: .3rem; }
-.sources .en-ligne { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; }
-.sources .nom-liseuse { display: inline-flex; gap: .3rem; align-items: center; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+/* ─── Importer (§5) : trois lignes de source, l'annonce en table, la barre collée ─── */
+.sources { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--filet);
+  border-radius: 12px; overflow: hidden; }
+.sources > li { display: flex; align-items: center; gap: .9rem; margin: 0; padding: .7rem 1rem; }
+.sources > li + li { border-top: 1px solid var(--filet); }
+.sources > li.choisie { background: var(--choisi); }
+.sources > li > svg { flex: none; color: var(--encre); }
+.sources > li > div { flex: 1; min-width: 0; }
+.sources h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.sources .discret { margin: 0; overflow-wrap: anywhere; }
+.sources > li > button, .sources .fichier { flex: none; }
 .annonce { margin-top: 1.4rem; }
 .tete-annonce { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
 .tete-annonce h2 { font-size: 16px; font-weight: 600; margin: 0; }
@@ -937,7 +979,26 @@ body.coque {
   /* Le menu finit au-dessus des onglets du bas. */
   .outils .colonnes .menu { max-height: 50vh; }
   /* Accroché au bouton, le menu sortait de l'écran par la droite. */
-  .coque .choix-base .menu { position: fixed; left: .8rem; right: .8rem; top: 3.2rem; width: auto; max-width: none; }
+  .coque > .bandeau { position: relative; }
+  .coque #choix-base { position: static; }
+  .coque .choix-base .menu { left: .8rem; right: .8rem; top: calc(100% - .3rem); width: auto; max-width: none; }
+  /* La recherche et ses deux icônes d'abord, le compte dessous. */
+  .tete-liste > .recherche { flex: 1 1 8rem; }
+  .tete-liste > .compte { order: 1; flex: 1 1 100%; }
+  .onglets .onglet { font-size: 11px; }
+  .onglets .onglet.nouvelle { font-size: 26px; }
+  /* L'annonce tient en largeur : la source passe sous l'ouvrage, et le nombre de surlignages
+     est déjà dans « voir les 12 ». */
+  .table-annonce, .table-annonce :is(thead, tbody, tfoot) { display: block; }
+  .table-annonce tr { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 6rem; border-bottom: 1px solid var(--filet); }
+  .table-annonce tr > * { border: 0 !important; min-width: 0 !important; }
+  .table-annonce tr > :nth-child(2):not([colspan]), .table-annonce thead th:last-child { display: none; }
+  .table-annonce .col-source, .table-annonce [colspan] { grid-column: 1 / -1; }
+  .table-annonce [colspan]:empty { display: none; }
+  .table-annonce td input { width: 5.2rem; }
+}
+/* `pointer: coarse` : l'iPad aussi se touche, quelle que soit sa largeur. */
+@media (max-width: 640px), (pointer: coarse) {
   /* Au doigt : 44 px pour ce qu'on touche, et 16 px dans un champ — en dessous, Safari
      agrandit la page à chaque saisie. */
   .coque button, .coque select, .coque a.bouton, .coque label.fichier,
@@ -948,9 +1009,6 @@ body.coque {
   .coque .bouton-icone { width: 44px; height: 44px; }
   .coque .recherche input { padding-left: 2.4rem; }
   .coque .recherche .loupe { width: 2.4rem; min-height: 0; }
-  /* La recherche et ses deux icônes d'abord, le compte dessous. */
-  .tete-liste > .recherche { flex: 1 1 8rem; }
-  .tete-liste > .compte { order: 1; flex: 1 1 100%; }
   .coque button.lien, .coque button.pastille { min-height: 32px; }
   .coque button.icone { min-width: 44px; min-height: 44px; }
   .coque a.icone { width: 44px; height: 44px; }
@@ -963,7 +1021,7 @@ body.coque {
   .coque .retour a, .gestes-carte a { line-height: 32px; }
   .coque .col-case input { width: 24px; height: 24px; }
   .coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio]) { padding-block: .45rem; }
-  .onglets .onglet { font-size: 11px; }
-  .onglets .onglet.nouvelle { font-size: 26px; }
+  /* Un cadre qui défile dans un écran qui défile retient le doigt : le texte prend sa hauteur. */
+  .coque .texte-saisi { max-height: none; }
 }
 .choix-apparence { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }

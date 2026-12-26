@@ -28,7 +28,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Ouvrir et bandeau
 
 - [ ] `npm start` imprime une adresse avec un jeton ; l'ouvrir donne la Bibliothèque sur « Toute la base », avec son total
-- [ ] Le bandeau est le même sur les neuf écrans : logo, bouton de base, Bibliothèque · Travaux · Importer · Océriser · Réviser · Base, « + Nouvelle citation » à droite
+- [ ] Le bandeau est le même sur tous les écrans : logo, bouton de base, Bibliothèque · Travaux · Réviser · Base, « + Ajouter » à droite
 - [ ] L'entrée de l'écran courant est surlignée, et une seule
 - [ ] Le logo « ibid. » ramène à la Bibliothèque depuis n'importe quel écran
 - [ ] Couper le réseau puis recharger : chaque écran s'ouvre, polices comprises
@@ -110,7 +110,19 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « Copier les N pour citer » colle les citations dans l'ordre du texte, une par paragraphe
 - [ ] « Supprimer les N… » annonce d'abord, dit si des usages dans un travail sont touchés, et n'écrit qu'au second clic
 
-### Nouvelle citation
+### Ajouter, les trois modes
+
+- [ ] « + Ajouter » ouvre sur Taper ; Scanner et Importer sont à un clic, et recharger la page garde le mode
+- [ ] Un texte commencé dans Taper est encore là après un passage par Importer
+- [ ] Les anciennes adresses `/importer.html` et `/oceriser.html` ouvrent Importer et Scanner
+- [ ] Scanner sans moteur : une phrase le dit, avec un lien vers Base, sans commande à taper ni bouton mort
+- [ ] Scanner sans langue : la langue est demandée avant le choix de l'image
+- [ ] Une page lue s'affiche à gauche, son texte à droite ; la loupe l'agrandit, l'autre icône en change
+- [ ] Enregistrer sans rien couper demande « Garder toute la page ? » ; « Annuler » n'enregistre rien
+- [ ] D'une page scannée, le livre, la page, les tags et la note entrent avec le texte
+- [ ] « À vérifier » laissée cochée : la citation est dans la vue « À vérifier » ; décochée, elle n'y est pas
+
+### Ajouter, taper
 
 - [ ] La zone de texte grandit avec le texte et garde les retours à la ligne
 - [ ] Coller un texte de PDF avec un mot coupé en fin de ligne : un bandeau ambre le signale, avec réparer · voir où · laisser tel quel
@@ -208,15 +220,15 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] En sombre, un passage surligné se lit sans effort
 - [ ] En sombre, la page d'une œuvre (la frise) et une correction affichée dans « Modifier » restent lisibles
 
-### Importer, Réviser, Océriser
+### Importer et Réviser
 
-- [ ] Les trois écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
+- [ ] Les deux écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
 - [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
 - [ ] Importer : choisir un fichier suffit — la table montre un ouvrage par ligne, et la somme de la colonne « Entreraient » est le compte du haut
 - [ ] Importer : changer la langue d'un ouvrage, écrire, puis ouvrir une de ses citations — elle porte cette langue, l'autre ouvrage non
 - [ ] Importer : un ouvrage qui ressemble à une notice Zotero montre la suggestion en pointillé ; « Rattacher » change la source ; écrites, ses citations sont dans ce livre de Zotero
 - [ ] Importer : « voir les N » déplie les surlignages d'un ouvrage, avec leur page et leur note ; rien n'est écrit
-- [ ] Importer, Zotero ouvert : « Voir ce qui entrerait » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la carte se date
+- [ ] Importer, Zotero ouvert : « Relire » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la ligne se date
 - [ ] Mettre un mot en italique dans le lecteur de Zotero, relire : le mot arrive en italique, sans balises
 - [ ] Importer, Zotero fermé : « Zotero ne répond pas », avec « Réessayer » ; la Bibliothèque reste lisible
 - [ ] Importer : un fichier qui n'est pas une liseuse (une image renommée en .sqlite) donne un titre, « Rien n'a été écrit dans Ibid » et « Choisir le fichier… »
@@ -230,11 +242,15 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Téléphone
 
 - [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Travaux · (+) · Réviser · Plus
-- [ ] Le « + » central ouvre la saisie ; « Plus » ouvre Importer, Océriser, Tags, Base et sauvegarde
+- [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Base et sauvegarde
 - [ ] L'onglet de l'écran courant est surligné, Plus compris quand on est sur l'un de ses écrans
 - [ ] Bibliothèque : la barre latérale est cachée, le bouton « Dossiers » l'ouvre ; la colonne des tags a disparu
 - [ ] Cliquer une citation : la fiche, sous la liste, vient sous les yeux ; la fermer ramène à la ligne ; aucun champ ne déborde de l'écran
 - [ ] Cocher deux citations : « agir sur la sélection » mène au panneau du lot
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
 - [ ] Travaux : créer un travail depuis le téléphone
-- [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets
+- [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne
+- [ ] Safari, iPhone : barre d'adresse visible, la barre d'onglets reste entière au-dessus d'elle
+- [ ] Safari, iPhone et iPad : toucher un champ n'agrandit pas la page ; clavier ouvert, le champ touché reste visible
+- [ ] Ajouter, Scanner sur iPad : la page reste en vue pendant que le texte défile ; la loupe l'agrandit dans son cadre
+- [ ] Ajouter : après « Enregistrer », le reçu est sous les yeux ; après « et continuer », le texte vide
