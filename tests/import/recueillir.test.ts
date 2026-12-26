@@ -379,7 +379,7 @@ describe("l'écran : le même recueil, sans la ligne de commande", () => {
     const tout = [...lignesDuRecueil(r).flat(), ...avisDuRecueil(r)].join("\n");
     assert.doesNotMatch(tout, /--/);
     assert.match(tout, /und — non déterminée/);
-    assert.ok(avisDuRecueil(r).some((a) => /langue n'est pas dite/.test(a)));
+    assert.ok(avisDuRecueil(r).some((a) => /Langue inconnue/.test(a)));
   });
 
   test("une base Kobo se reconnaît à sa signature, et sa copie ne survit pas à l'appel", async (ctx) => {
