@@ -152,7 +152,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Lot : « Apprendre les N » — attend MEM
 - [ ] Lot : suggestions de tags sous « ajouter un tag » — aujourd'hui la liste de tous les tags, sans choix
 - [x] Modifier une citation, version par version — l'écran 10 ; ce qui manque est ci-dessous
-- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Où ça se trouve » les montre sans les modifier
+- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Référence » les montre sans les modifier
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous

@@ -140,10 +140,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « Proust, Marcel » tapé dans le nom se répartit entre les deux champs
 - [ ] « + auteur » : Deleuze et Guattari sortent « (Deleuze et Guattari, …) »
 - [ ] Cocher « traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse
-- [ ] « autre repère que la page » est replié ; rempli puis replié, il dit combien de champs le sont
+- [ ] « repère dans l'œuvre » est replié ; rempli puis replié, il dit combien de champs le sont
 - [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
-- [ ] « Ajouter sa traduction » : la traduction entre avec son livre et sa page, dans la même citation
-- [ ] Tags, dossiers, « dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
+- [ ] « Traduction » : la traduction entre avec son livre et sa page, dans la même citation
+- [ ] Tags, dossiers, « dans un travail » avec ce qu'elle établit, et ma note entrent tous avec la citation
 - [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
 - [ ] Quatre icônes au-dessus du texte ; chacune dit son nom au survol, et Ctrl+I, Ctrl+B, Ctrl+Z marchent
 - [ ] « Je souligne » : l'aperçu met le mot en italique et finit la référence par « je souligne » ; le surlignage n'y paraît pas
@@ -151,13 +151,14 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Coller depuis Word un passage avec de l'italique, une police et une couleur : seul l'italique reste
 - [ ] Copier pour citer et coller dans Word : l'italique et le gras y sont, le surlignage non
 - [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte
-- [ ] « + Nouvelle citation, ici » depuis un travail préremplit ce travail
+- [ ] « + Ajouter ici » depuis un travail préremplit ce travail
+- [ ] Ajouter et Modifier : « Référence » et « Classement » sont écrits en haut de leur cadre, pas sur sa bordure
 
 ### Modifier une citation
 
 - [ ] « modifier » depuis la fiche ouvre une section par version, celle qu'on corrige ouverte
 - [ ] Corriger le texte d'une version ne change que cette version ; la Bibliothèque montre la correction
-- [ ] Sur une annotation Zotero corrigée : « Ce que Zotero avait donné » montre la différence, et « revenir à ce texte » la défait
+- [ ] Sur une annotation Zotero corrigée : « texte d'origine · Zotero » montre la différence, et « revenir à ce texte » la défait
 - [ ] Corriger un texte qu'une carte de révision masque : le bandeau ambre dit que la carte sera à refaire
 - [ ] Mettre un mot en gras : « 1 changement : la mise en forme », et la Bibliothèque le montre
 - [ ] « garder la typographie telle quelle » : copiée, la version n'est plus retouchée par le profil
@@ -178,10 +179,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Depuis « Toute la base » (plus de 30 citations), ouvrir une œuvre : le nombre de lignes, tous groupes dépliés, est le compte annoncé en tête
 - [ ] En tête : l'auteur, le titre, le nombre de citations
 - [ ] Les citations se groupent par livre (après « découpée en ») et, dedans, dans l'ordre du texte
-- [ ] La frise « Où tombent mes citations » place un trait par citation, dans l'ordre
+- [ ] La frise « Répartition des citations » place un trait par citation, dans l'ordre
 - [ ] « Cette œuvre » : l'abréviation et les autres noms s'enregistrent et tiennent au rechargement
 - [ ] Ajouter une division (« Livre VII », de 514 a à 541 b) la fait apparaître comme groupe ; la retirer la fait disparaître
-- [ ] « Ses livres » liste les livres de l'œuvre avec leur compte ; « Dans mes travaux » dit où elle est citée
+- [ ] « Livres » liste les livres de l'œuvre avec leur compte ; « Travaux » dit où elle est citée
 
 - [ ] Œuvre : poser l'abréviation « Rép. » ; dans la Bibliothèque, une citation au lieu « 514 a » montre « Rép. 514 a », et une au lieu « Rép. 514a » ne le double pas
 - [ ] Œuvre : « Copier » une citation de cette œuvre sans style — la référence collée porte « Rép. 514 a »
