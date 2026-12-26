@@ -81,7 +81,7 @@
 
     <form id="recherche" class="recherche" role="search">
       <input type="search" id="mots" aria-label="chercher dans ce lieu"
-             placeholder="des mots, du grec sans accents, une locution entière…">
+             placeholder="chercher" title="des mots, du grec sans accents, une locution entière">
       <button type="button" id="ouvrir-filtres" aria-expanded="false" aria-controls="filtres">Filtres</button>
       <button>Chercher</button>
     </form>
@@ -100,7 +100,7 @@
       <label title="ἤ ne rend plus ἥ : le texte cherché garde ses accents et ses esprits"><input type="checkbox" id="accents"> accents exacts</label>
       <!-- Les repères indépendants de l'édition : l'exception, donc repliés. -->
       <details class="par-lieu">
-        <summary>par chant, vers ou paragraphe (Homère, la Bible, Platon…)</summary>
+        <summary>autre repère que la page</summary>
         <label>système <select id="systeme"><option value="">aucun</option></select></label>
         <label>de <input id="composantes" size="7" placeholder="ex. 514 a"></label>
         <label>à <input id="jusqu-a" size="7" placeholder="ex. 517 a"></label>
@@ -115,7 +115,43 @@
     <p class="alerte" id="muettes" hidden></p>
     <p class="alerte" id="alerte" role="alert" hidden></p>
 
-    <p class="compte" id="compte" role="status"></p>
+    <!-- Le compte et un seul bouton : les réglages se changent rarement, et leur barre
+         prenait deux lignes au-dessus de la liste (Hugo, 26 décembre : « trop verbeux »). -->
+    <div class="tete-liste">
+      <p class="compte" id="compte" role="status"></p>
+      <div class="outils">
+        <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
+        <details class="colonnes" id="affichage">
+          <summary>Affichage</summary>
+          <div class="menu">
+            <fieldset>
+              <legend>trier</legend>
+              <label><input type="radio" name="ordre" value="texte" checked> ordre du texte</label>
+              <label><input type="radio" name="ordre" value="recent"> ajout récent</label>
+            </fieldset>
+            <fieldset>
+              <legend>traductions</legend>
+              <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
+              <label><input type="radio" name="traductions" value="masquees"> masquées</label>
+              <label><input type="radio" name="traductions" value="seules"> seules</label>
+              <label><input type="checkbox" id="en-regard-lignes"> en regard</label>
+            </fieldset>
+            <fieldset>
+              <legend>texte</legend>
+              <label><input type="checkbox" id="texte-entier"> entier</label>
+            </fieldset>
+            <fieldset id="colonnes">
+              <legend>colonnes</legend>
+              <label><input type="checkbox" value="lieu" checked> source</label>
+              <label><input type="checkbox" value="langues" checked> langues</label>
+              <label><input type="checkbox" value="tags" checked> tags</label>
+              <label><input type="checkbox" value="oeuvre"> auteur et œuvre</label>
+              <label><input type="checkbox" value="livre"> livre</label>
+            </fieldset>
+          </div>
+        </details>
+      </div>
+    </div>
 
     <!-- ÉTATS VIDES (§11) : un titre qui nomme la situation, une phrase, un ou deux gestes.
          Il remplace la liste quand elle est vide ; la graphie grecque proposée y vit, à
@@ -126,33 +162,6 @@
       <p class="discret" id="vide-dit" role="status" hidden></p>
       <p id="vide-gestes"></p>
     </section>
-
-    <div class="outils">
-      <label id="case-sous-dossiers"><input type="checkbox" id="sous-dossiers" checked> avec les sous-dossiers</label>
-      <span class="choix" role="radiogroup" aria-label="traductions">
-        <span class="intitule">traductions</span>
-        <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
-        <label><input type="radio" name="traductions" value="masquees"> masquées</label>
-        <label><input type="radio" name="traductions" value="seules"> seules</label>
-      </span>
-      <span class="choix" role="radiogroup" aria-label="trier">
-        <span class="intitule">trier</span>
-        <label><input type="radio" name="ordre" value="texte" checked> ordre du texte</label>
-        <label><input type="radio" name="ordre" value="recent"> ajout récent</label>
-      </span>
-      <button type="button" class="bascule" id="texte-entier" aria-pressed="false">texte entier</button>
-      <button type="button" class="bascule" id="en-regard-lignes" aria-pressed="false">en regard</button>
-      <details class="colonnes" id="colonnes">
-        <summary>colonnes</summary>
-        <div class="menu">
-          <label><input type="checkbox" value="lieu" checked> source</label>
-          <label><input type="checkbox" value="langues" checked> langues</label>
-          <label><input type="checkbox" value="tags" checked> tags</label>
-          <label><input type="checkbox" value="oeuvre"> auteur et œuvre</label>
-          <label><input type="checkbox" value="livre"> livre</label>
-        </div>
-      </details>
-    </div>
 
     <!-- LA PAGE D'UNE ŒUVRE (§15) : ses citations dans l'ordre du texte, groupées par livre,
          et la frise de l'œuvre. Elle remplace la table quand le lieu est une œuvre. -->

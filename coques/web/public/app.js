@@ -432,7 +432,7 @@ async function chercher(suite = false) {
       lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
       filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
     });
-    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees, reglages.ordre)
+    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees)
       : vide.titre ? "" : vide.phrase;
     montrerLeVide(vide?.titre ? vide : null);
     dire("alerte", avertissementSansIndex(r.avertissement, !$("index").hidden));
@@ -572,7 +572,7 @@ function ligne(t) {
     traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
-  const provenance = provenanceLisible(t);
+  const provenance = provenanceLisible({ auteurs: t.court.auteurs, oeuvre: t.court.titre, adresse: t.adresse, annonce: t.annonce });
   const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
     checked: cochees.has(t.version) ? true : null });
   caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
@@ -608,8 +608,8 @@ function appliquerLesReglages() {
   const b = $("bibliotheque");
   b.classList.toggle("texte-entier", reglages.texteEntier);
   b.classList.toggle("lignes-en-regard", reglages.enRegard);
-  $("en-regard-lignes").setAttribute("aria-pressed", String(reglages.enRegard));
-  $("texte-entier").setAttribute("aria-pressed", String(reglages.texteEntier));
+  $("en-regard-lignes").checked = reglages.enRegard;
+  $("texte-entier").checked = reglages.texteEntier;
   b.dataset.traductions = reglages.traductions;
   for (const c of ["lieu", "langues", "tags", "oeuvre", "livre"])
     b.classList.toggle(`sans-${c}`, !reglages.colonnes.includes(c));
@@ -620,13 +620,13 @@ function appliquerLesReglages() {
 
 // « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
 // droite, même corps. Le même réglage que celui de la fiche — c'est la même lecture.
-$("en-regard-lignes").addEventListener("click", () => {
-  reglages.enRegard = !reglages.enRegard;
+$("en-regard-lignes").addEventListener("change", () => {
+  reglages.enRegard = $("en-regard-lignes").checked;
   retenir("enRegard", reglages.enRegard);
   appliquerLesReglages();
 });
-$("texte-entier").addEventListener("click", () => {
-  reglages.texteEntier = !reglages.texteEntier;
+$("texte-entier").addEventListener("change", () => {
+  reglages.texteEntier = $("texte-entier").checked;
   retenir("texteEntier", reglages.texteEntier);
   appliquerLesReglages();
 });

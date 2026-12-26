@@ -260,11 +260,11 @@ describe("ce que l'écran dit des dossiers", () => {
 });
 
 describe("la Bibliothèque, en phrases", () => {
-  test("la ligne de compte dit « toutes » quand la liste est entière, et dans quel ordre", () => {
-    assert.equal(phraseDuCompteDuLieu(37, 37, "texte"), "37 citations — toutes, dans l'ordre du texte");
-    assert.equal(phraseDuCompteDuLieu(1, 1, "recent"), "1 citation — la seule, les plus récentes d'abord");
-    assert.equal(phraseDuCompteDuLieu(37, 30, "texte"), "37 citations — les 30 premières, dans l'ordre du texte");
-    assert.equal(phraseDuCompteDuLieu(0, 0, "texte"), "Aucune citation.");
+  test("la ligne de compte donne le total, et ce qui manque quand la liste est coupée", () => {
+    assert.equal(phraseDuCompteDuLieu(37, 37), "37 citations");
+    assert.equal(phraseDuCompteDuLieu(1, 1), "1 citation");
+    assert.equal(phraseDuCompteDuLieu(37, 30), "37 citations, 30 affichées");
+    assert.equal(phraseDuCompteDuLieu(0, 0), "Aucune citation.");
   });
 
   test("le bouton de suite dit combien il en montre, jamais un défilement sans total", () => {

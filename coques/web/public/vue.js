@@ -524,17 +524,12 @@ export function ligneDeBaseRecente(b) {
 
 // ─── la Bibliothèque ──────────────────────────────────────────────────────────
 
-const ORDRES = { texte: "dans l'ordre du texte", recent: "les plus récentes d'abord" };
-
-/** La ligne de compte : « 37 citations — toutes, dans l'ordre du texte ». Le mot
- *  « toutes » dit que la liste est exhaustive (invariant 7) ; une liste partielle dit
- *  combien elle en montre. */
-export function phraseDuCompteDuLieu(total, montrees, ordre) {
+/** La ligne de compte : « 37 citations ». Un compte nu est le total, montré en entier
+ *  (invariant 7) ; une liste partielle dit combien elle en montre. */
+export function phraseDuCompteDuLieu(total, montrees) {
   if (total === 0) return "Aucune citation.";
   const combien = `${total} citation${total > 1 ? "s" : ""}`;
-  const rang = ORDRES[ordre] ?? "";
-  if (montrees >= total) return `${combien} — ${total > 1 ? "toutes" : "la seule"}${rang ? `, ${rang}` : ""}`;
-  return `${combien} — les ${montrees} premières${rang ? `, ${rang}` : ""}`;
+  return montrees >= total ? combien : `${combien}, ${montrees} affichée${montrees > 1 ? "s" : ""}`;
 }
 
 /** Le libellé du bouton de suite : jamais de défilement infini sans total. */

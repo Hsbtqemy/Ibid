@@ -56,8 +56,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **L'ordre du texte** suit les pages, livre par livre ; un repère passe devant quand une
   citation en a un.
 - **La page d'une œuvre** groupe ses citations par édition, dans l'ordre des pages.
-- **Filtres** : un filtre « livre » ; les repères sont repliés sous « par chant, vers ou
-  paragraphe ».
+- **Filtres** : un filtre « livre » ; les repères sont repliés sous « autre repère que
+  la page ».
+- La source tient en une ligne, « Proust, Du côté de chez Swann, p. 3 » ; l'édition est dans
+  la fiche, et revient dans la liste quand l'œuvre est citée dans deux livres.
+- Tri, traductions, texte entier et colonnes sont réunis dans un menu « Affichage ».
 - La fiche et l'écran Modifier s'ouvrent sur le livre et la page.
 
 ### Un mode sombre

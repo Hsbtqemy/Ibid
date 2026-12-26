@@ -149,7 +149,7 @@ describe("l'aperçu d'une ligne", () => {
     assert.deepEqual(l.langues, ["grc", "fr"]);
     assert.deepEqual(l.tags, ["caverne", "mimèsis"]);
     assert.equal(l.traduction?.texte, "Rép. 514a, en français");
-    assert.deepEqual(a.get(d.sans), { oeuvre: null, auteurs: [], langues: ["grc"], tags: [], traduction: null });
+    assert.deepEqual(a.get(d.sans), { oeuvre: null, auteurs: [], nomsCourts: [], plusieursLivres: [], langues: ["grc"], tags: [], traduction: null });
     assert.equal(apercus(db, []).size, 0);
   });
 });
