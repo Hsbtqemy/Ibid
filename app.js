@@ -118,7 +118,10 @@ const reglages = {
   colonnes: garde("table.colonnes", COLONNES_DU_DEBUT).filter((id) => COLONNES.some((c) => c.id === id)),
   tri: garde("table.tri", TRI_DU_DEBUT),
   copie: retenu("copie", "original"),
+  vue: garde("vue", "tableau"),
 };
+/** La liste à lire : toujours au téléphone, ailleurs si on l'a choisie (Hugo, 26 décembre). */
+const enListe = () => telephone.matches || reglages.vue === "liste";
 if (!reglages.colonnes.length) reglages.colonnes = COLONNES_DU_DEBUT;
 if (!COLONNES.some((c) => triDe(c) === reglages.tri?.ordre)) reglages.tri = TRI_DU_DEBUT;
 
@@ -769,7 +772,7 @@ const CASES = {
   ajout: (t) => element("td", { classe: "col-ajout", texte: new Date(t.champs.ajout).toLocaleDateString("fr") }),
 };
 
-/** La source sous la citation, pour le téléphone. La trouvaille reste attachée à sa ligne :
+/** La source sous la citation, pour la liste. La trouvaille reste attachée à sa ligne :
  *  changer ce qu'on affiche redessine la source sans relire la liste. */
 const trouvailleDe = new WeakMap();
 function poserLaSource(tr) {
@@ -822,6 +825,8 @@ function marquerLaChoisie() {
 
 function appliquerLesReglages() {
   const b = $("bibliotheque");
+  b.classList.toggle("en-liste", enListe());
+  for (const v of document.querySelectorAll("[data-vue]")) v.setAttribute("aria-pressed", String((v.dataset.vue === "liste") === enListe()));
   b.classList.toggle("texte-entier", reglages.texteEntier);
   b.classList.toggle("lignes-en-regard", reglages.enRegard);
   $("en-regard-lignes").checked = reglages.enRegard;
@@ -839,7 +844,7 @@ function appliquerLesReglages() {
     else th.removeAttribute("aria-sort");
   }
   for (const i of document.querySelectorAll("input[name=traductions]")) i.checked = i.value === reglages.traductions;
-  $("colonnes-titre").textContent = telephone.matches ? "sous la citation" : "colonnes";
+  $("colonnes-titre").textContent = enListe() ? "sous la citation" : "colonnes";
   $("trier-par").value = reglages.tri.ordre;
   $("sens-du-tri").textContent = reglages.tri.sens === "desc" ? "décroissant" : "croissant";
   for (const tr of lignesAffichees()) poserLaSource(tr);
@@ -873,6 +878,12 @@ function trierPar(ordre) {
 $("en-tetes").append(...COLONNES.map((c) =>
   element("th", { classe: `col-${c.id}`, scope: "col", "data-ordre": triDe(c) },
     element("button", { type: "button", classe: "tri", onclick: () => trierPar(triDe(c)) }, c.nom, icone("chevron")))));
+for (const v of document.querySelectorAll("[data-vue]"))
+  v.addEventListener("click", () => {
+    reglages.vue = v.dataset.vue;
+    garder("vue", reglages.vue);
+    appliquerLesReglages();
+  });
 $("trier-par").append(...COLONNES.map((c) => new Option(c.nom, triDe(c))));
 $("trier-par").addEventListener("change", () => trierPar($("trier-par").value));
 $("sens-du-tri").addEventListener("click", () => trierPar(reglages.tri.ordre));
@@ -880,9 +891,9 @@ $("colonnes").append(...COLONNES.map((c) => element("label", { classe: `choix-${
   element("input", { type: "checkbox", value: c.id, onchange: () => {
     reglages.colonnes = [...$("colonnes").querySelectorAll("input:checked")].map((x) => x.value);
     garder("table.colonnes", reglages.colonnes);
-    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre. Au
-    // téléphone, le tri se choisit à part, dans le même menu : il se lit là.
-    const cachee = !telephone.matches && COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
+    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre. Dans
+    // la liste, le tri se choisit à part, dans le même menu : il se lit là.
+    const cachee = !enListe() && COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
     if (cachee && reglages.tri.ordre !== TRI_DU_DEBUT.ordre) {
       reglages.tri = TRI_DU_DEBUT;
       garder("table.tri", reglages.tri);

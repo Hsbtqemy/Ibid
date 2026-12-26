@@ -1,6 +1,6 @@
 # Ibid sur iPad — essai du 26 décembre 2026
 
-Une web app statique : les écrans de `dev` (PR 63 comprise, version 48de854c), le noyau inchangé et SQLite WebAssembly
+Une web app statique : les écrans de `dev` (PR 64 comprise, version d7985422), le noyau inchangé et SQLite WebAssembly
 (fichier OPFS) dans un worker, un service worker qui garde tout, un manifeste pour l'écran d'accueil.
 Adresses relatives : le dossier peut se poser sous n'importe quel chemin, en HTTPS.
 
@@ -16,8 +16,8 @@ mémoire, car WebKitGTK n'a pas `createSyncAccessHandle`.
 gardées ; tous les écrans et une saisie serveur éteint.
 `site/importer.html`, `oceriser.html` et `oceriser.js` sont des restes de 495b3272, sans usage.
 
-**Éprouvé** (Chromium, 390 × 844) : une base créée par 5a0650c3 s'ouvre avec 48de854c, serveur éteint, citations
-gardées ; liste du téléphone, fiche et retour, tous les écrans.
+**Éprouvé** (Chromium, 390 × 844) : une base créée par 5a0650c3 s'ouvre avec d7985422 (de même depuis 48de854c), serveur éteint, citations
+gardées ; liste du téléphone, fiche et retour, vue liste en 938 × 1389, tous les écrans.
 
 « Copier pour citer » attend le noyau
 avant d'écrire dans le presse-papier ; Safari l'accepte (voir plus bas).
@@ -33,7 +33,7 @@ En ligne : https://hsbtqemy.github.io/Ibid/essai.html (branche `gh-pages`, à su
 - Stockage protégé (`navigator.storage.persist()`) : refusé. Prévoir copie de secours ou synchronisation.
 - Haut de l'écran flouté par iPadOS : bande fixe ajoutée dans `pont.js` (version 495b3272), net sur l'iPad, confirmé par Hugo.
 - Portrait : pas encore confirmé sur l'appareil.
-- Version 48de854c (PR 60 à 63) : à vérifier, liste dans `essai.html`.
+- Version d7985422 (PR 60 à 64) : à vérifier, liste dans `essai.html`.
 
 ## Pour la reprise (Hugo a choisi « Plus tard » pour la vraie version)
 
