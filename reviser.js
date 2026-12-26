@@ -19,6 +19,7 @@ import {
   quandTombe, libelleDuProfil,
 } from "./vue.js";
 import { appeler } from "./appel.js";
+import { poserLeTexte } from "./marques.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,7 +40,7 @@ function bloc(b) {
     // chiffre.
     n.lang = b.langue;
     n.dir = b.sens;
-    n.textContent = b.bloc ? b.texte : `« ${b.texte} »`;
+    poserLeTexte(n, b.texte, b.marques, ...(b.bloc ? [] : ["« ", " »"]));
     if (b.aVerifier) {
       const marque = document.createElement("span");
       marque.className = "marque";

@@ -16,6 +16,7 @@ import {
   libelleDuProfil,
 } from "./vue.js";
 import { appeler, envoyerDesOctets } from "./appel.js";
+import { poserLeTexte } from "./marques.js";
 
 const $ = (id) => document.getElementById(id);
 const dire = (id, texte) => { const n = $(id); n.textContent = texte ?? ""; n.hidden = !texte; };
@@ -127,7 +128,7 @@ function dessinerLeTravail() {
   if (!montres.length)
     $("cartes").append(element("li", { classe: "rien-ici", texte: {
       jeu: relue ? "Tout ce qui est en jeu est déjà cité dans le document." :
-        "Rien à exploiter : ranger des citations dans ce travail depuis la Bibliothèque, ou en saisir une ici.",
+        "Rien à exploiter encore.",
       citees: "Le document ne cite encore aucune citation de ce travail.",
       ecartes: "Aucune citation écartée." }[onglet] }));
   dessinerLaRelecture(relue, part.peutEtre);
@@ -143,7 +144,7 @@ function carte(u, rang, combien, ordonnable = true, copie = null) {
     element("div", { classe: "corps-carte" },
       titreDeCarte(u),
       u.texte
-        ? element("p", { classe: "citation texte-carte", lang: u.langue, dir: u.sens, texte: u.texte })
+        ? poserLeTexte(element("p", { classe: "citation texte-carte", lang: u.langue, dir: u.sens }), u.texte, u.marques)
         : element("p", { classe: "discret", texte: "aucun texte à rendre" }),
       element("p", { classe: "source-carte" },
         u.source ? element("span", { texte: u.source }) : element("span", { classe: "sans-source", texte: "sans source" }),
@@ -294,7 +295,7 @@ async function ecarter(id, oui) {
     const r = await appeler("/api/travail/ecarter", {}, { usage: id, ecarter: oui });
     const u = travail.usages.find((x) => x.id === id);
     u.ecarteLe = r.ecarteLe;
-    dire("dit", oui ? "Écartée : elle reste dans le travail, hors du document. « Écartées » la reprend." : "Reprise.");
+    dire("dit", oui ? "Écartée : elle attend dans « Écartées »." : "Reprise.");
     dessinerLeTravail();
     await chargerLaListe();
   } catch (x) { dire("dit", x.message); }
@@ -425,13 +426,14 @@ function dessinerLaRelecture(r, peutEtre) {
        // ce qui est en jeu) : la laisser de côté rend les poignées.
        element("button", { type: "button", classe: "lien", texte: "oublier cette relecture",
          onclick: () => void oublier() })]
-    : ["Relire le document de ce travail range ce qui y est déjà cité dans « Citées »."]));
+    : ["Retrouver ce que le document cite déjà."]));
   const usage = (id) => travail.usages.find((u) => u.id === id);
   $("peut-etre").hidden = !peutEtre.length;
   $("liste-peut-etre").replaceChildren(...peutEtre.map((p) => {
     const u = usage(p.usage);
     return element("li", {},
-      element("p", { classe: "citation", lang: u?.langue, texte: u?.claim ?? u?.texte ?? "" }),
+      u?.claim ? element("p", { classe: "citation", lang: u.langue, texte: u.claim })
+        : poserLeTexte(element("p", { classe: "citation", lang: u?.langue }), u?.texte ?? "", u?.marques),
       element("p", { classe: "discret", texte: `${u?.source ?? ""} — ${phraseDuPeutEtre(p)}` }),
       element("p", { classe: "gestes-carte" },
         element("button", { type: "button", texte: "C'est elle", onclick: () => void trancher(p.usage, "confirmees") }),
@@ -493,7 +495,7 @@ $("exporter").addEventListener("click", async () => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     const dits = [`${r.nom} : ${r.phrase}.`];
-    if (r.sansStyle) dits.push("« Ibid. » et la bibliographie demandent un style : sans style, les références sortent dans la forme minimale.");
+    if (r.sansStyle) dits.push("Sans style, ni « Ibid. » ni bibliographie.");
     if (r.sansTexte) dits.push(`${r.sansTexte} usage(s) sans texte ne sont pas dans le document.`);
     dits.push(...r.avis);
     dire("export-dit", dits.join("\n"));
@@ -530,7 +532,7 @@ async function demarrer() {
     const [, etat, styles] = await Promise.all([chargerLaListe(), appeler("/api/etat"), appeler("/api/styles")]);
     $("profil").replaceChildren(...etat.profils.map((p) => new Option(libelleDuProfil(p), p)));
     $("profil").value = etat.profils.includes("francais") ? "francais" : etat.profils[0];
-    $("style").replaceChildren(new Option(styles.styles.length ? "aucun — forme minimale" : "aucun style Zotero trouvé — forme minimale", ""),
+    $("style").replaceChildren(new Option(styles.styles.length ? "aucun — forme minimale" : "aucun style Zotero — forme minimale", ""),
       ...styles.styles.map((s) => new Option(s.titre, s.titre)));
   } catch (x) { dire("alerte", x.message); }
   const voulu = new URLSearchParams(location.search).get("travail") ?? sessionStorage.getItem(RETENU);

@@ -19,12 +19,10 @@
   <nav class="navigation" aria-label="écrans">
     <a href="./">Bibliothèque</a>
     <a href="./travaux.html">Travaux</a>
-    <a href="./importer.html">Importer</a>
-    <a href="./oceriser.html">Océriser</a>
     <a href="./reviser.html">Réviser</a>
     <a href="./base.html" aria-current="page">Base</a>
   </nav>
-  <a class="bouton plein" href="./saisir.html">+ Nouvelle citation</a>
+  <a class="bouton plein" href="./saisir.html">+ Ajouter</a>
 </header>
 
 <main class="saisie">
@@ -35,7 +33,6 @@
     <section class="cadre">
       <h2 class="intitule-cadre">Cette base</h2>
       <p class="chemin-base"><strong id="base-nom"></strong> <code id="base-chemin"></code></p>
-      <p class="discret">Ouverte par cet écran seul : un second écran sur ce fichier serait refusé.</p>
     </section>
 
     <section class="cadre mise-en-avant" aria-labelledby="titre-sauvegarde">
@@ -45,11 +42,11 @@
         <label>vers <input id="sauvegarde-dossier" size="44" aria-describedby="sauvegarde-aide"></label>
         <button class="plein">Sauvegarder maintenant</button>
       </form>
-      <p class="discret" id="sauvegarde-aide">Un fichier JSON lisible, qu'un éditeur de texte ouvre : tes citations survivent à cet outil.</p>
+      <p class="discret" id="sauvegarde-aide">Un fichier JSON, lisible sans Ibid.</p>
       <p class="fait" id="sauvegarde-dit" role="status"></p>
       <details class="restaurer">
         <summary>Restaurer une sauvegarde</summary>
-        <p class="discret">Toujours dans une base neuve, jamais par-dessus celle-ci. La base neuve s'ouvre ensuite à sa place.</p>
+        <p class="discret">Dans une base neuve : celle-ci ne change pas.</p>
         <form id="restaurer" class="grille-champs">
           <label>la sauvegarde <input id="restaurer-depuis" list="sauvegardes-connues" placeholder="~/Recherche/sauvegardes/these-2026-12-12-18h02.json"></label>
           <datalist id="sauvegardes-connues"></datalist>
@@ -75,7 +72,7 @@
           <label>numéro de bibliothèque <input id="zotero-bibliotheque" inputmode="numeric" size="12" aria-describedby="zotero-aide"></label>
           <button>Enregistrer</button>
         </form>
-        <p class="discret" id="zotero-aide">Il se lit sur zotero.org/settings/keys. Vide : celui d'où viennent les livres importés.</p>
+        <p class="discret" id="zotero-aide">Il se lit sur zotero.org/settings/keys.</p>
         <p class="fait" id="zotero-dit" role="status"></p>
         <ul id="zotero-lectures" class="lectures"></ul>
       </section>
@@ -98,7 +95,6 @@
           <label><input type="radio" name="apparence" value="clair"> clair</label>
           <label><input type="radio" name="apparence" value="sombre"> sombre</label>
         </div>
-        <p class="discret">Retenu dans ce navigateur, pour toutes les bases.</p>
       </section>
     </div>
   </div>

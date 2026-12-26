@@ -6,16 +6,18 @@
 // formule vit dans `vue.js`, qui s'éprouve sans navigateur.
 
 import {
-  presseCitation, phraseDeLEtat, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
+  presseCitation, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
+  lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
-  phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
+  provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "./vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
 import { appeler, demande } from "./appel.js";
+import { poserLeTexte } from "./marques.js";
+import { poserLEditeur } from "./editeur.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +45,17 @@ function icone(nom) {
   const traces = {
     croix: "M4 4l8 8M12 4l-8 8",
     chevron: "M4 6l4 4 4-4",
+    crayon: "M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2z",
+    deplier: "M6 4l4 4-4 4",
+    base: "M2 6l6-3.5L14 6zM3.8 6v6M6.6 6v6M9.4 6v6M12.2 6v6M2 13h12",
+    dossier: "M2 12.8V3.2h4.2l1.4 1.9H14v7.7z",
+    ajouter: "M8 13H2V3h4.2l1.4 1.9H14V8M12 9.5v5M9.5 12h5",
+    nonClassees: "M2 9l2-5.5h8L14 9v4H2zM2 9h3.5l1 1.6h3l1-1.6H14",
+    aVerifier: "M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zM5.6 8.2l1.7 1.7 3.1-3.5",
+    travail: "M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4",
+    auteur: "M8 2.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5zM3 13.5c.4-2.8 2.4-4 5-4s4.6 1.2 5 4",
+    oeuvre: "M8 4c-1.6-1-3.6-1.2-6-1v9.5c2.4-.2 4.4 0 6 1 1.6-1 3.6-1.2 6-1V3c-2.4-.2-4.4 0-6 1zM8 4v9.5",
+    recherche: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 0 1 0-9zM10.3 10.3l3.2 3.2",
   };
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -56,6 +69,7 @@ function icone(nom) {
   p.setAttribute("stroke", "currentColor");
   p.setAttribute("stroke-width", "1.5");
   p.setAttribute("stroke-linecap", "round");
+  p.setAttribute("stroke-linejoin", "round");
   svg.append(p);
   return svg;
 }
@@ -71,14 +85,39 @@ const retenu = (cle, defaut) => {
 };
 const retenir = (cle, v) => { try { sessionStorage.setItem(`ibid.${cle}`, JSON.stringify(v)); } catch { /* rien */ } };
 
+// Les colonnes et le tri se retiennent d'une séance à l'autre : on règle sa table une fois,
+// et chaque appareil garde la sienne.
+const garde = (cle, defaut) => {
+  try { const v = localStorage.getItem(`ibid.${cle}`); return v === null ? defaut : JSON.parse(v); }
+  catch { return defaut; }
+};
+const garder = (cle, v) => { try { localStorage.setItem(`ibid.${cle}`, JSON.stringify(v)); } catch { /* rien */ } };
+
+/** Les colonnes de la table, dans leur ordre. `ordre` est le nom que le noyau donne au tri :
+ *  la page se range livre par livre, c'est l'ordre du texte. */
+const COLONNES = [
+  { id: "auteur", nom: "auteur" }, { id: "titre", nom: "titre" }, { id: "texte", nom: "citation", ordre: "citation" },
+  { id: "page", nom: "page", ordre: "texte" }, { id: "editeur", nom: "éditeur" }, { id: "lieu", nom: "lieu" },
+  { id: "date", nom: "date" }, { id: "tags", nom: "tags" }, { id: "traducteur", nom: "traducteur" },
+  { id: "collection", nom: "collection" }, { id: "paru-dans", nom: "paru dans" }, { id: "livre", nom: "livre" },
+  { id: "langues", nom: "langues" }, { id: "ajout", nom: "ajoutée le" },
+];
+const triDe = (c) => c.ordre ?? c.id;
+const COLONNES_DU_DEBUT = matchMedia("(max-width: 640px)").matches
+  ? ["auteur", "titre", "texte", "page"]
+  : ["auteur", "titre", "texte", "page", "editeur", "lieu", "date", "tags"];
+const TRI_DU_DEBUT = { ordre: "texte", sens: "asc" };
+
 const reglages = {
   texteEntier: retenu("texteEntier", false),
   enRegard: retenu("enRegard", false),
   traductions: retenu("traductions", "sous"),
-  ordre: retenu("ordre", "texte"),
-  colonnes: retenu("colonnes", ["lieu", "langues", "tags"]),
+  colonnes: garde("table.colonnes", COLONNES_DU_DEBUT).filter((id) => COLONNES.some((c) => c.id === id)),
+  tri: garde("table.tri", TRI_DU_DEBUT),
   copie: retenu("copie", "original"),
 };
+if (!reglages.colonnes.length) reglages.colonnes = COLONNES_DU_DEBUT;
+if (!COLONNES.some((c) => triDe(c) === reglages.tri?.ordre)) reglages.tri = TRI_DU_DEBUT;
 
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
@@ -87,6 +126,15 @@ let arbre = { total: 0, nonClasses: 0, dossiers: [] };
 /** Le lieu choisi — voir `Lieu` dans `vue.d.ts`. */
 // Le lieu se retient pour la session : on revient de « Modifier » là où l'on était.
 let lieu = retenu("lieu", { type: "tout" });
+/** Les tags cliqués, qui resserrent la liste du lieu : `[{ id, libelle }]`. */
+let tagsChoisis = retenu("tags", []);
+// La page des tags renvoie ici par « voir les citations » : le tag, dans toute la base.
+if (lieu.type === "tag") {
+  tagsChoisis = [{ id: lieu.id, libelle: lieu.libelle }];
+  lieu = { type: "tout" };
+  retenir("lieu", lieu);
+  retenir("tags", tagsChoisis);
+}
 /** Les listes de la barre latérale, gardées pour retrouver un libellé. */
 const listes = { auteurs: [], oeuvres: [], tags: [], travaux: [], vues: [] };
 
@@ -110,30 +158,33 @@ async function poserLesFacettes() {
     appeler("/api/saisie"), appeler("/api/recherches"),
   ]);
 
-  $("etat").textContent = phraseDeLEtat(etat);
   // Visible à l'écran, et pas seulement en console : une liste incomplète donnée pour
   // entière est ce que l'invariant 7 interdit.
   montrerLIndex(etat);
   dire("muettes", phraseDesMuettes(etat));
 
-  reposer("tags", concepts.map((c) => new Option(`${c.label} (${c.citations})`, c.id)));
   // Deux listes, pas une : « Platon » et « La République » ne sont pas la même question.
   reposer("auteurs", auteurs.map((a) => new Option(`${a.nom} (${a.citations})`, a.id)));
   reposer("oeuvres", oeuvres.map((o) => new Option(`${o.titre} (${o.citations})`, o.id)));
   reposer("traducteurs", traducteurs.map((t) => new Option(`${t.nom} (${t.citations})`, t.id)));
+  reposer("editions", saisie.editions.map((e) => new Option(`${e.libelle} (${e.citations})`, e.id)));
   reposer("systeme", saisie.systemes.map((s) => new Option(s.libelle, s.id)));
   reposer("role", saisie.roles.map((r) => new Option(libelleDuRole(r), r)));
   reposer("autorite", saisie.autorites.map((a) => new Option(libelleDeLAutorite(a), a)));
 
-  listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.nom, compte: a.citations }));
+  listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.enListe, nom: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
-  listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations }));
+  listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label }));
   // Dans l'ordre de l'arbre : une thèse, puis ses chapitres en retrait. Le chemin entier
   // sert aux listes à taper — deux « Chapitre I » ne se distinguent que par là.
   listes.travaux = cols.map((c) => ({ id: c.id, libelle: c.label, compte: c.citations,
     profondeur: c.profondeur ?? 0, nom: (c.chemin ?? [c.label]).join(SEPARATEUR) }));
   listes.vues = vues.map((v) => ({ id: v.id, libelle: v.label }));
-  dessinerLesListes();
+  dessinerLArbre();
+  // Un tag choisi puis fusionné ou supprimé ailleurs ne filtre plus rien.
+  const restants = tagsChoisis.filter((t) => listes.tags.some((c) => c.id === t.id));
+  if (restants.length < tagsChoisis.length) choisirLesTags(restants);
+  else void poserLesTagsDuLieu();
   return etat;
 }
 
@@ -150,35 +201,34 @@ async function poserLesStyles(etat) {
 
 // ─── la barre latérale ────────────────────────────────────────────────────────
 
-/** Une entrée de la barre latérale : un bouton, son compte, et l'état choisi. */
-function entree(ul, libelle, compte, choisi, quand, profondeur = 0) {
-  const b = element("button", { type: "button", "aria-current": choisi ? "true" : "false", onclick: quand },
-    element("span", { classe: "libelle", texte: libelle }),
-    compte === undefined ? null : element("span", { classe: "nombre", texte: String(compte) }));
-  if (profondeur) b.style.paddingLeft = `${0.6 + profondeur * 0.9}rem`;
-  ul.append(element("li", {}, b));
+// Ce qu'on a replié ou déplié se retient d'une séance à l'autre, par branche. Les listes
+// longues commencent repliées.
+const plis = garde("plis", {});
+const estOuvert = (cle) => plis[cle] ?? !["auteurs", "oeuvres"].includes(cle);
+function plier(cle, ouvert) {
+  plis[cle] = ouvert;
+  garder("plis", plis);
+  dessinerLArbre();
 }
 
-function dessinerLesListes() {
-  const est = (type, id) => lieu.type === type && lieu.id === id;
-  const remplir = (ul, items, type) => {
-    ul.replaceChildren();
-    for (const x of items)
-      entree(ul, x.libelle, x.compte, est(type, x.id), () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }),
-        x.profondeur ?? 0);
-    if (!items.length) ul.append(element("li", { classe: "rien", texte: "aucun" }));
-  };
-  remplir($("liste-auteurs"), listes.auteurs, "auteur");
-  remplir($("liste-oeuvres"), listes.oeuvres, "oeuvre");
-  remplir($("liste-tags"), listes.tags, "tag");
-  remplir($("liste-travaux"), listes.travaux, "travail");
-  const vues = $("liste-vues");
-  vues.replaceChildren();
-  entree(vues, "À vérifier", undefined, lieu.type === "aVerifier",
-    () => choisir({ type: "aVerifier", libelle: "À vérifier" }));
-  for (const v of listes.vues)
-    entree(vues, v.libelle, undefined, est("recherche", v.id),
-      () => choisir({ type: "recherche", id: v.id, libelle: v.libelle }));
+/** Une ligne de l'arbre : son retrait, son chevron si elle a une branche, son icône, son
+ *  nom et son compte. Une ligne sans lieu (« Auteurs ») n'a qu'un geste : se déplier. */
+function entree({ cle, dessin, libelle, compte, choisi = false, quand, niveau, branche = null, geste = null }) {
+  const bascule = branche === null ? null : () => plier(cle, !branche);
+  const chevron = () => element("span", { classe: branche ? "pli ouvert" : "pli" }, icone("deplier"));
+  const b = element("button", { type: "button", classe: "nom", title: libelle, "data-cle": cle,
+    "aria-current": choisi ? "true" : null, "aria-expanded": quand ? null : String(branche), onclick: quand ?? bascule },
+    quand ? null : chevron(), icone(dessin),
+    element("span", { classe: "libelle", texte: libelle }),
+    compte === undefined ? null : element("span", { classe: "nombre", texte: String(compte) }));
+  const li = element("li", { classe: geste ? "avec-geste" : null },
+    !quand ? null : bascule
+      ? element("button", { type: "button", classe: "plier", "data-cle": `pli:${cle}`, "aria-expanded": String(branche),
+        "aria-label": `${branche ? "Replier" : "Déplier"} ${libelle}`, onclick: bascule }, chevron())
+      : element("span", { classe: "pli" }),
+    b, geste);
+  li.style.paddingLeft = `${0.2 + niveau}rem`;
+  return li;
 }
 
 /** Une liste déroulante de dossiers, chacun par son chemin entier : deux « Livre VII »
@@ -193,32 +243,115 @@ function remplirLesDossiers(select, premier, sauf = null) {
   }
 }
 
-let annonceDeSuppression = false;
-
 function dessinerLArbre() {
-  const fixes = $("fixes");
-  fixes.replaceChildren();
-  entree(fixes, "Toute la base", arbre.total, lieu.type === "tout", () => choisir({ type: "tout" }));
-  entree(fixes, "Non classées", arbre.nonClasses, lieu.type === "nonClassees", () => choisir({ type: "nonClassees" }));
-
-  const ul = $("arbre");
-  ul.replaceChildren();
-  for (const n of arbre.dossiers)
-    entree(ul, n.label, compteDuDossier(n, avecSous()), lieu.type === "dossier" && lieu.id === n.id,
-      () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }), n.profondeur);
-  if (!arbre.dossiers.length) ul.append(element("li", { classe: "rien", texte: "aucun dossier" }));
-
-  remplirLesDossiers($("nouveau-parent"), "à la racine");
-  const choisi = lieu.type === "dossier" ? noeud(lieu.id) : null;
-  if (choisi) $("nouveau-parent").value = choisi.id;
-  $("geste-dossier").hidden = !choisi;
-  $("dossier-supprimer").textContent = annonceDeSuppression ? "Confirmer la suppression" : "Supprimer…";
-  if (choisi) {
-    $("dossier-nom").value = choisi.label;
-    remplirLesDossiers($("dossier-parent-nouveau"), "à la racine", choisi.id);
-    $("dossier-parent-nouveau").value = choisi.parent ?? "";
+  const est = (type, id) => lieu.type === type && lieu.id === id;
+  const lignes = [];
+  const base = estOuvert("base");
+  lignes.push(entree({ cle: "base", dessin: "base", libelle: "Toute la base", compte: arbre.total, niveau: 0,
+    choisi: lieu.type === "tout", quand: () => choisir({ type: "tout" }), branche: base,
+    geste: element("button", { type: "button", classe: "icone", id: "nouveau-dossier", "data-cle": "nouveau",
+      "aria-label": "Nouveau dossier", title: "Nouveau dossier", onclick: () => ouvrirLeDossier(null) }, icone("ajouter")) }));
+  if (base) {
+    for (const { item: n, enfants, ouvert } of lignesVisibles(arbre.dossiers, (x) => estOuvert(`dossier:${x.id}`))) {
+      const ici = est("dossier", n.id);
+      lignes.push(entree({ cle: `dossier:${n.id}`, dessin: "dossier", libelle: n.label, compte: compteDuDossier(n, avecSous()),
+        niveau: 1 + n.profondeur, choisi: ici, branche: enfants ? ouvert : null,
+        quand: () => choisir({ type: "dossier", id: n.id, chemin: n.chemin }),
+        geste: ici ? element("button", { type: "button", classe: "icone", "data-cle": "modifier",
+          "aria-label": `Modifier le dossier ${n.label}`, title: "Modifier le dossier",
+          onclick: () => ouvrirLeDossier(n) }, icone("crayon")) : null }));
+    }
+    lignes.push(
+      entree({ cle: "nonClassees", dessin: "nonClassees", libelle: "Non classées", compte: arbre.nonClasses, niveau: 1,
+        choisi: lieu.type === "nonClassees", quand: () => choisir({ type: "nonClassees" }) }),
+      entree({ cle: "aVerifier", dessin: "aVerifier", libelle: "À vérifier", niveau: 1,
+        choisi: lieu.type === "aVerifier", quand: () => choisir({ type: "aVerifier", libelle: "À vérifier" }) }));
   }
+  const rubrique = (cle, libelle, type, items) => {
+    // Une rubrique sans rien dedans n'apprend rien : elle paraît avec sa première entrée.
+    if (!items.length) return;
+    const ouverte = estOuvert(cle);
+    lignes.push(entree({ cle, dessin: type, libelle, niveau: 0, branche: ouverte }));
+    if (!ouverte) return;
+    for (const { item: x, enfants, ouvert } of lignesVisibles(items.map((y) => ({ profondeur: 0, ...y })), (y) => estOuvert(`${type}:${y.id}`)))
+      lignes.push(entree({ cle: `${type}:${x.id}`, dessin: type, libelle: x.libelle, compte: x.compte, niveau: 1 + x.profondeur,
+        choisi: est(type, x.id), branche: enfants ? ouvert : null,
+        quand: () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }) }));
+  };
+  rubrique("travaux", "Travaux", "travail", listes.travaux);
+  rubrique("auteurs", "Auteurs", "auteur", listes.auteurs);
+  rubrique("oeuvres", "Œuvres", "oeuvre", listes.oeuvres);
+  rubrique("recherches", "Recherches enregistrées", "recherche", listes.vues);
+
+  // L'arbre se redessine à chaque geste : le clavier reste où il était.
+  const cle = $("arbre").contains(document.activeElement) ? document.activeElement.dataset.cle : null;
+  $("arbre").replaceChildren(...lignes);
+  if (cle) $("arbre").querySelector(`[data-cle="${CSS.escape(cle)}"]`)?.focus();
 }
+
+/** Déplie ce qui cache le dossier où l'on va : on voit toujours où l'on est. */
+function montrerLeDossier(id) {
+  let change = false;
+  for (let n = noeud(id)?.parent; n; n = noeud(n)?.parent) { plis[`dossier:${n}`] = true; change = true; }
+  if (plis.base === false) { plis.base = true; change = true; }
+  if (change) garder("plis", plis);
+}
+
+// ─── les tags du lieu ─────────────────────────────────────────────────────────
+
+/** Les tags que portent les citations de la liste, avec leur compte. */
+let tagsDIci = [];
+
+function dessinerLesTags() {
+  // Une recherche enregistrée se rejoue telle quelle : aucun filtre n'y entre.
+  $("tags-du-lieu").hidden = !listes.tags.length || lieu.type === "recherche";
+  const choisi = (id) => tagsChoisis.some((t) => t.id === id);
+  const requete = $("filtrer-tags").value;
+  const ici = listes.tags.filter((t) => choisi(t.id) || tagsDIci.some((x) => x.id === t.id));
+  const vus = ici.filter((t) => tagCorrespond(t.libelle, requete));
+  $("nuage").replaceChildren(...vus.map((t) => {
+    const n = tagsDIci.find((x) => x.id === t.id)?.passages ?? 0;
+    return element("button", { type: "button", "aria-pressed": String(choisi(t.id)), texte: t.libelle,
+      title: `${n} ${n > 1 ? "citations" : "citation"}`, onclick: () => basculerLeTag(t) });
+  }));
+  dire("nuage-vide", vus.length ? null : ici.length ? "aucun tag de ce nom ici" : "aucun tag ici");
+  $("tags-choisis").hidden = !tagsChoisis.length || lieu.type === "recherche";
+  $("tags-choisis").replaceChildren(...tagsChoisis.map((t) =>
+    element("button", { type: "button", classe: "pastille", "aria-label": `Retirer le tag ${t.libelle}`,
+      title: "Retirer", onclick: () => basculerLeTag(t) }, t.libelle, icone("croix"))));
+}
+
+let numeroDesTags = 0;
+async function poserLesTagsDuLieu() {
+  const moi = ++numeroDesTags;
+  if (lieu.type === "recherche") return dessinerLesTags();
+  try {
+    const r = await appeler(`/api/tags-du-lieu?${parametres()}`);
+    if (moi !== numeroDesTags) return;
+    tagsDIci = r;
+  } catch {
+    // La liste a la même question et dit déjà le refus.
+    if (moi !== numeroDesTags) return;
+    tagsDIci = [];
+  }
+  dessinerLesTags();
+}
+
+function choisirLesTags(tags) {
+  tagsChoisis = tags;
+  retenir("tags", tags);
+  dessinerLesTags();
+  fermerLaFiche();
+  cochees.clear();
+  void chercher();
+}
+function basculerLeTag(t) {
+  // Depuis une recherche enregistrée, le tag se cherche dans toute la base.
+  if (lieu.type === "recherche") return choisir({ type: "tout" }, [{ id: t.id, libelle: t.libelle }]);
+  choisirLesTags(tagsChoisis.some((x) => x.id === t.id)
+    ? tagsChoisis.filter((x) => x.id !== t.id) : [...tagsChoisis, { id: t.id, libelle: t.libelle }]);
+}
+$("filtrer-tags").addEventListener("input", dessinerLesTags);
 
 async function poserLesDossiers() {
   arbre = await appeler("/api/dossiers");
@@ -230,13 +363,17 @@ async function poserLesDossiers() {
   dessinerLArbre();
 }
 
-function choisir(nouveau) {
+function choisir(nouveau, tags = []) {
   lieu = nouveau;
   retenir("lieu", nouveau);
-  annonceDeSuppression = false;
+  // Un autre lieu, d'autres tags : ceux d'avant ne le vident pas en silence.
+  tagsChoisis = tags;
+  retenir("tags", tags);
+  $("filtrer-tags").value = "";
   dire("dossier-dit", null);
+  if (nouveau.type === "dossier") montrerLeDossier(nouveau.id);
   dessinerLArbre();
-  dessinerLesListes();
+  dessinerLesTags();
   fermerLaLaterale();
   // Un autre lieu, une autre liste : la fiche d'avant n'y est plus. Un geste fait DEPUIS
   // la fiche, lui, la laisse ouverte même si la citation sort de la liste — on vient
@@ -247,54 +384,86 @@ function choisir(nouveau) {
   void chercher();
 }
 
-async function gesteSurLeDossier(geste, corps) {
+async function gesteSurLeDossier(geste, corps, ou = "alerte") {
   try {
     const r = await appeler(`/api/dossiers/${geste}`, {}, corps);
     await poserLesDossiers();
     return r;
   } catch (e) {
-    dire("alerte", e.message);
+    dire(ou, e.message);
     return null;
   }
 }
 
 $("sous-dossiers").addEventListener("change", () => { dessinerLArbre(); if (lieu.type === "dossier") void chercher(); });
 
-$("nouveau-dossier").addEventListener("submit", async (ev) => {
+// Créer et modifier un dossier : une seule fenêtre. Un refus s'y affiche et n'efface rien
+// de ce qu'on a tapé.
+let dossierOuvert = null;
+let suppressionAnnoncee = false;
+
+function ouvrirLeDossier(n) {
+  dossierOuvert = n;
+  suppressionAnnoncee = false;
+  $("fenetre-titre").textContent = n ? "Modifier le dossier" : "Nouveau dossier";
+  $("dossier-valider").textContent = n ? "Enregistrer" : "Créer";
+  $("dossier-valider").hidden = false;
+  $("dossier-supprimer").hidden = !n;
+  $("dossier-supprimer").textContent = "Supprimer…";
+  $("dossier-nom").value = n?.label ?? "";
+  remplirLesDossiers($("dossier-parent"), "aucun dossier", n?.id);
+  // Un nouveau dossier se range d'abord là où l'on est.
+  $("dossier-parent").value = (n ? n.parent : lieu.type === "dossier" ? lieu.id : null) ?? "";
+  dire("fenetre-dit", null);
+  dire("fenetre-alerte", null);
+  $("fenetre-dossier").showModal();
+  $("dossier-nom").select();
+}
+const fermerLeDossier = () => $("fenetre-dossier").close();
+
+$("dossier-annuler").addEventListener("click", fermerLeDossier);
+// Un clic à côté ferme, comme pour les menus. Le fond appartient à la fenêtre elle-même.
+$("fenetre-dossier").addEventListener("mousedown", (ev) => { if (ev.target === $("fenetre-dossier")) fermerLeDossier(); });
+
+$("dossier").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const label = $("nouveau-nom").value.trim();
+  const label = $("dossier-nom").value.trim();
+  const parent = $("dossier-parent").value || null;
   if (!label) return;
-  const connus = new Set(arbre.dossiers.map((n) => n.id));
-  const r = await gesteSurLeDossier("creer", { label, parent: $("nouveau-parent").value || null });
-  // Le champ ne se vide qu'après une réussite : un refus n'efface pas ce qu'on a tapé.
-  if (r) {
-    $("nouveau-nom").value = "";
-    choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin });
-    // Le noyau rend le dossier qui porte déjà ce nom : l'ouvrir sans le dire laisserait
-    // croire qu'on vient d'en créer un second.
-    if (connus.has(r.dossier.id)) dire("dossier-dit", `« ${label} » existait déjà à cet endroit : le voici.`);
+  dire("fenetre-alerte", null);
+  const faire = (geste, corps) => gesteSurLeDossier(geste, corps, "fenetre-alerte");
+  if (dossierOuvert) {
+    const { id: dossier, label: avant, parent: ou } = dossierOuvert;
+    if (label !== avant && !(await faire("renommer", { dossier, label }))) return;
+    if (parent !== (ou ?? null) && !(await faire("deplacer", { dossier, parent }))) return;
+    fermerLeDossier();
+    dire("dossier-dit", null);
+    void chercher();
+    return;
   }
-});
-
-$("dossier-renommer").addEventListener("click", async () => {
-  if (await gesteSurLeDossier("renommer", { dossier: lieu.id, label: $("dossier-nom").value })) void chercher();
-});
-
-$("dossier-deplacer").addEventListener("click", async () => {
-  if (await gesteSurLeDossier("deplacer", { dossier: lieu.id, parent: $("dossier-parent-nouveau").value || null }))
-    dessinerLAriane();
+  const connus = new Set(arbre.dossiers.map((n) => n.id));
+  const r = await faire("creer", { label, parent });
+  if (!r) return;
+  fermerLeDossier();
+  choisir({ type: "dossier", id: r.dossier.id, chemin: noeud(r.dossier.id).chemin });
+  // Le noyau rend le dossier qui porte déjà ce nom : l'ouvrir sans le dire laisserait
+  // croire qu'on vient d'en créer un second.
+  if (connus.has(r.dossier.id)) dire("dossier-dit", `« ${label} » existait déjà à cet endroit : le voici.`);
 });
 
 /** La suppression se fait en deux clics : le premier annonce, le second confirme avec
  *  l'annonce sous les yeux. */
 $("dossier-supprimer").addEventListener("click", async () => {
+  dire("fenetre-alerte", null);
   const r = await gesteSurLeDossier("supprimer",
-    { dossier: lieu.id, ...(annonceDeSuppression ? { ecrire: true } : {}) });
+    { dossier: dossierOuvert.id, ...(suppressionAnnoncee ? { ecrire: true } : {}) }, "fenetre-alerte");
   if (!r) return;
-  if (r.ecrit) { annonceDeSuppression = false; choisir({ type: "tout" }); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
-  dire("dossier-dit", phraseDeLaSuppression(r));
-  annonceDeSuppression = !r.sousDossiers;
-  dessinerLArbre();
+  if (r.ecrit) { fermerLeDossier(); choisir({ type: "tout" }); dire("dossier-dit", phraseDeLaSuppression(r)); return; }
+  dire("fenetre-dit", phraseDeLaSuppression(r));
+  suppressionAnnoncee = !r.sousDossiers;
+  if (!suppressionAnnoncee) return;
+  $("dossier-supprimer").textContent = "Confirmer la suppression";
+  $("dossier-valider").hidden = true;
 });
 
 // La barre latérale en panneau, sur un écran étroit (§3.4).
@@ -306,6 +475,22 @@ $("ouvrir-laterale").addEventListener("click", () => {
   const ouverte = $("laterale").classList.toggle("ouverte");
   $("ouvrir-laterale").setAttribute("aria-expanded", String(ouverte));
 });
+// Le panneau couvre le bouton qui l'a ouvert : il se ferme en touchant à côté, ou à Échap.
+// Sur `click` en capture, comme les menus : la ligne touchée derrière ne s'ouvre pas.
+document.addEventListener("click", (ev) => {
+  const cible = /** @type {Element} */ (ev.target);
+  if (!$("laterale").classList.contains("ouverte") || !cible.closest(".bibliotheque")) return;
+  if (cible.closest("#ouvrir-laterale")) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  fermerLaLaterale();
+}, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !$("laterale").classList.contains("ouverte")) return;
+  ev.stopPropagation();
+  fermerLaLaterale();
+  $("ouvrir-laterale").focus();
+}, true);
 
 // ─── la colonne centrale ──────────────────────────────────────────────────────
 
@@ -319,9 +504,9 @@ let choisie = null;
 function criteres() {
   return {
     texte: $("mots").value,
-    tag: $("tags").value,
     auteur: $("auteurs").value,
     oeuvre: $("oeuvres").value,
+    edition: $("editions").value,
     traducteur: $("traducteurs").value,
     langue: $("langues").value,
     systeme: $("systeme").value,
@@ -344,7 +529,6 @@ function parametresDuLieu() {
     case "nonClassees": return { "non-classees": "1" };
     case "dossier": return { dossier: lieu.id, "sous-dossiers": avecSous() ? "" : "0" };
     case "travail": return { collection: lieu.id };
-    case "tag": return { tag: lieu.id };
     case "auteur": return { auteur: lieu.id };
     case "oeuvre": return { oeuvre: lieu.id };
     case "aVerifier": return { "a-verifier": "1" };
@@ -363,9 +547,14 @@ function parametres() {
   for (const [k, v] of Object.entries(parametresDuLieu())) if (v) q.append(k, v);
   if (avecFiltres)
     for (const [k, v] of Object.entries(criteres())) if (v && !(q.get(k) === v)) q.append(k, v);
+  if (avecFiltres && tagsChoisis.length) {
+    for (const t of tagsChoisis) q.append("tag", t.id);
+    q.set("tous-les-tags", "1");
+  }
   // Un critère posé sur « Toute la base » en fait une recherche : `tout` n'ajoute rien.
   if (q.has("tout") && [...q.keys()].length > 1) q.delete("tout");
-  q.set("ordre", reglages.ordre);
+  q.set("ordre", reglages.tri.ordre);
+  q.set("sens", reglages.tri.sens);
   q.set("page", String(PAGE));
   q.set("depuis", String(depuis));
   return q;
@@ -384,16 +573,25 @@ function dessinerLAriane() {
     ? precisionDuDossier(avecSous(), arbre.dossiers.some((n) => n.parent === lieu.id)) : null;
   if (precision) p.append(element("span", { classe: "precision", texte: ` — ${precision}` }));
   $("case-sous-dossiers").hidden = lieu.type !== "dossier";
-  // « + Nouvelle citation » emporte le dossier où l'on est : la saisie le préremplit.
+  // « + Ajouter » emporte le dossier où l'on est : la saisie le préremplit.
   const nouvelle = document.querySelector(".bandeau .bouton.plein");
   if (nouvelle) nouvelle.href = lieu.type === "dossier" ? `./saisir.html?dossier=${encodeURIComponent(lieu.id)}` : "./saisir.html";
+}
+
+const filtresPoses = () => Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v);
+/** Le panneau peut être replié sur un filtre posé : l'icône le dit. */
+function montrerLesFiltresPoses() {
+  const nom = filtresPoses() ? "Filtres, un filtre est posé" : "Filtres";
+  $("ouvrir-filtres").classList.toggle("pose", filtresPoses());
+  $("ouvrir-filtres").setAttribute("aria-label", nom);
+  $("ouvrir-filtres").title = nom;
 }
 
 let numero = 0;
 async function chercher(suite = false) {
   // Une œuvre se lit en groupes par livre, sous sa frise : un autre dessin, les mêmes lignes.
   const oeuvre = lieu.type === "oeuvre";
-  if (!suite) { $("vide").hidden = true; outilsSurListeVide(false); }
+  if (!suite) { $("vide").hidden = true; outilsSurListeVide(false); void poserLesTagsDuLieu(); }
   $("oeuvre").hidden = !oeuvre;
   $("bibliotheque").classList.toggle("en-oeuvre", oeuvre);
   $("defile").hidden = oeuvre;
@@ -407,6 +605,7 @@ async function chercher(suite = false) {
     $("suite").hidden = true;
     dessinerLAriane();
     $("oeuvre-auteur").textContent = "";
+    montrerLesFiltresPoses();
     return chercherDansLOeuvre();
   }
   // Un clic rapide sur deux lieux : seule la dernière réponse s'affiche.
@@ -416,6 +615,7 @@ async function chercher(suite = false) {
   if (!suite) { $("lignes").replaceChildren(); montrees = 0; }
   $("suite").hidden = true;
   dessinerLAriane();
+  montrerLesFiltresPoses();
   $("compte").textContent = "…";
 
   try {
@@ -428,9 +628,9 @@ async function chercher(suite = false) {
     montrees += r.trouvailles.length;
     const vide = suite ? null : etatDeLaListeVide({
       lieu, total, texte: criteres().texte, suggestion: r.suggestion, sousEcartes: sousDossiersEcartes(),
-      filtres: Object.entries(criteres()).some(([k, v]) => k !== "texte" && k !== "accents" && v),
+      filtres: filtresPoses() || tagsChoisis.length > 0,
     });
-    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees, reglages.ordre)
+    $("compte").textContent = !vide ? phraseDuCompteDuLieu(total, montrees)
       : vide.titre ? "" : vide.phrase;
     montrerLeVide(vide?.titre ? vide : null);
     dire("alerte", avertissementSansIndex(r.avertissement, !$("index").hidden));
@@ -493,7 +693,7 @@ const GESTES_DU_VIDE = {
     for (const el of $("filtres").querySelectorAll("select, input")) {
       if (el.type === "checkbox") el.checked = false; else el.value = "";
     }
-    void chercher();
+    choisirLesTags([]);
   },
   "supprimer-dossier": async (_s, bouton) => {
     // Deux clics, comme dans la barre latérale : le premier annonce, le second écrit.
@@ -537,8 +737,7 @@ function poserLesLangues(trouvailles) {
  *  commencer par un chiffre. */
 function texteCite(classe, v) {
   const p = element("p", { classe: `citation ${classe}`, lang: v.langue, dir: v.sens });
-  p.textContent = v.texte;
-  return p;
+  return poserLeTexte(p, v.texte, v.marques);
 }
 
 /** La case des tags d'une ligne. À part, pour la refaire seule quand on classe depuis la
@@ -550,11 +749,22 @@ function caseDesTags(lesTags) {
       const concept = listes.tags.find((c) => c.libelle === x);
       return element("button", {
         type: "button", classe: "pastille", texte: x,
-        onclick: (ev) => { ev.stopPropagation(); if (concept) choisir({ type: "tag", id: concept.id, libelle: x }); },
+        onclick: (ev) => { ev.stopPropagation(); if (concept && !tagsChoisis.some((t) => t.id === concept.id)) basculerLeTag(concept); },
       });
     }),
     reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: lesTags.slice(2).join(", ") }) : null);
 }
+
+/** Les cases qui ne sont pas un simple champ du noyau. */
+const CASES = {
+  texte: (_t, texte) => texte,
+  page: (t) => element("td", { classe: "col-page" },
+    element("span", { classe: "loc", texte: t.adresse ?? t.annonce ?? "" }),
+    t.precision ? element("span", { classe: "discret", texte: t.precision }) : null),
+  tags: (t) => caseDesTags(t.tags),
+  langues: (t) => element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
+  ajout: (t) => element("td", { classe: "col-ajout", texte: new Date(t.champs.ajout).toLocaleDateString("fr") }),
+};
 
 function ligne(t) {
   // L'original et la traduction : quand c'est une traduction qui a répondu, l'original
@@ -575,12 +785,7 @@ function ligne(t) {
   caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
   tr.append(
     element("td", { classe: "col-case", onclick: (ev) => ev.stopPropagation() }, caseDeLigne),
-    element("td", { classe: "col-lieu loc", texte: t.adresse ?? "" }),
-    texte,
-    element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
-    caseDesTags(t.tags),
-    element("td", { classe: "col-oeuvre", texte: [t.auteurs?.join(", "), t.oeuvre].filter(Boolean).join(", ") }),
-    element("td", { classe: "col-livre", texte: [t.source, t.annonce].filter(Boolean).join(" · ") }),
+    ...COLONNES.map((c) => CASES[c.id]?.(t, texte) ?? element("td", { classe: `col-${c.id}`, texte: t.champs[c.id] ?? "" })),
   );
   // Tant que des lignes sont cochées, un clic sur une ligne la coche ou la décoche : le
   // panneau du lot tient la place de la fiche, et l'ouvrir le ferait disparaître.
@@ -603,38 +808,64 @@ function appliquerLesReglages() {
   const b = $("bibliotheque");
   b.classList.toggle("texte-entier", reglages.texteEntier);
   b.classList.toggle("lignes-en-regard", reglages.enRegard);
-  $("en-regard-lignes").setAttribute("aria-pressed", String(reglages.enRegard));
-  $("texte-entier").setAttribute("aria-pressed", String(reglages.texteEntier));
+  $("en-regard-lignes").checked = reglages.enRegard;
+  $("texte-entier").checked = reglages.texteEntier;
   b.dataset.traductions = reglages.traductions;
-  for (const c of ["lieu", "langues", "tags", "oeuvre", "livre"])
-    b.classList.toggle(`sans-${c}`, !reglages.colonnes.includes(c));
-  for (const i of $("colonnes").querySelectorAll("input")) i.checked = reglages.colonnes.includes(i.value);
+  for (const c of COLONNES) b.classList.toggle(`sans-${c.id}`, !reglages.colonnes.includes(c.id));
+  for (const i of $("colonnes").querySelectorAll("input")) {
+    i.checked = reglages.colonnes.includes(i.value);
+    // Une table garde au moins une colonne.
+    i.disabled = i.checked && reglages.colonnes.length === 1;
+  }
+  for (const th of $("en-tetes").querySelectorAll("[data-ordre]")) {
+    const ici = th.dataset.ordre === reglages.tri.ordre;
+    if (ici) th.setAttribute("aria-sort", reglages.tri.sens === "desc" ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  }
   for (const i of document.querySelectorAll("input[name=traductions]")) i.checked = i.value === reglages.traductions;
-  for (const i of document.querySelectorAll("input[name=ordre]")) i.checked = i.value === reglages.ordre;
 }
 
 // « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
 // droite, même corps. Le même réglage que celui de la fiche — c'est la même lecture.
-$("en-regard-lignes").addEventListener("click", () => {
-  reglages.enRegard = !reglages.enRegard;
+$("en-regard-lignes").addEventListener("change", () => {
+  reglages.enRegard = $("en-regard-lignes").checked;
   retenir("enRegard", reglages.enRegard);
   appliquerLesReglages();
 });
-$("texte-entier").addEventListener("click", () => {
-  reglages.texteEntier = !reglages.texteEntier;
+$("texte-entier").addEventListener("change", () => {
+  reglages.texteEntier = $("texte-entier").checked;
   retenir("texteEntier", reglages.texteEntier);
   appliquerLesReglages();
 });
 for (const i of document.querySelectorAll("input[name=traductions]"))
   i.addEventListener("change", () => { reglages.traductions = i.value; retenir("traductions", i.value); appliquerLesReglages(); });
-for (const i of document.querySelectorAll("input[name=ordre]"))
-  i.addEventListener("change", () => { reglages.ordre = i.value; retenir("ordre", i.value); void chercher(); });
-for (const i of $("colonnes").querySelectorAll("input"))
-  i.addEventListener("change", () => {
+
+/** Un clic range par cette colonne, un second renverse. L'ajout commence par le plus récent. */
+function trierPar(ordre) {
+  const { tri } = reglages;
+  const sens = tri.ordre === ordre ? (tri.sens === "asc" ? "desc" : "asc") : ordre === "ajout" ? "desc" : "asc";
+  reglages.tri = { ordre, sens };
+  garder("table.tri", reglages.tri);
+  appliquerLesReglages();
+  void chercher();
+}
+
+$("en-tetes").append(...COLONNES.map((c) =>
+  element("th", { classe: `col-${c.id}`, scope: "col", "data-ordre": triDe(c) },
+    element("button", { type: "button", classe: "tri", onclick: () => trierPar(triDe(c)) }, c.nom, icone("chevron")))));
+$("colonnes").append(...COLONNES.map((c) => element("label", {},
+  element("input", { type: "checkbox", value: c.id, onchange: () => {
     reglages.colonnes = [...$("colonnes").querySelectorAll("input:checked")].map((x) => x.value);
-    retenir("colonnes", reglages.colonnes);
+    garder("table.colonnes", reglages.colonnes);
+    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre.
+    const cachee = COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
+    if (cachee && reglages.tri.ordre !== TRI_DU_DEBUT.ordre) {
+      reglages.tri = TRI_DU_DEBUT;
+      garder("table.tri", reglages.tri);
+      void chercher();
+    }
     appliquerLesReglages();
-  });
+  } }), ` ${c.nom}`)));
 
 $("ouvrir-filtres").addEventListener("click", () => {
   const ouverts = $("filtres").hidden;
@@ -682,10 +913,14 @@ function dessinerLaFiche(f) {
   $("bibliotheque").classList.add("avec-fiche");
   aside.classList.toggle("en-regard", reglages.enRegard);
 
+  // Le livre et la page du texte de base : chaque version a les siens, dits plus bas.
+  const premiere = f.versions.find((v) => v.base) ?? f.versions[0];
+  const d = provenanceLisible({ ...f, source: premiere?.source, annonce: premiere?.annonce });
   const fermer = element("button", { type: "button", classe: "icone", "aria-label": "fermer la fiche", onclick: fermerLaFiche }, icone("croix"));
   const tete = element("header", { classe: "tete" },
-    element("h2", { classe: f.adresse ? "loc" : "loc absent", texte: f.adresse ?? "sans lieu dans l'œuvre" }),
-    element("p", { classe: "oeuvre" }, [f.auteurs.join(", "), f.oeuvre].filter(Boolean).join(", ") || "œuvre non identifiée"),
+    ...(d.place
+      ? [element("h2", { classe: "loc", texte: d.place }), element("p", { classe: "oeuvre" }, d.titre ?? "livre non identifié")]
+      : [element("h2", { classe: d.titre ? "" : "absent", texte: d.titre ?? "sans livre ni page" })]),
     fermer);
 
   const original = f.versions.find((v) => v.base) ?? f.versions[0];
@@ -750,7 +985,7 @@ function caseAVerifier(f, v) {
     try {
       const r = await appeler("/api/a-verifier", {}, { version: v.version, oui: c.checked });
       await relire();
-      if (c.checked !== r.aVerifier) direFiche("Une lecture de machine non relue la garde à vérifier : relire la page pour lever la marque.");
+      if (c.checked !== r.aVerifier) direFiche("Relire d'abord la page scannée.");
       void chercher();
     } catch (e) { dire("alerte", e.message); }
   });
@@ -773,7 +1008,7 @@ function dossiersDeLaFiche(f) {
   remplirLesDossiers(choix, "Ranger dans un dossier…");
   choix.addEventListener("change", () => { if (choix.value) void ranger(choix.value, false); });
   return element("div", {},
-    element("p", { classe: "discret", texte: phraseDesDossiers(f.dossiers) }),
+    f.dossiers.length ? null : element("p", { classe: "discret", texte: phraseDesDossiers(f.dossiers) }),
     ...f.dossiers.map((d) => element("span", { classe: "pastille" }, d.chemin.join(SEPARATEUR),
       element("button", { type: "button", classe: "icone", "aria-label": `sortir de ${d.chemin.join(SEPARATEUR)}`,
         title: "l'en sortir — de ce dossier-là seulement", onclick: () => void ranger(d.id, true) }, icone("croix")))),
@@ -858,7 +1093,7 @@ function copie(f) {
       element("label", {}, "profil ", profils),
       element("label", {}, "style ", styles),
       pourCiter.dossier ? null : element("p", { classe: "discret",
-        texte: "Aucune installation de Zotero trouvée : la référence sortira dans la forme minimale." })));
+        texte: "Aucun style Zotero : référence en forme minimale." })));
   return element("div", { classe: "copie" }, element("div", { classe: "scinde" }, bouton, menu), dit);
 }
 
@@ -917,21 +1152,22 @@ function gesteVersion(f) {
   const langue = element("input", { size: "4", placeholder: "fr", "aria-label": "langue" });
   const page = element("input", { size: "5", placeholder: "p.", "aria-label": "page" });
   const traducteur = element("input", { size: "14", placeholder: "qui l'a faite", "aria-label": "traducteur" });
-  const texte = element("textarea", { rows: "3", placeholder: "le texte de cette version", "aria-label": "texte de la version" });
+  const cadre = element("div", {}, element("textarea", { classe: "texte-saisi petit", "aria-label": "texte de la version" }));
+  const texte = poserLEditeur(cadre.firstChild);
   return element("form", { classe: "geste-version", onsubmit: async (ev) => {
     ev.preventDefault();
     try {
       // Les champs se vident APRÈS une réussite seulement : un refus qui effacerait ce
       // qu'on vient de taper ferait retaper une traduction entière.
-      const champs = { langue: langue.value, page: page.value, traducteur: traducteur.value, texte: texte.value };
+      const champs = { langue: langue.value, page: page.value, traducteur: traducteur.value };
       await appeler("/api/versionner", {}, {
-        version: f.version,
+        version: f.version, texte: texte.value, marques: texte.marques,
         ...Object.fromEntries(Object.entries(champs).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)),
       });
       await relire();
       void chercher();
     } catch (e) { dire("alerte", e.message); }
-  } }, texte, element("div", { classe: "en-ligne" }, langue, page, traducteur, element("button", { texte: "Ajouter" })));
+  } }, cadre, element("div", { classe: "en-ligne" }, langue, page, traducteur, element("button", { texte: "Ajouter" })));
 }
 
 // ─── agir sur plusieurs citations (§12) ───────────────────────────────────────
@@ -964,9 +1200,10 @@ function cocher(version, oui, plage) {
 
 /** Toutes les versions de la liste, dans l'ordre demandé — pour « cocher les 160 » et
  *  pour copier dans l'ordre du texte. La page s'étend au total : le noyau le permet. */
-async function idsDeLaListe(ordre = reglages.ordre) {
+async function idsDeLaListe(tri = reglages.tri) {
   const q = parametres();
-  q.set("ordre", ordre);
+  q.set("ordre", tri.ordre);
+  q.set("sens", tri.sens);
   q.set("depuis", "0");
   q.set("page", String(Math.max(total, 1)));
   return (await appeler(`/api/chercher?${q}`)).trouvailles.map((t) => t.version);
@@ -1114,7 +1351,7 @@ async function dessinerLeLot() {
   const copier = element("button", { type: "button", classe: "plein", texte: N > 1 ? `Copier les ${N} pour citer` : "Copier pour citer",
     onclick: async () => {
       try {
-        const ordre = (await idsDeLaListe("texte")).filter((v) => cochees.has(v));
+        const ordre = (await idsDeLaListe(TRI_DU_DEBUT)).filter((v) => cochees.has(v));
         for (const v of cochees) if (!ordre.includes(v)) ordre.push(v);
         await copierCitation(ordre, ditCopie);
       } catch (e) { dire("alerte", e.message); }
@@ -1175,9 +1412,7 @@ let motOeuvre = "";
 
 const enTete = () => element("thead", {}, element("tr", {},
   element("th", { classe: "col-case", scope: "col" }),
-  ...[["col-lieu", "lieu"], ["col-texte", "texte"], ["col-langues", "langues"], ["col-tags", "tags"],
-      ["col-oeuvre", "auteur et œuvre"], ["col-livre", "livre"]]
-    .map(([c, t]) => element("th", { classe: c, scope: "col", texte: t }))));
+  ...COLONNES.map((c) => element("th", { classe: `col-${c.id}`, scope: "col", texte: c.nom }))));
 
 /** La frise : un trait par citation placée, les livres en bandes, le livre ouvert
  *  surligné. Une image pour l'œil, une phrase pour le lecteur d'écran. */
@@ -1228,7 +1463,7 @@ function dessinerLesGroupes(f, trouvailles) {
   };
   const blocs = f.groupes.map((g, i) => groupe(g.libelle ?? "Dans l'ordre du texte",
     g.passages, { division: g.division, ouvert: i === 0, precision: etendueDuGroupe(g) }));
-  blocs.push(groupe("Sans adresse", f.sansAdresse, { ambre: true, ouvert: !f.groupes.length,
+  blocs.push(groupe("Livre ou page manquants", f.sansAdresse, { ambre: true, ouvert: !f.groupes.length,
     precision: "ces citations ne s'ordonnent pas" }));
   $("groupes").replaceChildren(...blocs.filter(Boolean));
   if (!blocs.some(Boolean)) $("groupes").append(element("p", { classe: "discret", texte: "aucune citation ne répond" }));
@@ -1279,9 +1514,10 @@ function montrerCetteOeuvre() {
       element("dt", { texte: "auteur" }), element("dd", { texte: f.auteurs.join(", ") || "—" }),
       element("dt", { texte: "abrégée" }), element("dd", {}, abreviation),
       element("dt", { texte: "autres noms" }), element("dd", {}, noms),
-      element("dt", { texte: "découpée en" }), element("dd", {},
-        element("p", { classe: "discret", texte: f.systeme ? `livres · ${f.systeme.libelle}` : "aucun système d'adresse" }),
-        divisions, diviser)),
+      // Un découpage se donne en repères : sans aucun repère, la question ne se pose pas.
+      ...(f.systeme ? [element("dt", { texte: "découpée en" }), element("dd", {},
+        element("p", { classe: "discret", texte: `livres · ${f.systeme.libelle}` }),
+        divisions, diviser)] : [])),
     element("p", { classe: "sous-titre", texte: "Ses livres" }),
     f.livres.length ? element("ul", { classe: "usages" }, ...f.livres.map((l) =>
       element("li", { texte: `${l.libelle} · ${l.citations} · ${l.zotero ? "Zotero" : "pas dans Zotero"}` })))
@@ -1332,9 +1568,19 @@ async function chercherDansLOeuvre() {
 // ─── mise en marche ───────────────────────────────────────────────────────────
 
 $("recherche").addEventListener("submit", (ev) => { ev.preventDefault(); void chercher(); });
+// Vider le champ, à la croix ou au clavier, rend la liste entière.
+$("mots").addEventListener("input", () => { if (!$("mots").value) void chercher(); });
+// Un filtre agit dès qu'on le choisit. Un repère, lui, attend d'être entier : un système
+// sans ses rangs serait refusé au milieu de la saisie.
+$("filtres").addEventListener("change", (ev) => {
+  const c = criteres();
+  if (ev.target.closest(".par-lieu") && !!c.systeme !== !!(c.composantes || c["jusqu-a"] || c.libelle)) return;
+  void chercher();
+});
 $("suite").addEventListener("click", () => void chercher(true));
 document.addEventListener("keydown", (ev) => {
-  if (ev.key !== "Escape") return;
+  // La fenêtre ouverte prend l'Échap pour elle.
+  if (ev.key !== "Escape" || $("fenetre-dossier").open) return;
   if (cochees.size) { cochees.clear(); majSelection(); }
   else if (choisie) fermerLaFiche();
 });
@@ -1349,7 +1595,7 @@ poserLesFacettes().then(poserLesStyles).catch((e) => dire("alerte", e.message));
 poserLesDossiers().then(() => {
   // Un dossier retenu qui n'existe plus : on repart de toute la base plutôt que d'un refus.
   if (lieu.type === "dossier" && !noeud(lieu.id)) lieu = { type: "tout" };
+  if (lieu.type === "dossier") montrerLeDossier(lieu.id);
   dessinerLArbre();
-  dessinerLesListes();
   return chercher();
 }).catch((e) => dire("alerte", e.message));

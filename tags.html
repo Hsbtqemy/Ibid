@@ -19,12 +19,10 @@
   <nav class="navigation" aria-label="écrans">
     <a href="./">Bibliothèque</a>
     <a href="./travaux.html">Travaux</a>
-    <a href="./importer.html">Importer</a>
-    <a href="./oceriser.html">Océriser</a>
     <a href="./reviser.html">Réviser</a>
     <a href="./base.html">Base</a>
   </nav>
-  <a class="bouton plein" href="./saisir.html">+ Nouvelle citation</a>
+  <a class="bouton plein" href="./saisir.html">+ Ajouter</a>
 </header>
 
 <main class="saisie">
@@ -43,7 +41,7 @@
       <div>
         <section class="cadre">
           <h2 class="intitule-cadre">Thésaurus</h2>
-          <p class="discret" id="aide-arbre">Glisser un tag sur un nœud l'y range. Au clavier : les flèches parcourent l'arbre, Ctrl+X prend un tag, Ctrl+V le pose sous le nœud choisi.</p>
+          <p class="discret" id="aide-arbre">Glisser un tag sur un nœud l'y range. Au clavier : Ctrl+X, puis Ctrl+V.</p>
           <ul id="arbre" class="arbre-tags" role="tree" aria-label="thésaurus" aria-describedby="aide-arbre"></ul>
           <div class="tag-pris" id="pris" role="status" hidden>
             <p id="pris-dit"></p>
@@ -58,7 +56,6 @@
         </section>
         <section class="cadre">
           <h2 class="intitule-cadre">Tags libres <span class="discret" id="libres-compte"></span></h2>
-          <p class="discret">Glisser un tag libre dans l'arbre le range, sans toucher à ses citations ; au clavier, Ctrl+X dessus, puis Ctrl+V dans l'arbre.</p>
           <div id="libres" class="libres"></div>
           <p><button type="button" class="lien" id="libres-autres" hidden></button></p>
         </section>

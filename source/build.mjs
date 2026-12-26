@@ -32,7 +32,7 @@ await build({
 });
 
 // Les écrans, avec des adresses relatives : l'essai doit vivre sous un sous-dossier.
-cpSync(join(IBID, "coques/web/public"), PUB, { recursive: true }); rmSync(join(PUB, "vue.d.ts"));
+cpSync(join(IBID, "coques/web/public"), PUB, { recursive: true }); for (const f of readdirSync(PUB)) if (f.endsWith(".d.ts")) rmSync(join(PUB, f));
 const tete = `<script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">`;
 for (const f of readdirSync(PUB)) {
   if (!/\.(html|js)$/.test(f) || f === "worker.js") continue;

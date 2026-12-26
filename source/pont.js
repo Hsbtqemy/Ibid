@@ -34,6 +34,8 @@
     const a = document.createElement("a");
     a.href = new URL("essai.html", ici); a.textContent = "Essai"; a.id = "pastille-essai";
     a.style.cssText = "position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;padding:10px 14px;border-radius:999px;background:#7a2e1d;color:#fff;font:600 15px system-ui;text-decoration:none";
+    // Au téléphone, au-dessus de la barre d'enregistrement et des onglets.
+    if (matchMedia("(max-width: 640px)").matches) a.style.bottom = "calc(136px + env(safe-area-inset-bottom))";
     document.body.append(a);
   });
 })();

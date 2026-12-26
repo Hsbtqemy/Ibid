@@ -17,13 +17,19 @@
 // d'une qui s'ordonnera après tout le reste.
 
 import {
-  lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
+  lignesDuRecu, phraseDeLaTrouvabilite, compteDuTexte, SEPARATEUR,
   phraseDesDefauts, ligneDuDoublon, livreDeLAdresse, libelleDuRole, libelleDuProfil,
 } from "./vue.js";
 import { appeler, demande } from "./appel.js";
 import { poserLeChampLivre } from "./livre.js";
+import { poserLEditeur } from "./editeur.js";
+import { poserLeScan } from "./scanner.js";
+import { poserLeTexte, poserLExtrait } from "./marques.js";
 
 const $ = (id) => document.getElementById(id);
+
+// Le texte et sa traduction prennent la barre de mise en forme, avant tout le reste.
+for (const id of ["texte", "trad-texte"]) poserLEditeur($(id));
 
 const dire = (id, texte) => {
   const n = $(id);
@@ -72,15 +78,20 @@ async function garnir() {
   options($("systeme"), quoi.systemes, "aucun");
   // Le livre : ceux que la base tient déjà, les notices de Zotero quand il répond, ou un
   // nom donné à la main (voir `livre.js`).
-  livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
+  livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => { suivreLeLivre(); planifierLApercu(); } });
   livre.poser(livreDeLAdresse(location.search));
-  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
+  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : "titre du livre";
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
+  suivreLeRole();
+  const connus = (c) => [...new Set(quoi.editions.map((e) => e.publication[c]).filter(Boolean))].sort();
+  datalist("editeurs-connus", connus("editeur"));
+  datalist("lieux-connus", connus("lieu"));
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
-  datalist("auteurs-connus", auteurs.map((a) => a.nom));
-  datalist("traducteurs-connus", traducteurs.map((t) => t.nom));
+  // Rangés « Nom, Prénom » : choisir une proposition remplit les deux champs.
+  datalist("auteurs-connus", auteurs.map((a) => a.tri));
+  datalist("traducteurs-connus", traducteurs.map((t) => t.tri));
   datalist("tags-connus", concepts.map((c) => c.label));
   // Le chemin entier : deux thèses ont chacune leur « Chapitre I ».
   datalist("travaux-connus", cols.map((c) => (c.chemin ?? [c.label]).join(" › ")));
@@ -96,7 +107,10 @@ async function garnir() {
 
 // ─── le texte ─────────────────────────────────────────────────────────────────
 
-const compter = () => { $("compteur").textContent = compteDuTexte($("texte").value); };
+const compter = () => {
+  $("compteur").textContent = compteDuTexte($("texte").value);
+  $("joindre").hidden = !$("texte").value.trim().includes("\n");
+};
 $("texte").addEventListener("input", compter);
 
 // La règle de jonction vit dans le noyau : le tiret de fin de ligne se garde, le blanc de
@@ -104,12 +118,32 @@ $("texte").addEventListener("input", compter);
 // d'enregistrer, et le texte enregistré reste celui qu'on voit (invariant 1).
 $("joindre").addEventListener("click", async () => {
   try {
-    const { prose } = await appeler("/api/ocr/joindre", {}, { texte: $("texte").value });
-    $("texte").value = prose;
+    const { prose, marques } = await appeler("/api/ocr/joindre", {}, { texte: $("texte").value, marques: $("texte").marques });
+    $("texte").poser(prose, marques);
     compter();
     planifierLApercu();
     planifierLesPropositions();
   } catch (e) { dire("alerte", e.message); }
+});
+
+// ─── la page scannée ──────────────────────────────────────────────────────────
+
+const scan = poserLeScan({
+  dire: (t) => dire("alerte", t),
+  quandLue: ({ texte, langue }) => {
+    // LES LIGNES DE LA PAGE, pour couper : l'en-tête, l'appel de note et la pagination se
+    // reconnaissent à ce qu'ils occupent une ligne à eux.
+    $("texte").value = texte;
+    $("langue").value = langue;
+    $("a-verifier").checked = true;
+    $("recu").hidden = true;
+    compter();
+    planifierLApercu();
+    planifierLesPropositions();
+    $("texte").focus();
+    document.getSelection().collapse($("texte"), 0);
+    $("texte").scrollTop = 0;
+  },
 });
 
 // ─── ce que la saisie propose sans l'appliquer ────────────────────────────────
@@ -145,7 +179,8 @@ async function proposer() {
 function dessinerLesPropositions() {
   const texte = $("texte").value;
   const d = propositions.defauts;
-  $("defauts").hidden = !d.length || laisses === texte;
+  // Les lignes d'une page scannée se coupent toujours : « Joindre les lignes » suffit.
+  $("defauts").hidden = !d.length || laisses === texte || !!scan.lecture();
   $("defauts-phrase").textContent = phraseDesDefauts(d);
   $("defauts-exemples").replaceChildren(...d.flatMap((x) => x.exemples.map((e) => {
     const li = document.createElement("li");
@@ -168,7 +203,7 @@ function dessinerLesPropositions() {
     extrait.className = "citation";
     extrait.lang = x.langue;
     extrait.dir = x.sens;
-    extrait.textContent = x.texte.length > 160 ? `${x.texte.slice(0, 160)}…` : x.texte;
+    poserLExtrait(extrait, x.texte, x.marques, 160);
     const ligne = document.createElement("p");
     ligne.className = "discret";
     ligne.textContent = `Approchant — ${ligneDuDoublon(x)}`;
@@ -200,9 +235,9 @@ function dessinerLesPropositions() {
 
 $("defauts-reparer").addEventListener("click", async () => {
   try {
-    const { texte } = await appeler("/api/saisie/reparer", {},
-      { texte: $("texte").value, genres: propositions.defauts.map((d) => d.genre) });
-    $("texte").value = texte;
+    const { texte, marques } = await appeler("/api/saisie/reparer", {},
+      { texte: $("texte").value, marques: $("texte").marques, genres: propositions.defauts.map((d) => d.genre) });
+    $("texte").poser(texte, marques);
     compter();
     planifierLApercu();
     await proposer();
@@ -273,7 +308,7 @@ $("dossier").addEventListener("change", () => {
 
 $("avec-travail").addEventListener("change", () => { $("champs-travail").hidden = !$("avec-travail").checked; });
 
-/** Venue de l'écran Travaux (« + Nouvelle citation, ici ») : le travail est déjà nommé. */
+/** Venue de l'écran Travaux (« + Ajouter ici ») : le travail est déjà nommé. */
 function travailDeLAdresse() {
   const nom = new URLSearchParams(location.search).get("travail")?.trim();
   if (!nom) return;
@@ -283,27 +318,122 @@ function travailDeLAdresse() {
 }
 travailDeLAdresse();
 
+// ─── qui a écrit : un nom et un prénom par personne ───────────────────────────
+
+/** « Proust, Marcel », choisi dans la liste ou tapé d'un trait, se répartit. */
+function repartir(nom, prenom) {
+  const [famille, petit, ...reste] = nom.value.split(",").map((x) => x.trim());
+  if (prenom.value.trim() || !famille || !petit || reste.length) return;
+  nom.value = famille;
+  prenom.value = petit;
+  planifierLApercu();
+}
+
+function ajouterUnAuteur(focus = false) {
+  const n = $("auteurs").children.length;
+  const ligne = document.createElement("div");
+  ligne.className = "grille-champs un-auteur";
+  const champ = (libelle, classe) => {
+    const l = document.createElement("label");
+    const i = document.createElement("input");
+    i.className = classe;
+    l.append(`${libelle} `, i);
+    ligne.append(l);
+    return i;
+  };
+  const nom = champ("auteur", "nom");
+  nom.placeholder = "nom";
+  const prenom = champ("prénom", "prenom");
+  if (!n) nom.id = "auteur";
+  nom.setAttribute("list", "auteurs-connus");
+  nom.addEventListener("change", () => repartir(nom, prenom));
+  $("auteurs").append(ligne);
+  if (focus) nom.focus();
+}
+ajouterUnAuteur();
+$("autre-auteur").addEventListener("click", () => ajouterUnAuteur(true));
+$("traducteur").addEventListener("change", () => repartir($("traducteur"), $("traducteur-prenom")));
+
+const lesAuteurs = () => [...$("auteurs").children].map((l) => ({
+  nom: l.querySelector(".nom").value, prenom: l.querySelector(".prenom").value,
+})).filter((a) => a.nom.trim() || a.prenom.trim());
+
+// ─── ce qu'on sait du livre ───────────────────────────────────────────────────
+
+const INFOS = ["editeur", "lieu", "date", "collection", "volume", "mention", "isbn"];
+const INFOS_REPLIEES = INFOS.slice(3);
+/** Le livre de la base dont les champs montrent les infos. */
+let infosDe = null;
+
+/** Un livre déjà là montre ce qu'on en sait ; un livre de Zotero ne se décrit pas ici. */
+function suivreLeLivre() {
+  const c = livre?.choisi() ?? null;
+  $("infos-livre").hidden = c?.genre === "zotero" || !!c?.deZotero;
+  const id = c?.genre === "base" ? c.edition : null;
+  if (id !== infosDe) {
+    if (id) for (const i of INFOS) $(i).value = c.publication?.[i] ?? "";
+    else for (const i of INFOS) $(i).value = "";
+  }
+  infosDe = id;
+  direLesInfosRepliees();
+}
+function direLesInfosRepliees() {
+  const n = INFOS_REPLIEES.filter((i) => $(i).value.trim()).length;
+  $("autres-infos-dit").textContent = n && !$("autres-infos").open ? `· ${n}` : "";
+}
+$("autres-infos").addEventListener("toggle", direLesInfosRepliees);
+
+// ─── une traduction ? un texte cité par lieu ? ────────────────────────────────
+
+/** La case et le rôle disent la même chose, et le rôle seul part au noyau. Le champ se
+ *  montre aussi pour une translittération : elle a quelqu'un qui l'a faite. */
+function suivreLeRole() {
+  $("est-traduction").checked = $("role").value === "translation";
+  $("champs-traducteur").hidden = $("role").value === "original";
+}
+$("role").addEventListener("change", suivreLeRole);
+$("est-traduction").addEventListener("change", () => {
+  $("role").value = $("est-traduction").checked ? "translation" : "original";
+  suivreLeRole();
+});
+
+const CHAMPS_DU_LIEU = ["oeuvre", "oeuvre-tri", "systeme", "composantes", "jusqu-a", "libelle"];
+
+/** Un champ rempli puis replié part quand même au noyau : la ligne repliée le dit. */
+function direLeRepli() {
+  const n = CHAMPS_DU_LIEU.filter((id) => $(id).value.trim()).length;
+  $("par-lieu-dit").textContent = n && !$("par-lieu").open
+    ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "";
+}
+$("par-lieu").addEventListener("toggle", direLeRepli);
+
 // ─── ce qui part au noyau ─────────────────────────────────────────────────────
 
 function demandeDeSaisie() {
   const v = (id) => $(id).value;
   const traduction = $("avec-traduction").open && v("trad-texte").trim()
-    ? { texte: v("trad-texte"), langue: v("trad-langue"), page: v("trad-page"),
+    ? { texte: v("trad-texte"), marques: $("trad-texte").marques, langue: v("trad-langue"), page: v("trad-page"),
         traducteur: v("trad-traducteur"),
         // « le même livre » : celui du texte, pour une édition bilingue. Dit par un
         // drapeau : une notice de Zotero ou un livre nommé n'ont pas encore d'identifiant.
         ...(v("trad-edition") ? { edition: v("trad-edition") } : { "meme-livre": true }) }
     : undefined;
   return {
-    texte: v("texte"), langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
+    texte: v("texte"), marques: $("texte").marques, langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
-    auteur: v("auteur"), "auteur-tri": v("auteur-tri"),
+    auteurs: lesAuteurs(),
+    ...($("infos-livre").hidden ? {}
+      : { publication: Object.fromEntries(INFOS.map((i) => [i, v(i)])) }),
     // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
     // le dit : un original avec un traducteur revient en refus, pas en 500.
-    traducteur: v("traducteur"), "traducteur-tri": v("traducteur-tri"),
+    // Caché, le champ ne part pas : décocher la case suffit à retirer le traducteur.
+    ...(v("role") === "original" ? {}
+      : { traducteur: v("traducteur"), "traducteur-prenom": v("traducteur-prenom") }),
     note: v("note"),
-    ...($("a-verifier").checked ? { "a-verifier": true } : {}),
+    // D'une page scannée, la case part dans les deux sens : décochée, elle vaut relecture.
+    ...(scan.lecture() ? { lecture: scan.lecture(), "a-verifier": $("a-verifier").checked }
+      : $("a-verifier").checked ? { "a-verifier": true } : {}),
     ...(traduction ? { traduction } : {}),
     ...(tags.length ? { tags: [...tags] } : {}),
     ...(dossiers.size ? { dossiers: [...dossiers] } : {}),
@@ -350,7 +480,7 @@ $("profil").addEventListener("change", planifierLApercu);
 
 function montrerLeRecu(recu) {
   // `lang` ET `dir`, portés par l'élément, et le second vient du noyau.
-  $("recu-texte").textContent = recu.texte;
+  poserLeTexte($("recu-texte"), recu.texte, recu.marques);
   $("recu-texte").lang = recu.langue;
   $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");
@@ -373,7 +503,9 @@ function montrerLeRecu(recu) {
   const t = phraseDeLaTrouvabilite(recu);
   const p = $("recu-trouvable");
   p.textContent = t.texte;
-  p.className = t.grave ? "alerte" : "discret";
+  p.className = "alerte";
+  // Trouvable, c'est le cas ordinaire : on ne dit que le contraire.
+  p.hidden = !t.grave;
   // DES MOTS ENTIERS : une coupe au milieu d'un mot donne un mot qui n'est dans aucun
   // index, et le lien qui promet de retrouver la citation ne retrouverait rien.
   const lien = $("recu-lien");
@@ -392,27 +524,36 @@ function vider(continuer) {
   for (const id of ["texte", "composantes", "jusqu-a", "libelle", "page", "note", "trad-texte", "trad-page", "claim"])
     $(id).value = "";
   $("a-verifier").checked = false;
+  scan.oublier();
   if (!continuer) {
-    for (const id of ["oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
+    for (const id of ["oeuvre", "oeuvre-tri", "traducteur", "traducteur-prenom",
                       "trad-traducteur", "travail"]) $(id).value = "";
     for (const id of ["systeme", "trad-edition"]) $(id).value = "";
     livre?.vider();
+    for (const i of INFOS) $(i).value = "";
+    $("autres-infos").open = false;
+    suivreLeLivre();
     $("role").value = "original";
     tags.length = 0;
     dossiers.clear();
     $("avec-travail").checked = false;
     $("champs-travail").hidden = true;
     $("avec-traduction").open = false;
+    $("par-lieu").open = false;
+    $("auteurs").replaceChildren();
+    ajouterUnAuteur();
     dessinerLesTags();
     dessinerLesDossiers();
   }
+  suivreLeRole();
+  direLeRepli();
   compter();
   $("apercu").replaceChildren();
   propositions = { defauts: [], langue: null, approchant: { doublons: [] } };
   ecartes = new Set();
   laisses = "";
   dessinerLesPropositions();
-  $("texte").focus();
+  if (mode === "taper") $("texte").focus(); else $("scan-choisir").focus();
 }
 
 /** Le noyau a refusé, et l'adresse a des rangs sans système : le champ qui manque se
@@ -420,6 +561,7 @@ function vider(continuer) {
 function montrerLeChampFautif() {
   const manque = !$("systeme").value && ["composantes", "jusqu-a", "libelle"].some((id) => $(id).value.trim());
   if (!manque) return;
+  $("par-lieu").open = true;
   $("systeme").setAttribute("aria-invalid", "true");
   $("systeme").focus();
 }
@@ -435,20 +577,26 @@ async function enregistrer(continuer) {
   $("recu").hidden = true;
   // Un tag tapé et pas encore validé est un tag voulu.
   if ($("tag").value.trim()) poserLeTag();
+  const tout = scan.pageEntiere();
+  if (tout && !(await scan.confirmerLaPageEntiere())) return;
   // Deux clics pressés écriraient DEUX citations identiques et indiscernables.
   enCours = true;
   $("enregistrer").disabled = $("continuer").disabled = true;
   try {
-    const recu = await appeler("/api/citer", {}, demandeDeSaisie());
+    const recu = await appeler("/api/citer", {}, { ...demandeDeSaisie(), ...(tout ? { tout: true } : {}) });
     clearTimeout(minuterie);
     tour++;
     montrerLeRecu(recu);
     vider(continuer);
+    // Sans cela rien à l'écran ne dit que c'est fait : le reçu est tout en bas. « Et
+    // continuer » ramène au texte, qui est ce qu'on fait ensuite.
+    (continuer ? $("alerte").parentElement : $("recu")).scrollIntoView({ block: continuer ? "start" : "nearest" });
     // Un livre neuf (notice de Zotero, nom donné à la main) est maintenant dans la base :
     // la liste le reprend, et « Continuer » le garde sous sa vraie forme.
     try {
       const quoi = await appeler("/api/saisie");
       livre?.recharger(quoi.editions);
+      suivreLeLivre();
       options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
     } catch { /* la liste d'avant reste juste pour tout ce qui y était */ }
   } catch (x) {
@@ -465,5 +613,33 @@ $("saisie").addEventListener("submit", (e) => { e.preventDefault(); void enregis
 $("continuer").addEventListener("click", () => void enregistrer(true));
 $("annuler").addEventListener("click", () => { dire("alerte", ""); vider(false); });
 
+// ─── les trois modes ──────────────────────────────────────────────────────────
+
+const MODES = ["taper", "scanner", "importer"];
+let mode = MODES.includes(demande("mode")) ? demande("mode") : "taper";
+
+/** Changer de mode ne perd rien : le formulaire reste là, caché. L'adresse suit, pour
+ *  qu'un signet ou un rechargement revienne au même endroit. */
+function montrerLeMode() {
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  $("importer").hidden = mode !== "importer";
+  $("saisie").hidden = mode === "importer";
+  scan.montrer(mode === "scanner");
+}
+for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  const ici = new URL(location.href);
+  if (mode === "taper") ici.searchParams.delete("mode"); else ici.searchParams.set("mode", mode);
+  history.replaceState(null, "", ici);
+  montrerLeMode();
+  document.dispatchEvent(new CustomEvent("ibid:mode", { detail: mode }));
+});
+
+// Un texte effacé puis retapé dans « Taper » ne vient plus de la page.
+$("texte").addEventListener("input", () => {
+  if (mode === "taper" && scan.lecture() && !$("texte").value.trim()) { scan.oublier(); $("a-verifier").checked = false; }
+});
+
+montrerLeMode();
 compter();
 garnir().catch((x) => dire("alerte", x.message));

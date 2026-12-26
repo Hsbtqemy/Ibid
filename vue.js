@@ -101,9 +101,7 @@ export function alerteDIndex(etat) {
  *  d'annoncer zéro : ne pas savoir n'est pas la même chose que savoir qu'il n'y en a pas. */
 export function phraseDesMuettes(etat) {
   if (typeof etat.muettes !== "number" || !etat.muettes) return null;
-  return `${etat.muettes} citation(s) ne se retrouvent par aucun mot : leur texte ne porte ` +
-    "que des signes que la règle de rapprochement retire. Elles restent citables et " +
-    "rangeables, mais aucune recherche par le texte ne les remontera.";
+  return `${etat.muettes} citation(s) sans aucun mot : aucune recherche par le texte ne les trouvera.`;
 }
 
 /** Ce qui est dû, en une phrase.
@@ -156,7 +154,7 @@ export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date(
     titre: `Rien n'est dû${ici}`,
     phrase: prochaine
       ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
-      : "Aucune carte n'attend : elles se créent pour l'instant par « npm run reviser ».",
+      : "Aucune carte encore. Pour l'instant, elles se créent en ligne de commande.",
     action: "Retour à la bibliothèque",
   };
 }
@@ -209,8 +207,6 @@ export function lignesDuRecu(recu) {
     // subdivisions. Les masquer quand elles « se ressemblent » cacherait la seule marque
     // qui dise que « Rép. 514a » contient bien sa ligne 3.
     ...(recu.adresse ? [["clé de tri", `${recu.debut} → ${recu.fin}`]] : []),
-    ["passage", recu.passage],
-    ["version", recu.version],
   ];
 }
 
@@ -331,18 +327,14 @@ export function avisDuRecueil(r) {
   if (!r.rapport.surlignages)
     avis.push("Ce fichier ne contient aucun surlignage reconnu : rien n'entrerait.");
   if (r.lecture.format === "carnet" && r.rapport.surlignages)
-    avis.push("Le carnet de l'appli entre sous l'appareil « kindle », comme le My Clippings.txt : " +
-              "un surlignage déjà recueilli depuis la liseuse est reconnu quand les deux l'écrivent " +
-              "de la même façon. Amazon peut tronquer le carnet d'un livre (limite de l'éditeur) " +
-              "sans le dire.");
+    avis.push("Amazon peut tronquer le carnet d'un livre sans le dire. Un surlignage déjà recueilli " +
+              "depuis la liseuse est reconnu s'il est écrit pareil.");
   if (r.langue === "und" && r.rapport.surlignages)
-    avis.push("La langue n'est pas dite : le fichier ne la donne pas. Les citations entreront " +
-              "en « und », non déterminée, et se corrigeront ensuite une à une.");
+    avis.push("Langue inconnue (« und ») : la choisir ici évite de la corriger ensuite, citation par citation.");
   // Les ouvrages qui ressemblent à une notice de Zotero ne se redisent pas ici : la table
   // les suggère, ligne par ligne, sous un filet pointillé, avec « Rattacher ».
   if (r.anciens)
-    avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu ` +
-              "depuis. Elles restent ; les retirer est un geste à part.");
+    avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu depuis. Elles restent.`);
   return avis;
 }
 
@@ -354,7 +346,7 @@ const accorde = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}
 
 /** Ce que la carte Zotero dit d'elle-même, avant qu'on la relise. */
 export function phraseDeZotero(z, maintenant = new Date()) {
-  if (!z.bibliotheque) return "Aucune bibliothèque connue : son numéro se pose à l'écran Base.";
+  if (!z.bibliotheque) return "À relier dans Base.";
   if (!z.derniere) return `Bibliothèque ${z.bibliotheque} · jamais lue depuis cette base`;
   return `Lue ${quandLisible(z.derniere, maintenant).replace(/^(\d)/, "le $1")}` +
     (z.annotations ? ` · ${accorde(z.annotations, "annotation")} en base` : "");
@@ -496,9 +488,12 @@ export function precisionDuDossier(avecSousDossiers, aDesSousDossiers) {
  *  La citation reste toujours, et la phrase le dit toujours. */
 export function phraseDeLaSuppression(s) {
   if (s.ecrit)
-    return `« ${s.label} » supprimé. ${s.citations} citation(s) n'y sont plus rangées ; aucune n'a disparu.`;
+    return s.citations
+      ? `« ${s.label} » supprimé. ${s.citations} citation(s) n'y sont plus rangées ; aucune n'a disparu.`
+      : `« ${s.label} » supprimé.`;
   if (s.sousDossiers)
     return `« ${s.label} » porte ${s.sousDossiers} dossier(s) : les déplacer ou les supprimer d'abord.`;
+  if (!s.citations) return `« ${s.label} » est vide.`;
   return `« ${s.label} » contient ${s.citations} citation(s). Le supprimer les en sort, ` +
     "et n'en supprime aucune.";
 }
@@ -507,7 +502,7 @@ export function phraseDeLaSuppression(s) {
 export function phraseDesDossiers(dossiers) {
   return dossiers.length
     ? `Rangée dans ${dossiers.length} dossier(s) :`
-    : "Rangée dans aucun dossier.";
+    : "aucun dossier";
 }
 
 // ─── la base ──────────────────────────────────────────────────────────────────
@@ -524,17 +519,12 @@ export function ligneDeBaseRecente(b) {
 
 // ─── la Bibliothèque ──────────────────────────────────────────────────────────
 
-const ORDRES = { texte: "dans l'ordre du texte", recent: "les plus récentes d'abord" };
-
-/** La ligne de compte : « 37 citations — toutes, dans l'ordre du texte ». Le mot
- *  « toutes » dit que la liste est exhaustive (invariant 7) ; une liste partielle dit
- *  combien elle en montre. */
-export function phraseDuCompteDuLieu(total, montrees, ordre) {
+/** La ligne de compte : « 37 citations ». Un compte nu est le total, montré en entier
+ *  (invariant 7) ; une liste partielle dit combien elle en montre. */
+export function phraseDuCompteDuLieu(total, montrees) {
   if (total === 0) return "Aucune citation.";
   const combien = `${total} citation${total > 1 ? "s" : ""}`;
-  const rang = ORDRES[ordre] ?? "";
-  if (montrees >= total) return `${combien} — ${total > 1 ? "toutes" : "la seule"}${rang ? `, ${rang}` : ""}`;
-  return `${combien} — les ${montrees} premières${rang ? `, ${rang}` : ""}`;
+  return montrees >= total ? combien : `${combien}, ${montrees} affichée${montrees > 1 ? "s" : ""}`;
 }
 
 /** Le libellé du bouton de suite : jamais de défilement infini sans total. */
@@ -585,17 +575,46 @@ export function enteteDeVersion(v) {
     [ROLES[v.role] ?? v.role, v.base ? "texte de base" : null,
      v.traducteurs?.length ? `trad. ${v.traducteurs.join(", ")}` : null].filter(Boolean).join(", "),
   ].join(" · ");
-  const droite = [v.source ?? "source non identifiée", v.annonce].filter(Boolean).join(" · ");
+  const droite = [v.source ?? "source non identifiée", v.publication, v.annonce].filter(Boolean).join(" · ");
   return { gauche, droite };
+}
+
+/** D'où vient une citation, en deux morceaux : « Proust, À la recherche du temps perdu » et
+ *  « p. 12 ». LE LIVRE ET LA PAGE SONT LA RÈGLE (Hugo, 26 décembre) ; un repère comme
+ *  « Rép. 514a » les remplace quand la citation en a un, et se lit alors dans l'œuvre et
+ *  non dans le livre. `null` quand on ne sait rien. */
+export function provenanceLisible({ auteurs, oeuvre, source, adresse, annonce }) {
+  const titre = adresse ? oeuvre ?? source : source ?? oeuvre;
+  return {
+    titre: [auteurs?.join(", "), titre].filter(Boolean).join(", ") || null,
+    place: adresse ?? annonce ?? null,
+  };
+}
+
+/** Ce qu'un arbre replié laisse voir. `items` est à plat, dans l'ordre, chacun avec sa
+ *  `profondeur` ; `ouvert(item)` dit si sa branche est dépliée. */
+export function lignesVisibles(items, ouvert) {
+  const lignes = [];
+  let sous = Infinity;
+  items.forEach((item, i) => {
+    if (item.profondeur > sous) return;
+    sous = Infinity;
+    const enfants = (items[i + 1]?.profondeur ?? 0) > item.profondeur;
+    const deplie = enfants && ouvert(item);
+    if (enfants && !deplie) sous = item.profondeur;
+    lignes.push({ item, enfants, ouvert: deplie });
+  });
+  return lignes;
 }
 
 /** Le fil d'Ariane du lieu choisi, en segments. */
 export function arianeDuLieu(lieu) {
   if (!lieu || lieu.type === "tout") return ["Toute la base"];
   if (lieu.type === "nonClassees") return ["Non classées"];
+  if (lieu.type === "aVerifier") return ["À vérifier"];
   if (lieu.type === "dossier") return [...lieu.chemin];
   const rubrique = {
-    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Vues", aVerifier: "Vues",
+    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
   }[lieu.type];
   return [rubrique, lieu.libelle].filter(Boolean);
 }
@@ -607,7 +626,7 @@ export function phraseDuLieuVide(lieu) {
       "par « Ranger dans un dossier ».";
   if (lieu?.type === "nonClassees") return "Toutes les citations sont rangées dans un dossier.";
   if (lieu?.type === "aVerifier") return "Rien à vérifier : tout ce qu'une machine a lu a été relu.";
-  if (!lieu || lieu.type === "tout") return "La base est vide. « + Nouvelle citation » en ajoute une.";
+  if (!lieu || lieu.type === "tout") return "La base est vide. « + Ajouter » en fait entrer une.";
   return "Aucune citation.";
 }
 
@@ -642,8 +661,8 @@ export function etatDeLaListeVide({ lieu, total, texte, filtres, suggestion, sou
     titre: "Cette base est vide",
     phrase: "Commence par ce que tu as déjà surligné, ou par une citation à la main.",
     actions: [
-      { libelle: "Importer de Zotero", href: "./importer.html" },
-      { libelle: "D'une liseuse", href: "./importer.html" },
+      { libelle: "Importer de Zotero", href: "./saisir.html?mode=importer" },
+      { libelle: "D'une liseuse", href: "./saisir.html?mode=importer" },
       { libelle: "Nouvelle citation", href: "./saisir.html", plein: true },
     ],
   };
@@ -732,7 +751,7 @@ export function phraseDesDefauts(defauts) {
 
 /** Un doublon probable, en une ligne : où il est, d'où il vient, quand il est entré. */
 export function ligneDuDoublon(d) {
-  const ou = [d.adresse, d.oeuvre, d.source].filter(Boolean).join(", ");
+  const ou = [...new Set([d.adresse, d.oeuvre, d.source])].filter(Boolean).join(", ");
   const quand = new Date(d.creeeLe).toLocaleDateString("fr", { day: "numeric", month: "short", year: "numeric" });
   return `Déjà là${ou ? ` (${ou})` : ""} — ${nomDOrigine(d.origine)}, entrée le ${quand} : ${d.raison}.`;
 }
@@ -828,6 +847,17 @@ export function phraseDesCartes(n) {
     : "1 carte de révision masque des mots de ce texte : si vous le corrigez, elle sera à refaire.";
 }
 
+/** La mise en forme n'est plus celle qu'on a chargée, ou ce qui en était perdu s'oublie. */
+export const formeChangee = (avant, courant) => Boolean(courant.formeOubliee) ||
+  JSON.stringify(courant.marques ?? []) !== JSON.stringify(avant.marques ?? []);
+
+/** Ce qui était mis en forme, et que le texte d'aujourd'hui n'a plus à la même place. */
+export function phraseDesMarquesPerdues(perdues) {
+  const noms = { italic: "en italique", bold: "en gras", emphasis_added: "« je souligne »", highlight: "surligné" };
+  return `Le texte a changé depuis, et cette mise en forme est à refaire : ${
+    perdues.map((p) => `« ${p.mots} » (${noms[p.kind]})`).join(", ")}.`;
+}
+
 /** Ce qui a changé entre l'état chargé et l'état courant, en mots, dans l'ordre de
  *  l'écran. Chaque état : `{ versions: [{version, langue, texte, role, page, aVerifier,
  *  fige}], tags: [{id?, label}], dossiers: [id], note }`. */
@@ -839,11 +869,17 @@ export function changementsDeLaModif(charge, courant) {
     if (!avant) continue;
     const de = plusieurs ? ` (${nomDeLangue(avant.langue)})` : "";
     if (v.texte.trim() !== avant.texte) dits.push(`le texte ${nomDeLangue(v.langue)}`);
+    else if (formeChangee(avant, v)) dits.push(`la mise en forme${de}`);
     if (v.langue.trim() !== avant.langue) dits.push(`la langue${de}`);
     if (v.role !== avant.role) dits.push(`le rôle${de}`);
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
     if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
     if (v.fige !== avant.fige) dits.push(`la typographie${de}`);
+  }
+  for (const l of courant.livres ?? []) {
+    const avant = charge.livres.find((x) => x.edition === l.edition);
+    if (Object.keys(l.publication).some((c) => l.publication[c].trim() !== (avant.publication[c] ?? "")))
+      dits.push(`les infos de « ${avant.libelle} »`);
   }
   const compte = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
   const idsAvant = new Set(charge.tags.map((t) => t.id));
@@ -897,12 +933,12 @@ export function phraseDuTag(t) {
 
 // ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
 
-/** « 115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux ». */
+/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux ». */
 export function phraseDeLOeuvre(f) {
   const n = (x, un, des) => `${x} ${x > 1 ? des : un}`;
   const sans = f.citations - f.placees;
   const morceaux = [n(f.citations, "citation", "citations")];
-  if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans adresse`
+  if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans livre ni page`
     : f.citations > 1 ? "toutes placées dans le texte" : "placée dans le texte");
   if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "travail", "travaux")}`);
   return morceaux.join(" · ");
@@ -931,7 +967,7 @@ export function ongletDeLaPage(chemin) {
   if (page === "saisir") return "saisie";
   if (page === "reviser") return "reviser";
   if (page === "travaux") return "travaux";
-  if (page === "importer" || page === "oceriser" || page === "tags" || page === "base") return "plus";
+  if (page === "tags" || page === "base") return "plus";
   return null;
 }
 
@@ -949,21 +985,20 @@ export function libelleDeReviser(total) {
 }
 
 /** La ligne sous le champ « livre », une fois le livre choisi (spécification des écrans,
- *  §6). Chaque sorte de livre dit ce que l'enregistrement en fera : une notice de Zotero
- *  n'entre dans la base qu'avec la citation, et un livre nommé à la main n'a pas de
- *  notice — c'est sa différence, et elle doit se voir avant d'enregistrer. */
+ *  §6), en deux mots (Hugo, 26 décembre : « trop verbeux »). La sorte du livre se voit
+ *  avant d'enregistrer ; ce que l'enregistrement en fera est dans `docs/`. */
 export function phraseDuLivre(choix, saisi = "") {
   if (!choix) {
     return saisi.trim()
-      ? `« ${saisi.trim()} » n'est pas choisi : sans choix dans la liste, la citation s'enregistre sans livre.`
+      ? `« ${saisi.trim()} » n'est pas choisi : la citation sera sans livre.`
       : "";
   }
   if (choix.genre === "base") {
     const n = choix.citations ?? 0;
     return `dans Ibid · ${n > 1 ? `${n} citations` : n ? "1 citation" : "aucune citation encore"}`;
   }
-  if (choix.genre === "zotero") return "notice Zotero — elle entrera dans Ibid à l'enregistrement.";
-  return "nouveau livre, sans notice — il pourra se relier plus tard à sa notice Zotero.";
+  if (choix.genre === "zotero") return "notice Zotero";
+  return "nouveau livre";
 }
 
 /** Le titre du groupe Zotero dans la liste des livres. « autres » : les notices déjà
@@ -1011,7 +1046,7 @@ export function quandLisible(iso, maintenant = new Date()) {
 /** Ce que l'encadré de sauvegarde dit en premier. Jamais sauvegardée se dit franchement :
  *  c'est le seul état de cet écran qui doive inquiéter. */
 export function phraseDeLaSauvegarde(s, maintenant = new Date()) {
-  if (!s.derniere) return "Aucune sauvegarde de cette base dans ce dossier.";
+  if (!s.derniere) return "Aucune sauvegarde.";
   const autres = s.nombre > 1 ? ` · ${s.nombre} sauvegardes dans ce dossier` : "";
   return `Dernière : ${quandLisible(s.derniere.le, maintenant)}${autres}`;
 }
@@ -1019,15 +1054,15 @@ export function phraseDeLaSauvegarde(s, maintenant = new Date()) {
 /** L'état de l'index, en une phrase : ce qui manque d'abord, ce qui est muet ensuite. */
 export function phraseDeLIndex(r) {
   const parts = [];
-  if (r.perimees) parts.push(`${r.perimees} citation${r.perimees > 1 ? "s" : ""} pas encore indexée${r.perimees > 1 ? "s" : ""} : une recherche ne les trouverait pas`);
+  if (r.perimees) parts.push(`${r.perimees} citation${r.perimees > 1 ? "s" : ""} pas encore indexée${r.perimees > 1 ? "s" : ""}`);
   if (r.muettes) parts.push(`${r.muettes} citation${r.muettes > 1 ? "s" : ""} ne se retrouve${r.muettes > 1 ? "nt" : ""} par aucun mot`);
-  if (!parts.length) return r.versions ? "À jour : chaque citation se retrouve par ses mots." : "Aucune citation encore.";
+  if (!parts.length) return r.versions ? "À jour." : "Aucune citation encore.";
   return parts.join(" · ") + ".";
 }
 
 /** D'où vient la bibliothèque Zotero que la base lit. */
 export function phraseDeLaBibliotheque(z) {
-  if (!z.bibliotheque) return "Aucune bibliothèque connue : la recherche de notice à la saisie ne peut pas chercher.";
+  if (!z.bibliotheque) return "Aucune bibliothèque reliée.";
   const d = {
     environnement: "donnée par la variable IBID_ZOTERO_BIBLIOTHEQUE",
     reglage: "donnée ici",
@@ -1191,7 +1226,7 @@ export function marqueDeCopie(copieeLe, relecture, citee, maintenant = new Date(
 
 /** L'adresse de la saisie pour un ouvrage que le document cite et qu'Ibid n'a pas encore.
  *
- *  Le travail est nommé, comme pour « + Nouvelle citation, ici ». Le livre l'est aussi :
+ *  Le travail est nommé, comme pour « + Ajouter ici ». Le livre l'est aussi :
  *  par sa notice Zotero quand le document en portait l'URI — la saisie la prend alors pour
  *  choisie —, sinon par son seul titre, que la saisie pose dans le champ pour qu'on
  *  choisisse soi-même. Un titre ne suffit pas à désigner une notice. */
