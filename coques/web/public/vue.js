@@ -949,21 +949,20 @@ export function libelleDeReviser(total) {
 }
 
 /** La ligne sous le champ « livre », une fois le livre choisi (spécification des écrans,
- *  §6). Chaque sorte de livre dit ce que l'enregistrement en fera : une notice de Zotero
- *  n'entre dans la base qu'avec la citation, et un livre nommé à la main n'a pas de
- *  notice — c'est sa différence, et elle doit se voir avant d'enregistrer. */
+ *  §6), en deux mots (Hugo, 26 décembre : « trop verbeux »). La sorte du livre se voit
+ *  avant d'enregistrer ; ce que l'enregistrement en fera est dans `docs/`. */
 export function phraseDuLivre(choix, saisi = "") {
   if (!choix) {
     return saisi.trim()
-      ? `« ${saisi.trim()} » n'est pas choisi : sans choix dans la liste, la citation s'enregistre sans livre.`
+      ? `« ${saisi.trim()} » n'est pas choisi : la citation sera sans livre.`
       : "";
   }
   if (choix.genre === "base") {
     const n = choix.citations ?? 0;
     return `dans Ibid · ${n > 1 ? `${n} citations` : n ? "1 citation" : "aucune citation encore"}`;
   }
-  if (choix.genre === "zotero") return "notice Zotero — elle entrera dans Ibid à l'enregistrement.";
-  return "nouveau livre, sans notice — il pourra se relier plus tard à sa notice Zotero.";
+  if (choix.genre === "zotero") return "notice Zotero";
+  return "nouveau livre";
 }
 
 /** Le titre du groupe Zotero dans la liste des livres. « autres » : les notices déjà

@@ -39,7 +39,7 @@
 
     <p class="alerte" id="alerte" role="alert" hidden></p>
 
-    <label class="intitule-champ" for="texte">Le texte, tel qu'il est dans le livre</label>
+    <label class="intitule-champ" for="texte">texte</label>
     <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"></textarea>
     <!-- Ce que la saisie PROPOSE, sans jamais l'appliquer : les défauts d'un copier-coller,
          puis le doublon probable, approchant et annoncé comme tel (invariant 7). -->
@@ -65,7 +65,7 @@
     <div class="approchant" id="doublons" role="status" hidden></div>
 
     <details class="cadre traduction-tout-de-suite" id="avec-traduction">
-      <summary>Ajouter la traduction tout de suite</summary>
+      <summary>Ajouter sa traduction</summary>
       <textarea id="trad-texte" class="texte-saisi petit" aria-label="texte de la traduction"></textarea>
       <div class="outils">
         <label>langue <input id="trad-langue" value="fr" size="6" list="langues-connues"></label>
@@ -97,22 +97,22 @@
              noyau en tire la forme affichée, la forme rangée et le nom court des copies. -->
         <div id="auteurs"></div>
         <datalist id="auteurs-connus"></datalist>
-        <button type="button" class="lien" id="autre-auteur">+ un autre auteur</button>
+        <button type="button" class="lien" id="autre-auteur">+ auteur</button>
         <div class="grille-champs">
           <label>page <input id="page" size="8"></label>
         </div>
         <!-- DEUX QUESTIONS SÉPARÉES, posées à part (Hugo, 26 décembre) : « texte ancien ou
              traduit » les mêlait, et ne disait pas laquelle on posait. La case EST le rôle
              « traduction » de la ligne d'outils : la cocher ou choisir le rôle, c'est pareil. -->
-        <label class="case-travail"><input type="checkbox" id="est-traduction"> ce texte est une traduction</label>
+        <label class="case-travail"><input type="checkbox" id="est-traduction"> traduction</label>
         <div class="grille-champs" id="champs-traducteur" hidden>
-          <label>nom du traducteur <input id="traducteur" list="traducteurs-connus"></label>
+          <label>traducteur <input id="traducteur" placeholder="nom" list="traducteurs-connus"></label>
           <label>prénom <input id="traducteur-prenom"></label>
         </div>
         <!-- Replié : pour un livre courant, le livre et l'œuvre sont la même chose. -->
         <details class="plus-de-champs" id="par-lieu">
-          <summary>citer par chant, vers ou paragraphe <span class="discret" id="par-lieu-dit">(Homère, la Bible, Platon…)</span></summary>
-          <p class="discret">Pour un texte qu'on cite de la même façon dans toutes ses éditions : « Rép. 514a ».</p>
+          <summary>autre repère que la page <span class="discret" id="par-lieu-dit"></span></summary>
+          <p class="discret">Chant, vers ou paragraphe, pour un texte cité de la même façon dans toutes ses éditions (Homère, la Bible, Platon) : « Rép. 514a ».</p>
           <div class="grille-champs">
             <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="ex. La République"></label>
             <datalist id="oeuvres-connues"></datalist>
@@ -138,7 +138,7 @@
           <span id="dossiers-poses"></span>
           <select id="dossier" aria-label="ajouter un dossier"></select>
         </div>
-        <label class="case-travail"><input type="checkbox" id="avec-travail"> la ranger dans un travail</label>
+        <label class="case-travail"><input type="checkbox" id="avec-travail"> dans un travail</label>
         <div class="grille-champs" id="champs-travail" hidden>
           <label>travail <input id="travail" list="travaux-connus" placeholder="Chapitre II"></label>
           <datalist id="travaux-connus"></datalist>
@@ -150,8 +150,7 @@
     </div>
 
     <section class="cadre apercu" aria-live="polite">
-      <p class="sous-titre">Copiée pour citer, elle donnera
-        · profil <select id="profil" aria-label="profil"></select></p>
+      <p class="sous-titre">Aperçu · <select id="profil" aria-label="profil"></select></p>
       <div id="apercu" class="rendu"></div>
     </section>
 

@@ -98,7 +98,10 @@ async function garnir() {
 
 // ─── le texte ─────────────────────────────────────────────────────────────────
 
-const compter = () => { $("compteur").textContent = compteDuTexte($("texte").value); };
+const compter = () => {
+  $("compteur").textContent = compteDuTexte($("texte").value);
+  $("joindre").hidden = !$("texte").value.trim().includes("\n");
+};
 $("texte").addEventListener("input", compter);
 
 // La règle de jonction vit dans le noyau : le tiret de fin de ligne se garde, le blanc de
@@ -308,7 +311,8 @@ function ajouterUnAuteur(focus = false) {
     ligne.append(l);
     return i;
   };
-  const nom = champ(n ? "nom de l'autre auteur" : "nom de l'auteur", "nom");
+  const nom = champ("auteur", "nom");
+  nom.placeholder = "nom";
   const prenom = champ("prénom", "prenom");
   if (!n) nom.id = "auteur";
   nom.setAttribute("list", "auteurs-connus");
@@ -344,7 +348,7 @@ const CHAMPS_DU_LIEU = ["oeuvre", "oeuvre-tri", "systeme", "composantes", "jusqu
 function direLeRepli() {
   const n = CHAMPS_DU_LIEU.filter((id) => $(id).value.trim()).length;
   $("par-lieu-dit").textContent = n && !$("par-lieu").open
-    ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "(Homère, la Bible, Platon…)";
+    ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "";
 }
 $("par-lieu").addEventListener("toggle", direLeRepli);
 

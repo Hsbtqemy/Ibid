@@ -40,9 +40,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 ### Saisir un livre courant
 
 - **Livre, auteur et page suffisent.** Le traducteur se montre en
-  cochant « ce texte est une traduction » ; l'œuvre et l'endroit du texte sont repliés sous
-  « citer par chant, vers ou paragraphe ». Un auteur sans œuvre était refusé : il
+  cochant « traduction » ; l'œuvre et l'endroit du texte sont repliés sous
+  « autre repère que la page ». Un auteur sans œuvre était refusé : il
   s'attache maintenant au livre.
+- Les libellés de Nouvelle citation tiennent en un ou deux mots.
 - **Le nom et le prénom de l'auteur se donnent à part**, et un livre peut avoir plusieurs
   auteurs. La copie porte le nom seul, les listes se rangent à « Proust, Marcel ».
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
