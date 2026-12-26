@@ -111,7 +111,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Zotero fermé : le groupe Zotero dit qu'il ne répond pas, et la saisie reste possible
 - [ ] Choisir une notice Zotero : la citation enregistrée porte ce livre, et la notice n'est rapatriée qu'à l'enregistrement
 - [ ] Un livre nommé à la main, un auteur et une page suffisent : l'aperçu donne « (Proust, À la recherche du temps perdu, p. 12) »
-- [ ] « texte ancien ou traduit » est replié ; rempli puis replié, il dit combien de champs le sont ; choisir le rôle traduction l'ouvre
+- [ ] Cocher « ce texte est une traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse
+- [ ] « citer par chant, vers ou paragraphe » est replié ; rempli puis replié, il dit combien de champs le sont
 - [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
 - [ ] « Ajouter la traduction tout de suite » : la traduction entre avec son livre et sa page, dans la même citation
 - [ ] Tags, dossiers, « la ranger dans un travail » avec ce que j'en fais, et ma note entrent tous avec la citation
