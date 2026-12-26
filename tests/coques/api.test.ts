@@ -89,7 +89,7 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     const t = (r.trouvailles as unknown as Array<{ texte: string; base: { texte: string; langue: string; sens: string } | null }>)[0]!;
     assert.equal(t.texte, "the cave");
     // Les deux versions, et le sens du texte de base vient du noyau comme l'autre.
-    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
+    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr", marques: [] });
   });
 
   test("un lieu dans l'œuvre se cherche par les mêmes champs qu'à la saisie, et la liste sort dans l'ordre du texte", async (ctx) => {
@@ -1674,5 +1674,23 @@ describe("l'écran Travaux", () => {
     assert.equal(e.nom, "Chapitre III.docx");
     assert.equal(Buffer.from(e.base64, "base64").subarray(0, 2).toString(), "PK");
     assert.match(e.phrase, /^2 citation/);
+  });
+});
+
+describe("la mise en forme par la couture", () => {
+  const poster = (chemin: string, corps: unknown) =>
+    ({ methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  test("elle entre avec la citation, revient dans la liste, et un intervalle faux se refuse", async (ctx) => {
+    const db = neuve(ctx);
+    const marques = [{ kind: "italic", debut: 3, fin: 10 }, { kind: "highlight", debut: 0, fin: 2 }];
+    assert.equal((await traiter(db, poster("/api/citer", { texte: "le Cratyle", langue: "fr", marques }))).statut, 200);
+    const r = corps(await traiter(db, q("/api/chercher", "texte=cratyle")));
+    const [t] = r.trouvailles as unknown as Array<{ texte: string; marques: Array<{ kind: string }> }>;
+    assert.equal(t!.texte, "le Cratyle");
+    assert.deepEqual(t!.marques.map((m) => m.kind).sort(), ["highlight", "italic"]);
+    for (const faux of [[{ kind: "italic", debut: 3, fin: 99 }], [{ kind: "rouge", debut: 0, fin: 1 }], "gras"])
+      assert.equal((await traiter(db, poster("/api/citer", { texte: "autre texte", langue: "fr", marques: faux }))).statut, 400);
+    assert.equal(corps(await traiter(db, q("/api/chercher", "texte=autre"))).total, 0, "rien n'est entré à moitié");
   });
 });

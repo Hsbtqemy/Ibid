@@ -4,6 +4,8 @@
 // quand même être vérifiés : ce fichier est le pont. Il ne décrit que ce que `vue.js`
 // exporte — en déclarer davantage donnerait à croire qu'on l'a vérifié.
 
+import type { Marque } from "./marques.js";
+
 export type Trouvaille = {
   source: string | null;
   adresse: string | null;
@@ -165,12 +167,15 @@ export function phraseDuGesteEnLot(geste: "classer" | "declasser" | "ranger" | "
 export function difference(avant: string, apres: string): Array<{ genre: "meme" | "retire" | "ajoute"; texte: string }>;
 export function phraseDesCartes(n: number): string;
 export type EtatDeModif = {
-  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean }>;
+  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean;
+    marques?: readonly Marque[]; formeOubliee?: boolean }>;
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];
   note: string | null;
   livres?: Array<{ edition: string; libelle?: string; publication: Record<string, string | null> }>;
 };
+export function formeChangee(avant: { marques?: readonly Marque[] }, courant: { marques?: readonly Marque[]; formeOubliee?: boolean }): boolean;
+export function phraseDesMarquesPerdues(perdues: ReadonlyArray<{ kind: string; mots: string }>): string;
 export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
 export function phraseDesChangements(dits: readonly string[]): string;
 export function phraseDesPaires(n: number): string;

@@ -144,6 +144,7 @@ body.coque {
   --retrait-fond: #FBE3E1; --retrait: #8C1D18; --ajout-fond: #DFF3E4; --ajout: #1D5B2C;
   --frise-impair: #E3E8F0; --frise-pair: #D2DBE8;
   --survol-lateral: rgb(255 255 255 / .55); --sur-encre-doux: rgb(255 255 255 / .6); --ombre: rgb(0 0 0 / .14);
+  --surligne: #FFE58A;
   --interface: Inter, var(--texte);
   --serif: "Noto Serif", "Noto Serif Hebrew", var(--citation);
   color-scheme: light;
@@ -166,6 +167,7 @@ body.coque {
   --retrait-fond: #45211E; --retrait: #F3B4AD; --ajout-fond: #1E3A27; --ajout: #A6DBB5;
   --frise-impair: #2C3646; --frise-pair: #37455A;
   --survol-lateral: rgb(255 255 255 / .06); --sur-encre-doux: rgb(20 32 47 / .65); --ombre: rgb(0 0 0 / .5);
+  --surligne: #5C4A12;
   color-scheme: dark;
 }
 .coque :focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; border-radius: 4px; }
@@ -479,10 +481,31 @@ body.coque {
   color: var(--texte-1); text-decoration: none; background: var(--surface); font-size: 13px; }
 .intitule-champ { display: block; font-size: 12.5px; color: var(--texte-2); opacity: 1; margin: 0 0 .25rem; }
 /* Le texte grandit avec ce qu'on y met, entre 200 px et 70 % de la fenêtre. */
-.coque textarea.texte-saisi { width: 100%; box-sizing: border-box; font-family: var(--serif); font-size: 19px;
+.coque .texte-saisi { width: 100%; box-sizing: border-box; font-family: var(--serif); font-size: 19px;
   line-height: 1.55; field-sizing: content; min-height: 200px; max-height: 70vh; resize: vertical;
   padding: .7rem .9rem; border-radius: 10px; white-space: pre-wrap; }
-.coque textarea.texte-saisi.petit { font-size: 16px; min-height: 110px; }
+.coque .texte-saisi.petit { font-size: 16px; min-height: 110px; }
+/* ─── l'éditeur : la barre de mise en forme et le texte, en un seul cadre ─── */
+.coque .editeur { border: 1px solid var(--filet-lateral); border-radius: 10px; background: var(--surface); }
+.coque .editeur:focus-within { outline: 2px solid var(--encre); outline-offset: 1px; }
+.coque .editeur .texte-saisi { border-radius: 0 0 10px 10px; overflow-y: auto; overflow-wrap: anywhere; outline: none;
+  caret-color: var(--encre); }
+.barre-de-forme { display: flex; align-items: center; gap: 2px; padding: 3px 7px; border-bottom: 1px solid var(--filet);
+  border-radius: 10px 10px 0 0; background: var(--teinte); }
+.coque .barre-de-forme button.icone { width: 32px; height: 30px; padding: 0; display: grid; place-items: center;
+  border-radius: 6px; color: var(--texte-2); }
+.coque .barre-de-forme button.icone:hover { background: var(--survol); }
+.coque .barre-de-forme button.icone[aria-pressed="true"] { background: var(--choisi); color: var(--encre);
+  box-shadow: inset 0 0 0 1px var(--encre); }
+.barre-de-forme .lettre { font-weight: 700; font-size: 16px; line-height: 1; }
+.barre-de-forme .filet { width: 1px; height: 18px; background: var(--filet-lateral); margin: 0 5px; }
+.barre-de-forme .trait-surligneur { stroke: var(--ambre); stroke-width: 3; }
+/* Le repère du lecteur, qui ne sort jamais d'Ibid. L'encre du texte ne change pas. */
+.coque mark { background: var(--surligne); color: inherit; border-radius: 2px; }
+/* Des mots encore sélectionnés montrent déjà leur surlignage : sans ça, le clic semble perdu. */
+.coque mark::selection { background: color-mix(in srgb, var(--surligne) 65%, var(--selection)); }
+/* Dans l'éditeur seulement : distinguer mon italique de celui de l'auteur. */
+.texte-saisi .je-souligne { text-decoration: underline dotted; text-underline-offset: 4px; }
 .coque textarea.note-saisie { width: 100%; box-sizing: border-box; field-sizing: content; min-height: 70px; max-height: 40vh; }
 .formulaire-saisie > .outils { margin-top: .5rem; }
 .compteur { color: var(--texte-3); font-variant-numeric: tabular-nums; }

@@ -19,6 +19,7 @@
 // version, jamais au niveau du passage.
 
 import type { DatabaseSync } from "node:sqlite";
+import { marquesDe, poserMarques, rogner, type LigneDeMarque, type Marque } from "./mise-en-forme.ts";
 import { commencer } from "./transaction.ts";
 import { corriger, figer } from "./corriger.ts";
 import { marquerAVerifier } from "./ocr.ts";
@@ -59,6 +60,9 @@ export type VersionAModifier = {
   /** Les cartes à trous dont le masque tient sur le texte d'aujourd'hui, et deviendrait
    *  faux si le texte change. */
   cartes: number;
+  marques: Marque[];
+  /** Ce qui ne tombe plus sur ses mots, parce que le texte a changé sans l'écran. */
+  marquesPerdues: LigneDeMarque[];
 };
 
 export type LivreAModifier = { edition: string; libelle: string; deZotero: boolean; publication: Publication };
@@ -119,7 +123,9 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
                                   JOIN card k ON k.id = c.card_id
                                  WHERE c.version_id = ? AND k.suspended_at IS NULL`).all(v.id) as
       Array<{ f: string }>).filter((c) => c.f === actuelle).length;
+    const { posees, perdues } = marquesDe(db, v.id);
     return {
+      marques: posees, marquesPerdues: perdues,
       version: v.id, base: v.base, role: v.role, langue: v.langue, texte: v.texte,
       traducteurs: v.traducteurs, source: t.source,
       page: t.typeLocator === "page" ? t.locator : null,
@@ -147,6 +153,9 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
 export type ModifVersion = {
   version: string;
   texte?: string;
+  /** TOUTE la mise en forme voulue, comptée sur `texte` — ou sur le texte enregistré quand
+   *  il n'est pas donné. Absente, rien n'y touche. */
+  marques?: readonly Marque[];
   langue?: string;
   role?: string;
   /** Vide : la page est retirée. */
@@ -171,7 +180,7 @@ export type Modification = {
 
 /** Un changement fait, pour que l'écran — et la commande — le disent. */
 export type Changement =
-  | { genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
+  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
   | { genre: "livre" | "tag" | "dossier" | "note"; n: number };
 
 /** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
@@ -186,7 +195,7 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
         throw new VersionEtrangere(`la version ${mv.version} n'appartient pas à cette citation`);
       const avant = db.prepare("SELECT language, role, text_raw, locator, locator_kind FROM text_version WHERE id = ?")
         .get(mv.version) as { language: string; role: string; text_raw: string; locator: string | null; locator_kind: string | null };
-      const dire = (genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
+      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
         faits.push({ genre, version: mv.version, langue: mv.langue ?? avant.language });
 
       if (mv.langue !== undefined && mv.langue !== avant.language) {
@@ -204,6 +213,10 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
         corriger(db, mv.version, mv.texte);
         dire("texte");
       }
+      // APRÈS la correction : les bornes valent sur le texte qu'elle vient d'écrire.
+      if (mv.marques !== undefined &&
+          poserMarques(db, mv.version, mv.texte === undefined ? mv.marques : rogner(mv.texte, mv.marques).marques))
+        dire("mise-en-forme");
       if (mv.page !== undefined) {
         const page = mv.page.trim();
         const actuelle = avant.locator_kind === "page" ? avant.locator : null;

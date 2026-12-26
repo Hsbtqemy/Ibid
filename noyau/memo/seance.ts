@@ -30,6 +30,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { parVersion, type Trouvee } from "../modele/saisie.ts";
 import { reference } from "../rendu/formes.ts";
+import { surLeRendu } from "../rendu/mise-en-forme.ts";
+import type { Marque } from "../modele/mise-en-forme.ts";
 import { espacer, isoler, enBloc } from "../rendu/typographie.ts";
 import type { Profil } from "../rendu/profils.ts";
 import {
@@ -61,6 +63,9 @@ export const TROU = "[…]";
 
 export type Bloc =
   | { quoi: "citation"; texte: string; langue: string; bloc: boolean; reponses?: string[];
+      /** La mise en forme, comptée sur `texte`. Absente du texte à trous : elle donnerait
+       *  un indice sur le mot masqué. */
+      marques?: Marque[];
       /** Une machine a lu ce texte et personne ne l'a relu. Une carte qui interroge un
        *  texte non vérifié fait apprendre une faute possible : la marque doit se voir
        *  là autant qu'ailleurs. */
@@ -78,17 +83,21 @@ function typographier(t: Trouvee, profil: Profil, texte = t.texte): string {
   return isoler(espace, t.langue, profil);
 }
 
-const citation = (t: Trouvee, profil: Profil, texte = t.texte, reponses?: string[]): Bloc => ({
-  quoi: "citation",
-  texte: typographier(t, profil, texte),
-  langue: t.langue,
-  // Le seuil se mesure sur le texte SOURCE, comme au rendu : une règle d'espacement ne
-  // doit pas pouvoir faire basculer une citation en bloc en ajoutant trois caractères
-  // invisibles.
-  bloc: enBloc(texte, profil),
-  ...(reponses ? { reponses } : {}),
-  ...(t.aVerifier ? { aVerifier: true } : {}),
-});
+const citation = (t: Trouvee, profil: Profil, texte = t.texte, reponses?: string[]): Bloc => {
+  const rendu = typographier(t, profil, texte);
+  return {
+    quoi: "citation",
+    texte: rendu,
+    ...(texte === t.texte && t.marques.length ? { marques: surLeRendu(t.texte, rendu, t.marques) } : {}),
+    langue: t.langue,
+    // Le seuil se mesure sur le texte SOURCE, comme au rendu : une règle d'espacement ne
+    // doit pas pouvoir faire basculer une citation en bloc en ajoutant trois caractères
+    // invisibles.
+    bloc: enBloc(texte, profil),
+    ...(reponses ? { reponses } : {}),
+    ...(t.aVerifier ? { aVerifier: true } : {}),
+  };
+};
 
 const laVersion = (db: DatabaseSync, id: string): Trouvee => {
   const t = parVersion(db, id);

@@ -11,6 +11,23 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Italique, gras et surlignage
+
+- Quatre boutons au-dessus du texte, dans Nouvelle citation et dans Modifier : italique, gras,
+  « je souligne » et surlignage. Ctrl+I et Ctrl+B marchent aussi.
+- **L'italique et le gras sortent** à la copie, en Word et en LaTeX.
+- **« Je souligne »** met en italique des mots que vous soulignez vous-même, et la référence
+  l'ajoute : « p. 46, je souligne ». Avec un style, la mention suit sa langue.
+- **Le surlignage ne sort jamais** d'Ibid : c'est un repère pour vous.
+- Coller depuis Word garde l'italique et le gras, et laisse les polices, les tailles et les
+  couleurs.
+- Le texte enregistré reste nu : la recherche ne change pas. Si un texte est corrigé et que
+  l'italique ne tombe plus sur ses mots, il n'est plus montré, et Modifier dit quoi refaire.
+- **Zotero** : l'italique et le gras posés dans son lecteur arrivent comme tels. Ils
+  s'affichaient en balises, `<i>Cratyle</i>`. Pour les citations déjà importées, relancer
+  un import complet suffit.
+- En ligne de commande : `npm run mettre-en-forme`.
+
 ### Le greffon Zotero, après un essai dans Zotero 10
 
 - Dans la section « Ibid », la page se lit sous sa citation, et non plus à sa gauche.

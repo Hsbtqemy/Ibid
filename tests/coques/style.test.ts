@@ -87,6 +87,7 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
     const paires = [
       ...["--texte-1", "--texte-2", "--texte-3"].flatMap((t) =>
         ["--fond", "--surface", "--lateral", "--teinte"].map((f) => [t, f])),
+      ["--texte-1", "--surligne"],
       ["--lieu", "--surface"], ["--lieu", "--survol"], ["--lieu", "--choisi"], ["--lieu", "--selection"],
       ["--encre", "--surface"], ["--encre", "--fond"], ["--encre", "--choisi"], ["--sur-encre", "--encre"],
       ["--ambre", "--ambre-fond"], ["--erreur", "--surface"],

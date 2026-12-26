@@ -241,6 +241,24 @@ function runsDe(morceaux: readonly Fragment[], langue: string, rtl: boolean): st
   }).join("");
 }
 
+/** Les fragments, coupés devant la ponctuation finale du TEXTE ENTIER.
+ *
+ *  Elle peut tenir sur plusieurs fragments : une citation qui finit en italique laisse son
+ *  point d'un côté de la balise et le guillemet de l'autre. Ne regarder que le dernier
+ *  mettait l'appel entre les deux. */
+export function couperLaFinale(morceaux: readonly Fragment[], motif: RegExp): { avant: Fragment[]; finale: Fragment[] } {
+  const entier = morceaux.map((f) => f.texte).join("");
+  let reste = entier.length - (motif.exec(entier)?.[0].length ?? 0);
+  const avant: Fragment[] = [], finale: Fragment[] = [];
+  for (const f of morceaux) {
+    const n = Math.max(0, Math.min(f.texte.length, reste));
+    if (n) avant.push({ ...f, texte: f.texte.slice(0, n) });
+    if (n < f.texte.length) finale.push({ ...f, texte: f.texte.slice(n) });
+    reste -= f.texte.length;
+  }
+  return { avant, finale };
+}
+
 /** Les runs d'un HTML restreint, dans une langue donnée. */
 const runs = (html: string, langue: string, rtl: boolean): string =>
   runsDe(fragments(html), langue, rtl);
@@ -325,28 +343,20 @@ function paragraphe(p: Paragraphe, numeroNote: number | null): string {
   }).join("");
 
 
-  // L'appel se glisse dans le DERNIER fragment, avant sa ponctuation finale. Découper
+  // L'appel se glisse avant la ponctuation finale. Découper
   // le texte plutôt que le HTML : une balise fermante traîne souvent après le dernier
   // mot, et couper le HTML à l'aveugle produirait du balisage impossible.
   if (appel && p.appelAvantPonctuation) {
-    const morceaux = fragments(p.html);
-    const dernier = morceaux[morceaux.length - 1];
-    if (dernier) {
-      const finale = PONCTUATION_FINALE.exec(dernier.texte)?.[0] ?? "";
-      if (finale) {
-        const avant = morceaux.slice(0, -1);
-        const debut = dernier.texte.slice(0, dernier.texte.length - finale.length);
-        // LA SUITE AUSSI. Ce paragraphe a deux sorties, et celle-ci — la branche du
-        // profil français, qui glisse l'appel de note avant la ponctuation finale —
-        // perdait les entrées d'index et le champ qui les assemble. Un document exporté
-        // avec le profil par défaut sortait donc sans une seule marque, et l'index
-        // s'assemblait vide : exactement le genre de sortie qui a l'air de marcher.
-        return signer(p, `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
-          runsDe([...avant, { ...dernier, texte: debut }], p.langue, rtl) + appel +
-          runsDe([{ ...dernier, texte: finale }], p.langue, rtl) +
-          `${dansLeTexte}${renvois}</w:p>`);
-      }
-    }
+    const { avant, finale } = couperLaFinale(fragments(p.html), PONCTUATION_FINALE);
+    if (finale.length)
+      // LA SUITE AUSSI. Ce paragraphe a deux sorties, et celle-ci — la branche du
+      // profil français, qui glisse l'appel de note avant la ponctuation finale —
+      // perdait les entrées d'index et le champ qui les assemble. Un document exporté
+      // avec le profil par défaut sortait donc sans une seule marque, et l'index
+      // s'assemblait vide : exactement le genre de sortie qui a l'air de marcher.
+      return signer(p, `<w:p>${proprietes ? `<w:pPr>${proprietes}</w:pPr>` : ""}` +
+        runsDe(avant, p.langue, rtl) + appel + runsDe(finale, p.langue, rtl) +
+        `${dansLeTexte}${renvois}</w:p>`);
   }
 
   const corps = runs(p.html, p.langue, rtl);

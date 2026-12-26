@@ -16,6 +16,7 @@ import {
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
 import { appeler, demande } from "/appel.js";
+import { poserLeTexte } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -581,8 +582,7 @@ function poserLesLangues(trouvailles) {
  *  commencer par un chiffre. */
 function texteCite(classe, v) {
   const p = element("p", { classe: `citation ${classe}`, lang: v.langue, dir: v.sens });
-  p.textContent = v.texte;
-  return p;
+  return poserLeTexte(p, v.texte, v.marques);
 }
 
 /** La case des tags d'une ligne. À part, pour la refaire seule quand on classe depuis la

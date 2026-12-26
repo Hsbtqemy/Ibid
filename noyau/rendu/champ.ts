@@ -52,6 +52,9 @@ export type Citation = {
    *  est dans le document. Une note insérée au milieu se renumérote, et « Ibid. »
    *  redevient juste. */
   noteIndex: number;
+  /** Le suffixe CSL, « , je souligne » : sans lui dans le champ, Zotero le perdrait en
+   *  refaisant la note. */
+  suffixe?: string | null;
   /** La citation rendue, en RTF et en texte plat. Zotero s'en sert pour savoir si
    *  quelqu'un a modifié le champ à la main, et ne pas écraser sa correction. */
   rtf: string;
@@ -88,7 +91,7 @@ export function codeDeChamp(c: Citation, cle: string): string {
       plainCitation: c.texte,
       noteIndex: c.noteIndex,
     },
-    citationItems: [{ id: item.id, uris: urisDe(item), ...lieu, itemData: item }],
+    citationItems: [{ id: item.id, uris: urisDe(item), ...lieu, ...(c.suffixe ? { suffix: c.suffixe } : {}), itemData: item }],
     schema: SCHEMA,
   })} `;
 }

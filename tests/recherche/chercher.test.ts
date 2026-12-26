@@ -209,7 +209,7 @@ describe("chercher", () => {
     assert.equal(trad.trouvailles[0]!.texte, "Chambry le dit");
     // Et LES DEUX VERSIONS : le texte de base vient avec la traduction qui a répondu.
     assert.deepEqual(trad.trouvailles[0]!.base,
-                     { version: caverne.version, texte: "Représente-toi", langue: "fr" });
+                     { version: caverne.version, texte: "Représente-toi", langue: "fr", marques: [] });
     // Quand la base répond elle-même, rien à ajouter.
     assert.equal(chercher(db, { oeuvres: [republique] }).trouvailles[0]!.base, null);
     assert.equal(chercher(db, { traducteurs: [platon] }).total, 0, "Platon n'a rien traduit");

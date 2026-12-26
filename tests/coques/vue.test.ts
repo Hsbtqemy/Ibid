@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse, formeChangee, phraseDesMarquesPerdues,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -367,6 +367,16 @@ describe("modifier une citation, en phrases", () => {
     assert.deepEqual(dits, ["le texte grec ancien", "2 tags", "ma note"]);
     assert.equal(phraseDesChangements(dits), "3 changements : le texte grec ancien, 2 tags, ma note");
     assert.equal(phraseDesChangements([]), "aucun changement");
+  });
+
+  test("la mise en forme seule est un changement, et le texte changé la comprend", () => {
+    const v = { version: "V1", langue: "fr", texte: "le Cratyle", role: "original", page: "", aVerifier: false, fige: false, marques: [] };
+    const charge = { versions: [v], tags: [], dossiers: [], note: "" };
+    const mise = { ...v, marques: [{ kind: "italic" as const, debut: 3, fin: 10 }] };
+    assert.deepEqual(changementsDeLaModif(charge, { ...charge, versions: [mise] }), ["la mise en forme"]);
+    assert.equal(changementsDeLaModif(charge, { ...charge, versions: [{ ...mise, texte: "un Cratyle" }] }).length, 1);
+    assert.equal(formeChangee(v, { ...v }), false);
+    assert.match(phraseDesMarquesPerdues([{ kind: "italic", mots: "Cratyle" }]), /« Cratyle » \(en italique\)/);
   });
 });
 

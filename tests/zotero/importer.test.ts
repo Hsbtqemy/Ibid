@@ -7,6 +7,7 @@ import { importer, lienZotero, lienSource, langueDe, autresBibliotheques } from 
 import { voir } from "../../noyau/modele/voir.ts";
 import { retrouver } from "../../noyau/modele/saisie.ts";
 import { corriger, texteImporte } from "../../noyau/modele/corriger.ts";
+import { marquesDe, poserMarques } from "../../noyau/modele/mise-en-forme.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { ecarter, ecartees, reprendre, listerEcartees } from "../../noyau/zotero/ecarter.ts";
 import { seul } from "../seul.ts";
@@ -918,5 +919,50 @@ describe("une bibliothèque de groupe", () => {
     db.prepare(`INSERT INTO zotero_item_cache (zotero_library_id, zotero_item_key,
                   zotero_item_version, fields_json, fetched_at) VALUES ('29797','ABCD',1,'{}','now')`).run();
     assert.deepEqual(autresBibliotheques(db, "groups/4321"), []);
+  });
+});
+
+describe("la mise en forme venue de Zotero", () => {
+  const avec = (texte: string) => [
+    item({ key: "LIVRE", itemType: "book", title: "Études" }),
+    item({ key: "PDF", itemType: "attachment", contentType: "application/pdf", parentItem: "LIVRE" }),
+    item({ key: "A1", itemType: "annotation", parentItem: "PDF", annotationType: "highlight", annotationText: texte }),
+  ];
+  const version = (db: Parameters<typeof marquesDe>[0]) =>
+    db.prepare("SELECT id, text_raw AS texte FROM text_version").get() as { id: string; texte: string };
+
+  test("elle entre, un réimport ne la double pas, et ce qu'on a surligné reste", async (ctx) => {
+    const items = avec("le <i>Cratyle</i> de Platon");
+    const { db, client } = await monterSur(ctx, items);
+    await importer(db, client, "1", { ecrire: true });
+    const { id, texte } = version(db);
+    assert.equal(texte, "le Cratyle de Platon");
+    assert.deepEqual(marquesDe(db, id).posees, [{ kind: "italic", debut: 3, fin: 10 }]);
+
+    poserMarques(db, id, [{ kind: "italic", debut: 3, fin: 10 }, { kind: "highlight", debut: 0, fin: 2 }]);
+    await importer(db, client, "1", { ecrire: true });
+    assert.equal(marquesDe(db, id).posees.length, 2);
+
+    // L'italique ôté ici à la main ne revient pas tant que Zotero n'a pas changé d'avis.
+    poserMarques(db, id, [{ kind: "highlight", debut: 0, fin: 2 }]);
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(marquesDe(db, id).posees, [{ kind: "highlight", debut: 0, fin: 2 }]);
+
+    (items[2] as { data: Record<string, unknown> }).data.annotationText = "le Cratyle de <i>Platon</i>";
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(marquesDe(db, id).posees.map((m) => [m.kind, m.debut]).sort(), [["highlight", 0], ["italic", 14]]);
+  });
+
+  test("une base d'avant, où les balises se lisaient, se répare au réimport sans crier au changement", async (ctx) => {
+    const { db, client } = await monterSur(ctx, avec("le <i>Cratyle</i>"));
+    await importer(db, client, "1", { ecrire: true });
+    const { id } = version(db);
+    db.prepare("UPDATE text_version SET text_raw = 'le <i>Cratyle</i>' WHERE id = ?").run(id);
+    db.prepare("UPDATE zotero_annotation SET texte_importe = 'le <i>Cratyle</i>', imported_formats = NULL").run();
+    db.prepare("DELETE FROM text_format").run();
+    const r = await importer(db, client, "1", { ecrire: true });
+    assert.equal(version(db).texte, "le Cratyle");
+    assert.deepEqual(marquesDe(db, id).posees, [{ kind: "italic", debut: 3, fin: 10 }]);
+    assert.doesNotMatch(JSON.stringify(r), /<i>/);
   });
 });

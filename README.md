@@ -124,6 +124,7 @@ rangerait comme du texte.
 
 ```
 npm run corriger -- --trouve "un morceau du texte" --texte "le texte recoupé"
+npm run mettre-en-forme -- --trouve "…" --italique "Cratyle"   # ou --gras, --je-souligne, --surligne
 npm run classer -- --tag "mimèsis" --trouve "…"        # poser un tag
 npm run classer -- --promouvoir "mimèsis" --sous "rhétorique"
 npm run ranger -- --dans "chapitre II" --trouve "…"    # un usage dans une collection
