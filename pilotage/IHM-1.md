@@ -183,6 +183,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 - [x] « Ajouter » : taper, scanner, importer sous un seul bouton
+- [x] Ajouter sur iPad et téléphone : ce qui reste fixé, ce qui défile, textes raccourcis — vérifié au navigateur ; Safari reste à voir (`qa/refonte.md`)
 - [ ] Scanner : prendre plusieurs passages de la même page — une lecture ne s'enregistre aujourd'hui qu'une fois
 - [ ] Base : dire comment installer la lecture de page sans commande à taper
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base

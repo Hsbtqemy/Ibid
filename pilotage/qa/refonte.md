@@ -249,4 +249,8 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Cocher deux citations : « agir sur la sélection » mène au panneau du lot
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
 - [ ] Travaux : créer un travail depuis le téléphone
-- [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets
+- [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne
+- [ ] Safari, iPhone : barre d'adresse visible, la barre d'onglets reste entière au-dessus d'elle
+- [ ] Safari, iPhone et iPad : toucher un champ n'agrandit pas la page ; clavier ouvert, le champ touché reste visible
+- [ ] Ajouter, Scanner sur iPad : la page reste en vue pendant que le texte défile ; la loupe l'agrandit dans son cadre
+- [ ] Ajouter : après « Enregistrer », le reçu est sous les yeux ; après « et continuer », le texte vide
