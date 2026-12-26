@@ -1147,18 +1147,19 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
     assert.equal((await poser(db, { ...c, publication: { prix: "12" } })).statut, 400);
   });
 
-  test("la liste donne la source courte, et l'édition seulement quand il y en a deux", async (ctx) => {
+  test("la liste donne auteur et titre, et nomme l'édition seulement quand il y en a deux", async (ctx) => {
     const db = neuve(ctx);
     const swann = { texte: "Longtemps", langue: "fr", oeuvre: "Swann", auteurs: [{ nom: "Proust", prenom: "Marcel" }], page: "3" };
     const court = async () => ((await traiter(db, q("/api/chercher", "tout=1"))).corps as {
-      trouvailles: Array<{ court: { auteurs: string[]; titre: string } }> }).trouvailles.map((t) => t.court);
+      trouvailles: Array<{ champs: { auteur: string; titre: string }; precision: string | null }> })
+      .trouvailles.map((t) => [t.champs.auteur, t.champs.titre, t.precision]);
     await poser(db, { ...swann, "livre-nomme": "Swann (Folio, 1988)" });
-    assert.deepEqual(await court(), [{ auteurs: ["Proust"], titre: "Swann" }]);
+    assert.deepEqual(await court(), [["Proust", "Swann", null]]);
     // Une traduction dans son propre livre ne crée pas d'ambiguïté : la langue diffère.
     await poser(db, { ...swann, langue: "en", texte: "For a long time", "livre-nomme": "Swann's Way (Penguin)" });
-    assert.deepEqual((await court()).map((c) => c.titre), ["Swann", "Swann"]);
+    assert.deepEqual((await court()).map((c) => c[2]), [null, null]);
     await poser(db, { ...swann, page: "9", "livre-nomme": "Recherche, I (Pléiade)" });
-    assert.deepEqual((await court()).map((c) => c.titre).sort(), ["Recherche, I (Pléiade)", "Swann", "Swann (Folio, 1988)"]);
+    assert.deepEqual((await court()).map((c) => c[2] ?? "").sort(), ["", "Recherche, I (Pléiade)", "Swann (Folio, 1988)"]);
   });
 
   test("« Proust » puis « Marcel Proust » sur le même livre : une seule personne, la plus complète", async (ctx) => {
@@ -1323,6 +1324,11 @@ describe("la Bibliothèque, depuis l'écran", () => {
     assert.equal(ligne.traduction.texte, "le commencement");
     assert.equal(ligne.traduction.sens, "ltr");
     assert.equal((await traiter(db, q("/api/chercher", "tout=1&ordre=alpha"))).statut, 400);
+    assert.equal((await traiter(db, q("/api/chercher", "tout=1&ordre=date&sens=haut"))).statut, 400);
+    const parTexte = lu(await traiter(db, q("/api/chercher", "tout=1&ordre=citation&sens=desc")));
+    assert.deepEqual(parTexte.trouvailles.map((t: any) => t.texte), ["ἀρχὴ", "le soleil"]);
+    assert.equal(ligne.champs.titre, null);
+    assert.ok(ligne.champs.ajout);
 
     // Quand c'est la traduction qui répond, elle est la ligne, et l'original est sous `base`.
     const fr = lu(await traiter(db, q("/api/chercher", "texte=commencement"))).trouvailles[0];

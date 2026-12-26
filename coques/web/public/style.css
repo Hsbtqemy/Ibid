@@ -289,15 +289,29 @@ body.coque {
 .table tbody tr:hover { background: var(--survol); }
 .table tbody tr[aria-selected="true"] { background: var(--choisi); }
 .loc { font-family: var(--serif); color: var(--lieu); }
-.col-lieu { width: 13rem; font-size: 13.5px; }
-.col-lieu span { display: block; }
-/* Sur la page d'une œuvre, le titre du groupe dit déjà le livre. */
-.groupe:not(.sans-adresse) .titre-source { display: none; }
-.titre-source { color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
+.table td { font-size: 13px; color: var(--texte-2); }
+/* Une colonne par champ. Un clic sur l'en-tête range ; le chevron dit par où. */
+.table th .tri { display: inline-flex; align-items: center; gap: .2rem; border: 0; background: none; padding: 0;
+  font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.table th .tri:hover, .table th[aria-sort] .tri { color: var(--encre); }
+.table th[aria-sort] .tri { font-weight: 600; }
+.table th .tri svg { opacity: 0; transform: rotate(180deg); }
+.table th[aria-sort] .tri svg { opacity: 1; }
+.table th[aria-sort="descending"] .tri svg { transform: none; }
+.col-auteur, .col-traducteur { min-width: 6rem; }
+.table td.col-auteur, .table td.col-texte { color: var(--texte-1); }
+.col-titre { min-width: 8rem; }
+.col-page { min-width: 4rem; }
+.col-page span { display: block; }
+.col-page .loc { white-space: nowrap; }
+.col-page .discret { font-size: 12px; }
+.col-editeur, .col-collection, .col-paru-dans, .col-livre { min-width: 6rem; }
+.col-lieu { min-width: 4.5rem; }
+.col-date, .col-ajout { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Sur la page d'une œuvre, l'auteur et le titre sont déjà en tête. */
+.en-oeuvre .col-auteur, .en-oeuvre .col-titre { display: none; }
 .col-langues { width: 5.5rem; color: var(--texte-2); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.col-tags { width: 10rem; }
-.col-oeuvre { width: 11rem; color: var(--texte-2); font-size: 12.5px; }
-.col-livre { width: 10rem; color: var(--texte-2); font-size: 12.5px; }
+.col-tags { min-width: 7rem; }
 .col-texte .original { font-size: 15.5px; line-height: 1.5; }
 .col-texte .traduction { font-size: 13px; color: var(--texte-2); margin-top: .25rem; }
 /* La coupe est seulement VISUELLE : le texte transmis est toujours complet. */
@@ -308,8 +322,10 @@ body.coque {
 .bibliotheque[data-traductions="masquees"] .col-texte .traduction { display: none; }
 .bibliotheque[data-traductions="seules"] .col-texte .original:has(+ .traduction) { display: none; }
 .bibliotheque[data-traductions="seules"] .col-texte .traduction { font-size: 15.5px; color: var(--texte-1); }
-.bibliotheque.sans-lieu .col-lieu, .bibliotheque.sans-langues .col-langues, .bibliotheque.sans-tags .col-tags,
-.bibliotheque.sans-oeuvre .col-oeuvre, .bibliotheque.sans-livre .col-livre { display: none; }
+.bibliotheque.sans-auteur .col-auteur, .bibliotheque.sans-titre .col-titre, .bibliotheque.sans-texte .col-texte, .bibliotheque.sans-page .col-page,
+.bibliotheque.sans-editeur .col-editeur, .bibliotheque.sans-lieu .col-lieu, .bibliotheque.sans-date .col-date, .bibliotheque.sans-tags .col-tags,
+.bibliotheque.sans-traducteur .col-traducteur, .bibliotheque.sans-collection .col-collection, .bibliotheque.sans-paru-dans .col-paru-dans, .bibliotheque.sans-livre .col-livre,
+.bibliotheque.sans-langues .col-langues, .bibliotheque.sans-ajout .col-ajout { display: none; }
 .coque .a-verifier { display: inline-block; background: var(--ambre-fond); color: var(--ambre); font-size: 11.5px;
   border-radius: 4px; padding: 0 .35rem; margin: .3rem 0 0; }
 .coque .pastille { display: inline-flex; align-items: center; gap: .15rem; border: 1px solid var(--filet);
@@ -366,7 +382,6 @@ body.coque {
 /* ─── petit écran (§3.4) ─── */
 @media (max-width: 1180px) {
   .coque > .laterale { width: 210px; }
-  .col-langues { display: none; }
 }
 @media (max-width: 1000px) {
   .coque > .laterale { display: none; }
@@ -386,8 +401,6 @@ body.coque {
 @media (max-width: 640px) {
   .coque .navigation, .coque .bandeau .bouton { display: none; }
   .bibliotheque .centre { padding: 1rem; }
-  .col-tags { display: none; }
-  .table { min-width: 0; }
   .fiche.en-regard .versions { grid-template-columns: 1fr; }
 }
 /* ─── la barre d'onglets du téléphone (§3.5) ───
@@ -431,6 +444,15 @@ body.coque {
 /* La table défile de côté plutôt que de passer sous la fiche quand la place manque. */
 .defile { overflow-x: auto; border-radius: 12px; }
 .col-texte { min-width: 14rem; }
+/* Au téléphone, auteur, titre et citation tiennent ensemble à l'écran. */
+@media (max-width: 640px) {
+  .table { min-width: 0; }
+  .table th, .table td { padding-left: .4rem; padding-right: .4rem; }
+  .col-auteur { min-width: 3.5rem; }
+  .col-titre { min-width: 5rem; }
+  .col-texte { min-width: 9rem; }
+  .col-page { min-width: 3rem; }
+}
 .ariane .precision { font-size: 13px; color: var(--texte-3); }
 /* À droite, par la marge et non par `justify-content` — la règle sur `content` le lirait. */
 .fiche .entete span:last-child, .fiche .sous-versions .bascule { margin-left: auto; text-align: right; }

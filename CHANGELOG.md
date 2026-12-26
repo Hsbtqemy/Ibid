@@ -53,17 +53,26 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
   recherche du temps perdu, p. 12) ».
 
+### La Bibliothèque est un tableau
+
+- Une colonne par info : auteur, titre, citation, page, éditeur, lieu, date, tags, et, dans
+  « Affichage », traducteur, collection, paru dans, livre, langues et date d'ajout. Pour un
+  livre de Zotero, elles se lisent dans sa notice.
+- Un clic sur l'en-tête range la liste, un second renverse. Les pages suivent leur livre, et
+  les cases vides viennent toujours à la fin.
+- Les colonnes et le tri choisis se retiennent d'une séance à l'autre, sur chaque appareil.
+- « Trier » quitte le menu « Affichage » : la colonne « page » donne l'ordre du texte, et
+  « ajoutée le » l'ajout récent. En ligne de commande : `chercher --trier date --sens desc`.
+
 ### Le livre et la page d'abord
 
-- **Bibliothèque** : la colonne « source » montre l'auteur, le livre et la page. Elle ne
-  montrait que les repères du type « Rép. 514a », et restait vide pour un roman.
+- **Bibliothèque** : la page s'affiche pour chaque citation. La liste ne montrait que les repères du type « Rép. 514a », et restait vide pour un roman.
 - **L'ordre du texte** suit les pages, livre par livre ; un repère passe devant quand une
   citation en a un.
 - **La page d'une œuvre** groupe ses citations par édition, dans l'ordre des pages.
 - **Filtres** : un filtre « livre » ; les repères sont repliés sous « autre repère que
   la page ».
-- La source tient en une ligne, « Proust, Du côté de chez Swann, p. 3 » ; l'édition est dans
-  la fiche, et revient dans la liste quand l'œuvre est citée dans deux livres.
+- L'édition revient sous la page quand l'œuvre est citée dans deux livres.
 - Tri, traductions, texte entier et colonnes sont réunis dans un menu « Affichage ».
 - La fiche et l'écran Modifier s'ouvrent sur le livre et la page.
 

@@ -13,8 +13,9 @@
 // qu'on ne retrouve plus.
 
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
-import { apercus, sourceCourte } from "../../noyau/recherche/apercu.ts";
+import { chercher, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
+import { champsDe } from "../../noyau/recherche/colonnes.ts";
+import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
 import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import {
@@ -419,7 +420,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
           // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
-          ...(p.get("ordre") ? { ordre: p.get("ordre") as Ordre } : {}),
+          ...(p.get("ordre") ? { ordre: p.get("ordre")! } : {}),
+          ...(p.get("sens") ? { sens: p.get("sens") as Sens } : {}),
         });
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
@@ -434,6 +436,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // Ce que les colonnes de la Bibliothèque montrent d'un passage — langues, tags,
       // œuvre, la traduction sous l'original —, pour toute la page en une fois.
       const vus = apercus(db, reponse.trouvailles.map((t) => t.passage));
+      const champs = champsDe(db, reponse.trouvailles.map((t) => t.version));
       // Rien ne répond : la graphie grecque de ce qu'on a tapé en lettres latines, si elle
       // rendrait quelque chose ici. APPROCHANTE, hors de la liste — un bouton, jamais un
       // résultat mêlé aux autres (invariant 7).
@@ -462,7 +465,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               // ligne, et l'original est `base`. Sinon, la première traduction du passage.
               const traduction = t.base ? null : a.traduction;
               return {
-                court: sourceCourte(a, t),
+                champs: champs.get(t.version)!, precision: livreAPreciser(a, t),
                 oeuvre: a.oeuvre, auteurs: a.auteurs, langues: a.langues, tags: a.tags,
                 traduction: traduction
                   ? { ...traduction, sens: estDroiteAGauche(traduction.langue) ? "rtl" : "ltr" }

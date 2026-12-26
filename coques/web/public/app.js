@@ -71,14 +71,39 @@ const retenu = (cle, defaut) => {
 };
 const retenir = (cle, v) => { try { sessionStorage.setItem(`ibid.${cle}`, JSON.stringify(v)); } catch { /* rien */ } };
 
+// Les colonnes et le tri se retiennent d'une séance à l'autre : on règle sa table une fois,
+// et chaque appareil garde la sienne.
+const garde = (cle, defaut) => {
+  try { const v = localStorage.getItem(`ibid.${cle}`); return v === null ? defaut : JSON.parse(v); }
+  catch { return defaut; }
+};
+const garder = (cle, v) => { try { localStorage.setItem(`ibid.${cle}`, JSON.stringify(v)); } catch { /* rien */ } };
+
+/** Les colonnes de la table, dans leur ordre. `ordre` est le nom que le noyau donne au tri :
+ *  la page se range livre par livre, c'est l'ordre du texte. */
+const COLONNES = [
+  { id: "auteur", nom: "auteur" }, { id: "titre", nom: "titre" }, { id: "texte", nom: "citation", ordre: "citation" },
+  { id: "page", nom: "page", ordre: "texte" }, { id: "editeur", nom: "éditeur" }, { id: "lieu", nom: "lieu" },
+  { id: "date", nom: "date" }, { id: "tags", nom: "tags" }, { id: "traducteur", nom: "traducteur" },
+  { id: "collection", nom: "collection" }, { id: "paru-dans", nom: "paru dans" }, { id: "livre", nom: "livre" },
+  { id: "langues", nom: "langues" }, { id: "ajout", nom: "ajoutée le" },
+];
+const triDe = (c) => c.ordre ?? c.id;
+const COLONNES_DU_DEBUT = matchMedia("(max-width: 640px)").matches
+  ? ["auteur", "titre", "texte", "page"]
+  : ["auteur", "titre", "texte", "page", "editeur", "lieu", "date", "tags"];
+const TRI_DU_DEBUT = { ordre: "texte", sens: "asc" };
+
 const reglages = {
   texteEntier: retenu("texteEntier", false),
   enRegard: retenu("enRegard", false),
   traductions: retenu("traductions", "sous"),
-  ordre: retenu("ordre", "texte"),
-  colonnes: retenu("colonnes", ["lieu", "langues", "tags"]),
+  colonnes: garde("table.colonnes", COLONNES_DU_DEBUT).filter((id) => COLONNES.some((c) => c.id === id)),
+  tri: garde("table.tri", TRI_DU_DEBUT),
   copie: retenu("copie", "original"),
 };
+if (!reglages.colonnes.length) reglages.colonnes = COLONNES_DU_DEBUT;
+if (!COLONNES.some((c) => triDe(c) === reglages.tri?.ordre)) reglages.tri = TRI_DU_DEBUT;
 
 // ─── ce qu'on sait de la base ─────────────────────────────────────────────────
 
@@ -367,7 +392,8 @@ function parametres() {
     for (const [k, v] of Object.entries(criteres())) if (v && !(q.get(k) === v)) q.append(k, v);
   // Un critère posé sur « Toute la base » en fait une recherche : `tout` n'ajoute rien.
   if (q.has("tout") && [...q.keys()].length > 1) q.delete("tout");
-  q.set("ordre", reglages.ordre);
+  q.set("ordre", reglages.tri.ordre);
+  q.set("sens", reglages.tri.sens);
   q.set("page", String(PAGE));
   q.set("depuis", String(depuis));
   return q;
@@ -558,6 +584,17 @@ function caseDesTags(lesTags) {
     reste ? element("span", { classe: "pastille plus", texte: `+${reste}`, title: lesTags.slice(2).join(", ") }) : null);
 }
 
+/** Les cases qui ne sont pas un simple champ du noyau. */
+const CASES = {
+  texte: (_t, texte) => texte,
+  page: (t) => element("td", { classe: "col-page" },
+    element("span", { classe: "loc", texte: t.adresse ?? t.annonce ?? "" }),
+    t.precision ? element("span", { classe: "discret", texte: t.precision }) : null),
+  tags: (t) => caseDesTags(t.tags),
+  langues: (t) => element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
+  ajout: (t) => element("td", { classe: "col-ajout", texte: new Date(t.champs.ajout).toLocaleDateString("fr") }),
+};
+
 function ligne(t) {
   // L'original et la traduction : quand c'est une traduction qui a répondu, l'original
   // est `base`. Le texte transmis est toujours complet ; la coupe est seulement visuelle.
@@ -572,20 +609,12 @@ function ligne(t) {
     traduction ? texteCite("traduction", traduction) : element("p", { classe: "manque", texte: "pas de traduction" }),
     t.aVerifier ? element("p", { classe: "a-verifier", texte: "à vérifier" }) : null);
 
-  const provenance = provenanceLisible({ auteurs: t.court.auteurs, oeuvre: t.court.titre, adresse: t.adresse, annonce: t.annonce });
   const caseDeLigne = element("input", { type: "checkbox", "aria-label": "cocher cette citation",
     checked: cochees.has(t.version) ? true : null });
   caseDeLigne.addEventListener("click", (ev) => { ev.stopPropagation(); cocher(t.version, caseDeLigne.checked, ev.shiftKey); });
   tr.append(
     element("td", { classe: "col-case", onclick: (ev) => ev.stopPropagation() }, caseDeLigne),
-    element("td", { classe: "col-lieu" },
-      element("span", { classe: "titre-source", texte: provenance.titre ?? "" }),
-      element("span", { classe: "loc", texte: provenance.place ?? "" })),
-    texte,
-    element("td", { classe: "col-langues", texte: lesLangues(t.langues) }),
-    caseDesTags(t.tags),
-    element("td", { classe: "col-oeuvre", texte: [t.auteurs?.join(", "), t.oeuvre].filter(Boolean).join(", ") }),
-    element("td", { classe: "col-livre", texte: [t.source, t.annonce].filter(Boolean).join(" · ") }),
+    ...COLONNES.map((c) => CASES[c.id]?.(t, texte) ?? element("td", { classe: `col-${c.id}`, texte: t.champs[c.id] ?? "" })),
   );
   // Tant que des lignes sont cochées, un clic sur une ligne la coche ou la décoche : le
   // panneau du lot tient la place de la fiche, et l'ouvrir le ferait disparaître.
@@ -611,11 +640,18 @@ function appliquerLesReglages() {
   $("en-regard-lignes").checked = reglages.enRegard;
   $("texte-entier").checked = reglages.texteEntier;
   b.dataset.traductions = reglages.traductions;
-  for (const c of ["lieu", "langues", "tags", "oeuvre", "livre"])
-    b.classList.toggle(`sans-${c}`, !reglages.colonnes.includes(c));
-  for (const i of $("colonnes").querySelectorAll("input")) i.checked = reglages.colonnes.includes(i.value);
+  for (const c of COLONNES) b.classList.toggle(`sans-${c.id}`, !reglages.colonnes.includes(c.id));
+  for (const i of $("colonnes").querySelectorAll("input")) {
+    i.checked = reglages.colonnes.includes(i.value);
+    // Une table garde au moins une colonne.
+    i.disabled = i.checked && reglages.colonnes.length === 1;
+  }
+  for (const th of $("en-tetes").querySelectorAll("[data-ordre]")) {
+    const ici = th.dataset.ordre === reglages.tri.ordre;
+    if (ici) th.setAttribute("aria-sort", reglages.tri.sens === "desc" ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  }
   for (const i of document.querySelectorAll("input[name=traductions]")) i.checked = i.value === reglages.traductions;
-  for (const i of document.querySelectorAll("input[name=ordre]")) i.checked = i.value === reglages.ordre;
 }
 
 // « En regard » : chaque ligne passe en deux colonnes, original à gauche, traduction à
@@ -632,14 +668,33 @@ $("texte-entier").addEventListener("change", () => {
 });
 for (const i of document.querySelectorAll("input[name=traductions]"))
   i.addEventListener("change", () => { reglages.traductions = i.value; retenir("traductions", i.value); appliquerLesReglages(); });
-for (const i of document.querySelectorAll("input[name=ordre]"))
-  i.addEventListener("change", () => { reglages.ordre = i.value; retenir("ordre", i.value); void chercher(); });
-for (const i of $("colonnes").querySelectorAll("input"))
-  i.addEventListener("change", () => {
+
+/** Un clic range par cette colonne, un second renverse. L'ajout commence par le plus récent. */
+function trierPar(ordre) {
+  const { tri } = reglages;
+  const sens = tri.ordre === ordre ? (tri.sens === "asc" ? "desc" : "asc") : ordre === "ajout" ? "desc" : "asc";
+  reglages.tri = { ordre, sens };
+  garder("table.tri", reglages.tri);
+  appliquerLesReglages();
+  void chercher();
+}
+
+$("en-tetes").append(...COLONNES.map((c) =>
+  element("th", { classe: `col-${c.id}`, scope: "col", "data-ordre": triDe(c) },
+    element("button", { type: "button", classe: "tri", onclick: () => trierPar(triDe(c)) }, c.nom, icone("chevron")))));
+$("colonnes").append(...COLONNES.map((c) => element("label", {},
+  element("input", { type: "checkbox", value: c.id, onchange: () => {
     reglages.colonnes = [...$("colonnes").querySelectorAll("input:checked")].map((x) => x.value);
-    retenir("colonnes", reglages.colonnes);
+    garder("table.colonnes", reglages.colonnes);
+    // Rangée par une colonne qu'on ne voit plus, la liste paraîtrait en désordre.
+    const cachee = COLONNES.find((x) => triDe(x) === reglages.tri.ordre && !reglages.colonnes.includes(x.id));
+    if (cachee && reglages.tri.ordre !== TRI_DU_DEBUT.ordre) {
+      reglages.tri = TRI_DU_DEBUT;
+      garder("table.tri", reglages.tri);
+      void chercher();
+    }
     appliquerLesReglages();
-  });
+  } }), ` ${c.nom}`)));
 
 $("ouvrir-filtres").addEventListener("click", () => {
   const ouverts = $("filtres").hidden;
@@ -973,9 +1028,10 @@ function cocher(version, oui, plage) {
 
 /** Toutes les versions de la liste, dans l'ordre demandé — pour « cocher les 160 » et
  *  pour copier dans l'ordre du texte. La page s'étend au total : le noyau le permet. */
-async function idsDeLaListe(ordre = reglages.ordre) {
+async function idsDeLaListe(tri = reglages.tri) {
   const q = parametres();
-  q.set("ordre", ordre);
+  q.set("ordre", tri.ordre);
+  q.set("sens", tri.sens);
   q.set("depuis", "0");
   q.set("page", String(Math.max(total, 1)));
   return (await appeler(`/api/chercher?${q}`)).trouvailles.map((t) => t.version);
@@ -1123,7 +1179,7 @@ async function dessinerLeLot() {
   const copier = element("button", { type: "button", classe: "plein", texte: N > 1 ? `Copier les ${N} pour citer` : "Copier pour citer",
     onclick: async () => {
       try {
-        const ordre = (await idsDeLaListe("texte")).filter((v) => cochees.has(v));
+        const ordre = (await idsDeLaListe(TRI_DU_DEBUT)).filter((v) => cochees.has(v));
         for (const v of cochees) if (!ordre.includes(v)) ordre.push(v);
         await copierCitation(ordre, ditCopie);
       } catch (e) { dire("alerte", e.message); }
@@ -1184,9 +1240,7 @@ let motOeuvre = "";
 
 const enTete = () => element("thead", {}, element("tr", {},
   element("th", { classe: "col-case", scope: "col" }),
-  ...[["col-lieu", "source"], ["col-texte", "texte"], ["col-langues", "langues"], ["col-tags", "tags"],
-      ["col-oeuvre", "auteur et œuvre"], ["col-livre", "livre"]]
-    .map(([c, t]) => element("th", { classe: c, scope: "col", texte: t }))));
+  ...COLONNES.map((c) => element("th", { classe: `col-${c.id}`, scope: "col", texte: c.nom }))));
 
 /** La frise : un trait par citation placée, les livres en bandes, le livre ouvert
  *  surligné. Une image pour l'œil, une phrase pour le lecteur d'écran. */

@@ -124,11 +124,7 @@
         <details class="colonnes" id="affichage">
           <summary>Affichage</summary>
           <div class="menu">
-            <fieldset>
-              <legend>trier</legend>
-              <label><input type="radio" name="ordre" value="texte" checked> ordre du texte</label>
-              <label><input type="radio" name="ordre" value="recent"> ajout récent</label>
-            </fieldset>
+            <fieldset id="colonnes"><legend>colonnes</legend></fieldset>
             <fieldset>
               <legend>traductions</legend>
               <label><input type="radio" name="traductions" value="sous" checked> sous l'original</label>
@@ -139,14 +135,6 @@
             <fieldset>
               <legend>texte</legend>
               <label><input type="checkbox" id="texte-entier"> entier</label>
-            </fieldset>
-            <fieldset id="colonnes">
-              <legend>colonnes</legend>
-              <label><input type="checkbox" value="lieu" checked> source</label>
-              <label><input type="checkbox" value="langues" checked> langues</label>
-              <label><input type="checkbox" value="tags" checked> tags</label>
-              <label><input type="checkbox" value="oeuvre"> auteur et œuvre</label>
-              <label><input type="checkbox" value="livre"> livre</label>
             </fieldset>
           </div>
         </details>
@@ -179,14 +167,8 @@
 
     <div class="defile" id="defile">
     <table class="table" id="table">
-      <thead><tr>
+      <thead><tr id="en-tetes">
         <th class="col-case" scope="col"><input type="checkbox" id="cocher-page" aria-label="cocher les lignes affichées"></th>
-        <th class="col-lieu" scope="col">source</th>
-        <th class="col-texte" scope="col">texte</th>
-        <th class="col-langues" scope="col">langues</th>
-        <th class="col-tags" scope="col">tags</th>
-        <th class="col-oeuvre" scope="col">auteur et œuvre</th>
-        <th class="col-livre" scope="col">livre</th>
       </tr></thead>
       <tbody id="lignes"></tbody>
     </table>
