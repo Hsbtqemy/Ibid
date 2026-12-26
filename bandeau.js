@@ -1,0 +1,189 @@
+// IHM-1 — le choix de la base, dans le bandeau de chaque écran.
+//
+// Tranché le 15 décembre : le service change de base SUR PLACE — même adresse, même jeton.
+// L'écran ne fait que demander ; le verrou, l'ouverture et la migration se font dans le
+// service. Une fois la base changée, la page se recharge : tout ce qu'elle affichait
+// appartenait à l'autre base, et la recharger est la seule façon sûre de n'en rien garder.
+//
+// Un navigateur ne donne pas le chemin d'un fichier qu'on choisit : « Ouvrir une autre
+// base » prend un chemin écrit ou collé, et les bases récentes évitent de le retaper.
+
+import { appeler } from "./appel.js";
+import { libelleDeLaBase, ligneDeBaseRecente, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "./vue.js";
+
+const place = document.getElementById("choix-base");
+
+function element(nom, attributs = {}, ...enfants) {
+  const e = document.createElement(nom);
+  for (const [k, v] of Object.entries(attributs)) {
+    if (k === "texte") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  e.append(...enfants);
+  return e;
+}
+
+async function changer(route, chemin, dit) {
+  dit.textContent = "…";
+  try {
+    await appeler(`/api/bases/${route}`, {}, { chemin });
+    // L'adresse sans paramètre : une recherche de l'autre base n'a rien à faire ici.
+    location.assign(location.pathname);
+  } catch (e) {
+    dit.textContent = e.message;
+  }
+}
+
+function formulaire(invite, bouton, route, dit) {
+  const champ = element("input", { type: "text", size: "34", placeholder: invite, "aria-label": invite });
+  return element("form", {
+    class: "geste",
+    onsubmit: (ev) => { ev.preventDefault(); if (champ.value.trim()) void changer(route, champ.value, dit); },
+  }, champ, element("button", { texte: bouton }));
+}
+
+async function poser() {
+  if (!place) return;
+  let etat;
+  try { etat = await appeler("/api/bases"); }
+  catch { return; } // un service sans changement de base : le bandeau reste muet
+  const dit = element("p", { class: "fait", role: "status" });
+  const liste = element("ul", { class: "recentes" });
+  for (const b of etat.recentes) {
+    const ouvrir = element("button", {
+      type: "button", texte: ligneDeBaseRecente(b), title: b.chemin,
+      onclick: () => void changer("ouvrir", b.chemin, dit),
+    });
+    if (!b.existe) ouvrir.disabled = true;
+    const oublier = element("button", {
+      type: "button", class: "oublier", texte: "×", title: "la retirer de la liste — le fichier ne bouge pas",
+      "aria-label": `retirer ${b.nom} de la liste`,
+      onclick: async () => {
+        try { await appeler("/api/bases/oublier", {}, { chemin: b.chemin }); li.remove(); }
+        catch (e) { dit.textContent = e.message; }
+      },
+    });
+    const li = element("li", {}, ouvrir, oublier);
+    liste.append(li);
+  }
+  const menu = element("div", { class: "menu" },
+    element("p", { class: "ouverte", title: etat.ouverte.chemin },
+      element("strong", { texte: etat.ouverte.nom }), ` — ${etat.ouverte.chemin}`),
+    ...(etat.recentes.length ? [element("p", { class: "marge", texte: "Bases récentes" }), liste] : []),
+    element("p", { class: "marge", texte: "Ouvrir une autre base…" }),
+    formulaire("chemin du fichier : ~/Recherche/these.ibid.db", "Ouvrir", "ouvrir", dit),
+    element("p", { class: "marge", texte: "Nouvelle base…" }),
+    formulaire("nom ou chemin : cours-2027", "Créer", "creer", dit),
+    dit);
+  place.replaceChildren(element("details", { class: "choix-base" },
+    element("summary", {}, ...libelleDeLaBase(etat.ouverte).map((m, i) =>
+      i === 1 ? element("strong", { texte: m }) : m)),
+    menu));
+}
+
+void poser();
+
+// Un menu déplié se ferme comme on s'y attend : Échap, ou un clic ailleurs. En CAPTURE,
+// et Échap s'arrête là : sans quoi il fermerait du même coup la fiche ou la sélection.
+const MENUS = "details.choix-base[open], details.colonnes[open], details.menu-copie[open]";
+document.addEventListener("click", (ev) => {
+  for (const m of document.querySelectorAll(MENUS))
+    if (!m.contains(/** @type {Node} */ (ev.target))) m.removeAttribute("open");
+}, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  const m = document.querySelector(MENUS);
+  if (!m) return;
+  ev.stopPropagation();
+  m.removeAttribute("open");
+  m.querySelector("summary")?.focus();
+}, true);
+
+// ─── la barre d'onglets du téléphone (spécification des écrans, §3.5) ────────────────
+//
+// Posée ici parce que ce fichier est déjà chargé par chaque écran : une barre écrite dans
+// chaque page se serait désaccordée à la première page oubliée. Elle est toujours dans le
+// document et la feuille de style ne la montre qu'à 640 px et moins — le même écran
+// tourné ou agrandi n'a rien à recharger.
+//
+// Pas de menu burger : Bibliothèque, la saisie et Réviser sont des allers-retours
+// constants et restent sous le pouce ; ce qui est rare va dans « Plus ».
+
+const PLUS = [
+  ["./importer.html", "Importer"],
+  ["./oceriser.html", "Océriser"],
+  ["./tags.html", "Tags"],
+  ["./base.html", "Base et sauvegarde"],
+];
+
+function onglet(href, libelle, nom, courant, classe = "onglet") {
+  const a = element("a", { class: classe, href, "data-onglet": nom });
+  if (nom === courant) a.setAttribute("aria-current", "page");
+  a.append(element("span", { class: "libelle", texte: libelle }));
+  return a;
+}
+
+async function poserLesOnglets() {
+  const courant = ongletDeLaPage(location.pathname);
+  const ici = "./" + location.pathname.split("/").pop();
+
+  const reviser = onglet("./reviser.html", "Réviser", "reviser", courant);
+  const pastille = element("span", { class: "dues", "aria-hidden": "true" });
+  pastille.hidden = true;
+  reviser.append(pastille);
+
+  const nouvelle = onglet("./saisir.html", "", "saisie", courant, "onglet nouvelle");
+  nouvelle.setAttribute("aria-label", "Nouvelle citation");
+  nouvelle.firstChild.textContent = "+";
+  nouvelle.firstChild.setAttribute("aria-hidden", "true");
+
+  const feuille = element("div", { class: "feuille", id: "feuille-plus", role: "menu", "aria-label": "Plus" },
+    ...PLUS.map(([href, libelle]) => {
+      const a = element("a", { href, role: "menuitem", texte: libelle });
+      if (href === ici) a.setAttribute("aria-current", "page");
+      return a;
+    }));
+  feuille.hidden = true;
+
+  const plus = element("button", {
+    type: "button", class: "onglet", "data-onglet": "plus",
+    "aria-expanded": "false", "aria-controls": "feuille-plus", "aria-haspopup": "menu",
+  }, element("span", { class: "libelle", texte: "Plus" }));
+  if (courant === "plus") plus.setAttribute("aria-current", "page");
+
+  const ouvrir = (oui) => {
+    feuille.hidden = !oui;
+    plus.setAttribute("aria-expanded", String(oui));
+    if (oui) feuille.querySelector("a")?.focus();
+  };
+  plus.addEventListener("click", (ev) => { ev.stopPropagation(); ouvrir(feuille.hidden); });
+  document.addEventListener("click", (ev) => {
+    if (!feuille.hidden && !feuille.contains(/** @type {Node} */ (ev.target))) ouvrir(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !feuille.hidden) { ouvrir(false); plus.focus(); }
+  });
+
+  const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
+    onglet("./", "Bibliothèque", "bibliotheque", courant), onglet("./travaux.html", "Travaux", "travaux", courant),
+    nouvelle, reviser, plus, feuille);
+  document.body.append(barre);
+  document.body.classList.add("avec-onglets");
+
+  // La pastille vient après : la barre ne doit pas attendre le compte pour exister, et un
+  // service qui ne répond pas laisse Réviser sans pastille plutôt que sans onglet.
+  const poser = (total) => {
+    pastille.textContent = pastilleDesDues(total);
+    pastille.hidden = !pastille.textContent;
+    reviser.setAttribute("aria-label", libelleDeReviser(total));
+  };
+  // Réviser annonce chaque note : la pastille suit la séance au lieu de garder le compte
+  // de l'ouverture de la page.
+  document.addEventListener("ibid:dues", (e) => poser(e.detail));
+  try {
+    poser((await appeler("/api/memo/etat")).total);
+  } catch { /* sans compte, sans pastille */ }
+}
+
+void poserLesOnglets();

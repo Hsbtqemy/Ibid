@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ibid — essai</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.5 system-ui;max-width:40rem;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px 48px}
+h1{font-size:1.5rem;margin:0 0 .3rem}h2{font-size:1.1rem;margin:2rem 0 .5rem}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:.55rem 1rem;margin:0}
+dt{opacity:.75}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.non{color:#b3261e}@media (prefers-color-scheme:dark){.non{color:#ff9d94}}
+li{margin:.5rem 0}a.b{display:inline-block;margin-top:1.2rem;padding:12px 18px;border-radius:10px;background:#7a2e1d;color:#fff;text-decoration:none;font-weight:600}
+</style></head><body>
+<h1>Essai d'Ibid sur iPad</h1>
+<p>Une copie d'essai, avec des citations connues. Rien ne part de l'appareil.</p>
+<a class="b" href="./index.html">Ouvrir la bibliothèque</a>
+<h2>Ce que l'appareil répond</h2>
+<dl id="constats"></dl>
+<h2>Les étapes</h2>
+<ol>
+<li>Dans Safari, touche Partager, puis « Sur l'écran d'accueil ».</li>
+<li>Ouvre Ibid depuis l'écran d'accueil et reviens à cette page (bouton « Essai »). Attends « Fichiers gardés : oui ».</li>
+<li>Passe en mode avion, puis ajoute une citation.</li>
+<li>Ferme Ibid complètement et rouvre-le, toujours en mode avion. La citation est-elle là ?</li>
+<li>Touche une citation, puis « Copier pour citer », et colle-la dans Notes.</li>
+<li>Tourne l'iPad, et parcours les écrans. Fais une capture de cette page à la fin.</li>
+</ol>
+<script>
+const dl = document.getElementById("constats");
+const dire = (q, v, bon = true) => { const id = "c-" + q; let dd = document.getElementById(id); if (!dd) { const dt = document.createElement("dt"); dt.textContent = q; dd = document.createElement("dd"); dd.id = id; dl.append(dt, dd); } dd.textContent = v; dd.className = bon ? "" : "non"; };
+const accueil = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+dire("Ouvert depuis", accueil ? "l'écran d'accueil" : "le navigateur");
+dire("Réseau", "…"); dire("Fichiers gardés", "…"); dire("Base", "…"); dire("Citations", "…"); dire("Stockage protégé", "…");
+dire("Écran", innerWidth + " × " + innerHeight); addEventListener("resize", () => dire("Écran", innerWidth + " × " + innerHeight));
+dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "7aece450");
+const reseau = () => dire("Réseau", navigator.onLine ? "oui" : "non, hors ligne"); reseau(); addEventListener("online", reseau); addEventListener("offline", reseau);
+fetch("/__pret").then(async (r) => { const p = await r.json(); if (!r.ok) throw new Error(p.erreur);
+  dire("Base", (p.neuve ? "créée à l'instant" : "retrouvée") + " en " + p.ms + " ms" + (p.refus.length ? " ; refus : " + JSON.stringify(p.refus) : ""), !p.refus.length); dire("Citations", String(p.citations)); })
+  .catch((e) => { dire("Base", e.message, false); dire("Citations", "?", false); });
+if (!("serviceWorker" in navigator)) dire("Fichiers gardés", "non : ce navigateur ne le permet pas", false);
+else { const garde = () => dire("Fichiers gardés", navigator.serviceWorker.controller ? "oui, prêt sans réseau" : "pas encore");
+  navigator.serviceWorker.ready.then(garde).catch((e) => dire("Fichiers gardés", e.message, false)); navigator.serviceWorker.addEventListener("controllerchange", garde);
+  setTimeout(() => { if (!navigator.serviceWorker.controller) dire("Fichiers gardés", "non, recharger la page", false); }, 15000); }
+(async () => { try { const oui = await navigator.storage.persisted() || await navigator.storage.persist(); dire("Stockage protégé", oui ? "oui" : "non, l'appareil peut l'effacer s'il manque de place"); } catch { dire("Stockage protégé", "l'appareil ne le dit pas"); } })();
+</script></body></html>

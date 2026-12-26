@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — Nouvelle citation</title>
+<script src="./apparence.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- LA SAISIE (spécification des écrans, §6). Pleine largeur, à la demande d'Hugo : le
+     texte d'abord, puis où il se trouve et comment on le classe, puis ce qu'il donnera
+     copié pour citer. Tout part en UNE transaction au noyau. -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="./">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="./">Bibliothèque</a>
+    <a href="./travaux.html">Travaux</a>
+    <a href="./importer.html">Importer</a>
+    <a href="./oceriser.html">Océriser</a>
+    <a href="./reviser.html">Réviser</a>
+    <a href="./base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="./saisir.html" aria-current="page">+ Nouvelle citation</a>
+</header>
+
+<main class="saisie">
+  <form id="saisie" class="formulaire-saisie" novalidate>
+    <div class="titre-saisie">
+      <h1>Nouvelle citation</h1>
+      <span class="modes" role="group" aria-label="mode de saisie">
+        <button type="button" class="bascule" aria-pressed="true">Je tape le texte</button>
+        <a class="bouton" href="./oceriser.html">Je photographie la page</a>
+      </span>
+    </div>
+
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <label class="intitule-champ" for="texte">Le texte, tel qu'il est dans le livre</label>
+    <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"></textarea>
+    <!-- Ce que la saisie PROPOSE, sans jamais l'appliquer : les défauts d'un copier-coller,
+         puis le doublon probable, approchant et annoncé comme tel (invariant 7). -->
+    <div class="defauts" id="defauts" role="status" hidden>
+      <span id="defauts-phrase"></span>
+      <button type="button" class="lien" id="defauts-reparer">réparer</button>
+      <button type="button" class="lien" id="defauts-voir" aria-expanded="false">voir où</button>
+      <button type="button" class="lien" id="defauts-laisser">laisser tel quel</button>
+      <ul id="defauts-exemples" class="exemples" hidden></ul>
+    </div>
+    <div class="outils">
+      <label>langue <input id="langue" value="fr" size="6" list="langues-connues"></label>
+      <datalist id="langues-connues">
+        <option value="fr"><option value="grc"><option value="la"><option value="hbo"><option value="en"><option value="de"><option value="it">
+      </datalist>
+      <label>rôle <select id="role"></select></label>
+      <span class="langue-proposee" id="langue-proposee" hidden>reconnue : <strong id="langue-proposee-nom"></strong>
+        <button type="button" class="lien" id="langue-appliquer">l'appliquer</button></span>
+      <span class="compteur" id="compteur" aria-live="polite"></span>
+      <button type="button" id="joindre">Joindre les lignes</button>
+    </div>
+
+    <div class="approchant" id="doublons" role="status" hidden></div>
+
+    <details class="cadre traduction-tout-de-suite" id="avec-traduction">
+      <summary>Ajouter la traduction tout de suite</summary>
+      <textarea id="trad-texte" class="texte-saisi petit" aria-label="texte de la traduction"></textarea>
+      <div class="outils">
+        <label>langue <input id="trad-langue" value="fr" size="6" list="langues-connues"></label>
+        <label>dans quel livre <select id="trad-edition"></select></label>
+        <label>traducteur <input id="trad-traducteur" size="16" list="traducteurs-connus"></label>
+        <datalist id="traducteurs-connus"></datalist>
+        <label>page <input id="trad-page" size="6"></label>
+      </div>
+    </details>
+
+    <div class="deux-cadres">
+      <fieldset class="cadre">
+        <legend>Où ça se trouve</legend>
+        <div class="grille-champs">
+          <!-- Le livre : un champ de recherche, et sa liste PAR-DESSUS le formulaire
+               (spécification des écrans, §6). Rempli par `livre.js`. -->
+          <div class="champ-livre">
+            <label for="livre">livre</label>
+            <div class="ancre-livre">
+              <input id="livre" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="livres" aria-describedby="livre-dit" autocomplete="off" spellcheck="false"
+                     placeholder="titre, auteur ou année">
+              <ul id="livres" class="livres" role="listbox" aria-label="livres" hidden></ul>
+            </div>
+            <p id="livre-dit" class="livre-dit" role="status"></p>
+          </div>
+          <label>page <input id="page" size="8" placeholder="273"></label>
+          <label>œuvre <input id="oeuvre" list="oeuvres-connues" placeholder="La République"></label>
+          <datalist id="oeuvres-connues"></datalist>
+          <label>auteur <input id="auteur" list="auteurs-connus" placeholder="Platon"></label>
+          <datalist id="auteurs-connus"></datalist>
+          <label>traducteur <input id="traducteur" list="traducteurs-connus" placeholder="si ce texte est une traduction"></label>
+        </div>
+        <details class="formes-de-tri">
+          <summary>formes sous lesquelles ils se rangent</summary>
+          <div class="grille-champs">
+            <label>œuvre rangée sous <input id="oeuvre-tri" placeholder="République, La"></label>
+            <label>auteur rangé sous <input id="auteur-tri" placeholder="Platon"></label>
+            <label>traducteur rangé sous <input id="traducteur-tri" placeholder="Bréan, Simon"></label>
+          </div>
+        </details>
+        <p class="sous-titre">endroit du texte</p>
+        <div class="grille-champs">
+          <label>système <select id="systeme"></select></label>
+          <label>de <input id="composantes" size="8" placeholder="514 a"></label>
+          <label>à <input id="jusqu-a" size="8" placeholder="517 a"></label>
+          <label>libellé <input id="libelle" size="12" placeholder="Rép. 514a"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="cadre">
+        <legend>Classer</legend>
+        <div class="champ-pastilles">
+          <span class="sous-titre">tags</span>
+          <span id="tags-poses"></span>
+          <input id="tag" list="tags-connus" placeholder="+ tag" aria-label="ajouter un tag">
+          <datalist id="tags-connus"></datalist>
+        </div>
+        <div class="champ-pastilles">
+          <span class="sous-titre">dossiers</span>
+          <span id="dossiers-poses"></span>
+          <select id="dossier" aria-label="ajouter un dossier"></select>
+        </div>
+        <label class="case-travail"><input type="checkbox" id="avec-travail"> la ranger dans un travail</label>
+        <div class="grille-champs" id="champs-travail" hidden>
+          <label>travail <input id="travail" list="travaux-connus" placeholder="Chapitre II"></label>
+          <datalist id="travaux-connus"></datalist>
+          <label>ce que j'en fais (facultatif) <input id="claim"></label>
+        </div>
+        <label class="intitule-champ" for="note">ma note</label>
+        <textarea id="note" class="note-saisie"></textarea>
+      </fieldset>
+    </div>
+
+    <section class="cadre apercu" aria-live="polite">
+      <p class="sous-titre">Copiée pour citer, elle donnera
+        · profil <select id="profil" aria-label="profil"></select></p>
+      <div id="apercu" class="rendu"></div>
+    </section>
+
+    <section class="cadre recu" id="recu" hidden>
+      <p class="sous-titre">Dernière enregistrée</p>
+      <blockquote id="recu-texte" class="citation"></blockquote>
+      <dl id="recu-lignes"></dl>
+      <p id="recu-trouvable" class="discret"></p>
+      <p><a id="recu-lien" href="./">la voir dans la Bibliothèque</a></p>
+    </section>
+
+    <div class="barre-du-bas">
+      <button class="plein" id="enregistrer">Enregistrer</button>
+      <button type="button" id="continuer">Enregistrer et continuer</button>
+      <label><input type="checkbox" id="a-verifier"> à vérifier</label>
+      <button type="button" class="lien" id="annuler">Annuler</button>
+    </div>
+  </form>
+</main>
+
+<script type="module" src="./bandeau.js"></script>
+<script type="module" src="./saisir.js"></script>
+</body>
+</html>

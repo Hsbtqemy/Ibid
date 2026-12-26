@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — Travaux</title>
+<script src="./apparence.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- TRAVAUX (spécification des écrans, §7). L'espace d'un chapitre ou d'un article : ce
+     qu'on compte citer, dans l'ordre, ce qu'on a écarté, et le document qu'on exporte.
+     Les travaux s'emboîtent : une thèse porte ses chapitres (migration 035). -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="./">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="./">Bibliothèque</a>
+    <a href="./travaux.html" aria-current="page">Travaux</a>
+    <a href="./importer.html">Importer</a>
+    <a href="./oceriser.html">Océriser</a>
+    <a href="./reviser.html">Réviser</a>
+    <a href="./base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="./saisir.html">+ Nouvelle citation</a>
+</header>
+
+<nav class="laterale" id="laterale" aria-label="Travaux">
+  <p class="titre-laterale">Travaux</p>
+  <ul class="entrees" id="liste-travaux"></ul>
+  <form id="nouveau-travail" class="nouveau-dossier">
+    <input id="nouveau-nom" placeholder="+ Nouveau travail" aria-label="nom du nouveau travail">
+    <button>Créer</button>
+  </form>
+</nav>
+
+<main class="travaux">
+  <div class="centre-travail">
+    <label class="choix-travail">travail <select id="choix-travail"></select></label>
+    <form id="nouveau-travail-etroit" class="nouveau-travail-etroit">
+      <input id="nouveau-nom-etroit" placeholder="+ Nouveau travail" aria-label="nom du nouveau travail">
+      <button>Créer</button>
+    </form>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+    <div id="vide" class="vide-travail" hidden>
+      <h1>Travaux</h1>
+      <p>Un travail est un chapitre, un article, un exposé : ce qu'on compte y citer, dans l'ordre. Le créer, puis y ranger des citations depuis la Bibliothèque ou en les saisissant. Une thèse est un travail qui porte ses chapitres.</p>
+    </div>
+    <div id="travail" hidden>
+      <nav class="ariane-travail" id="ariane-travail" aria-label="travail parent" hidden></nav>
+      <div class="titre-saisie">
+        <h1 id="titre-travail"></h1>
+        <a class="bouton" href="./" title="choisir des citations, puis « Ranger dans un travail »">+ Depuis la bibliothèque</a>
+        <a class="bouton" id="saisir-ici" href="./saisir.html">+ Nouvelle citation, ici</a>
+      </div>
+      <div id="note-travail" class="note-travail"></div>
+      <section class="sous-travaux" id="sous-travaux" aria-labelledby="titre-sous-travaux">
+        <h2 class="sous-titre" id="titre-sous-travaux">Sous-travaux</h2>
+        <ol id="liste-sous-travaux"></ol>
+        <form id="nouveau-sous-travail" class="nouveau-sous-travail">
+          <input id="nom-sous-travail" placeholder="+ Sous-travail (un chapitre…)" aria-label="nom du sous-travail">
+          <button>Créer</button>
+        </form>
+        <label class="ranger-sous">ranger sous <select id="parent-travail"></select></label>
+      </section>
+      <div class="document-travail">
+        <p id="relu" class="discret">Relire le document de ce travail range ce qui y est déjà cité dans « Citées ».</p>
+        <label class="bouton fichier">Relire un .docx… <input type="file" id="docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      </div>
+      <div class="onglets-travail" role="tablist" aria-label="usages">
+        <button type="button" role="tab" id="onglet-jeu" aria-selected="true" aria-controls="panneau-usages"></button>
+        <button type="button" role="tab" id="onglet-citees" aria-selected="false" aria-controls="panneau-usages" hidden></button>
+        <button type="button" role="tab" id="onglet-ecartes" aria-selected="false" aria-controls="panneau-usages"></button>
+      </div>
+      <p class="discret" id="aide-ordre">L'ordre des cartes est celui du document : les glisser par leur poignée, ou les monter et descendre au clavier.</p>
+      <div id="panneau-usages" role="tabpanel" aria-label="usages">
+        <ol id="cartes" class="cartes-usage"></ol>
+      </div>
+      <p class="fait" id="dit" role="status"></p>
+      <section class="approchant" id="peut-etre" hidden aria-labelledby="titre-peut-etre">
+        <h2 class="sous-titre" id="titre-peut-etre">Peut-être citées — à confirmer, hors des comptes</h2>
+        <p class="discret">Le document cite leur livre, mais pas à la même page : à vous de dire si c'est elles.</p>
+        <ul id="liste-peut-etre" class="liste-relue"></ul>
+      </section>
+      <section class="cadre" id="absentes" hidden aria-labelledby="titre-absentes">
+        <h2 class="intitule-cadre" id="titre-absentes"></h2>
+        <ul id="liste-absentes" class="liste-relue"></ul>
+      </section>
+    </div>
+  </div>
+
+  <aside class="cadre panneau-export" id="export" hidden aria-labelledby="titre-export">
+    <h2 class="intitule-cadre" id="titre-export">Exporter</h2>
+    <fieldset class="formats">
+      <legend>format</legend>
+      <label><input type="radio" name="format" value="docx" checked> Word .docx</label>
+      <label><input type="radio" name="format" value="latex"> LaTeX .tex</label>
+    </fieldset>
+    <label>style de référence <select id="style"></select></label>
+    <label>profil typographique <select id="profil"></select></label>
+    <label class="case"><input type="checkbox" id="suite" checked> « Ibid. » d'une note à la suivante</label>
+    <label class="case"><input type="checkbox" id="index"> index des passages cités</label>
+    <label class="case"><input type="checkbox" id="bibliographie"> bibliographie</label>
+    <label class="case" id="case-sous-travaux" hidden><input type="checkbox" id="avec-sous-travaux" checked> <span id="libelle-sous-travaux"></span></label>
+    <p class="discret">Le style décide où va la référence : en note de bas de page pour un style à notes, dans le texte pour un style auteur-date. Les pages de l'index se calculent dans Word (F9).</p>
+    <p class="alerte" id="export-avertir" hidden></p>
+    <button class="plein" id="exporter"></button>
+    <p class="fait" id="export-dit" role="status"></p>
+  </aside>
+</main>
+
+<script type="module" src="./bandeau.js"></script>
+<script type="module" src="./travaux.js"></script>
+</body>
+</html>

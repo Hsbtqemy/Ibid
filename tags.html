@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — Tags</title>
+<script src="./apparence.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- LES TAGS (spécification des écrans, §14). Tenir ses tags propres sans perdre de
+     citations : le thésaurus en arbre, les tags libres en pastilles, et à part, sous un
+     filet pointillé, les paires qui se ressemblent — une question, pas un résultat. -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="./">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="./">Bibliothèque</a>
+    <a href="./travaux.html">Travaux</a>
+    <a href="./importer.html">Importer</a>
+    <a href="./oceriser.html">Océriser</a>
+    <a href="./reviser.html">Réviser</a>
+    <a href="./base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="./saisir.html">+ Nouvelle citation</a>
+</header>
+
+<main class="saisie">
+  <div class="formulaire-saisie page-tags">
+    <p class="retour"><a href="./">‹ Bibliothèque</a></p>
+    <div class="titre-saisie">
+      <h1>Tags</h1>
+      <input type="search" id="chercher" placeholder="Chercher un tag" aria-label="chercher un tag">
+    </div>
+
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <section class="approchant" id="paires" hidden></section>
+
+    <div class="tags-et-panneau">
+      <div>
+        <section class="cadre">
+          <h2 class="intitule-cadre">Thésaurus</h2>
+          <p class="discret" id="aide-arbre">Glisser un tag sur un nœud l'y range. Au clavier : les flèches parcourent l'arbre, Ctrl+X prend un tag, Ctrl+V le pose sous le nœud choisi.</p>
+          <ul id="arbre" class="arbre-tags" role="tree" aria-label="thésaurus" aria-describedby="aide-arbre"></ul>
+          <div class="tag-pris" id="pris" role="status" hidden>
+            <p id="pris-dit"></p>
+            <button type="button" id="poser-racine">Ranger à la racine</button>
+            <button type="button" class="lien" id="reposer">le reposer</button>
+          </div>
+          <form id="nouveau-noeud" class="en-ligne">
+            <input id="noeud-nom" placeholder="+ un nœud" aria-label="nom du nouveau nœud">
+            <select id="noeud-parent" aria-label="sous quel nœud"></select>
+            <button>Ajouter</button>
+          </form>
+        </section>
+        <section class="cadre">
+          <h2 class="intitule-cadre">Tags libres <span class="discret" id="libres-compte"></span></h2>
+          <p class="discret">Glisser un tag libre dans l'arbre le range, sans toucher à ses citations ; au clavier, Ctrl+X dessus, puis Ctrl+V dans l'arbre.</p>
+          <div id="libres" class="libres"></div>
+          <p><button type="button" class="lien" id="libres-autres" hidden></button></p>
+        </section>
+      </div>
+      <aside class="cadre panneau-tag" id="panneau" aria-live="polite">
+        <p class="discret">Choisir un tag pour le renommer, le ranger, le fusionner.</p>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<script type="module" src="./bandeau.js"></script>
+<script type="module" src="./tags.js"></script>
+</body>
+</html>

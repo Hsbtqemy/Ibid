@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head><script src="./pont.js"></script><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icone-180.png"><meta name="apple-mobile-web-app-title" content="Ibid essai"><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — réviser</title>
+<script src="./apparence.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- RÉVISER (spécification des écrans, §8) : apprendre ses citations. En tête le compte
+     par mode, les filtres « mode » et « travail », la barre de progression ; puis la
+     carte, qu'on retourne à Espace et qu'on note de 1 à 4. Tout ce qui décide — l'ordre,
+     le recto, l'échéance — vient du noyau. -->
+<body class="coque">
+
+<header class="bandeau">
+  <a class="logo" href="./">ibid.</a>
+  <div id="choix-base"></div>
+  <nav class="navigation" aria-label="écrans">
+    <a href="./">Bibliothèque</a>
+    <a href="./travaux.html">Travaux</a>
+    <a href="./importer.html">Importer</a>
+    <a href="./oceriser.html">Océriser</a>
+    <a href="./reviser.html" aria-current="page">Réviser</a>
+    <a href="./base.html">Base</a>
+  </nav>
+  <a class="bouton plein" href="./saisir.html">+ Nouvelle citation</a>
+</header>
+
+<main class="saisie">
+  <div class="formulaire-saisie page-reviser">
+    <div class="tete-seance">
+      <h1><span id="titre-seance">Réviser</span> <span class="detail-seance" id="detail-seance"></span></h1>
+      <form id="seance" class="filtres-seance">
+        <label>mode <select id="mode"><option value="">tous</option></select></label>
+        <label>travail <select id="travail"><option value="">tous</option></select></label>
+        <label>profil <select id="profils"></select></label>
+      </form>
+    </div>
+    <div class="progression" id="progression" role="progressbar" aria-label="séance" aria-valuemin="0" hidden><span></span></div>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+
+    <section id="carte" class="carte-revision" hidden aria-live="polite">
+      <div id="recto" class="face"></div>
+      <div id="verso" class="face verso" hidden></div>
+      <p class="position-carte" id="position"></p>
+      <p class="gestes-carte">
+        <button type="button" class="plein" id="retourner" aria-keyshortcuts="Space">Retourner <kbd>Espace</kbd></button>
+      </p>
+      <p class="notes-carte" id="notes" hidden>
+        <button type="button" class="note" data-note="1" aria-keyshortcuts="1">encore <kbd>1</kbd></button>
+        <button type="button" class="note" data-note="2" aria-keyshortcuts="2">difficile <kbd>2</kbd></button>
+        <button type="button" class="note" data-note="3" aria-keyshortcuts="3">bien <kbd>3</kbd></button>
+        <button type="button" class="note" data-note="4" aria-keyshortcuts="4">facile <kbd>4</kbd></button>
+      </p>
+      <p class="fait" id="note-dite" role="status"></p>
+    </section>
+
+    <section class="etat-vide" id="fini" role="status" hidden>
+      <h2 id="fini-titre"></h2>
+      <p id="fini-phrase"></p>
+      <p><a class="bouton" href="./" id="fini-action"></a></p>
+    </section>
+    <div id="ecartees" class="alerte" hidden></div>
+  </div>
+</main>
+
+<script type="module" src="./bandeau.js"></script>
+<script type="module" src="./reviser.js"></script>
+</body>
+</html>
