@@ -54,6 +54,7 @@ export const TABLES = [
   "locus",
   "text_version",
   "text_version_fold",
+  "text_format",
   "text_version_creator",
   // Ce qu'une machine a cru lire, et la marque qui le dit. Sans elle, une restauration
   // rendrait des textes océrisés impossibles à distinguer de textes relus.

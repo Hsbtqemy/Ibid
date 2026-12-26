@@ -20,6 +20,7 @@ import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { traducteurDeNom, traducteursDe, abreger, sqlAbreviation } from "./oeuvres.ts";
+import { sqlMarques, trierMarques, poserMarques, type Marque } from "./mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 
 export type Adresse = {
@@ -63,6 +64,8 @@ export type Citation = {
   /** « À vérifier », posé à la main à la saisie : on a recopié vite et on veut reprendre
    *  au livre. Dans la même insertion que le texte, pour la même raison que `ocr`. */
   aVerifier?: boolean;
+  /** L'italique, le gras, « je souligne » et le surlignage, à côté du texte nu. */
+  marques?: readonly Marque[];
   /** La note du lecteur sur le passage (`passage.note`) : ses mots, jamais ceux du texte. */
   note?: string;
 };
@@ -238,6 +241,8 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(version, plier(c.texte), REGLE_VERSION);
 
+    if (c.marques?.length) poserMarques(db, version, c.marques);
+
     // La marque « à vérifier » naît avec le texte : `reviewed_at` reste nul, et c'est
     // l'absence de date qui porte la marque.
     if (c.ocr)
@@ -278,6 +283,8 @@ export type Recu = {
   passage: string;
   version: string;
   texte: string;
+  /** Sa mise en forme, relue de la base elle aussi. */
+  marques: Marque[];
   langue: string;
   /** Ce que ce texte EST. Relu de la base, et non de ce qu'on croit avoir demandé. */
   role: string;
@@ -305,7 +312,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
     SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte, v.role AS role,
            e.label AS source, w.title AS oeuvre, w.sort_title AS oeuvre_tri,
            l.label AS adresse, w.abbreviation AS abreviation,
-           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin,
+           ${sqlMarques("v.id")} AS marques
       FROM text_version v
       JOIN passage p ON p.id = v.passage_id
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -315,7 +323,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
   if (!l) throw new Error(`aucune version ${s.version}`);
   const texte = String(l.texte);
   return {
-    passage: s.passage, version: s.version, texte, langue: String(l.langue),
+    passage: s.passage, version: s.version, texte, marques: trierMarques(texte, l.marques).posees,
+    langue: String(l.langue),
     role: String(l.role),
     oeuvre: l.oeuvre ?? null, oeuvreTri: l.oeuvre_tri ?? null,
     auteurs: (db.prepare(`
@@ -397,6 +406,9 @@ export type Trouvee = {
    *  voyage AVEC la citation, comme la marque « à vérifier », et pour la même raison :
    *  une traduction se cite avec son traducteur partout où elle se cite. */
   traducteurs: string[];
+  /** La mise en forme qui vaut encore sur ce texte (`mise-en-forme.ts`). Celle qu'une
+   *  correction a décalée n'y est pas : elle ne se rend nulle part. */
+  marques: Marque[];
 };
 
 /** Les colonnes d'une citation prête à citer, écrites une seule fois.
@@ -449,7 +461,8 @@ const COLONNES = `
            (SELECT group_concat(nom, char(31)) FROM (
               SELECT pe.name AS nom FROM text_version_creator tc
                 JOIN person pe ON pe.id = tc.person_id
-               WHERE tc.version_id = v.id ORDER BY tc.rank)) AS traducteurs`;
+               WHERE tc.version_id = v.id ORDER BY tc.rank)) AS traducteurs,
+           ${sqlMarques("v.id")} AS marques`;
 
 const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
@@ -475,6 +488,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   aVerifier: l.a_verifier === 1,
   moteur: l.moteur as string | null,
   traducteurs: l.traducteurs ? String(l.traducteurs).split("\u001f") : [],
+  marques: trierMarques(String(l.texte), l.marques).posees,
 });
 
 /** Une citation par son identifiant, sans passer par l'index de repli.

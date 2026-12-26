@@ -855,6 +855,17 @@ export function phraseDesCartes(n) {
     : "1 carte de révision masque des mots de ce texte : si vous le corrigez, elle sera à refaire.";
 }
 
+/** La mise en forme n'est plus celle qu'on a chargée, ou ce qui en était perdu s'oublie. */
+export const formeChangee = (avant, courant) => Boolean(courant.formeOubliee) ||
+  JSON.stringify(courant.marques ?? []) !== JSON.stringify(avant.marques ?? []);
+
+/** Ce qui était mis en forme, et que le texte d'aujourd'hui n'a plus à la même place. */
+export function phraseDesMarquesPerdues(perdues) {
+  const noms = { italic: "en italique", bold: "en gras", emphasis_added: "« je souligne »", highlight: "surligné" };
+  return `Le texte a changé depuis, et cette mise en forme est à refaire : ${
+    perdues.map((p) => `« ${p.mots} » (${noms[p.kind]})`).join(", ")}.`;
+}
+
 /** Ce qui a changé entre l'état chargé et l'état courant, en mots, dans l'ordre de
  *  l'écran. Chaque état : `{ versions: [{version, langue, texte, role, page, aVerifier,
  *  fige}], tags: [{id?, label}], dossiers: [id], note }`. */
@@ -866,6 +877,7 @@ export function changementsDeLaModif(charge, courant) {
     if (!avant) continue;
     const de = plusieurs ? ` (${nomDeLangue(avant.langue)})` : "";
     if (v.texte.trim() !== avant.texte) dits.push(`le texte ${nomDeLangue(v.langue)}`);
+    else if (formeChangee(avant, v)) dits.push(`la mise en forme${de}`);
     if (v.langue.trim() !== avant.langue) dits.push(`la langue${de}`);
     if (v.role !== avant.role) dits.push(`le rôle${de}`);
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);

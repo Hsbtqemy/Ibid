@@ -89,7 +89,7 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     const t = (r.trouvailles as unknown as Array<{ texte: string; base: { texte: string; langue: string; sens: string } | null }>)[0]!;
     assert.equal(t.texte, "the cave");
     // Les deux versions, et le sens du texte de base vient du noyau comme l'autre.
-    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
+    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr", marques: [] });
   });
 
   test("un lieu dans l'œuvre se cherche par les mêmes champs qu'à la saisie, et la liste sort dans l'ordre du texte", async (ctx) => {
@@ -636,6 +636,16 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(prov.language, "grc");
     assert.equal(prov.confidence, 0.82);
     assert.equal(prov.reviewed_at, null, "personne ne l'a relue tant qu'on ne le dit pas");
+  });
+
+  test("le passage relu garde la mise en forme qu'on y pose, blancs de bord compris", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    const r = await citer(db, ctxService, {
+      lecture: lu.lecture, texte: "\n lire le Cratyle ", marques: [{ kind: "italic", debut: 10, fin: 17 }],
+    });
+    assert.equal(r.statut, 200);
+    assert.deepEqual((r.corps as { marques: unknown }).marques, [{ kind: "italic", debut: 8, fin: 15 }]);
   });
 
   test("l'écran ne dicte pas la provenance : la demande est REFUSÉE", async (ctx) => {
@@ -1674,5 +1684,34 @@ describe("l'écran Travaux", () => {
     assert.equal(e.nom, "Chapitre III.docx");
     assert.equal(Buffer.from(e.base64, "base64").subarray(0, 2).toString(), "PK");
     assert.match(e.phrase, /^2 citation/);
+  });
+});
+
+describe("la mise en forme par la couture", () => {
+  const poster = (chemin: string, corps: unknown) =>
+    ({ methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  test("elle entre avec la citation, revient dans la liste, et un intervalle faux se refuse", async (ctx) => {
+    const db = neuve(ctx);
+    const marques = [{ kind: "italic", debut: 3, fin: 10 }, { kind: "highlight", debut: 0, fin: 2 }];
+    const entree = await traiter(db, poster("/api/citer", { texte: "le Cratyle", langue: "fr", marques }));
+    assert.equal(entree.statut, 200);
+    assert.equal((corps(entree).marques as unknown as unknown[]).length, 2, "le reçu la montre");
+    const r = corps(await traiter(db, q("/api/chercher", "texte=cratyle")));
+    const [t] = r.trouvailles as unknown as Array<{ texte: string; marques: Array<{ kind: string }> }>;
+    assert.equal(t!.texte, "le Cratyle");
+    assert.deepEqual(t!.marques.map((m) => m.kind).sort(), ["highlight", "italic"]);
+    for (const faux of [[{ kind: "italic", debut: 3, fin: 99 }], [{ kind: "rouge", debut: 0, fin: 1 }], "gras"])
+      assert.equal((await traiter(db, poster("/api/citer", { texte: "autre texte", langue: "fr", marques: faux }))).statut, 400);
+    assert.equal(corps(await traiter(db, q("/api/chercher", "texte=autre"))).total, 0, "rien n'est entré à moitié");
+  });
+
+  test("un doublon signalé à la saisie se montre avec la sienne", async (ctx) => {
+    const db = neuve(ctx);
+    const texte = "Une chose est de lire le Cratyle, une autre de le comprendre";
+    await traiter(db, poster("/api/citer", { texte, langue: "fr", marques: [{ kind: "italic", debut: 25, fin: 32 }] }));
+    const r = corps(await traiter(db, poster("/api/saisie/proposer", { texte, langue: "fr" })));
+    const { doublons } = r.approchant as unknown as { doublons: Array<{ marques: unknown }> };
+    assert.deepEqual(doublons[0]!.marques, [{ kind: "italic", debut: 25, fin: 32 }]);
   });
 });

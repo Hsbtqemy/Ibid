@@ -16,6 +16,7 @@ import {
   libelleDuProfil,
 } from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
+import { poserLeTexte } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
 const dire = (id, texte) => { const n = $(id); n.textContent = texte ?? ""; n.hidden = !texte; };
@@ -143,7 +144,7 @@ function carte(u, rang, combien, ordonnable = true, copie = null) {
     element("div", { classe: "corps-carte" },
       titreDeCarte(u),
       u.texte
-        ? element("p", { classe: "citation texte-carte", lang: u.langue, dir: u.sens, texte: u.texte })
+        ? poserLeTexte(element("p", { classe: "citation texte-carte", lang: u.langue, dir: u.sens }), u.texte, u.marques)
         : element("p", { classe: "discret", texte: "aucun texte à rendre" }),
       element("p", { classe: "source-carte" },
         u.source ? element("span", { texte: u.source }) : element("span", { classe: "sans-source", texte: "sans source" }),
@@ -431,7 +432,8 @@ function dessinerLaRelecture(r, peutEtre) {
   $("liste-peut-etre").replaceChildren(...peutEtre.map((p) => {
     const u = usage(p.usage);
     return element("li", {},
-      element("p", { classe: "citation", lang: u?.langue, texte: u?.claim ?? u?.texte ?? "" }),
+      u?.claim ? element("p", { classe: "citation", lang: u.langue, texte: u.claim })
+        : poserLeTexte(element("p", { classe: "citation", lang: u?.langue }), u?.texte ?? "", u?.marques),
       element("p", { classe: "discret", texte: `${u?.source ?? ""} — ${phraseDuPeutEtre(p)}` }),
       element("p", { classe: "gestes-carte" },
         element("button", { type: "button", texte: "C'est elle", onclick: () => void trancher(p.usage, "confirmees") }),

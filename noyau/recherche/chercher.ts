@@ -46,6 +46,7 @@ import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 import { encoderIntervalle } from "../modele/locus.ts";
 import { verifierVocabulaire } from "../modele/saisie.ts";
+import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
 import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes } from "./colonnes.ts";
@@ -76,12 +77,14 @@ export type Trouvaille = {
    *  le résultat, parce qu'une marque qu'il faut aller chercher est une marque qu'un
    *  écran sur deux oubliera. */
   aVerifier: boolean;
+  /** Sa mise en forme, surlignage compris : c'est un écran d'Ibid. */
+  marques: Marque[];
   /** LE TEXTE DE BASE du passage, quand ce n'est pas lui qui a répondu. Un axe de
    *  version — la langue, l'édition, le traducteur — fait répondre une traduction ; la
    *  citation, elle, est le passage, et le lecteur veut les deux : les mots de Chambry
    *  ET le grec qu'ils traduisent. `null` quand la base a répondu elle-même, ou quand le
    *  passage n'en a plus. */
-  base: { version: string; texte: string; langue: string } | null;
+  base: { version: string; texte: string; langue: string; marques: Marque[] } | null;
 };
 
 export type Reponse = {
@@ -479,7 +482,7 @@ export function chercher(
   // celui qu'on reconnaît, et l'ordre doit être le même d'un appel à l'autre.
   const laVersion = db.prepare(
     `SELECT v.id, v.text_raw, v.language, v.locator, v.locator_kind, v.edition_id,
-            ${sqlAVerifier("v.id")} AS a_verifier
+            ${sqlAVerifier("v.id")} AS a_verifier, ${sqlMarques("v.id")} AS marques
        ${DE(fold)}
       WHERE ${sql} AND v.passage_id = ?
       ORDER BY v.is_base DESC, v.id LIMIT 1`);
@@ -494,7 +497,8 @@ export function chercher(
       WHERE l.passage_id = ? ORDER BY l.is_preferred DESC LIMIT 1`);
   const sourceDe = db.prepare("SELECT label FROM edition WHERE id = ?");
   const baseDe = db.prepare(
-    "SELECT id, text_raw, language FROM text_version WHERE passage_id = ? AND is_base = 1");
+    `SELECT id, text_raw, language, ${sqlMarques("text_version.id")} AS marques
+       FROM text_version WHERE passage_id = ? AND is_base = 1`);
 
   const trouvailles = passages.map((passage) => {
     const l = laVersion.get(...valeurs as never[], passage) as Record<string, unknown>;
@@ -504,6 +508,7 @@ export function chercher(
       passage,
       version: String(l.id),
       texte: String(l.text_raw),
+      marques: trierMarques(String(l.text_raw), l.marques).posees,
       langue: String(l.language),
       locator: txt(l.locator),
       typeLocator: txt(l.locator_kind),
@@ -519,7 +524,8 @@ export function chercher(
       base: (() => {
         const b = baseDe.get(passage) as Record<string, unknown> | undefined;
         if (!b || String(b.id) === String(l.id)) return null;
-        return { version: String(b.id), texte: String(b.text_raw), langue: String(b.language) };
+        return { version: String(b.id), texte: String(b.text_raw), langue: String(b.language),
+                 marques: trierMarques(String(b.text_raw), b.marques).posees };
       })(),
     };
   });

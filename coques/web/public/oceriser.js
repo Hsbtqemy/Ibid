@@ -25,6 +25,8 @@
 import { lignesDuRecu, phraseDeLaTrouvabilite, phraseDeLEtat, libelleSansSource, libelleDuRole }
   from "/vue.js";
 import { appeler, envoyerDesOctets } from "/appel.js";
+import { poserLEditeur } from "/editeur.js";
+import { poserLeTexte } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,6 +40,8 @@ function options(select, liste, vide) {
   select.replaceChildren(new Option(vide, ""));
   for (const x of liste) select.append(new Option(x.libelle, x.id));
 }
+
+poserLEditeur($("retenu"));
 
 let lecture = null;
 let objet = null;
@@ -117,9 +121,9 @@ $("lecture").addEventListener("submit", async (e) => {
     $("atelier").hidden = false;
     $("recu").hidden = true;
     // Au début du texte, comme la page à côté : remplie, la zone s'ouvrirait sur la fin.
-    $("retenu").setSelectionRange(0, 0);
-    $("retenu").scrollTop = 0;
     $("retenu").focus();
+    document.getSelection().collapse($("retenu"), 0);
+    $("retenu").scrollTop = 0;
   } catch (x) {
     dire("alerte", x.message);
   } finally {
@@ -150,8 +154,8 @@ $("joindre").addEventListener("click", async () => {
   dire("alerte", "");
   $("joindre").disabled = true;
   try {
-    const r = await appeler("/api/ocr/joindre", {}, { texte: $("retenu").value });
-    $("retenu").value = r.prose;
+    const r = await appeler("/api/ocr/joindre", {}, { texte: $("retenu").value, marques: $("retenu").marques });
+    $("retenu").poser(r.prose, r.marques);
   } catch (x) {
     dire("alerte", x.message);
   } finally {
@@ -160,7 +164,7 @@ $("joindre").addEventListener("click", async () => {
 });
 
 function montrerLeRecu(recu) {
-  $("recu-texte").textContent = recu.texte;
+  poserLeTexte($("recu-texte"), recu.texte, recu.marques);
   $("recu-texte").lang = recu.langue;
   $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");
@@ -194,6 +198,7 @@ $("ecriture").addEventListener("submit", async (e) => {
       // gardée, pas celle que cette page raconte.
       lecture,
       texte: $("retenu").value,
+      marques: $("retenu").marques,
       tout: $("tout").checked,
       langue: $("langue").value.trim(),
       edition: $("edition").value,

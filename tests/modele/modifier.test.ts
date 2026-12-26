@@ -41,7 +41,7 @@ describe("ce que l'écran « Modifier » charge", () => {
                 VALUES (?, 'highlight', 'auteur', ?)`).run(s.version, "nisi in caritate");
     assert.equal(aModifier(db, s.version).versions[0]!.importe, null);
     modifier(db, s.version, { versions: [{ version: s.version, texte: "non intratur in veritatem nisi per caritatem" }] });
-    assert.deepEqual(aModifier(db, s.version).versions[0]!.importe, { de: "zotero", texte: "nisi in caritate" });
+    assert.deepEqual(aModifier(db, s.version).versions[0]!.importe, { de: "zotero", texte: "nisi in caritate", marques: [] });
   });
 });
 

@@ -12,6 +12,7 @@
 // remonte, parce qu'une erreur inconnue déguisée en message d'utilisateur est un défaut
 // qu'on ne retrouve plus.
 
+import { reporter, type Marque } from "../../noyau/modele/mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
@@ -330,6 +331,17 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
 /** Ce que la saisie pose AUTOUR du texte, dans la transaction de `/api/citer` : la
  *  traduction tout de suite, les tags, les dossiers, l'usage dans un travail. Un refus de
  *  l'un d'eux annule tout — une citation n'entre pas à moitié classée. */
+/** La mise en forme que l'écran envoie avec un texte. Sa FORME se contrôle ici ; ses bornes
+ *  et ses genres, le noyau les juge contre le texte. */
+function marquesDites(v: unknown): Marque[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v)) throw new Refus("« marques » est une liste");
+  return v.map((x) => {
+    const m = seulement(x, ["kind", "debut", "fin"]);
+    return { kind: m.kind as Marque["kind"], debut: Number(m.debut), fin: Number(m.fin) };
+  });
+}
+
 /** Ce que l'écran dit d'un livre. Refuse un champ inconnu ; rend ceux qui sont là. */
 function publicationDite(x: unknown): Partial<Publication> {
   const d = seulement(x, CHAMPS_DU_LIVRE);
@@ -351,7 +363,7 @@ function poserLaSuite(
   };
   let traduction: string | null = null;
   if (dit.traduction !== undefined && dit.traduction !== null) {
-    const t = seulement(dit.traduction, ["texte", "langue", "page", "edition", "meme-livre", "traducteur", "traducteur-tri"]);
+    const t = seulement(dit.traduction, ["texte", "marques", "langue", "page", "edition", "meme-livre", "traducteur", "traducteur-tri"]);
     const mot = (n: string) => (typeof t[n] === "string" ? (t[n] as string).trim() : "");
     // « le même livre » (édition bilingue) se dit par un drapeau, et non en recopiant
     // l'identifiant du livre du texte : quand ce livre est une notice de Zotero ou un nom
@@ -360,7 +372,8 @@ function poserLaSuite(
     // Une traduction vide est une case dépliée et laissée blanche : rien à poser.
     if (mot("texte")) {
       traduction = versionner(db, {
-        passage: pose.passage, texte: mot("texte"), langue: mot("langue"),
+        passage: pose.passage, texte: String(t.texte), langue: mot("langue"),
+        marques: marquesDites(t.marques) ?? [],
         ...(mot("edition") || memeLivre ? { edition: mot("edition") || memeLivre } : {}),
         ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
         ...(mot("traducteur") ? { traducteur: mot("traducteur"), traducteurTri: mot("traducteur-tri") || null } : {}),
@@ -570,7 +583,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       };
       if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
       const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
-        const v = seulement(x, ["version", "texte", "langue", "role", "page", "a-verifier", "fige"]);
+        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "page", "a-verifier", "fige"]);
         if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
         const mot = (n: string) => {
           if (v[n] === undefined) return undefined;
@@ -580,7 +593,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page");
         return {
           version: v.version,
-          ...(texte !== undefined ? { texte } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
+          ...(texte !== undefined ? { texte } : {}),
+          ...(v.marques !== undefined ? { marques: marquesDites(v.marques)! } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
           ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
           ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
@@ -628,7 +642,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               const t = parVersion(db, x.id)!;
               return {
                 version: x.id, role: x.role, base: x.base, langue: x.langue, sens: sens(x.langue),
-                texte: x.texte, traducteurs: x.traducteurs, source: t.source,
+                texte: x.texte, marques: t.marques, traducteurs: x.traducteurs, source: t.source,
                 publication: t.publication,
                 annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
                 aVerifier: t.aVerifier,
@@ -1002,7 +1016,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             const t = v ? parVersion(db, v) : null;
             return {
               id: u.id, claim: u.claim, contexte: u.contexte, ecarteLe: u.ecarteLe, copieeLe: u.copieeLe,
-              version: t?.version ?? null, texte: t?.texte ?? null, langue: t?.langue ?? null,
+              version: t?.version ?? null, texte: t?.texte ?? null, marques: t?.marques ?? [], langue: t?.langue ?? null,
               sens: t && estDroiteAGauche(t.langue) ? "rtl" : "ltr",
               source: t?.source ?? null, oeuvre: t?.titreOeuvre ?? null, adresse: t?.adresse ?? null,
               page: t?.locator ?? null, aVerifier: t?.aVerifier ?? false,
@@ -1341,12 +1355,13 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     // Réparer ce qu'on a demandé, et seulement ça, AVANT l'enregistrement.
     if (r.methode === "POST" && chemin === "/api/saisie/reparer") {
-      const dit = seulement(r.corps, ["texte", "genres"]);
+      const dit = seulement(r.corps, ["texte", "genres", "marques"]);
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à réparer");
       const genres = dit.genres;
       if (!Array.isArray(genres) || genres.some((g) => !GENRES.includes(g as Genre)))
         throw new Refus(`« genres » est une liste prise dans : ${GENRES.join(", ")}.`);
-      return { statut: 200, corps: { texte: reparer(dit.texte, genres as Genre[]) } };
+      const repare = reparer(dit.texte, genres as Genre[]);
+      return { statut: 200, corps: { texte: repare, marques: reporter(dit.texte, repare, marquesDites(dit.marques) ?? []) } };
     }
 
     if (r.methode === "GET" && chemin === "/api/saisie") {
@@ -1383,7 +1398,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
-      const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
+      const dit = seulement(r.corps, ["texte", "marques", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
                                       "traducteur", "traducteur-tri",
                                       // Nom et prénom donnés à part, un ou plusieurs.
@@ -1497,6 +1512,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
             ? { traducteur: traducteur.nom, ...(traducteur.tri ? { traducteurTri: traducteur.tri } : {}) }
             : {}),
           texte,
+          marques: marquesDites(dit.marques) ?? [],
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
           // Absent, le défaut s'applique ; vidé, `saisir` refuse et le dit.
@@ -1661,7 +1677,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
 
     if (r.methode === "POST" && chemin === "/api/versionner") {
       const dit = seulement(r.corps,
-                            ["version", "texte", "langue", "role", "edition", "page",
+                            ["version", "texte", "marques", "langue", "role", "edition", "page",
                              "traducteur", "traducteur-tri"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
@@ -1673,6 +1689,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         const d = designer(db, { version });
         const ajoutee = versionner(db, {
           passage: d.passage, texte: mot("texte") ?? "", langue,
+          marques: marquesDites(dit.marques) ?? [],
           ...(mot("role") ? { role: mot("role") as Role } : {}),
           ...(mot("edition") ? { edition: mot("edition") } : {}),
           ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
@@ -1774,15 +1791,16 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // évidente : le tiret de fin de ligne se garde, le blanc de paragraphe sépare. En
       // la réécrivant à l'écran on en ferait une seconde copie, et ce dépôt a passé la
       // journée à réparer des secondes copies.
-      const dit = seulement(r.corps, ["texte"]);
+      const dit = seulement(r.corps, ["texte", "marques"]);
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à joindre");
-      return { statut: 200, corps: { prose: joindre(dit.texte.split("\n")) } };
+      const prose = joindre(dit.texte.split("\n"));
+      return { statut: 200, corps: { prose, marques: reporter(dit.texte, prose, marquesDites(dit.marques) ?? []) } };
     }
 
     if (r.methode === "POST" && chemin === "/api/ocr/citer") {
       if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
       const dit = seulement(r.corps,
-        ["lecture", "texte", "langue", "edition", "tout", "role",
+        ["lecture", "texte", "marques", "langue", "edition", "tout", "role",
          "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
          ...CHAMPS_ADRESSE]);
       const champ = (n: string): string | undefined => {
@@ -1810,6 +1828,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       try {
         const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
           champ("texte") ?? "", {
+            marques: marquesDites(dit.marques) ?? [],
             ...(champ("langue") ? { langue: champ("langue")! } : {}),
             ...(edition ? { edition } : {}),
             ...(champ("role") ? { role: champ("role") as Role } : {}),

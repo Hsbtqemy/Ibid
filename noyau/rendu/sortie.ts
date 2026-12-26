@@ -23,6 +23,7 @@ import type { Trouvee } from "../modele/saisie.ts";
 import type { Profil } from "./profils.ts";
 import { echapper, type Paragraphe } from "./docx.ts";
 import { espacer, espacerHtml, espacerRtf, isoler, enBloc } from "./typographie.ts";
+import { baliser, surLeRendu, mentionDeSoulignement } from "./mise-en-forme.ts";
 import { codeDeChamp } from "./champ.ts";
 import type { Cite, Niveau } from "./passages-cites.ts";
 import {
@@ -145,7 +146,7 @@ async function references(
       if (!item) continue;
       const t = trouvees[rang]!;
       const r = await referenceCsl(item, o.styleXml,
-        { locator: t.locator, typeLocator: t.typeLocator, rtf: o.champs });
+        { locator: t.locator, typeLocator: t.typeLocator, rtf: o.champs, suffixe: suffixeDe(t, langue) });
       refs[rang] = selonLeProfil(
         { note: r.note, noteHtml: r.noteHtml, ...(r.noteRtf === undefined ? {} : { rtf: r.noteRtf }), item },
         o.profil, langue);
@@ -164,7 +165,7 @@ async function references(
     const rendues = await suiteDeNotes(
       notices.slice(de, fin).map((item, k) => {
         const t = trouvees[de + k]!;
-        return { item: item!, locator: t.locator, typeLocator: t.typeLocator };
+        return { item: item!, locator: t.locator, typeLocator: t.typeLocator, suffixe: suffixeDe(t, langue) };
       }), o.styleXml!, { rtf: o.champs });
     rendues.forEach((r, k) => {
       // Nommer les deux champs plutôt que répandre : `NoteRendue` dit `noteRtf` et `Ref`
@@ -189,6 +190,13 @@ async function references(
 async function langueDuStyle(styleXml: string): Promise<string> {
   return (await import("./styles.ts")).entete(styleXml).locale ?? "en-US";
 }
+
+/** « , je souligne », que le moteur pose lui-même à la fin de la référence, avant son point.
+ *  C'est le suffixe de CSL, celui que Zotero écrit : le champ le garde quand il se refait. */
+const suffixeDe = (t: Trouvee, langue: string): string | null => {
+  const dit = mentionDeSoulignement(t.marques, langue);
+  return dit && `, ${dit}`;
+};
 
 /** Où la référence se pose, selon ce que le style dit de lui-même. */
 async function placementDuStyle(styleXml?: string | null): Promise<"note" | "texte"> {
@@ -246,6 +254,7 @@ export async function monter(
   // et laisse le second dans une catégorie facultative. Sans l'un ni l'autre, la note —
   // qui est le cas de la première installation réelle.
   const placement = await placementDuStyle(o.styleXml);
+  const langueDeLAppareil = o.styleXml ? await langueDuStyle(o.styleXml) : "fr";
   // Le rang de la note DANS LE DOCUMENT, qui n'est pas le rang de la citation : une
   // citation sans aucune référence n'a pas de note, et le docx ne lui en numérote pas.
   // Le `noteIndex` d'un champ doit désigner la note que le lecteur voit, sinon
@@ -275,9 +284,11 @@ export async function monter(
     // protègent de ce qui l'entoure, ce qu'une version figée demande précisément.
     const espace = t.figee ? t.texte : espacer(t.texte, regles, t.langue);
     const texte = isoler(espace, t.langue, regles);
-    const vu = { ...t, texte };
+    const marques = surLeRendu(t.texte, texte, t.marques);
+    const vu = { ...t, texte, marques };
 
-    const minimale = reference(t);
+    // Sans style, l'appareil critique est en français, comme la forme minimale elle-même.
+    const minimale = [reference(t), mentionDeSoulignement(t.marques, "fr")].filter(Boolean).join(", ");
     const refTexte = ref ? ref.note + dehors : minimale;
     const refHtml = ref ? ref.noteHtml + dehors : minimale;
 
@@ -310,6 +321,7 @@ export async function monter(
           label: t.typeLocator === "page" ? "page" : null,
           noteIndex,
           rtf: ref.rtf,
+          suffixe: suffixeDe(t, langueDeLAppareil),
           texte: ref.note,
         }, `${t.version}-${noteIndex}`)
       : undefined;
@@ -339,14 +351,14 @@ export async function monter(
       referenceHtml: refHtml,
       parStyle: Boolean(ref),
       plat: bloc ? enBlocTexte(texte, refTexte)
-                 : ref ? enNote(vu, refTexte) : enTexte(vu),
+                 : ref ? enNote(vu, refTexte) : enTexte(vu, minimale),
       // La forme minimale vaut pour les DEUX sorties : en HTML, un bloc sans style
       // perdait sa référence en silence — dans la sortie même qui part vers Word.
-      html: bloc ? enBlocHtml(texte, t.langue, refHtml, Boolean(ref))
-                 : ref ? enNoteHtml(vu, refHtml) : enHtml(vu),
+      html: bloc ? enBlocHtml(texte, t.langue, refHtml, Boolean(ref), marques)
+                 : ref ? enNoteHtml(vu, refHtml) : enHtml(vu, minimale),
       paragraphe: {
         // En bloc, pas de guillemets : c'est le retrait qui dit que c'est une citation.
-        html: bloc ? echapper(texte) : `&#171;&#160;${echapper(texte)}&#160;&#187;`,
+        html: bloc ? baliser(texte, marques) : `&#171;&#160;${baliser(texte, marques)}&#160;&#187;`,
         langue: t.langue,
         retrait: bloc,
         note: noteDuDocument || undefined,

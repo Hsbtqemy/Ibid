@@ -22,8 +22,13 @@ import {
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 import { poserLeChampLivre } from "/livre.js";
+import { poserLEditeur } from "/editeur.js";
+import { poserLeTexte, poserLExtrait } from "/marques.js";
 
 const $ = (id) => document.getElementById(id);
+
+// Le texte et sa traduction prennent la barre de mise en forme, avant tout le reste.
+for (const id of ["texte", "trad-texte"]) poserLEditeur($(id));
 
 const dire = (id, texte) => {
   const n = $(id);
@@ -112,8 +117,8 @@ $("texte").addEventListener("input", compter);
 // d'enregistrer, et le texte enregistré reste celui qu'on voit (invariant 1).
 $("joindre").addEventListener("click", async () => {
   try {
-    const { prose } = await appeler("/api/ocr/joindre", {}, { texte: $("texte").value });
-    $("texte").value = prose;
+    const { prose, marques } = await appeler("/api/ocr/joindre", {}, { texte: $("texte").value, marques: $("texte").marques });
+    $("texte").poser(prose, marques);
     compter();
     planifierLApercu();
     planifierLesPropositions();
@@ -176,7 +181,7 @@ function dessinerLesPropositions() {
     extrait.className = "citation";
     extrait.lang = x.langue;
     extrait.dir = x.sens;
-    extrait.textContent = x.texte.length > 160 ? `${x.texte.slice(0, 160)}…` : x.texte;
+    poserLExtrait(extrait, x.texte, x.marques, 160);
     const ligne = document.createElement("p");
     ligne.className = "discret";
     ligne.textContent = `Approchant — ${ligneDuDoublon(x)}`;
@@ -208,9 +213,9 @@ function dessinerLesPropositions() {
 
 $("defauts-reparer").addEventListener("click", async () => {
   try {
-    const { texte } = await appeler("/api/saisie/reparer", {},
-      { texte: $("texte").value, genres: propositions.defauts.map((d) => d.genre) });
-    $("texte").value = texte;
+    const { texte, marques } = await appeler("/api/saisie/reparer", {},
+      { texte: $("texte").value, marques: $("texte").marques, genres: propositions.defauts.map((d) => d.genre) });
+    $("texte").poser(texte, marques);
     compter();
     planifierLApercu();
     await proposer();
@@ -385,14 +390,14 @@ $("par-lieu").addEventListener("toggle", direLeRepli);
 function demandeDeSaisie() {
   const v = (id) => $(id).value;
   const traduction = $("avec-traduction").open && v("trad-texte").trim()
-    ? { texte: v("trad-texte"), langue: v("trad-langue"), page: v("trad-page"),
+    ? { texte: v("trad-texte"), marques: $("trad-texte").marques, langue: v("trad-langue"), page: v("trad-page"),
         traducteur: v("trad-traducteur"),
         // « le même livre » : celui du texte, pour une édition bilingue. Dit par un
         // drapeau : une notice de Zotero ou un livre nommé n'ont pas encore d'identifiant.
         ...(v("trad-edition") ? { edition: v("trad-edition") } : { "meme-livre": true }) }
     : undefined;
   return {
-    texte: v("texte"), langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
+    texte: v("texte"), marques: $("texte").marques, langue: v("langue"), ...(livre?.champs() ?? {}), page: v("page"),
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
     auteurs: lesAuteurs(),
@@ -451,7 +456,7 @@ $("profil").addEventListener("change", planifierLApercu);
 
 function montrerLeRecu(recu) {
   // `lang` ET `dir`, portés par l'élément, et le second vient du noyau.
-  $("recu-texte").textContent = recu.texte;
+  poserLeTexte($("recu-texte"), recu.texte, recu.marques);
   $("recu-texte").lang = recu.langue;
   $("recu-texte").dir = recu.sens;
   const dl = $("recu-lignes");

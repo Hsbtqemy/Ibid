@@ -10,6 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { trier } from "../typo/collation.ts";
+import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 
 export type Apercu = {
   oeuvre: string | null;
@@ -23,7 +24,7 @@ export type Apercu = {
   tags: string[];
   /** La première version qui n'est pas le texte de base — la traduction qu'on montre
    *  sous l'original. `null` pour un passage qui n'en a pas. */
-  traduction: { version: string; texte: string; langue: string } | null;
+  traduction: { version: string; texte: string; langue: string; marques: Marque[] } | null;
 };
 
 const vide = (): Apercu => ({ oeuvre: null, auteurs: [], plusieursLivres: [], langues: [], tags: [], traduction: null });
@@ -63,14 +64,16 @@ export function apercus(db: DatabaseSync, passages: readonly string[], langue = 
     r.get(String(l.passage))!.plusieursLivres.push(String(l.langue));
 
   for (const l of db.prepare(
-    `SELECT passage_id AS passage, id, language, text_raw, is_base FROM text_version
+    `SELECT passage_id AS passage, id, language, text_raw, is_base,
+            ${sqlMarques("text_version.id")} AS marques FROM text_version
       WHERE passage_id IN (${marques}) ORDER BY is_base DESC, created_at, id`)
     .all(...ids) as Array<Record<string, unknown>>) {
     const a = r.get(String(l.passage))!;
     const langue = String(l.language);
     if (!a.langues.includes(langue)) a.langues.push(langue);
     if (Number(l.is_base) !== 1 && !a.traduction)
-      a.traduction = { version: String(l.id), texte: String(l.text_raw), langue };
+      a.traduction = { version: String(l.id), texte: String(l.text_raw), langue,
+                       marques: trierMarques(String(l.text_raw), l.marques).posees };
   }
 
   // Rangés sur leur forme à trier, comme partout où les tags se listent.

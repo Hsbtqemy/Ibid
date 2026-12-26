@@ -11,9 +11,10 @@
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
   changementsDeLaModif, phraseDesChangements, phraseDeLaSuppressionEnLot, ligneDUsage,
-  libelleDuRole, provenanceLisible,
+  libelleDuRole, provenanceLisible, formeChangee, phraseDesMarquesPerdues,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
+import { poserLEditeur } from "/editeur.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,6 +69,8 @@ let charge = null;
 /** Les tags et les dossiers tels qu'ils sont à l'écran. */
 let tags = [];
 let dossiers = new Set();
+/** Les versions dont on accepte d'oublier la mise en forme perdue. */
+let formesOubliees = new Set();
 
 // ─── ce qui est à l'écran ─────────────────────────────────────────────────────
 
@@ -80,7 +83,8 @@ function courant() {
       const page = document.querySelector(`[data-page="${v.version}"]`);
       return {
         version: v.version,
-        texte: champ("texte").value, langue: champ("langue").value.trim(), role: champ("role").value,
+        texte: champ("texte").value, marques: champ("texte").marques, langue: champ("langue").value.trim(), role: champ("role").value,
+        formeOubliee: formesOubliees.has(v.version),
         page: page && !page.disabled ? page.value.trim() || null : v.page,
         aVerifier: champ("a-verifier").checked, fige: champ("fige").checked,
       };
@@ -118,15 +122,26 @@ function encadreImporte(v, zone) {
     diff,
     element("p", { classe: "discret" },
       element("button", { type: "button", classe: "lien", texte: "revenir à ce texte",
-        onclick: () => { zone.value = v.importe.texte; zone.dispatchEvent(new Event("input", { bubbles: true })); } }),
+        onclick: () => { zone.poser(v.importe.texte, v.importe.marques); zone.dispatchEvent(new Event("input", { bubbles: true })); } }),
       ` · votre correction est gardée si ${v.importe.de === "zotero" ? "Zotero est réimporté" : "la liseuse est réimportée"}`));
+}
+
+/** La mise en forme que le texte a laissée derrière lui, en changeant hors de cet écran. */
+function formePerdue(v) {
+  const boite = element("div", { classe: "defauts", role: "status" },
+    element("span", { texte: phraseDesMarquesPerdues(v.marquesPerdues) }),
+    element("button", { type: "button", classe: "lien", texte: "ne plus le dire",
+      onclick: () => { formesOubliees.add(v.version); boite.remove(); majDecompte(); } }));
+  return boite;
 }
 
 function sectionDeVersion(v, ouverte) {
   const { gauche, droite } = enteteDeVersion({ ...v, annonce: v.page ? `p. ${v.page}` : null });
-  const zone = element("textarea", { classe: "texte-saisi", "data-champ": "texte", lang: v.langue, dir: v.sens,
+  const origine = element("textarea", { classe: "texte-saisi", "data-champ": "texte", lang: v.langue, dir: v.sens,
     spellcheck: "false", "aria-label": `texte, ${gauche}` });
-  zone.value = v.texte;
+  const cadreDuTexte = element("div", {}, origine);
+  const zone = poserLEditeur(origine);
+  zone.poser(v.texte, v.marques);
   const langue = element("input", { "data-champ": "langue", size: "6", value: v.langue, "aria-label": "langue" });
   const role = element("select", { "data-champ": "role", "aria-label": "rôle" },
     ...roles.map((r) => new Option(libelleDuRole(r), r, false, r === v.role)));
@@ -135,7 +150,8 @@ function sectionDeVersion(v, ouverte) {
   const cartes = phraseDesCartes(v.cartes);
   return element("details", { classe: "cadre version-a-modifier", "data-version": v.version, open: ouverte ? true : null },
     element("summary", {}, element("span", { texte: gauche }), element("span", { classe: "discret", texte: ` · ${droite}` })),
-    zone,
+    cadreDuTexte,
+    v.marquesPerdues.length ? formePerdue(v) : null,
     encadreImporte(v, zone),
     cartes ? element("div", { classe: "defauts", role: "status", texte: cartes }) : null,
     element("div", { classe: "outils" },
@@ -215,6 +231,7 @@ $("dossier").addEventListener("change", () => {
 async function charger(ouverte = version) {
   const c = await appeler("/api/modifier", { version });
   // La référence du décompte, dans la forme que `changementsDeLaModif` compare.
+  formesOubliees = new Set();
   charge = { ...c, dossiers: c.dossiers.map((d) => d.id), dossiersDetail: c.dossiers };
   const base = c.versions.find((v) => v.base) ?? c.versions[0];
   const { titre: livre, place } = provenanceLisible({ ...c, source: base?.source,
@@ -258,7 +275,11 @@ $("modifier").addEventListener("submit", async (ev) => {
       versions: etat.versions.map((v) => {
         const v0 = charge.versions.find((x) => x.version === v.version);
         return {
-          version: v.version, texte: v.texte, langue: v.langue, role: v.role,
+          version: v.version, texte: v.texte, langue: v.langue,
+          // Seulement si elle a bougé : l'envoyer toujours effacerait en silence ce qui
+          // reste à refaire, à la première page corrigée.
+          ...(v.texte.trim() !== v0.texte || formeChangee(v0, v) ? { marques: v.marques } : {}),
+          role: v.role,
           "a-verifier": v.aVerifier, fige: v.fige,
           ...(v0.pageModifiable ? { page: v.page ?? "" } : {}),
         };
@@ -279,13 +300,17 @@ $("modifier").addEventListener("submit", async (ev) => {
   }
 });
 
+poserLEditeur($("av-texte"));
+
 // ─── + autre version ──────────────────────────────────────────────────────────
 
 $("av-ajouter").addEventListener("click", async () => {
+  const marques = $("av-texte").marques;
   const champs = { texte: $("av-texte").value, langue: $("av-langue").value, page: $("av-page").value, traducteur: $("av-traducteur").value };
   try {
     await appeler("/api/versionner", {}, {
-      version, ...Object.fromEntries(Object.entries(champs).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)),
+      version, ...Object.fromEntries(Object.entries(champs).map(([k, v]) => [k, k === "texte" ? v : v.trim()]).filter(([, v]) => v)),
+      marques,
     });
     for (const id of ["av-texte", "av-langue", "av-page", "av-traducteur"]) $(id).value = "";
     $("autre-version").open = false;
