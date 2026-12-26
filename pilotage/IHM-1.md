@@ -184,6 +184,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
 - [x] « Ajouter » : taper, scanner, importer sous un seul bouton
 - [x] Ajouter sur iPad et téléphone : ce qui reste fixé, ce qui défile, textes raccourcis — vérifié au navigateur ; Safari reste à voir (`qa/refonte.md`)
+- [x] Les autres écrans sur iPad et téléphone : onglets du téléphone revenus en bas, liste qui défile sous ses noms de colonnes, volet qui se ferme, textes raccourcis
+- [ ] Réviser : créer des cartes depuis l'écran — elles ne se créent encore qu'en ligne de commande
 - [ ] Scanner : prendre plusieurs passages de la même page — une lecture ne s'enregistre aujourd'hui qu'une fois
 - [ ] Base : dire comment installer la lecture de page sans commande à taper
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
