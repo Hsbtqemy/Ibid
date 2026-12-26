@@ -115,6 +115,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Choisir une notice Zotero : la citation enregistrée porte ce livre, et la notice n'est rapatriée qu'à l'enregistrement
 - [ ] Un livre nommé à la main, un auteur et une page suffisent : l'aperçu donne « (Proust, À la recherche du temps perdu, p. 12) »
 - [ ] Nom « Proust », prénom « Marcel » : le reçu dit « Marcel Proust », l'aperçu « Proust »
+- [ ] Éditeur « Gallimard », lieu « Paris », date « 1988 » : l'aperçu donne « (Proust, …, Paris, Gallimard, 1988, p. 12) »
+- [ ] Choisir un livre déjà dans Ibid remplit son éditeur, son lieu et sa date ; choisir une notice Zotero cache ces champs
+- [ ] Dans Modifier, corriger l'éditeur change toutes les citations du livre
 - [ ] « Proust, Marcel » tapé dans le nom se répartit entre les deux champs
 - [ ] « + auteur » : Deleuze et Guattari sortent « (Deleuze et Guattari, …) »
 - [ ] Cocher « traduction » montre le traducteur et passe le rôle à traduction ; décocher fait l'inverse

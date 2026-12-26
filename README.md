@@ -173,6 +173,7 @@ notice ne couvre. Elle se nomme ici, et les deux portes de saisie la prennent.
 ```
 npm run editions                                       # celles qu'on a
 npm run editions -- --nommer "Photocopie, salle Labrouste" --de "La République"
+npm run editions -- --decrire "Mille plateaux" --lieu Paris --editeur Minuit --date 1980
 npm run citer -- --edition "Photocopie, salle Labrouste" --langue grc --texte "…"
 npm run versionner -- --trouve "…" --edition "Photocopie" --texte "…" --langue fr
 ```

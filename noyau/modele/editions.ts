@@ -37,6 +37,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
 import { auteurDeNom, reconnaitreLAuteur } from "./oeuvres.ts";
+import { CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, lignePublication } from "./publication.ts";
 
 export class Introuvable extends Refusable {}
 export class Ambigue extends Refusable {}
@@ -213,6 +214,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const arg = lecteur(args);
 
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "nommer", "de", "renommer", "en",
+                   "decrire", ...CHAMPS_DU_LIVRE,
                    "help", "aide"];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -229,7 +231,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(
       "usage : editions\n" +
       "        editions --nommer \"Les Belles Lettres, 1932\" --de \"La République\"\n" +
-      "        editions --renommer \"Belles Lettres\" --en \"Les Belles Lettres, 1932\"\n\n" +
+      "        editions --renommer \"Belles Lettres\" --en \"Les Belles Lettres, 1932\"\n" +
+      "        editions --decrire \"Mille plateaux\" --lieu Paris --editeur Minuit --date 1980\n\n" +
       "  Les éditions, et de quoi en nommer une que Zotero ne connaît pas : une\n" +
       "  photocopie de salle de lecture, un tiré à part, une édition ancienne. Celles\n" +
       "  qui viennent d'une notice portent leur libellé de Zotero, qui fait foi.\n\n" +
@@ -238,6 +241,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --de TITRE           l'œuvre à laquelle la rattacher (créée si besoin)\n" +
       "  --renommer LIBELLÉ   l'édition à reprendre, entière ou par un fragment\n" +
       "  --en LIBELLÉ         son nouveau libellé\n" +
+      "  --decrire LIBELLÉ    le livre dont on donne l'adresse, entier ou par un fragment :\n" +
+      "                       --lieu --editeur --date --collection --volume --mention --isbn ;\n" +
+      "                       une valeur vide efface\n" +
       "  --base FICHIER       défaut : ibid.db");
     process.exit(2);
   }
@@ -247,10 +253,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const MODES: Array<[string, string[]]> = [
     ["--nommer", ["de"]],
     ["--renommer", ["en"]],
+    ["--decrire", CHAMPS_DU_LIVRE],
     ["(liste)", []],
   ];
   const mode = arg("nommer") !== undefined ? "--nommer"
-    : arg("renommer") !== undefined ? "--renommer" : "(liste)";
+    : arg("renommer") !== undefined ? "--renommer"
+    : arg("decrire") !== undefined ? "--decrire" : "(liste)";
   const propres = new Set(MODES.flatMap(([, o]) => o));
   const permises = new Set(MODES.find(([m]) => m === mode)![1]);
   const hors = args.filter((a) => a.startsWith("--"))
@@ -310,6 +318,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     fin();
   }
 
+  const decrite = arg("decrire");
+  if (decrite !== undefined) {
+    try {
+      const e = designerEdition(db, decrite);
+      const dits = Object.fromEntries(CHAMPS_DU_LIVRE.filter((c) => arg(c) !== undefined).map((c) => [c, arg(c)!]));
+      const change = decrireLeLivre(db, e.id, dits);
+      console.log(`${change ? "décrit" : "inchangé"}  ${e.libelle}`);
+      for (const [c, v] of Object.entries(publicationDe(db, e.id))) if (v) console.log(`  ${c} : ${v}`);
+    } catch (e) {
+      if (!(e instanceof Refusable)) throw e;
+      console.error((e as Error).message);
+      fin(1);
+    }
+    fin();
+  }
+
   const liste = editions(db);
   if (liste.length === 0) {
     console.log("Aucune édition. Elles viennent de Zotero — npm run importer — ou se" +
@@ -319,6 +343,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
   for (const e of liste) {
     console.log(`${e.libelle}${e.deZotero ? "   [Zotero]" : ""}`);
+    const adresse = lignePublication(publicationDe(db, e.id));
+    if (adresse) console.log(`  ${adresse}`);
     console.log(`  ${e.oeuvreTitre ? `« ${e.oeuvreTitre} »` : "— sans œuvre"}` +
                 ` · ${e.versions} version${e.versions > 1 ? "s" : ""}`);
   }
