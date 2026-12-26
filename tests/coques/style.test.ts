@@ -132,9 +132,10 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
       assert.match(readFileSync(join(PUBLIC, f), "utf8"), /<h1\b/, f);
   });
 
-  test("au téléphone, la Bibliothèque est une liste : ni en-têtes, ni colonnes de côté", () => {
-    assert.match(STYLE, /\.bibliotheque \.table thead, \.bibliotheque \.table td \{ display: none; \}/);
-    assert.match(STYLE, /\.bibliotheque \.table tbody td\.col-texte \{ display: block; \}/);
+  test("la liste à lire n'a ni en-têtes ni colonnes de côté, et le téléphone y est toujours", () => {
+    assert.match(STYLE, /\.en-liste \.table thead, \.en-liste \.table td \{ display: none; \}/);
+    assert.match(STYLE, /\.en-liste \.table tbody td\.col-texte \{ display: block;/);
+    assert.match(readFileSync(join(PUBLIC, "app.js"), "utf8"), /const enListe = \(\) => telephone\.matches \|\|/);
   });
 
   test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {
