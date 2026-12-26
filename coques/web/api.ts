@@ -61,7 +61,7 @@ import {
   parVersion, saisir, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
   type Trouvee,
 } from "../../noyau/modele/saisie.ts";
-import { editions, nommerEdition } from "../../noyau/modele/editions.ts";
+import { auteurDuLivre, editions, nommerEdition } from "../../noyau/modele/editions.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
@@ -1403,9 +1403,12 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       // sous les niveaux « auteur » et « œuvre » de l'index locorum — celui que tout
       // REN-2 a construit. Il fallait repasser par le terminal pour un geste que le
       // formulaire avait sous la main.
-      if (nomAuteur && !titre)
-        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
-                        "aussi l'œuvre.");
+      //
+      // L'ŒUVRE NE SE DEMANDE PLUS POUR UN LIVRE COURANT : le livre suffit à porter son
+      // auteur (`auteurDuLivre`). Sans livre ni œuvre, il n'y a rien à quoi l'attacher.
+      if (nomAuteur && !titre && !edition && !cleZotero && !livreNomme)
+        throw new Refus("un auteur s'attache à une œuvre ou à un livre, pas à un passage : " +
+                        "choisir le livre dans la liste, ou le nommer à la main.");
       // TOUT OU RIEN, comme à la ligne de commande : une citation refusée ne doit pas
       // laisser derrière elle une œuvre et une personne sans passage.
       const transaction = commencer(db);
@@ -1420,6 +1423,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
         if (oeuvre && nomAuteur)
           auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);
+        else if (edition && nomAuteur)
+          auteurDuLivre(db, edition, nomAuteur, champ("auteur-tri")?.trim() || undefined);
         const pose = saisir(db, {
           ...(oeuvre ? { oeuvre } : {}),
           ...(champ("role") ? { role: champ("role") as Role } : {}),

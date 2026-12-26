@@ -58,13 +58,13 @@ export function annoncerLocator(locator: string, type: string | null): string {
   }
 }
 
-/** La référence, dans l'ordre où on la lit : la source, puis le lieu dans le texte,
- *  puis la page — qui appartient à la version et non au passage. */
+/** La référence, dans l'ordre où on la lit : l'auteur, la source, puis le lieu
+ *  dans le texte, puis la page — qui appartient à la version et non au passage. */
 export function reference(t: Trouvee): string {
   // Le traducteur APRÈS la source et avant le lieu : « trad. » qualifie l'édition qu'on
   // lit, pas le passage. Sans lui, une traduction personnelle se citait comme un texte
   // tombé du ciel.
-  return [t.source, t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
+  return [t.auteurs.join(", "), t.source, t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
           t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
     .filter(Boolean).join(", ");
 }

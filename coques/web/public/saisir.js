@@ -17,7 +17,7 @@
 // d'une qui s'ordonnera après tout le reste.
 
 import {
-  lignesDuRecu, phraseDeLaTrouvabilite, libelleSansSource, compteDuTexte, SEPARATEUR,
+  lignesDuRecu, phraseDeLaTrouvabilite, compteDuTexte, SEPARATEUR,
   phraseDesDefauts, ligneDuDoublon, livreDeLAdresse, libelleDuRole, libelleDuProfil,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
@@ -74,7 +74,7 @@ async function garnir() {
   // nom donné à la main (voir `livre.js`).
   livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
   livre.poser(livreDeLAdresse(location.search));
-  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : libelleSansSource(0);
+  $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : "titre du livre";
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
@@ -283,6 +283,23 @@ function travailDeLAdresse() {
 }
 travailDeLAdresse();
 
+// ─── texte ancien ou traduit : replié pour un livre courant ───────────────────
+
+const CHAMPS_REPLIES = ["oeuvre", "traducteur", "systeme", "composantes", "jusqu-a", "libelle",
+                        "oeuvre-tri", "auteur-tri", "traducteur-tri"];
+
+/** Un champ rempli puis replié part quand même au noyau : la ligne repliée le dit. */
+function direLeRepli() {
+  const n = CHAMPS_REPLIES.filter((id) => $(id).value.trim()).length;
+  $("texte-ancien-dit").textContent =
+    n && !$("texte-ancien").open ? `· ${n} champ${n > 1 ? "s remplis" : " rempli"}` : "";
+}
+$("texte-ancien").addEventListener("toggle", direLeRepli);
+// Une traduction a un traducteur : le champ se montre dès que le rôle le demande.
+$("role").addEventListener("change", () => {
+  if ($("role").value !== "original") $("texte-ancien").open = true;
+});
+
 // ─── ce qui part au noyau ─────────────────────────────────────────────────────
 
 function demandeDeSaisie() {
@@ -403,9 +420,11 @@ function vider(continuer) {
     $("avec-travail").checked = false;
     $("champs-travail").hidden = true;
     $("avec-traduction").open = false;
+    $("texte-ancien").open = false;
     dessinerLesTags();
     dessinerLesDossiers();
   }
+  direLeRepli();
   compter();
   $("apercu").replaceChildren();
   propositions = { defauts: [], langue: null, approchant: { doublons: [] } };
@@ -420,6 +439,7 @@ function vider(continuer) {
 function montrerLeChampFautif() {
   const manque = !$("systeme").value && ["composantes", "jusqu-a", "libelle"].some((id) => $(id).value.trim());
   if (!manque) return;
+  $("texte-ancien").open = true;
   $("systeme").setAttribute("aria-invalid", "true");
   $("systeme").focus();
 }

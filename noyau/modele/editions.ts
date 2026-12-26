@@ -36,11 +36,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
+import { auteurDeNom } from "./oeuvres.ts";
+import { plier } from "../typo/regles.ts";
 
 export class Introuvable extends Refusable {}
 export class Ambigue extends Refusable {}
 export class SousZotero extends Refusable {}
 export class LibelleVide extends Refusable {}
+export class AutreAuteur extends Refusable {}
 
 export type Edition = {
   id: string;
@@ -133,6 +136,45 @@ export function nommerEdition(
   db.prepare("INSERT INTO edition (id, work_id, label) VALUES (?,?,?)")
     .run(id, oeuvre ?? null, propre);
   return id;
+}
+
+/** L'auteur d'un LIVRE, quand on n'a pas nommé d'œuvre. Rend l'œuvre qui le porte.
+ *
+ *  Pour un livre courant, le livre et l'œuvre sont la même chose, et demander les deux
+ *  était une question sans réponse. Un auteur s'attache pourtant toujours à une œuvre
+ *  (`work_creator`) : on prend celle du livre, ou on lui en donne une à son titre.
+ *
+ *  L'œuvre neuve est NEUVE, jamais cherchée par son titre comme le fait `oeuvreDeTitre` :
+ *  « Poésies » est un livre de Rimbaud et un livre de Mallarmé, et personne n'a dit ici
+ *  que c'était la même œuvre.
+ *
+ *  Un livre qui a déjà un AUTRE auteur refuse : ajouter le second donnerait deux auteurs à
+ *  toutes les citations déjà prises dans ce livre, sans un mot. */
+export function auteurDuLivre(
+  db: DatabaseSync, edition: string, nom: string, tri?: string,
+): string {
+  const e = editions(db).find((x) => x.id === edition);
+  if (!e) throw new Introuvable(`aucune édition ${edition}`);
+  if (!e.oeuvre) {
+    const oeuvre = ulid();
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
+      .run(oeuvre, e.libelle, e.libelle);
+    db.prepare("UPDATE edition SET work_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+      .run(oeuvre, e.id);
+    auteurDeNom(db, oeuvre, nom, tri);
+    return oeuvre;
+  }
+  const connus = (db.prepare(`
+    SELECT pe.name AS nom FROM work_creator wc JOIN person pe ON pe.id = wc.person_id
+     WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`)
+    .all(e.oeuvre) as Array<{ nom: string }>).map((x) => String(x.nom));
+  const meme = connus.find((x) => plier(x) === plier(nom));
+  if (connus.length && !meme) throw new AutreAuteur(
+    `« ${e.libelle} » est déjà enregistré avec pour auteur ${connus.join(", ")}.\n` +
+    "Si c'est la même personne, l'écrire de la même façon. Si le texte vient d'un livre " +
+    "à plusieurs auteurs, donner aussi son titre dans « œuvre ».");
+  auteurDeNom(db, e.oeuvre, meme ?? nom, tri);
+  return e.oeuvre;
 }
 
 /** Reprend le libellé d'une édition qui nous appartient.

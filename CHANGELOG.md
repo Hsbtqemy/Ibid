@@ -37,6 +37,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Une sauvegarde faite avec la 1.0.0 se relit, livres de Zotero compris : elle était refusée.
 - Un chapitre rangé sous une thèse créée après lui ne fait plus échouer la restauration.
 
+### Saisir un livre courant
+
+- **Livre, auteur et page suffisent.** L'œuvre, le traducteur et l'endroit du texte sont
+  repliés sous « texte ancien ou traduit ». Un auteur sans œuvre était refusé : il
+  s'attache maintenant au livre.
+- « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
+  recherche du temps perdu, p. 12) ».
+
 ### Un mode sombre
 
 - Les écrans suivent le réglage clair ou sombre de l'ordinateur. L'écran **Base**, sous

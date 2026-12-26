@@ -1073,11 +1073,49 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
     assert.deepEqual(c.auteurs, ["Platon"]);
   });
 
-  test("un auteur sans œuvre est refusé : il s'attache à l'œuvre, pas au passage", async (ctx) => {
+  test("un auteur sans œuvre ni livre est refusé : il n'a rien à quoi s'attacher", async (ctx) => {
     const db = neuve(ctx);
     const r = await poser(db, { texte: "x", langue: "fr", auteur: "Platon" });
     assert.equal(r.statut, 400);
     assert.match((r.corps as { erreur: string }).erreur, /s'attache à une œuvre/);
+  });
+
+  test("titre, auteur et page suffisent pour un livre courant, et l'auteur sort dans la copie", async (ctx) => {
+    const db = neuve(ctx);
+    const livre = { texte: "Longtemps", langue: "fr", "livre-nomme": "À la recherche du temps perdu",
+                    auteur: "Proust", page: "12" };
+    const r = await poser(db, livre);
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const c = r.corps as { oeuvre: string; auteurs: string[]; source: string };
+    assert.deepEqual([c.oeuvre, c.auteurs, c.source],
+      ["À la recherche du temps perdu", ["Proust"], "À la recherche du temps perdu"]);
+    const vu = await poser(db, { ...livre, texte: "Une autre", apercu: true, profil: "francais" });
+    assert.equal((vu.corps as { rendus: Array<{ reference: string }> }).rendus[0]!.reference,
+                 "Proust, À la recherche du temps perdu, p. 12");
+    // La suivante, prise dans le livre sans redire l'auteur, l'a quand même.
+    const edition = (db.prepare("SELECT id FROM edition").get() as { id: string }).id;
+    const suite = await poser(db, { texte: "Suite", langue: "fr", edition });
+    assert.deepEqual((suite.corps as { auteurs: string[] }).auteurs, ["Proust"]);
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM work").get() as { n: number }).n), 1);
+  });
+
+  test("deux livres de même titre font deux œuvres, chacune son auteur", async (ctx) => {
+    const db = neuve(ctx);
+    oeuvreDeTitre(db, "Poésies");
+    const r = await poser(db, { texte: "x", langue: "fr", "livre-nomme": "Poésies", auteur: "Rimbaud" });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM work WHERE title = 'Poésies'").get() as { n: number }).n), 2);
+  });
+
+  test("un autre auteur pour un livre déjà attribué est refusé, sauf à nommer l'œuvre", async (ctx) => {
+    const db = neuve(ctx);
+    const livre = { texte: "x", langue: "fr", "livre-nomme": "Mélanges" };
+    assert.equal((await poser(db, { ...livre, auteur: "Rimbaud" })).statut, 200);
+    assert.equal((await poser(db, { ...livre, auteur: "rimbaud" })).statut, 200, "la casse ne fait pas une autre personne");
+    const refus = await poser(db, { ...livre, auteur: "Mallarmé" });
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /déjà enregistré avec pour auteur Rimbaud/);
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM person").get() as { n: number }).n), 1);
   });
 
   test("une citation refusée ne laisse derrière elle ni œuvre ni personne", async (ctx) => {
