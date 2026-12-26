@@ -70,6 +70,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
+- [ ] La colonne « source » montre auteur, livre et page pour un roman, et le repère pour une citation qui en a un
+- [ ] « ordre du texte » : dans un même livre, la page 9 vient avant la page 12
+- [ ] Le filtre « livre » ne garde que ce livre, dans l'ordre des pages
 - [ ] Une base vide (`npm start -- --base vide.db`) dit « Cette base est vide » avec Importer de Zotero, D'une liseuse et Nouvelle citation ; aucune table vide, aucun réglage d'affichage
 - [ ] Chercher « apeikason » dans une base qui contient du grec : « Aucune citation ne contient… » et un bouton « Chercher « απεικασον » » ; le cliquer donne la liste
 - [ ] Une recherche sans résultat dans un dossier propose « Chercher dans toute la base » ; avec un filtre posé, « Retirer les filtres »
