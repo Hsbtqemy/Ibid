@@ -98,6 +98,27 @@
         <div id="auteurs"></div>
         <datalist id="auteurs-connus"></datalist>
         <button type="button" class="lien" id="autre-auteur">+ auteur</button>
+        <!-- CE QU'ON SAIT DU LIVRE (Hugo, 26 décembre : « la maison d'édition, la date et le
+             lieu, c'est primordial »). Facultatif. Caché pour un livre de Zotero, dont la
+             notice le porte déjà et fait foi. -->
+        <div id="infos-livre">
+          <div class="grille-champs">
+            <label>éditeur <input id="editeur" list="editeurs-connus"></label>
+            <label>lieu <input id="lieu" list="lieux-connus"></label>
+            <label>date <input id="date"></label>
+          </div>
+          <datalist id="editeurs-connus"></datalist>
+          <datalist id="lieux-connus"></datalist>
+          <details class="plus-de-champs" id="autres-infos">
+            <summary>autres infos <span class="discret" id="autres-infos-dit"></span></summary>
+            <div class="grille-champs">
+              <label>collection <input id="collection"></label>
+              <label>volume <input id="volume"></label>
+              <label>édition <input id="mention" placeholder="2e éd. revue"></label>
+              <label>ISBN <input id="isbn"></label>
+            </div>
+          </details>
+        </div>
         <div class="grille-champs">
           <label>page <input id="page" size="8"></label>
         </div>

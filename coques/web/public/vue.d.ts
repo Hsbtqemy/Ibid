@@ -145,7 +145,7 @@ export function lesLangues(langues: readonly string[] | undefined): string;
 export function tagsDeLaLigne(tags: readonly string[] | undefined, place?: number): { montres: string[]; reste: number };
 export function nomDeLangue(etiquette: string): string;
 export function enteteDeVersion(v: {
-  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; annonce: string | null;
+  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; publication?: string | null; annonce: string | null;
 }): { gauche: string; droite: string };
 export function arianeDuLieu(lieu: Lieu | null): string[];
 export function phraseDuLieuVide(lieu: Lieu | null): string;
@@ -169,6 +169,7 @@ export type EtatDeModif = {
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];
   note: string | null;
+  livres?: Array<{ edition: string; libelle?: string; publication: Record<string, string | null> }>;
 };
 export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
 export function phraseDesChangements(dits: readonly string[]): string;

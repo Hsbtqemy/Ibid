@@ -1121,6 +1121,32 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
     assert.equal((await poser(db, { texte: "x", "livre-nomme": "L7", auteurs: [{ nom: "", prenom: "Marcel" }] })).statut, 400);
   });
 
+  test("éditeur, lieu et date : saisis, dans la copie, gardés pour le livre et corrigés", async (ctx) => {
+    const db = neuve(ctx);
+    const c = { texte: "Longtemps", langue: "fr", "livre-nomme": "Swann", page: "3",
+                auteurs: [{ nom: "Proust", prenom: "Marcel" }],
+                publication: { editeur: "Gallimard", lieu: "Paris", date: "1988" } };
+    const apercu = async (x: object) => ((await poser(db, { ...x, apercu: true, profil: "francais" })).corps as {
+      rendus: Array<{ reference: string }> }).rendus[0]!.reference;
+    assert.equal(await apercu(c), "Proust, Swann, Paris, Gallimard, 1988, p. 3");
+    const pose = (await poser(db, c)).corps as { version: string };
+    const livre = async () => (corps(await traiter(db, q("/api/saisie"))).editions as unknown as Array<{
+      id: string; publication: Record<string, string | null> }>)[0]!;
+    // Renommé sans ses infos, le livre les garde ; désigné et vidé, il les perd.
+    await poser(db, { ...c, publication: { editeur: "", lieu: "", date: "1992" } });
+    assert.deepEqual([(await livre()).publication.editeur, (await livre()).publication.date], ["Gallimard", "1992"]);
+    const { id } = await livre();
+    await poser(db, { texte: "autre", langue: "fr", edition: id, publication: { lieu: "" } });
+    assert.equal((await livre()).publication.lieu, null);
+    // L'écran Modifier, et le refus d'un livre qui n'est pas le sien.
+    const modif = (edition: string) => traiter(db, { ...q("/api/modifier"), methode: "POST",
+      corps: { version: pose.version, livres: [{ edition, publication: { lieu: "Paris" } }] } });
+    assert.deepEqual(((await modif(id)).corps as { changements: unknown }).changements, [{ genre: "livre", n: 1 }]);
+    assert.equal((await modif("inconnu")).statut, 400);
+    assert.equal((await poser(db, { texte: "x", langue: "fr", publication: { editeur: "Minuit" } })).statut, 400);
+    assert.equal((await poser(db, { ...c, publication: { prix: "12" } })).statut, 400);
+  });
+
   test("la liste donne la source courte, et l'édition seulement quand il y en a deux", async (ctx) => {
     const db = neuve(ctx);
     const swann = { texte: "Longtemps", langue: "fr", oeuvre: "Swann", auteurs: [{ nom: "Proust", prenom: "Marcel" }], page: "3" };

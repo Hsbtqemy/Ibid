@@ -12,6 +12,9 @@
 import { appeler } from "/appel.js";
 import { tagCorrespond, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, phraseDesGroupesMuets } from "/vue.js";
 
+const deLaBase = (e) => ({ genre: "base", edition: e.id, libelle: e.libelle, citations: e.citations,
+  deZotero: e.deZotero, publication: e.publication });
+
 const MONTRES = 6;
 const ATTENTE = 280;
 
@@ -34,7 +37,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
   const liste = document.getElementById("livres");
   const dit = document.getElementById("livre-dit");
   let editions = depart;
-  /** @type {null | {genre: "base", edition: string, libelle: string, citations?: number}
+  /** @type {null | {genre: "base", edition: string, libelle: string, citations?: number, deZotero?: boolean, publication?: object}
    *              | {genre: "zotero", cle: string, bibliotheque: string, type: "users"|"groups", libelle: string}
    *              | {genre: "nomme", libelle: string}} */
   let choix = null;
@@ -89,7 +92,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
     lignes.push(...groupe(dansIbid.length ? "Déjà dans Ibid" : vide,
       ...dansIbid.slice(0, MONTRES).map((e, i) => option(`livre-b${i}`, e.libelle,
         e.citations ? `${e.citations} citation${e.citations > 1 ? "s" : ""}` : "aucune citation",
-        () => choisir({ genre: "base", edition: e.id, libelle: e.libelle, citations: e.citations })))));
+        () => choisir(deLaBase(e))))));
     if (dansIbid.length > MONTRES)
       lignes.push(element("li", { role: "presentation", classe: "reste-livre",
         texte: `et ${dansIbid.length - MONTRES} autres : préciser la recherche` }));
@@ -154,7 +157,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
     // l'avoir désigné.
     if (!choix && champ.value.trim()) {
       const e = editions.find((x) => x.libelle === champ.value.trim());
-      if (e) { choisir({ genre: "base", edition: e.id, libelle: e.libelle, citations: e.citations }); return; }
+      if (e) { choisir(deLaBase(e)); return; }
     }
     annoncer();
   });
@@ -182,6 +185,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
       return { "livre-nomme": choix.libelle };
     },
     aUnLivre: () => !!choix,
+    choisi: () => choix,
     /** Venue d'un lien (l'ouvrage absent d'un travail relu) : une notice Zotero est prise
      *  pour choisie ; un titre seul est posé dans le champ et cherché, à choisir soi-même. */
     poser(livre) {
@@ -199,7 +203,7 @@ export function poserLeChampLivre({ editions: depart, quandChange = () => {} }) 
       editions = nouvelles;
       if (choix && choix.genre !== "base") {
         const e = editions.find((x) => x.libelle === choix.libelle);
-        if (e) choix = { genre: "base", edition: e.id, libelle: e.libelle, citations: e.citations };
+        if (e) choix = deLaBase(e);
       }
       annoncer();
     },

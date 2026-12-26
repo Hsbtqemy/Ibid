@@ -580,7 +580,7 @@ export function enteteDeVersion(v) {
     [ROLES[v.role] ?? v.role, v.base ? "texte de base" : null,
      v.traducteurs?.length ? `trad. ${v.traducteurs.join(", ")}` : null].filter(Boolean).join(", "),
   ].join(" · ");
-  const droite = [v.source ?? "source non identifiée", v.annonce].filter(Boolean).join(" · ");
+  const droite = [v.source ?? "source non identifiée", v.publication, v.annonce].filter(Boolean).join(" · ");
   return { gauche, droite };
 }
 
@@ -851,6 +851,11 @@ export function changementsDeLaModif(charge, courant) {
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
     if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
     if (v.fige !== avant.fige) dits.push(`la typographie${de}`);
+  }
+  for (const l of courant.livres ?? []) {
+    const avant = charge.livres.find((x) => x.edition === l.edition);
+    if (Object.keys(l.publication).some((c) => l.publication[c].trim() !== (avant.publication[c] ?? "")))
+      dits.push(`les infos de « ${avant.libelle} »`);
   }
   const compte = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
   const idsAvant = new Set(charge.tags.map((t) => t.id));

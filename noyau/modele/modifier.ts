@@ -32,6 +32,7 @@ import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { empreinte } from "../memo/cartes.ts";
 import { Refusable } from "../refus.ts";
+import { publicationDe, decrireLeLivre, type Publication } from "./publication.ts";
 
 export class VersionInconnue extends Refusable {}
 export class VersionEtrangere extends Refusable {}
@@ -60,6 +61,8 @@ export type VersionAModifier = {
   cartes: number;
 };
 
+export type LivreAModifier = { edition: string; libelle: string; deZotero: boolean; publication: Publication };
+
 export type CitationAModifier = {
   passage: string;
   version: string;
@@ -67,6 +70,8 @@ export type CitationAModifier = {
   auteurs: string[];
   adresses: ReturnType<typeof adressesDe>;
   versions: VersionAModifier[];
+  /** Les livres de ces versions, chacun une fois. Ceux de Zotero se corrigent dans Zotero. */
+  livres: LivreAModifier[];
   tags: Array<{ id: string; label: string }>;
   dossiers: Array<{ id: string; chemin: string[] }>;
   usages: Array<{ id: string; collection: string | null; claim: string | null }>;
@@ -79,6 +84,12 @@ const passageDe = (db: DatabaseSync, version: string): string => {
   if (!l?.p) throw new VersionInconnue(`aucune citation ne porte l'identifiant ${version}`);
   return String(l.p);
 };
+
+const livresDe = (db: DatabaseSync, passage: string): LivreAModifier[] => (db.prepare(`
+    SELECT e.id, e.label, e.zotero_item_key AS cle FROM edition e
+     WHERE e.id IN (SELECT edition_id FROM text_version WHERE passage_id = ?) ORDER BY e.label`)
+  .all(passage) as Array<{ id: string; label: string; cle: string | null }>)
+  .map((e) => ({ edition: e.id, libelle: e.label, deZotero: e.cle !== null, publication: publicationDe(db, e.id) }));
 
 /** Tout ce que l'écran « Modifier » montre, pour la citation dont `version` est une version. */
 export function aModifier(db: DatabaseSync, version: string, langue = "fr"): CitationAModifier {
@@ -123,6 +134,7 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     oeuvre: p.oeuvre, auteurs,
     adresses: adressesDe(db, passage),
     versions,
+    livres: livresDe(db, passage),
     tags: conceptsDe(db, passage, langue).map((c) => ({ id: c.id, label: c.label })),
     dossiers: dossiersDe(db, passage, langue).map((d) => ({ id: d.id, chemin: d.chemin })),
     usages: usagesDe(db, passage).map((u) => ({
@@ -145,6 +157,8 @@ export type ModifVersion = {
 
 export type Modification = {
   versions?: ModifVersion[];
+  /** Ce qu'on sait des livres : vaut pour TOUTES les citations du livre. */
+  livres?: Array<{ edition: string; publication: Partial<Publication> }>;
   /** Des libellés : un tag qui n'existe pas naît. */
   tagsAjoutes?: string[];
   /** Des identifiants de tag. */
@@ -158,7 +172,7 @@ export type Modification = {
 /** Un changement fait, pour que l'écran — et la commande — le disent. */
 export type Changement =
   | { genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
-  | { genre: "tag" | "dossier" | "note"; n: number };
+  | { genre: "livre" | "tag" | "dossier" | "note"; n: number };
 
 /** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
  *  changé — une valeur reposée à l'identique ne compte pas. */
@@ -206,6 +220,14 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
       if (mv.aVerifier !== undefined && marquerAVerifier(db, mv.version, mv.aVerifier)) dire("a-verifier");
       if (mv.fige !== undefined && figer(db, mv.version, mv.fige)) dire("fige");
     }
+
+    let livres = 0;
+    for (const l of m.livres ?? []) {
+      if (!livresDe(db, passage).some((x) => x.edition === l.edition))
+        throw new VersionEtrangere(`le livre ${l.edition} n'est pas celui de cette citation`);
+      if (decrireLeLivre(db, l.edition, l.publication)) livres++;
+    }
+    if (livres) faits.push({ genre: "livre", n: livres });
 
     let tags = 0;
     for (const label of m.tagsAjoutes ?? []) {

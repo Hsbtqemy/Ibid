@@ -58,7 +58,8 @@ export function annoncerLocator(locator: string, type: string | null): string {
   }
 }
 
-/** La référence, dans l'ordre où on la lit : l'auteur, la source, puis le lieu
+/** La référence, dans l'ordre où on la lit : l'auteur, la source, ce qu'on
+ *  sait de sa publication, puis le lieu
  *  dans le texte, puis la page — qui appartient à la version et non au passage. */
 export function reference(t: Trouvee): string {
   // Le traducteur APRÈS la source et avant le lieu : « trad. » qualifie l'édition qu'on
@@ -66,7 +67,7 @@ export function reference(t: Trouvee): string {
   // tombé du ciel.
   const { auteurs: qui } = t;
   return [qui.length > 1 ? `${qui.slice(0, -1).join(", ")} et ${qui.at(-1)}` : qui[0], t.source, t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
-          t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
+          t.publication, t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
     .filter(Boolean).join(", ");
 }
 

@@ -15,6 +15,7 @@ import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
 import { oeuvreDeTitre, auteurDeNom, nomCourt } from "./oeuvres.ts";
+import { lignePublication } from "./publication.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
@@ -368,6 +369,10 @@ export type Trouvee = {
    *  titre : sans eux, « Proust » saisi à l'écran ne se retrouvait pas dans la copie. */
   auteurs: string[];
   source: string | null;
+  /** Le livre, et ce qu'on en sait quand il est à nous : « Paris, Gallimard, 1949 ». `null`
+   *  pour un livre de Zotero, dont le libellé porte déjà l'éditeur et l'année. */
+  edition: string | null;
+  publication: string | null;
   /** De quelle notice Zotero vient la source, quand elle en vient d'une. C'est par là
    *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
    *  par citation rendue. */
@@ -430,7 +435,8 @@ const COLONNES = `
                 JOIN work_creator wc ON wc.work_id = p.work_id AND wc.role = 'author'
                 JOIN person pe ON pe.id = wc.person_id
                WHERE p.id = v.passage_id ORDER BY wc.rank)) AS auteurs,
-           e.label AS source, e.zotero_library_id AS bibliotheque,
+           e.label AS source, e.id AS edition, e.publisher_place AS lieu,
+           e.publisher AS editeur, e.issued AS date, e.zotero_library_id AS bibliotheque,
            e.zotero_library_type AS type_bibliotheque,
            e.zotero_item_key AS cle_item,
            -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
@@ -460,6 +466,8 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
     return nomCourt(nom!, tri!);
   }) : [],
   source: l.source as string | null,
+  edition: l.edition as string | null,
+  publication: lignePublication(l as { lieu: string | null; editeur: string | null; date: string | null }),
   bibliotheque: l.bibliotheque as string | null,
   typeBibliotheque: l.type_bibliotheque as "users" | "groups" | null,
   cleItem: l.cle_item as string | null,

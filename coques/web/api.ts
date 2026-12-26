@@ -62,6 +62,9 @@ import {
   type Trouvee,
 } from "../../noyau/modele/saisie.ts";
 import { auteurDuLivre, editions, nommerEdition } from "../../noyau/modele/editions.ts";
+import {
+  CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, type Publication,
+} from "../../noyau/modele/publication.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
@@ -325,6 +328,14 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
 /** Ce que la saisie pose AUTOUR du texte, dans la transaction de `/api/citer` : la
  *  traduction tout de suite, les tags, les dossiers, l'usage dans un travail. Un refus de
  *  l'un d'eux annule tout — une citation n'entre pas à moitié classée. */
+/** Ce que l'écran dit d'un livre. Refuse un champ inconnu ; rend ceux qui sont là. */
+function publicationDite(x: unknown): Partial<Publication> {
+  const d = seulement(x, CHAMPS_DU_LIVRE);
+  for (const [n, v] of Object.entries(d))
+    if (v !== null && typeof v !== "string") throw new Refus(`« ${n} » est un texte`);
+  return d as Partial<Publication>;
+}
+
 function poserLaSuite(
   db: DatabaseSync, pose: { passage: string; version: string }, dit: Record<string, unknown>,
   livreDuTexte: string | null = null,
@@ -536,7 +547,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
     }
     if (r.methode === "POST" && chemin === "/api/modifier") {
       const dit = seulement(r.corps, ["version", "versions", "tags-ajoutes", "tags-retires",
-        "dossiers-ajoutes", "dossiers-retires", "note"]);
+        "dossiers-ajoutes", "dossiers-retires", "note", "livres"]);
       const liste = (n: string): string[] | undefined => {
         if (dit[n] === undefined) return undefined;
         if (!Array.isArray(dit[n]) || (dit[n] as unknown[]).some((x) => typeof x !== "string"))
@@ -561,13 +572,19 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
         };
       });
+      if (dit.livres !== undefined && !Array.isArray(dit.livres)) throw new Refus("« livres » est une liste");
+      const livres = ((dit.livres ?? []) as unknown[]).map((x) => {
+        const l = seulement(x, ["edition", "publication"]);
+        if (typeof l.edition !== "string") throw new Refus("chaque livre se désigne par « edition »");
+        return { edition: l.edition, publication: publicationDite(l.publication) };
+      });
       if (dit.note !== undefined && dit.note !== null && typeof dit.note !== "string") throw new Refus("« note » est un texte");
       try {
         const d = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
         const tagsAjoutes = liste("tags-ajoutes"), tagsRetires = liste("tags-retires");
         const dossiersAjoutes = liste("dossiers-ajoutes"), dossiersRetires = liste("dossiers-retires");
         const fait = modifier(db, d.version, {
-          versions,
+          versions, livres,
           ...(tagsAjoutes ? { tagsAjoutes } : {}), ...(tagsRetires ? { tagsRetires } : {}),
           ...(dossiersAjoutes ? { dossiersAjoutes } : {}), ...(dossiersRetires ? { dossiersRetires } : {}),
           ...(dit.note !== undefined ? { note: dit.note as string | null } : {}),
@@ -598,6 +615,7 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
               return {
                 version: x.id, role: x.role, base: x.base, langue: x.langue, sens: sens(x.langue),
                 texte: x.texte, traducteurs: x.traducteurs, source: t.source,
+                publication: t.publication,
                 annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
                 aVerifier: t.aVerifier,
               };
@@ -1328,7 +1346,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
       return { statut: 200, corps: {
         systemes: systemes(db),
         // Le nombre de citations, que la liste des livres montre à côté de chacun.
-        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle, citations: e.versions })),
+        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle, citations: e.versions,
+          deZotero: e.deZotero, publication: publicationDe(db, e.id) })),
         // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
         // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
         roles: [...ROLES],
@@ -1365,6 +1384,8 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
                                       // base : une notice de Zotero à rapatrier, ou un
                                       // nom donné à la main.
                                       "zotero", "zotero-bibliotheque", "zotero-type", "livre-nomme",
+                                      // Éditeur, lieu, date et le reste.
+                                      "publication",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -1441,6 +1462,15 @@ export async function traiter(db: DatabaseSync, r: Requete, ctx: Contexte = {}):
         // ensemble, ou rien.
         if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice, typeZotero).edition;
         else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
+        if (dit.publication !== undefined) {
+          const pub = publicationDite(dit.publication);
+          if (!edition && CHAMPS_DU_LIVRE.some((c) => pub[c]?.trim()))
+            throw new Refus("l'éditeur, le lieu et la date sont ceux d'un livre : choisir le livre, ou le nommer.");
+          // Un livre nommé peut porter le nom d'un livre déjà là, dont l'écran n'a pas
+          // montré les champs : un vide n'y efface rien.
+          if (edition) decrireLeLivre(db, edition, livreNomme
+            ? Object.fromEntries(Object.entries(pub).filter(([, v]) => v?.trim())) : pub);
+        }
         if (oeuvre) {
           for (const a of auteurs) if (!reconnaitreLAuteur(db, oeuvre, a)) auteurDeNom(db, oeuvre, a.nom, a.tri);
         } else if (edition && auteurs.length) auteurDuLivre(db, edition, auteurs);

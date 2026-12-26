@@ -85,6 +85,10 @@ function courant() {
         aVerifier: champ("a-verifier").checked, fige: champ("fige").checked,
       };
     }),
+    livres: [...document.querySelectorAll("[data-livre]")].map((b) => ({
+      edition: b.dataset.livre,
+      publication: Object.fromEntries([...b.querySelectorAll("[data-info]")].map((i) => [i.dataset.info, i.value])),
+    })),
     tags, dossiers: [...dossiers], note: $("note").value.trim() || null,
   };
 }
@@ -144,12 +148,22 @@ function sectionDeVersion(v, ouverte) {
 
 // ─── où ça se trouve ──────────────────────────────────────────────────────────
 
+const INFOS = [["editeur", "éditeur"], ["lieu", "lieu"], ["date", "date"], ["collection", "collection"],
+  ["volume", "volume"], ["mention", "édition"], ["isbn", "ISBN"]];
+
 function dessinerLeLieu(c) {
   const ligne = (dt, dd) => [element("dt", { texte: dt }), element("dd", { texte: dd })];
   $("ou").replaceChildren(
     ...ligne("œuvre", c.oeuvre ?? "non identifiée"),
     ...ligne(c.auteurs.length > 1 ? "auteurs" : "auteur", c.auteurs.join(", ") || "—"),
     ...ligne("endroit", c.adresses.map((a) => a.libelle).join(" ; ") || "aucun"));
+  // Ce qu'on sait du livre vaut pour toutes ses citations. Celui de Zotero s'y corrige.
+  $("livres").replaceChildren(...c.livres.map((l) => l.deZotero
+    ? element("p", { classe: "discret", texte: `${l.libelle} · notice Zotero` })
+    : element("div", { "data-livre": l.edition },
+      element("p", { classe: "sous-titre", texte: l.libelle }),
+      element("div", { classe: "grille-champs" }, ...INFOS.map(([champ, libelle]) =>
+        element("label", {}, `${libelle} `, element("input", { "data-info": champ, value: l.publication[champ] ?? "" })))))));
   // La page est celle de CHAQUE livre : une ligne par version (invariant 3).
   $("pages").replaceChildren(...c.versions.map((v) => element("label", { classe: "page-de-version" },
     element("span", { texte: `${nomDeLangue(v.langue)} — ${v.source ?? "source non identifiée"}` }),
@@ -249,6 +263,7 @@ $("modifier").addEventListener("submit", async (ev) => {
           ...(v0.pageModifiable ? { page: v.page ?? "" } : {}),
         };
       }),
+      livres: etat.livres,
       "tags-ajoutes": etat.tags.filter((t) => !t.id || !avant.has(t.id)).map((t) => t.label),
       "tags-retires": [...avant].filter((id) => !apres.has(id)),
       "dossiers-ajoutes": etat.dossiers.filter((d) => !dAvant.has(d)),

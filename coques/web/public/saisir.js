@@ -72,13 +72,16 @@ async function garnir() {
   options($("systeme"), quoi.systemes, "aucun");
   // Le livre : ceux que la base tient déjà, les notices de Zotero quand il répond, ou un
   // nom donné à la main (voir `livre.js`).
-  livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => planifierLApercu() });
+  livre = poserLeChampLivre({ editions: quoi.editions, quandChange: () => { suivreLeLivre(); planifierLApercu(); } });
   livre.poser(livreDeLAdresse(location.search));
   $("livre").placeholder = quoi.editions.length ? "titre, auteur ou année" : "titre du livre";
   options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
   $("role").replaceChildren(...quoi.roles.map((r) => new Option(libelleDuRole(r), r)));
   $("role").value = "original";
   suivreLeRole();
+  const connus = (c) => [...new Set(quoi.editions.map((e) => e.publication[c]).filter(Boolean))].sort();
+  datalist("editeurs-connus", connus("editeur"));
+  datalist("lieux-connus", connus("lieu"));
   datalist("oeuvres-connues", oeuvres.map((o) => o.titre));
   // Rangés « Nom, Prénom » : choisir une proposition remplit les deux champs.
   datalist("auteurs-connus", auteurs.map((a) => a.tri));
@@ -328,6 +331,31 @@ const lesAuteurs = () => [...$("auteurs").children].map((l) => ({
   nom: l.querySelector(".nom").value, prenom: l.querySelector(".prenom").value,
 })).filter((a) => a.nom.trim() || a.prenom.trim());
 
+// ─── ce qu'on sait du livre ───────────────────────────────────────────────────
+
+const INFOS = ["editeur", "lieu", "date", "collection", "volume", "mention", "isbn"];
+const INFOS_REPLIEES = INFOS.slice(3);
+/** Le livre de la base dont les champs montrent les infos. */
+let infosDe = null;
+
+/** Un livre déjà là montre ce qu'on en sait ; un livre de Zotero ne se décrit pas ici. */
+function suivreLeLivre() {
+  const c = livre?.choisi() ?? null;
+  $("infos-livre").hidden = c?.genre === "zotero" || !!c?.deZotero;
+  const id = c?.genre === "base" ? c.edition : null;
+  if (id !== infosDe) {
+    if (id) for (const i of INFOS) $(i).value = c.publication?.[i] ?? "";
+    else for (const i of INFOS) $(i).value = "";
+  }
+  infosDe = id;
+  direLesInfosRepliees();
+}
+function direLesInfosRepliees() {
+  const n = INFOS_REPLIEES.filter((i) => $(i).value.trim()).length;
+  $("autres-infos-dit").textContent = n && !$("autres-infos").open ? `· ${n}` : "";
+}
+$("autres-infos").addEventListener("toggle", direLesInfosRepliees);
+
 // ─── une traduction ? un texte cité par lieu ? ────────────────────────────────
 
 /** La case et le rôle disent la même chose, et le rôle seul part au noyau. Le champ se
@@ -368,6 +396,8 @@ function demandeDeSaisie() {
     systeme: v("systeme"), composantes: v("composantes"), "jusqu-a": v("jusqu-a"), libelle: v("libelle"),
     role: v("role"), oeuvre: v("oeuvre"), "oeuvre-tri": v("oeuvre-tri"),
     auteurs: lesAuteurs(),
+    ...($("infos-livre").hidden ? {}
+      : { publication: Object.fromEntries(INFOS.map((i) => [i, v(i)])) }),
     // Qui a fait cette version. Le rôle décide si ça a un sens, et c'est le noyau qui
     // le dit : un original avec un traducteur revient en refus, pas en 500.
     // Caché, le champ ne part pas : décocher la case suffit à retirer le traducteur.
@@ -468,6 +498,9 @@ function vider(continuer) {
                       "trad-traducteur", "travail"]) $(id).value = "";
     for (const id of ["systeme", "trad-edition"]) $(id).value = "";
     livre?.vider();
+    for (const i of INFOS) $(i).value = "";
+    $("autres-infos").open = false;
+    suivreLeLivre();
     $("role").value = "original";
     tags.length = 0;
     dossiers.clear();
@@ -526,6 +559,7 @@ async function enregistrer(continuer) {
     try {
       const quoi = await appeler("/api/saisie");
       livre?.recharger(quoi.editions);
+      suivreLeLivre();
       options($("trad-edition"), quoi.editions, "le même livre, ou sans livre");
     } catch { /* la liste d'avant reste juste pour tout ce qui y était */ }
   } catch (x) {

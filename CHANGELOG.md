@@ -46,6 +46,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Les libellés de Nouvelle citation tiennent en un ou deux mots.
 - **Le nom et le prénom de l'auteur se donnent à part**, et un livre peut avoir plusieurs
   auteurs. La copie porte le nom seul, les listes se rangent à « Proust, Marcel ».
+- **Éditeur, lieu et date** d'un livre nommé à la main, et au besoin collection, volume,
+  édition et ISBN. Tout est facultatif. Ils sortent dans la copie, et avec un style dans la
+  note, le champ Word et la bibliographie, où ces livres manquaient. Ils se corrigent dans
+  l'écran Modifier, pour toutes les citations du livre, ou par `npm run editions -- --decrire`.
 - « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
   recherche du temps perdu, p. 12) ».
 
