@@ -35,6 +35,7 @@
 // des cent mille lignes, pas celui de la recherche. Le remède n'est pas un index, c'est
 // une page bornée — d'où la forme de ce module.
 
+import { fonctionPage } from "../modele/page.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { REGLE_VERSION, plierAccents, plier } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
@@ -189,10 +190,10 @@ function fonctionPli(db: DatabaseSync): void {
 
 /** Comment ranger une liste qui n'a pas d'adresse pour la ranger d'elle-même.
  *
- *  - `texte` : l'ordre du texte, œuvre par œuvre — le titre replié, puis la clé de tri
- *    de l'adresse préférée (invariant 6). Un passage sans œuvre, ou sans adresse, vient
- *    après ceux qui en ont : il n'a pas de place dans l'ordre, et le mettre devant le
- *    donnerait pour le premier.
+ *  - `texte` : l'ordre du texte, œuvre par œuvre — le titre replié —, puis la clé de tri
+ *    de l'adresse préférée (invariant 6), puis LE LIVRE ET LA PAGE, qui sont le cas
+ *    courant. La page ne se compare que dans son édition. Ce qui n'a ni l'un ni l'autre
+ *    vient après : le mettre devant le donnerait pour le premier.
  *  - `recent` : l'ajout le plus récent d'abord, par la date du passage.
  *
  *  Sans ordre demandé, la liste garde le sien : celui de l'adresse quand il y en a une,
@@ -203,21 +204,36 @@ export class OrdreInconnu extends Refusable {}
 
 type Cle = { sql: string; valeurs: unknown[]; sens?: "DESC" };
 
-function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, adresse: Cle | null): Cle[] {
+function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, adresse: Cle | null,
+                    editions: readonly string[] = []): Cle[] {
   if (ordre !== undefined && !ORDRES.includes(ordre))
     throw new OrdreInconnu(`ordre inconnu : « ${ordre} ». Ceux qui existent : ${ORDRES.join(", ")}.`);
   if (ordre === "recent")
     return [{ sql: "(SELECT created_at FROM passage WHERE id = v.passage_id)", valeurs: [], sens: "DESC" }];
   if (ordre !== "texte") return adresse ? [adresse] : [];
   fonctionPli(db);
+  fonctionPage(db);
+  // Le livre et la page viennent de la MÊME version (invariant 3) : celle du livre demandé
+  // quand on en a demandé un, sinon le texte de base, pourvu qu'il ait une page.
+  const laPage = (colonne: string): Cle => ({
+    sql: `(SELECT ${colonne} FROM text_version vp LEFT JOIN edition e ON e.id = vp.edition_id
+            WHERE vp.passage_id = v.passage_id
+            ORDER BY ${editions.length ? `vp.edition_id IN (${editions.map(() => "?").join(", ")}) DESC, ` : ""}
+                     vp.edition_id IS NULL, vp.locator IS NULL, vp.is_base DESC, vp.id LIMIT 1)`,
+    valeurs: [...editions],
+  });
   return [
     // L'adresse demandée d'abord : elle ordonne dans SON système, ce qui est plus sûr que
     // l'adresse préférée de chaque passage.
     ...(adresse ? [adresse] : []),
-    { sql: `(SELECT ibid_plier(w.sort_title) FROM passage pp JOIN work w ON w.id = pp.work_id
-              WHERE pp.id = v.passage_id)`, valeurs: [] },
+    // Un livre sans œuvre se range à son propre titre, parmi les autres.
+    { sql: `coalesce((SELECT ibid_plier(w.sort_title) FROM passage pp JOIN work w ON w.id = pp.work_id
+              WHERE pp.id = v.passage_id), ${laPage("ibid_plier(e.label)").sql})`, valeurs: [...editions] },
     { sql: `(SELECT sort_start FROM locus WHERE passage_id = v.passage_id
               ORDER BY is_preferred DESC, sort_start LIMIT 1)`, valeurs: [] },
+    laPage("ibid_plier(e.label)"),
+    laPage("vp.edition_id"),
+    laPage("ibid_page(vp.locator, vp.locator_kind)"),
   ];
 }
 
@@ -412,7 +428,7 @@ export function chercher(
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
   const { sql, valeurs, fold, ordre } = clause(db, p);
-  const cles = clesDOrdre(db, o.ordre, ordre);
+  const cles = clesDOrdre(db, o.ordre, ordre, p.editions);
   // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
   // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
   // message de moteur de base de données.

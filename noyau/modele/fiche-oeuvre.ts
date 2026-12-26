@@ -12,11 +12,16 @@
 //   2. sinon, pour un système hiérarchique (« livre et vers »), le premier rang de
 //      l'adresse fait le groupe ;
 //   3. sinon, toutes les citations placées forment un seul groupe, dans l'ordre du texte.
-// Ce qui n'a pas d'adresse forme un groupe à part, et la page le dit en ambre : ces
-// citations ne s'ordonnent pas.
+//   4. ce qui n'a pas d'adresse se groupe par ÉDITION, dans l'ordre des pages : c'est le
+//      cas courant, un livre cité à la page.
+// Ce qui n'a ni adresse ni page dans un livre forme un groupe à part, et la page le dit en
+// ambre : ces citations ne s'ordonnent pas.
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
+import { comparateur } from "../typo/collation.ts";
+import { cleDePage } from "./page.ts";
+import { annoncerLocator } from "../rendu/formes.ts";
 import { encoderIntervalle, type Composante } from "./locus.ts";
 import { SystemeInconnu } from "./saisie.ts";
 import { commencer } from "./transaction.ts";
@@ -28,10 +33,10 @@ export class DivisionInconnue extends Refusable {}
 export type Division = { id: string; systeme: string; libelle: string; debut: string; fin: string };
 
 export type Groupe = {
-  /** La division, ou le premier rang, ou rien pour le groupe unique. */
+  /** La division, le premier rang, l'édition, ou rien pour le groupe unique. */
   libelle: string | null;
   division: string | null;
-  /** Les adresses de la première et de la dernière citation du groupe. */
+  /** Les adresses, ou les pages, de la première et de la dernière citation du groupe. */
   premiere: string | null;
   derniere: string | null;
   passages: string[];
@@ -47,6 +52,7 @@ export type FicheDOeuvre = {
   systeme: { id: string; libelle: string } | null;
   divisions: Division[];
   citations: number;
+  /** Celles qui ont une place : une adresse, ou une page dans un livre. */
   placees: number;
   /** Groupes dans l'ordre du texte ; les passages de chacun aussi. */
   groupes: Groupe[];
@@ -118,7 +124,20 @@ export function ficheDOeuvre(db: DatabaseSync, oeuvre: string): FicheDOeuvre {
   // Une adresse dans un AUTRE système que celui de l'œuvre est placée, mais pas sur cette
   // frise : elle va dans son propre groupe, après, plutôt que d'être mêlée aux autres.
   const ailleurs = lignes.filter((l) => l.cle !== null && l.systeme !== systemeId);
-  const sansAdresse = lignes.filter((l) => l.cle === null).map((l) => l.passage);
+  // Le livre et la page, de la même version (invariant 3), le texte de base d'abord.
+  const pages = new Map((db.prepare(`
+    SELECT v.passage_id AS passage, e.id AS edition, e.label AS livre, v.locator, v.locator_kind AS type
+      FROM text_version v JOIN passage p ON p.id = v.passage_id JOIN edition e ON e.id = v.edition_id
+     WHERE p.work_id = ? AND v.locator IS NOT NULL
+     ORDER BY v.is_base, v.id DESC`).all(oeuvre) as
+    Array<{ passage: string; edition: string; livre: string; locator: string; type: string | null }>)
+    .map((x) => [x.passage, { ...x, cle: cleDePage(x.locator, x.type) }]));
+  const comparer = comparateur("fr");
+  const nues = lignes.filter((l) => l.cle === null);
+  const sansAdresse = nues.filter((l) => !pages.has(l.passage)).map((l) => l.passage);
+  const parPage = nues.flatMap((l) => pages.get(l.passage) ?? []).sort((a, b) =>
+    comparer(a.livre, b.livre) || (a.edition < b.edition ? -1 : a.edition > b.edition ? 1 : 0) ||
+    (a.cle === b.cle ? 0 : a.cle === null ? 1 : b.cle === null ? -1 : a.cle < b.cle ? -1 : 1));
 
   const groupes: Groupe[] = [];
   const pousser = (libelle: string | null, division: string | null, l: (typeof lignes)[number]) => {
@@ -136,6 +155,18 @@ export function ficheDOeuvre(db: DatabaseSync, oeuvre: string): FicheDOeuvre {
     else pousser(null, null, l);
   }
   for (const l of ailleurs) pousser(`autre système : ${l.systeme}`, null, l);
+
+  const parEdition = new Map<string, Groupe>();
+  for (const x of parPage) {
+    let g = parEdition.get(x.edition);
+    if (!g) {
+      g = { libelle: x.livre, division: null, premiere: null, derniere: null, passages: [] };
+      parEdition.set(x.edition, g);
+      groupes.push(g);
+    }
+    g.passages.push(x.passage);
+    if (x.cle !== null) { g.derniere = annoncerLocator(x.locator, x.type); g.premiere ??= g.derniere; }
+  }
 
   // La frise : bornes du découpage s'il y en a un, sinon des citations elles-mêmes.
   let frise: FicheDOeuvre["frise"] = null;
@@ -168,7 +199,7 @@ export function ficheDOeuvre(db: DatabaseSync, oeuvre: string): FicheDOeuvre {
 
   return {
     id: oeuvre, titre: w.title, auteurs, abreviation: w.abbreviation, autresNoms, systeme, divisions,
-    citations: lignes.length, placees: placees.length + ailleurs.length,
+    citations: lignes.length, placees: placees.length + ailleurs.length + parPage.length,
     groupes, sansAdresse, frise, livres, travaux,
   };
 }

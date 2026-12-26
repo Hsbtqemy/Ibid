@@ -9,7 +9,7 @@ import {
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
+  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -384,10 +384,21 @@ describe("la page des tags, en phrases", () => {
   });
 });
 
+describe("d'où vient une citation", () => {
+  test("le livre et la page d'abord ; un repère les remplace, dans l'œuvre", () => {
+    const proust = { auteurs: ["Proust"], oeuvre: "À la recherche", source: "Swann (Folio, 1988)", adresse: null, annonce: "p. 12" };
+    assert.deepEqual(provenanceLisible(proust), { titre: "Proust, Swann (Folio, 1988)", place: "p. 12" });
+    assert.deepEqual(provenanceLisible({ auteurs: ["Platon"], oeuvre: "La République", source: "Belles Lettres 1932",
+      adresse: "Rép. 514a", annonce: "p. 273" }), { titre: "Platon, La République", place: "Rép. 514a" });
+    assert.deepEqual(provenanceLisible({ auteurs: ["Pascal"], oeuvre: "Pensées" }), { titre: "Pascal, Pensées", place: null });
+    assert.deepEqual(provenanceLisible({}), { titre: null, place: null });
+  });
+});
+
 describe("la page d'une œuvre, en phrases", () => {
   test("le compte, la frise, l'étendue d'un groupe", () => {
     assert.equal(phraseDeLOeuvre({ citations: 115, placees: 96, travaux: [1, 2] }),
-                 "115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux");
+                 "115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux");
     assert.equal(phraseDeLOeuvre({ citations: 3, placees: 3, travaux: [] }), "3 citations · toutes placées dans le texte");
     assert.equal(phraseDeLOeuvre({ citations: 0, placees: 0 }), "0 citation");
     assert.equal(phraseDeLaFrise({ divisions: [1, 2], systeme: { libelle: "Stephanus" }, frise: { marques: [1, 2, 3] } }),

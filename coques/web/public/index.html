@@ -87,20 +87,25 @@
     </form>
 
     <div id="filtres" class="filtres" hidden>
-      <label>tag <select id="tags"><option value="">tous</option></select></label>
       <label>auteur <select id="auteurs"><option value="">tous</option></select></label>
+      <label>livre <select id="editions"><option value="">tous</option></select></label>
+      <label>tag <select id="tags"><option value="">tous</option></select></label>
       <label>œuvre <select id="oeuvres"><option value="">toutes</option></select></label>
       <label>traduction de <select id="traducteurs"><option value="">toutes</option></select></label>
       <label>langue <select id="langues"><option value="">toutes</option></select></label>
-      <label>lieu <select id="systeme"><option value="">tout l'ouvrage</option></select></label>
-      <label>de <input id="composantes" size="7" placeholder="514 a"></label>
-      <label>à <input id="jusqu-a" size="7" placeholder="517 a"></label>
-      <label>cote <input id="libelle" size="9" placeholder="P.Oxy. 1234"></label>
       <label>claim <input id="claim" size="14" placeholder="ce qu'elle établit"></label>
       <label>rôle <select id="role"><option value="">tous</option></select></label>
       <label>autorité <select id="autorite"><option value="">toutes</option></select></label>
       <label><input type="checkbox" id="a-verifier"> à vérifier</label>
       <label title="ἤ ne rend plus ἥ : le texte cherché garde ses accents et ses esprits"><input type="checkbox" id="accents"> accents exacts</label>
+      <!-- Les repères indépendants de l'édition : l'exception, donc repliés. -->
+      <details class="par-lieu">
+        <summary>par chant, vers ou paragraphe (Homère, la Bible, Platon…)</summary>
+        <label>système <select id="systeme"><option value="">aucun</option></select></label>
+        <label>de <input id="composantes" size="7" placeholder="ex. 514 a"></label>
+        <label>à <input id="jusqu-a" size="7" placeholder="ex. 517 a"></label>
+        <label>cote <input id="libelle" size="13" placeholder="ex. P.Oxy. 1234"></label>
+      </details>
     </div>
 
     <div class="alerte etat-index" id="index" role="status" hidden>
@@ -140,7 +145,7 @@
       <details class="colonnes" id="colonnes">
         <summary>colonnes</summary>
         <div class="menu">
-          <label><input type="checkbox" value="lieu" checked> lieu</label>
+          <label><input type="checkbox" value="lieu" checked> source</label>
           <label><input type="checkbox" value="langues" checked> langues</label>
           <label><input type="checkbox" value="tags" checked> tags</label>
           <label><input type="checkbox" value="oeuvre"> auteur et œuvre</label>
@@ -167,7 +172,7 @@
     <table class="table" id="table">
       <thead><tr>
         <th class="col-case" scope="col"><input type="checkbox" id="cocher-page" aria-label="cocher les lignes affichées"></th>
-        <th class="col-lieu" scope="col">lieu</th>
+        <th class="col-lieu" scope="col">source</th>
         <th class="col-texte" scope="col">texte</th>
         <th class="col-langues" scope="col">langues</th>
         <th class="col-tags" scope="col">tags</th>

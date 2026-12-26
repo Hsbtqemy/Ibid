@@ -37,6 +37,17 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Une sauvegarde faite avec la 1.0.0 se relit, livres de Zotero compris : elle était refusée.
 - Un chapitre rangé sous une thèse créée après lui ne fait plus échouer la restauration.
 
+### Le livre et la page d'abord
+
+- **Bibliothèque** : la colonne « source » montre l'auteur, le livre et la page. Elle ne
+  montrait que les repères du type « Rép. 514a », et restait vide pour un roman.
+- **L'ordre du texte** suit les pages, livre par livre ; un repère passe devant quand une
+  citation en a un.
+- **La page d'une œuvre** groupe ses citations par édition, dans l'ordre des pages.
+- **Filtres** : un filtre « livre » ; les repères sont repliés sous « par chant, vers ou
+  paragraphe ».
+- La fiche et l'écran Modifier s'ouvrent sur le livre et la page.
+
 ### Un mode sombre
 
 - Les écrans suivent le réglage clair ou sombre de l'ordinateur. L'écran **Base**, sous

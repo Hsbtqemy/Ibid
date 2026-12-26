@@ -255,6 +255,9 @@ body.coque {
 .recherche input { flex: 1; font-size: 14px; padding: .45rem .7rem; }
 .filtres { display: flex; flex-wrap: wrap; gap: .5rem .9rem; padding: .6rem .8rem; margin-bottom: .6rem;
   background: var(--surface); border: 1px solid var(--filet); border-radius: 12px; }
+.filtres .par-lieu { flex-basis: 100%; }
+.filtres .par-lieu summary { cursor: pointer; font-size: 12.5px; color: var(--encre); }
+.filtres .par-lieu label { display: inline-block; margin: .4rem .9rem 0 0; }
 .filtres label { font-size: 12.5px; color: var(--texte-2); opacity: 1; }
 .compte { margin: .4rem 0; font-weight: 400; color: var(--texte-2); font-variant-numeric: tabular-nums; }
 .outils { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; margin: 0 0 .7rem;
@@ -280,7 +283,11 @@ body.coque {
 .table tbody tr:hover { background: var(--survol); }
 .table tbody tr[aria-selected="true"] { background: var(--choisi); }
 .loc { font-family: var(--serif); color: var(--lieu); }
-.col-lieu { width: 7.5rem; font-size: 13.5px; }
+.col-lieu { width: 13rem; font-size: 13.5px; }
+.col-lieu span { display: block; }
+/* Sur la page d'une œuvre, le titre du groupe dit déjà le livre. */
+.groupe:not(.sans-adresse) .titre-source { display: none; }
+.titre-source { color: var(--texte-2); font-size: 12.5px; line-height: 1.4; }
 .col-langues { width: 5.5rem; color: var(--texte-2); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .col-tags { width: 10rem; }
 .col-oeuvre { width: 11rem; color: var(--texte-2); font-size: 12.5px; }
