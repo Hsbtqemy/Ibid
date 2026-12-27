@@ -247,8 +247,8 @@ export function corrigerLeLivre(db: DatabaseSync, id: string, c: CorrectionDeLiv
   if (c.titre !== undefined && c.titre.trim() !== e.libelle) {
     const apres = renommerEdition(db, id, c.titre);
     // L'œuvre née du titre de ce livre le suit ; une œuvre nommée à part garde le sien.
-    db.prepare(`UPDATE work SET sort_title = CASE WHEN sort_title = title THEN ?1 ELSE sort_title END, title = ?1
-                 WHERE id = ?2 AND title = ?3`).run(apres.libelle, e.oeuvre, e.libelle);
+    db.prepare(`UPDATE work SET sort_title = CASE WHEN sort_title = title THEN ? ELSE sort_title END, title = ?
+                 WHERE id = ? AND title = ?`).run(apres.libelle, apres.libelle, e.oeuvre, e.libelle);
     change = true;
   }
   if (c.auteurs !== undefined && c.auteurs.trim() !== auteursDuLivre(db, id)) {
