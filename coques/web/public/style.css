@@ -784,7 +784,13 @@ body.coque {
 .importe ins { background: var(--ajout-fond); color: var(--ajout); text-decoration: none; }
 .pages { display: grid; gap: .35rem; }
 .page-de-version { display: flex; align-items: center; gap: .6rem; font-size: 13px; color: var(--texte-2); opacity: 1; }
-.page-de-version .livre-de-version { flex: 1; min-width: 0; }
+.page-de-version { flex-wrap: wrap; }
+.page-de-version .livre-de-version { flex: 1 1 12rem; min-width: 0; }
+.page-de-version .page-du-livre { white-space: nowrap; }
+.page-de-version input[data-page] { width: 6rem; }
+.repere .outils { margin: 0; }
+.grille-champs .repere-montre { display: inline; }
+.grille-champs .repere-montre input { width: auto; }
 .grille-champs .large { grid-column: 1 / -1; }
 .suppression { margin: 1rem 0 0; font-size: 13px; }
 .suppression .annonce { margin-left: .6rem; color: var(--texte-2); }

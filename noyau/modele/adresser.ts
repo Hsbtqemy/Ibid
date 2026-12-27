@@ -40,12 +40,10 @@ export type Adressage = {
 
 export type Pose = { locus: string; demise: string | null };
 
-/** Ajoute une adresse, et rend son identifiant — avec le libellé de celle qui a perdu la
- *  préférence, s'il y en a une. */
-export function adresser(db: DatabaseSync, a: Adressage): Pose {
-  if (!db.prepare("SELECT 1 FROM passage WHERE id = ?").get(a.passage))
-    throw new PassageInconnu(`aucun passage ${a.passage}`);
-
+/** La forme du système et les bornes de tri d'une adresse, ou le refus qui dit ce qui manque. */
+function lireLAdresse(db: DatabaseSync, a: Pick<Adressage, "systeme" | "debut" | "fin">): {
+  forme: string; bornes: { sort_start: string | null; sort_end: string | null };
+} {
   const forme = db.prepare("SELECT form FROM locus_system WHERE id = ?").get(a.systeme) as
     { form?: string } | undefined;
   if (!forme?.form)
@@ -63,6 +61,19 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
     throw new LocusSansOrdre(
       `« ${a.systeme} » est un lieu du texte : il demande ses rangs.\n` +
       "Sans eux, l'adresse entrerait sans clé de tri — c'est l'invariant 6.");
+  const bornes = opaque
+    ? { sort_start: null, sort_end: null }
+    : encoderIntervalle(a.debut, a.fin ?? a.debut);
+  return { forme: forme.form, bornes };
+}
+
+/** Ajoute une adresse, et rend son identifiant — avec le libellé de celle qui a perdu la
+ *  préférence, s'il y en a une. */
+export function adresser(db: DatabaseSync, a: Adressage): Pose {
+  if (!db.prepare("SELECT 1 FROM passage WHERE id = ?").get(a.passage))
+    throw new PassageInconnu(`aucun passage ${a.passage}`);
+
+  const { forme, bornes } = lireLAdresse(db, a);
 
   const deja = db.prepare("SELECT label FROM locus WHERE passage_id = ? AND system_id = ?")
     .get(a.passage, a.systeme) as { label?: unknown } | undefined;
@@ -71,10 +82,6 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
       `ce passage a déjà une adresse en « ${a.systeme} » : « ${String(deja.label)} ».\n` +
       "Une adresse par système et par passage — la base le tient, et une citation " +
       "disjointe dans un même système s'écrit comme deux passages.");
-
-  const bornes = opaque
-    ? { sort_start: null, sort_end: null }
-    : encoderIntervalle(a.debut, a.fin ?? a.debut);
 
   const id = ulid();
   let demise: string | null = null;
@@ -92,7 +99,7 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
     db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label,
                                   sort_start, sort_end, is_preferred)
                 VALUES (?,?,?,?,?,?,?,?)`)
-      .run(id, a.passage, a.systeme, forme.form, a.libelle,
+      .run(id, a.passage, a.systeme, forme, a.libelle,
            bornes.sort_start, bornes.sort_end, a.preferee ? 1 : 0);
     transaction.valider();
   } catch (e) {
@@ -102,19 +109,65 @@ export function adresser(db: DatabaseSync, a: Adressage): Pose {
   return { locus: id, demise };
 }
 
+/** Une adresse telle que « Modifier » la rend : une de celles du passage, ou une neuve. */
+export type AdresseVoulue = Omit<Adressage, "passage"> & { id?: string };
+
+/** TOUTES les adresses voulues pour un passage : celles qui manquent à la liste s'en vont.
+ *  Rend faux quand rien n'a changé. À appeler dans une transaction.
+ *
+ *  Une des adresses est la préférée, toujours — la première si on n'en désigne aucune : sans
+ *  elle, la citation perdrait son repère dans les listes tout en l'ayant. */
+export function poserLesAdresses(db: DatabaseSync, passage: string, voulues: readonly AdresseVoulue[]): boolean {
+  const avant = db.prepare(`SELECT id, system_id, label, sort_start, sort_end, is_preferred, created_at
+                              FROM locus WHERE passage_id = ? ORDER BY id`).all(passage) as Array<{
+    id: string; system_id: string; label: string; sort_start: string | null; sort_end: string | null;
+    is_preferred: number; created_at: string }>;
+  const preferee = Math.max(voulues.findIndex((a) => a.preferee), 0);
+  const vus = new Set<string>();
+  const apres = voulues.map((a, i) => {
+    const { forme, bornes } = lireLAdresse(db, a);
+    if (!a.libelle.trim()) throw new LocusSansOrdre("une adresse sans écriture est une adresse qu'aucun rendu ne sait montrer.");
+    if (vus.has(a.systeme)) throw new AdresseDejaPrise(
+      `deux repères en « ${a.systeme} » : une citation n'en a qu'un par système.`);
+    vus.add(a.systeme);
+    const deja = avant.find((x) => x.id === a.id);
+    if (a.id && !deja) throw new PassageInconnu(`le repère ${a.id} n'est pas de cette citation`);
+    return { id: deja?.id ?? ulid(), system_id: a.systeme, forme, label: a.libelle.trim(), ...bornes,
+             is_preferred: i === preferee ? 1 : 0, created_at: deja?.created_at ?? null };
+  });
+  const trace = (l: Omit<(typeof apres)[number], "forme" | "created_at">) =>
+    [l.id, l.system_id, l.label, l.sort_start, l.sort_end, l.is_preferred].join("\u0000");
+  if (avant.map(trace).sort().join("\n") === apres.map(trace).sort().join("\n")) return false;
+  // Tout retirer puis reposer : deux adresses qui échangent leur système se heurteraient, une
+  // par une, à la règle « une par système ». Rien d'autre ne pend d'un locus.
+  db.prepare("DELETE FROM locus WHERE passage_id = ?").run(passage);
+  const poser = db.prepare(`INSERT INTO locus (id, passage_id, system_id, form, label, sort_start, sort_end, is_preferred, created_at)
+    VALUES (?,?,?,?,?,?,?,?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))`);
+  for (const l of apres)
+    poser.run(l.id, passage, l.system_id, l.forme, l.label, l.sort_start, l.sort_end, l.is_preferred, l.created_at);
+  return true;
+}
+
+/** Une clé de tri, dans les rangs qu'on avait tapés : « 00000514.a » rend « 514 a ». */
+const enRangs = (cle: string): string =>
+  cle.replace(/~$/, "").split(".").map((c) => (/^\d{8}$/.test(c) ? String(Number(c)) : c)).join(" ");
+
 /** Les adresses d'un passage, la préférée d'abord. Sert à MONTRER ce que le passage porte
  *  après l'ajout : une commande qui ajoute sans montrer laisse deviner. */
 export function adressesDe(db: DatabaseSync, passage: string): Array<{
-  systeme: string; libelle: string; preferee: boolean; tri: string | null;
+  id: string; systeme: string; libelle: string; preferee: boolean; tri: string | null;
+  /** Ses rangs, tels qu'on les tape. Vides pour une cote ; `a` vide pour un point. */
+  de: string; a: string;
 }> {
-  return (db.prepare(`SELECT system_id, label, is_preferred, sort_start FROM locus
+  return (db.prepare(`SELECT id, system_id, label, is_preferred, sort_start, sort_end FROM locus
                        WHERE passage_id = ? ORDER BY is_preferred DESC, created_at`)
-    .all(passage) as Record<string, unknown>[])
-    .map((l) => ({
-      systeme: String(l.system_id), libelle: String(l.label),
-      preferee: Number(l.is_preferred) === 1,
-      tri: l.sort_start === null || l.sort_start === undefined ? null : String(l.sort_start),
-    }));
+    .all(passage) as Array<{ id: string; system_id: string; label: string; is_preferred: number;
+                             sort_start: string | null; sort_end: string | null }>)
+    .map((l) => {
+      const de = l.sort_start === null ? "" : enRangs(l.sort_start), a = l.sort_end === null ? "" : enRangs(l.sort_end);
+      return { id: l.id, systeme: l.system_id, libelle: l.label, preferee: Number(l.is_preferred) === 1,
+               tri: l.sort_start, de, a: a === de ? "" : a };
+    });
 }
 
 // ─── ligne de commande ────────────────────────────────────────────────────────

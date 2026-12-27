@@ -660,7 +660,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
     if (r.methode === "POST" && chemin === "/api/modifier") {
       const dit = seulement(r.corps, ["version", "versions", "tags-ajoutes", "tags-retires",
-        "dossiers-ajoutes", "dossiers-retires", "note", "livres"]);
+        "dossiers-ajoutes", "dossiers-retires", "note", "livres", "adresses"]);
       const liste = (n: string): string[] | undefined => {
         if (dit[n] === undefined) return undefined;
         if (!Array.isArray(dit[n]) || (dit[n] as unknown[]).some((x) => typeof x !== "string"))
@@ -669,20 +669,21 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
       if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
       const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
-        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "page", "livre", "a-verifier", "fige"]);
+        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "traducteur", "page", "livre", "a-verifier", "fige"]);
         if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
         const mot = (n: string) => {
           if (v[n] === undefined) return undefined;
           if (typeof v[n] !== "string") throw new Refus(`« ${n} » est un texte`);
           return v[n] as string;
         };
-        const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page"), livre = mot("livre");
+        const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page"), livre = mot("livre"),
+          traducteur = mot("traducteur");
         return {
           version: v.version,
           ...(texte !== undefined ? { texte } : {}),
           ...(v.marques !== undefined ? { marques: marquesDites(v.marques)! } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
           ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
-          ...(livre !== undefined ? { livre } : {}),
+          ...(livre !== undefined ? { livre } : {}), ...(traducteur !== undefined ? { traducteur } : {}),
           ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
         };
@@ -694,13 +695,21 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         return { edition: l.edition, ...titreEtAuteursDits(l),
                  ...(l.publication !== undefined ? { publication: publicationDite(l.publication) } : {}) };
       });
+      if (dit.adresses !== undefined && !Array.isArray(dit.adresses)) throw new Refus("« adresses » est une liste");
       if (dit.note !== undefined && dit.note !== null && typeof dit.note !== "string") throw new Refus("« note » est un texte");
       try {
         const d = designer(db, { version: typeof dit.version === "string" ? dit.version : "" });
         const tagsAjoutes = liste("tags-ajoutes"), tagsRetires = liste("tags-retires");
         const dossiersAjoutes = liste("dossiers-ajoutes"), dossiersRetires = liste("dossiers-retires");
+        // Lus comme à la saisie, par la même fonction : « 514 a » veut dire la même chose.
+        const adresses = (dit.adresses as unknown[] | undefined)?.map((x) => {
+          const a = seulement(x, ["id", "systeme", "composantes", "jusqu-a", "libelle", "preferee"]);
+          const { adresse } = adresseDemandee((n) => (typeof a[n] === "string" ? (a[n] as string).trim() : undefined));
+          if (!adresse) throw new Refus("un repère demande un système et ses rangs.");
+          return { ...adresse, ...(typeof a.id === "string" ? { id: a.id } : {}), preferee: oui(a, "preferee") };
+        });
         const fait = modifier(db, d.version, {
-          versions, livres,
+          versions, livres, ...(adresses ? { adresses } : {}),
           ...(tagsAjoutes ? { tagsAjoutes } : {}), ...(tagsRetires ? { tagsRetires } : {}),
           ...(dossiersAjoutes ? { dossiersAjoutes } : {}), ...(dossiersRetires ? { dossiersRetires } : {}),
           ...(dit.note !== undefined ? { note: dit.note as string | null } : {}),

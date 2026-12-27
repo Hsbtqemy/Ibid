@@ -26,6 +26,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **« Modifier »** corrige aussi le titre et l'auteur du livre, et peut en changer. Un livre de
   Zotero se corrige toujours dans Zotero.
 
+### Tout modifier dans une citation
+
+- **« Modifier »** corrige le **repère dans l'œuvre** (« Rép. 514a »), en ajoute un ou le
+  retire, et change le **traducteur** d'une traduction déjà enregistrée.
+- **Relire Zotero n'écrase plus une page ou une langue corrigée dans Ibid.** « Modifier »
+  montre ce que Zotero donne, et un bouton y revient.
+
 ### « Travaux » s'appelle « Chantiers »
 
 - L'écran **Travaux** devient **Chantiers**, partout où le mot se lit : la barre, la

@@ -10,6 +10,7 @@ import { creer as creerTag, affecter, conceptsDe } from "../../noyau/modele/conc
 import { creer as creerDossier, dossiersDe } from "../../noyau/modele/dossiers.ts";
 import { creerCloze, lire } from "../../noyau/memo/cartes.ts";
 import { aModifier, modifier, VersionEtrangere } from "../../noyau/modele/modifier.ts";
+import { traiter } from "../../coques/web/api.ts";
 
 const monter = (ctx: TestContext) => {
   const db = ouvrir(":memory:");
@@ -94,5 +95,83 @@ describe("enregistrer une modification", () => {
     modifier(db, s.version, { versions: [{ version: s.version, texte: "le soleil se couche" }] });
     assert.equal(lire(db, carte).suspendue?.raison, "mask_stale");
     assert.equal(aModifier(db, s.version).versions[0]!.cartes, 0);
+  });
+});
+
+describe("le repère et le traducteur, corrigés", () => {
+  const caverne = (db: ReturnType<typeof ouvrir>) => {
+    const s = saisir(db, { texte: "Ἰδὲ γὰρ ἀνθρώπους", langue: "grc",
+      adresse: { systeme: "stephanus", libelle: "Rép. 514a", debut: [514, "a"] } });
+    return { ...s, tr: versionner(db, { passage: s.passage, texte: "Vois des hommes", langue: "fr", traducteur: "Léon Robin", traducteurTri: "Robin, Léon" }) };
+  };
+  const tri = (db: ReturnType<typeof ouvrir>, p: string) =>
+    db.prepare("SELECT system_id AS s, sort_start AS d, is_preferred AS p FROM locus WHERE passage_id = ? ORDER BY system_id").all(p).map((x) => ({ ...x }));
+
+  test("un repère se relit comme on l'a tapé, se corrige, et sa clé de tri suit", (ctx) => {
+    const db = monter(ctx);
+    const s = caverne(db);
+    const [a] = aModifier(db, s.version).adresses;
+    assert.deepEqual([a!.systeme, a!.de, a!.a, a!.libelle, a!.preferee], ["stephanus", "514 a", "", "Rép. 514a", true]);
+    const meme = { id: a!.id, systeme: "stephanus", libelle: "Rép. 514a", debut: [514, "a"], preferee: true };
+    assert.deepEqual(modifier(db, s.version, { adresses: [meme] }).changements, []);
+    modifier(db, s.version, { adresses: [{ ...meme, libelle: "Rép. 515b–517a", debut: [515, "b"], fin: [517, "a"] }] });
+    const apres = aModifier(db, s.version).adresses[0]!;
+    assert.deepEqual([apres.id, apres.de, apres.a], [a!.id, "515 b", "517 a"]);
+    assert.deepEqual(tri(db, s.passage), [{ s: "stephanus", d: "00000515.b", p: 1 }]);
+  });
+
+  test("deux repères échangent leur système ; retirer celui qu'on affiche passe à l'autre", (ctx) => {
+    const db = monter(ctx);
+    const s = caverne(db);
+    const id = aModifier(db, s.version).adresses[0]!.id;
+    modifier(db, s.version, { adresses: [{ id, systeme: "stephanus", libelle: "x", debut: [1] },
+      { systeme: "vulgate", libelle: "Ps 50, 1", debut: [50, 1], preferee: true }] });
+    const deux = aModifier(db, s.version).adresses;
+    assert.deepEqual(deux.map((x) => [x.systeme, x.preferee]), [["vulgate", true], ["stephanus", false]]);
+    modifier(db, s.version, { adresses: [{ id: deux[0]!.id, systeme: "stephanus", libelle: "x", debut: [1] },
+      { id: deux[1]!.id, systeme: "vulgate", libelle: "y", debut: [2] }] });
+    modifier(db, s.version, { adresses: [{ id: deux[1]!.id, systeme: "vulgate", libelle: "y", debut: [2] }] });
+    assert.deepEqual(tri(db, s.passage), [{ s: "vulgate", d: "00000002", p: 1 }]);
+    modifier(db, s.version, { adresses: [] });
+    assert.deepEqual(tri(db, s.passage), []);
+  });
+
+  test("un repère refusé ne change rien, pas même le texte corrigé avec lui", (ctx) => {
+    const db = monter(ctx);
+    const s = caverne(db);
+    const avant = tri(db, s.passage);
+    const bon = { systeme: "stephanus", libelle: "x", debut: [1] };
+    for (const adresses of [[bon, bon], [{ ...bon, debut: [] }], [{ ...bon, systeme: "nulle-part" }], [{ ...bon, id: "PAS-LE-SIEN" }],
+                            [{ ...bon, debut: [9], fin: [2] }]])
+      assert.throws(() => modifier(db, s.version, { versions: [{ version: s.version, texte: "autre" }], adresses }));
+    assert.deepEqual(tri(db, s.passage), avant);
+    assert.equal(texteDe(db, s.version), "Ἰδὲ γὰρ ἀνθρώπους");
+  });
+
+  test("le traducteur se corrige, à plusieurs, s'efface, et suit le rôle", (ctx) => {
+    const db = monter(ctx);
+    const s = caverne(db);
+    const lu = () => aModifier(db, s.version).versions.find((v) => v.version === s.tr)!.traducteur;
+    const role = () => db.prepare("SELECT DISTINCT role AS r FROM text_version_creator WHERE version_id = ?").all(s.tr).map((x) => x.r);
+    const poser = (v: object) => modifier(db, s.version, { versions: [{ version: s.tr, ...v }] }).changements.map((c) => c.genre);
+    assert.equal(lu(), "Robin, Léon");
+    assert.deepEqual(poser({ traducteur: "Robin, Léon" }), []);
+    assert.deepEqual(poser({ traducteur: "Leroux, Georges ; Moreau, Joseph" }), ["traducteur"]);
+    assert.equal(lu(), "Leroux, Georges ; Moreau, Joseph");
+    poser({ role: "transliteration" });
+    assert.deepEqual(role(), ["transliterator"]);
+    assert.deepEqual(poser({ role: "original", traducteur: "" }), ["role", "traducteur"]);
+    assert.equal(lu(), "");
+    assert.throws(() => poser({ traducteur: "Robin, Léon" }), /original/);
+  });
+
+  test("par la couture : les rangs tapés, et un repère à moitié donné est refusé", async (ctx) => {
+    const db = monter(ctx);
+    const s = caverne(db);
+    const poster = (adresses: unknown) => traiter(db, { methode: "POST", chemin: "/api/modifier", parametres: new URLSearchParams(), corps: { version: s.version, adresses } });
+    assert.equal((await poster([{ systeme: "stephanus", composantes: "517 a", "jusqu-a": "", libelle: "" }])).statut, 200);
+    assert.deepEqual(aModifier(db, s.version).adresses.map((a) => [a.de, a.libelle]), [["517 a", "517 a"]]);
+    for (const x of [[{ composantes: "1" }], [{}], [{ systeme: "stephanus", rangs: "1" }], "x"])
+      assert.equal((await poster(x)).statut, 400, JSON.stringify(x));
   });
 });
