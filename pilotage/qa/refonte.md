@@ -28,7 +28,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Ouvrir et bandeau
 
 - [ ] `npm start` imprime une adresse avec un jeton ; l'ouvrir donne la Bibliothèque sur « Toute la base », avec son total
-- [ ] Le bandeau est le même sur tous les écrans : logo, bouton de base, Bibliothèque · Travaux · Réviser · Base, « + Ajouter » à droite
+- [ ] Le bandeau est le même sur tous les écrans : logo, bouton de base, Bibliothèque · Chantiers · Réviser · Base, « + Ajouter » à droite
 - [ ] L'entrée de l'écran courant est surlignée, et une seule
 - [ ] Le logo « ibid. » ramène à la Bibliothèque depuis n'importe quel écran
 - [ ] Couper le réseau puis recharger : chaque écran s'ouvre, polices comprises
@@ -59,7 +59,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « Auteurs » (« Proust, Marcel ») et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
 - [ ] Au pied du volet, les tags sont ceux des citations de la liste ; un clic resserre la liste, un deuxième tag la resserre encore, la croix au-dessus de la table l'enlève
 - [ ] « filtrer les tags » réduit les tags affichés ; le crayon à côté mène à la page des tags
-- [ ] « Travaux » liste les travaux avec leur compte ; un clic filtre la liste sur ce travail
+- [ ] « Chantiers » liste les chantiers avec leur compte ; un clic filtre la liste sur ce chantier
 - [ ] « À vérifier », en tête du volet, montre les lectures non relues ET les citations marquées à la main
 
 ### Bibliothèque, liste
@@ -95,7 +95,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] La fiche dit entrée par, dossiers, tags, citée dans ; ajouter un tag depuis la fiche le fait apparaître dans la liste sans recharger
 - [ ] « Copier pour citer » puis coller dans Word : le texte typographié et sa référence, guillemets et insécables compris
 - [ ] La flèche du bouton propose l'original, la traduction, les deux ; « les deux » colle les deux versions
-- [ ] « Ranger dans un travail » range la citation ; elle apparaît dans « À exploiter » du travail
+- [ ] « Ranger dans un chantier » range la citation ; elle apparaît dans « À exploiter » du chantier
 - [ ] Cocher « à reprendre au livre » la fait entrer dans la vue « À vérifier »
 
 ### Plusieurs citations
@@ -105,10 +105,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] La case d'en-tête montre un tiret quand la sélection est partielle, et « cocher les N » coche tout
 - [ ] Le panneau donne chaque tag avec sa part (« 1 sur 2 ») ; « retirer » l'enlève des seules citations cochées
 - [ ] « ajouter un tag aux N » le pose sur toutes ; la liste le montre aussitôt
-- [ ] Ranger le lot dans un dossier, puis dans un travail : les comptes de la barre latérale suivent
+- [ ] Ranger le lot dans un dossier, puis dans un chantier : les comptes de la barre latérale suivent
 - [ ] « Marquer « à vérifier » » marque toutes les cochées
 - [ ] « Copier les N pour citer » colle les citations dans l'ordre du texte, une par paragraphe
-- [ ] « Supprimer les N… » annonce d'abord, dit si des usages dans un travail sont touchés, et n'écrit qu'au second clic
+- [ ] « Supprimer les N… » annonce d'abord, dit si des usages dans un chantier sont touchés, et n'écrit qu'au second clic
 
 ### Ajouter, les trois modes
 
@@ -143,15 +143,15 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « repère dans l'œuvre » est replié ; rempli puis replié, il dit combien de champs le sont
 - [ ] Des rangs sans système sont refusés sur le champ « système », et rien n'est enregistré
 - [ ] « Traduction » : la traduction entre avec son livre et sa page, dans la même citation
-- [ ] Tags, dossiers, « dans un travail » avec ce qu'elle établit, et ma note entrent tous avec la citation
+- [ ] Tags, dossiers, « dans un chantier » avec ce qu'elle établit, et ma note entrent tous avec la citation
 - [ ] L'aperçu « pour citer » se met à jour pendant la frappe et suit le profil choisi
 - [ ] Quatre icônes au-dessus du texte ; chacune dit son nom au survol, et Ctrl+I, Ctrl+B, Ctrl+Z marchent
 - [ ] « Je souligne » : l'aperçu met le mot en italique et finit la référence par « je souligne » ; le surlignage n'y paraît pas
-- [ ] Une citation mise en forme se montre pareille dans la liste, la fiche, la page de l'œuvre, Travaux et Réviser ; une carte à trous ne montre rien au recto
+- [ ] Une citation mise en forme se montre pareille dans la liste, la fiche, la page de l'œuvre, Chantiers et Réviser ; une carte à trous ne montre rien au recto
 - [ ] Coller depuis Word un passage avec de l'italique, une police et une couleur : seul l'italique reste
 - [ ] Copier pour citer et coller dans Word : l'italique et le gras y sont, le surlignage non
 - [ ] « Enregistrer et continuer » garde le livre, l'œuvre et les tags, et vide le texte
-- [ ] « + Ajouter ici » depuis un travail préremplit ce travail
+- [ ] « + Ajouter ici » depuis un chantier préremplit ce chantier
 - [ ] Ajouter et Modifier : « Référence » et « Classement » sont écrits en haut de leur cadre, pas sur sa bordure
 
 ### Modifier une citation
@@ -163,7 +163,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Mettre un mot en gras : « 1 changement : la mise en forme », et la Bibliothèque le montre
 - [ ] « garder la typographie telle quelle » : copiée, la version n'est plus retouchée par le profil
 - [ ] La barre du bas compte les changements (« 2 changements : le texte grec, un tag ») ; Annuler n'écrit rien
-- [ ] « Supprimer cette citation… » annonce d'abord, dit si elle est citée dans un travail
+- [ ] « Supprimer cette citation… » annonce d'abord, dit si elle est citée dans un chantier
 
 ### Tags
 
@@ -182,28 +182,28 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] La frise « Répartition des citations » place un trait par citation, dans l'ordre
 - [ ] « Cette œuvre » : l'abréviation et les autres noms s'enregistrent et tiennent au rechargement
 - [ ] Ajouter une division (« Livre VII », de 514 a à 541 b) la fait apparaître comme groupe ; la retirer la fait disparaître
-- [ ] « Livres » liste les livres de l'œuvre avec leur compte ; « Travaux » dit où elle est citée
+- [ ] « Livres » liste les livres de l'œuvre avec leur compte ; « Chantiers » dit où elle est citée
 
 - [ ] Œuvre : poser l'abréviation « Rép. » ; dans la Bibliothèque, une citation au lieu « 514 a » montre « Rép. 514 a », et une au lieu « Rép. 514a » ne le double pas
 - [ ] Œuvre : « Copier » une citation de cette œuvre sans style — la référence collée porte « Rép. 514 a »
 
-### Travaux
+### Chantiers
 
-- [ ] « + Nouveau travail » le crée et l'ouvre ; cliquer son nom permet de le renommer, et la note s'écrit dessous
+- [ ] « + Nouveau chantier » le crée et l'ouvre ; cliquer son nom permet de le renommer, et la note s'écrit dessous
 - [ ] « À exploiter » liste les usages avec leur claim ; glisser une carte change l'ordre, et l'ordre tient au rechargement
 - [ ] « Écarter » une carte la fait passer dans « Écartées », avec le compte de chaque onglet
 - [ ] « Relire un .docx… » avec un chapitre aux champs Zotero : « Citées » apparaît avec ce que le document cite
 - [ ] Les correspondances incertaines vivent à part, en pointillé, « à confirmer » et hors des comptes ; « C'est elle » la range dans Citées
-- [ ] « absentes d'Ibid » liste les ouvrages cités sans citation ; « en saisir une citation » ouvre la saisie avec le travail et le livre
+- [ ] « absentes d'Ibid » liste les ouvrages cités sans citation ; « en saisir une citation » ouvre la saisie avec le chantier et le livre
 - [ ] Copier une citation depuis sa carte : « copiée le …, pas encore dans le document » s'affiche jusqu'à la relecture suivante
 - [ ] Fermer puis relancer le service : la relecture est toujours là, avec son heure
 - [ ] Exporter en .docx avec un style Zotero : le fichier s'ouvre dans Word, références en note ; F9 remplit les pages de l'index
 - [ ] Exporter en .tex : le fichier se compile avec LuaLaTeX
-- [ ] Sur une thèse, « + Sous-travail » crée « Chapitre I » dessous ; la liste de gauche le montre en retrait, et la Bibliothèque aussi
-- [ ] Un second « Chapitre I » sous une autre thèse est accepté ; à la saisie, la liste « travail » propose « Thèse › Chapitre I » et « Article › Chapitre I »
-- [ ] Sur un chapitre, l'ariane « Thèse › » ramène à la thèse ; « ranger sous » le déplace, et ne propose jamais un de ses propres sous-travaux
+- [ ] Sur une thèse, « + Sous-chantier » crée « Chapitre I » dessous ; la liste de gauche le montre en retrait, et la Bibliothèque aussi
+- [ ] Un second « Chapitre I » sous une autre thèse est accepté ; à la saisie, la liste « chantier » propose « Thèse › Chapitre I » et « Article › Chapitre I »
+- [ ] Sur un chapitre, l'ariane « Thèse › » ramène à la thèse ; « ranger sous » le déplace, et ne propose jamais un de ses propres sous-chantiers
 - [ ] Sur la thèse, « monter » et « descendre » changent l'ordre des chapitres, à gauche comme dans la liste
-- [ ] Exporter la thèse avec « avec ses sous-travaux » coché : ses citations d'abord, puis celles de chaque chapitre dans l'ordre ; décoché, seulement les siennes
+- [ ] Exporter la thèse avec « avec ses sous-chantiers » coché : ses citations d'abord, puis celles de chaque chapitre dans l'ordre ; décoché, seulement les siennes
 
 ### Base et sauvegarde
 
@@ -223,7 +223,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Importer et Réviser
 
-- [ ] Les deux écrans portent le bandeau commun et le compte « … travaux », jamais « collection »
+- [ ] Les deux écrans portent le bandeau commun et le compte « … chantiers », jamais « collection »
 - [ ] Importer : un fichier Kindle annonce, puis « Faire entrer » écrit ; une seconde fois, tout est « déjà là »
 - [ ] Importer : choisir un fichier suffit — la table montre un ouvrage par ligne, et la somme de la colonne « Entreraient » est le compte du haut
 - [ ] Importer : changer la langue d'un ouvrage, écrire, puis ouvrir une de ses citations — elle porte cette langue, l'autre ouvrage non
@@ -236,13 +236,13 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Réviser : une carte due se retourne à Espace, et noter la fait passer à la suivante
 - [ ] Réviser : l'en-tête dit « N cartes dues — texte à trous …, thème → citation … », et la barre avance à chaque note
 - [ ] Réviser : les touches 1 à 4 notent une carte retournée ; dans un menu, Espace ne retourne rien
-- [ ] Réviser : choisir un travail ne garde que ses cartes — le compte baisse, et une citation hors du travail ne se présente plus
+- [ ] Réviser : choisir un chantier ne garde que ses cartes — le compte baisse, et une citation hors du chantier ne se présente plus
 - [ ] Réviser : la séance finie dit « Rien n'est dû » et quand tombe la prochaine carte, avec son adresse ; « Retour à la bibliothèque » y mène
 - [ ] Réviser, à 390 px : la pastille de l'onglet Réviser baisse à chaque note
 
 ### Téléphone
 
-- [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Travaux · (+) · Réviser · Plus
+- [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Chantiers · (+) · Réviser · Plus
 - [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Base et sauvegarde
 - [ ] Barre du bas : chaque onglet a son icône et son nom dessous, en petit ; la pastille des cartes dues ne couvre ni l'un ni l'autre
 - [ ] « + » ouvre un menu Écrire, Scanner, Importer ; un appui ailleurs le ferme
@@ -257,13 +257,13 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Toucher une citation : la fiche prend l'écran ; « Retour à la liste » et le geste « précédent » du téléphone ramènent à la même place
 - [ ] « Sélectionner » montre les cases ; toucher deux citations les coche ; « agir sur la sélection » mène au panneau du lot ; « Terminer » décoche tout
 - [ ] Le menu des bases tient dans l'écran, sans rien de coupé à droite
-- [ ] Travaux : créer un travail depuis le téléphone
+- [ ] Chantiers : créer un chantier depuis le téléphone
 - [ ] Saisie : tous les champs tiennent dans la largeur, la barre d'enregistrement reste au-dessus de la barre d'onglets, sur une seule ligne
 - [ ] Bibliothèque, iPad et ordinateur : l'icône « Liste à lire » remplace le tableau par la liste du téléphone, avec ses cases ; « Tableau » y revient
 - [ ] Vue liste, ordinateur : recharger la page garde la vue ; le tri se choisit dans « Affichage » ; « en regard » met la traduction à côté
 - [ ] Bibliothèque, iPad : la liste défile, la recherche et les noms des colonnes restent ; de côté, les colonnes suivent leurs noms
 - [ ] Bibliothèque, téléphone : le volet « Dossiers » va du bandeau aux onglets, et se ferme en touchant à côté
-- [ ] Travaux, iPad couché : le panneau d'export reste à droite pendant que les cartes défilent
+- [ ] Chantiers, iPad couché : le panneau d'export reste à droite pendant que les cartes défilent
 - [ ] Safari, iPhone : barre d'adresse visible, la barre d'onglets reste entière au-dessus d'elle
 - [ ] Safari, iPhone et iPad : toucher un champ n'agrandit pas la page ; clavier ouvert, le champ touché reste visible
 - [ ] Ajouter, Scanner sur iPad : la page reste en vue pendant que le texte défile ; la loupe l'agrandit dans son cadre
