@@ -167,7 +167,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Elle refuse tant qu'une citation pend encore de ces éditions.\n\n" +
       "  --avec-citations  supprime aussi ces citations, une par une, avec les\n" +
       "                    garanties de `supprimer` : une citation employée dans un\n" +
-      "                    travail arrête tout, et l'annotation d'origine est écartée\n" +
+      "                    chantier arrête tout, et l'annotation d'origine est écartée\n" +
       "                    pour que l'import ne la ramène pas.\n" +
       "                    À réserver au numéro fautif, dont les citations existent\n" +
       "                    déjà en double sous le bon numéro.\n\n" +
@@ -198,7 +198,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   if (b.retenues > 0) {
     console.error([
       `${b.retenues} citation(s) sont retenues : rien n'a été retiré.`,
-      "Une citation qu'un usage emploie ne s'efface pas sous le travail qui l'emploie,",
+      "Une citation qu'un usage emploie ne s'efface pas sous le chantier qui l'emploie,",
       "et une version dont une autre dérive ne s'efface pas sous sa dérivée.",
       "Les passer une à une par `npm run supprimer`, qui dit ce qui retient chacune.",
     ].join("\n"));

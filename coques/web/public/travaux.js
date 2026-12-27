@@ -1,4 +1,4 @@
-// IHM-1 — l'écran Travaux (spécification des écrans, §7).
+// IHM-1 — l'écran Chantiers (spécification des écrans, §7).
 //
 // Un travail est une collection d'usages : l'acte de citer, avec ce qu'il établit. L'écran
 // les montre en cartes, dans l'ordre du document ; on les déplace, on les écarte et on les
@@ -70,7 +70,7 @@ function dessinerLaListe() {
     if (t.profondeur) b.style.paddingLeft = `${0.6 + t.profondeur * 0.9}rem`;
     return element("li", {}, b);
   }));
-  if (!liste.length) ul.append(element("li", { classe: "rien", texte: "aucun travail encore" }));
+  if (!liste.length) ul.append(element("li", { classe: "rien", texte: "aucun chantier encore" }));
   // Sous 1 100 px, la liste devient un menu au-dessus du titre (§3.4) : chaque travail
   // par son chemin, puisque le retrait ne s'y dessine pas.
   const s = $("choix-travail");
@@ -129,7 +129,7 @@ function dessinerLeTravail() {
     $("cartes").append(element("li", { classe: "rien-ici", texte: {
       jeu: relue ? "Tout ce qui est en jeu est déjà cité dans le document." :
         "Rien à exploiter encore.",
-      citees: "Le document ne cite encore aucune citation de ce travail.",
+      citees: "Le document ne cite encore aucune citation de ce chantier.",
       ecartes: "Aucune citation écartée." }[onglet] }));
   dessinerLaRelecture(relue, part.peutEtre);
   dessinerLExport(c);
@@ -181,11 +181,11 @@ function dessinerLeTitre() {
   const h = $("titre-travail");
   h.replaceChildren(element("button", {
     type: "button", classe: "lien titre-travail", texte: travail.libelle,
-    title: "renommer ce travail", onclick: renommer,
+    title: "renommer ce chantier", onclick: renommer,
   }));
   function renommer() {
     const avant = travail.libelle;
-    const champ = element("input", { value: avant, "aria-label": "nom du travail", size: "40" });
+    const champ = element("input", { value: avant, "aria-label": "nom du chantier", size: "40" });
     let annule = false;
     const garder = async () => {
       const nom = champ.value.trim();
@@ -220,11 +220,11 @@ function dessinerLaNote() {
   const boite = $("note-travail");
   boite.replaceChildren(element("button", {
     type: "button", classe: `lien note ${travail.note ? "" : "vide"}`,
-    texte: travail.note ?? "ajouter une note à ce travail…",
-    title: "écrire la note de ce travail", onclick: editer,
+    texte: travail.note ?? "ajouter une note à ce chantier…",
+    title: "écrire la note de ce chantier", onclick: editer,
   }));
   function editer() {
-    const champ = element("textarea", { "aria-label": "note du travail", rows: "3", cols: "70" });
+    const champ = element("textarea", { "aria-label": "note du chantier", rows: "3", cols: "70" });
     champ.value = travail.note ?? "";
     let annule = false;
     const garder = async () => {
@@ -254,7 +254,7 @@ function titreDeCarte(u) {
   const montrer = () => h.replaceChildren(element("button", {
     type: "button", classe: `lien claim ${u.claim ? "" : "vide"}`,
     texte: u.claim ?? "ce que cette citation établit…",
-    title: "écrire ce que cette citation établit dans ce travail",
+    title: "écrire ce que cette citation établit dans ce chantier",
     onclick: editer,
   }));
   function editer() {
@@ -318,10 +318,10 @@ function dessinerLaPlace() {
     element("span", { classe: "separateur", "aria-hidden": "true", texte: " › " })]));
 
   const sous = travail.sousTravaux ?? [];
-  $("titre-sous-travaux").textContent = sous.length ? `Sous-travaux · ${sous.length}` : "Sous-travaux";
+  $("titre-sous-travaux").textContent = sous.length ? `Sous-chantiers · ${sous.length}` : "Sous-chantiers";
   $("liste-sous-travaux").replaceChildren(...sous.map((x, i) => element("li", {},
     element("button", { type: "button", classe: "lien", texte: x.libelle, onclick: () => void ouvrir(x.id) }),
-    element("span", { classe: "discret", texte: ` · ${x.enJeu} citation${x.enJeu > 1 ? "s" : ""}${x.sousTravaux ? ` · ${x.sousTravaux} sous-travail(aux)` : ""}` }),
+    element("span", { classe: "discret", texte: ` · ${x.enJeu} citation${x.enJeu > 1 ? "s" : ""}${x.sousTravaux ? ` · ${x.sousTravaux} sous-chantier(s)` : ""}` }),
     sous.length > 1 ? element("span", { classe: "gestes-carte" },
       i > 0 ? element("button", { type: "button", classe: "lien", texte: "monter",
         "aria-label": `monter « ${x.libelle} »`, onclick: () => void ordonnerSous(i, i - 1) }) : null,

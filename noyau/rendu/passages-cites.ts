@@ -359,7 +359,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(
       "usage : passages --collection LIBELLE|ID [--base FICHIER] [--json]\n" +
       "        passages --detaches [les mêmes options]\n\n" +
-      "  L'index des passages cités par un travail, dans l'ordre du texte : pour chaque\n" +
+      "  L'index des passages cités par un chantier, dans l'ordre du texte : pour chaque\n" +
       "  passage, les occurrences où il sert. C'est l'index locorum d'une monographie.\n\n" +
       "  Les collections : npm run ranger -- --liste\n\n" +
       "  Les nombres rendus sont les rangs des usages dans la liste, et non des\n" +
@@ -378,7 +378,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "                  dont la feuille serait un thème ne dirait plus où.\n" +
       "                  Un passage qui porte deux thèmes paraît sous les deux, et le\n" +
       "                  compte des passages le dit.\n" +
-      "  --detaches      les usages qui n'appartiennent plus à aucun travail, parce que\n" +
+      "  --detaches      les usages qui n'appartiennent plus à aucun chantier, parce que\n" +
       "                  leur collection a été supprimée. Ils survivent — un claim est\n" +
       "                  du travail de chercheur — et c'est ici qu'on les relit.\n" +
       "  --json          la même chose en JSON");

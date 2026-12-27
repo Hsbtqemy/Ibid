@@ -105,7 +105,7 @@ export function parLibelle(db: DatabaseSync, label: string): Collection | null {
   const ids = db.prepare("SELECT id FROM collection WHERE label = ?").all(propre)
     .map((l) => String((l as { id: unknown }).id));
   if (ids.length > 1) throw new Ambigu(
-    `« ${propre} » nomme ${ids.length} travaux :\n` +
+    `« ${propre} » nomme ${ids.length} chantiers :\n` +
     ids.map((id) => `  ${cheminDuTravail(db, id).join(SEPARATEUR)}`).sort().join("\n") +
     "\nDonner le chemin entier, par exemple « Thèse › Chapitre I ».");
   return ids[0] ? collection(db, ids[0]) : null;
@@ -213,7 +213,7 @@ export function designerCollection(db: DatabaseSync, designation: string): Colle
  *  celui qu'on vise en tapant « Chapitre II », et en créer un second à la racine serait
  *  l'erreur que la question n'a pas posée —, et un chemin (« Thèse › Chapitre I ») crée
  *  ce qui manque, étage par étage. Avec `parent` (null : la racine), le nom se cherche
- *  parmi ses enfants seulement : c'est le geste « nouveau sous-travail ». */
+ *  parmi ses enfants seulement : c'est le geste « nouveau sous-chantier ». */
 export function creerCollection(
   db: DatabaseSync, label: string, o: { note?: string; sortLabel?: string; parent?: string | null } = {},
 ): Collection {
@@ -260,14 +260,14 @@ export function creerCollection(
 export function renommerCollection(db: DatabaseSync, id: string, label: string): Collection {
   const avant = collection(db, id);
   const propre = label.trim();
-  if (!propre) throw new DejaPris("un travail sans nom n'en est pas un.");
+  if (!propre) throw new DejaPris("un chantier sans nom n'en est pas un.");
   if (propre === avant.label) return avant;
   if (COUPURE.test(propre))
-    throw new DejaPris("« › » sépare les étages d'un chemin : un nom de travail ne le porte pas.");
+    throw new DejaPris("« › » sépare les étages d'un chemin : un nom de chantier ne le porte pas.");
   // Unique entre frères seulement : deux thèses ont chacune leur « Chapitre I ».
   const autre = enfantNomme(db, avant.parent, propre);
   if (autre && autre.id !== id)
-    throw new DejaPris(`« ${propre} » est déjà le nom d'un autre travail${avant.parent ? ` dans « ${collection(db, avant.parent).label} »` : ""}.`);
+    throw new DejaPris(`« ${propre} » est déjà le nom d'un autre chantier${avant.parent ? ` dans « ${collection(db, avant.parent).label} »` : ""}.`);
   const tri = avant.sortLabel === avant.label ? propre : avant.sortLabel;
   db.prepare("UPDATE collection SET label = ?, sort_label = ? WHERE id = ?").run(propre, tri, id);
   return collection(db, id);
@@ -300,7 +300,7 @@ export function supprimerCollection(db: DatabaseSync, id: string): number {
   // Le schéma le refuserait aussi (RESTRICT), mais en erreur de contrainte.
   const sous = sousTravaux(db, id);
   if (sous.length) throw new TravailPorteur(
-    `« ${c.label} » porte ${sous.length} sous-travail(aux) — ${sous.map((x) => x.label).join(", ")} : ` +
+    `« ${c.label} » porte ${sous.length} sous-chantier(s) — ${sous.map((x) => x.label).join(", ")} : ` +
     "les déplacer ou les supprimer d'abord.");
   const detaches = Number((db.prepare(
     "SELECT count(*) AS n FROM passage_use WHERE collection_id = ?").get(id) as { n: number }).n);
@@ -318,14 +318,14 @@ export function deplacerCollection(db: DatabaseSync, id: string, parent: string 
   const c = collection(db, id);
   if (parent) {
     const p = collection(db, parent);
-    if (parent === id) throw new CycleRefuse("un travail ne peut pas être son propre parent.");
+    if (parent === id) throw new CycleRefuse("un chantier ne peut pas être son propre parent.");
     if (descendantsDuTravail(db, id).includes(parent))
       throw new CycleRefuse(`« ${p.label} » est rangé dans « ${c.label} » : l'y mettre fermerait une boucle.`);
   }
   if (parent === c.parent) return c;
   const autre = enfantNomme(db, parent, c.label);
   if (autre && autre.id !== id)
-    throw new DejaPris(`il y a déjà un travail « ${c.label} » ${parent ? `dans « ${collection(db, parent).label} »` : "à la racine"}.`);
+    throw new DejaPris(`il y a déjà un chantier « ${c.label} » ${parent ? `dans « ${collection(db, parent).label} »` : "à la racine"}.`);
   db.prepare("UPDATE collection SET parent_id = ?, sibling_rank = NULL WHERE id = ?").run(parent, id);
   return collection(db, id);
 }
@@ -337,7 +337,7 @@ export function ordonnerSousTravaux(db: DatabaseSync, parent: string, ordre: rea
   const donnes = new Set(ordre);
   if (donnes.size !== ordre.length || la.length !== ordre.length || la.some((id) => !donnes.has(id)))
     throw new OrdreIncomplet(
-      `l'ordre donné ne reprend pas exactement les ${la.length} sous-travail(aux) de ce travail, ` +
+      `l'ordre donné ne reprend pas exactement les ${la.length} sous-chantier(s) de ce chantier, ` +
       "chacun une fois : rien n'a été déplacé.");
   const transaction = commencer(db);
   try {
@@ -536,7 +536,7 @@ export function ordonnerUsages(db: DatabaseSync, collectionId: string, ordre: re
   const donnes = new Set(ordre);
   if (donnes.size !== ordre.length || la.length !== ordre.length || la.some((id) => !donnes.has(id)))
     throw new OrdreIncomplet(
-      `l'ordre donné ne reprend pas exactement les ${la.length} usage(s) de ce travail, ` +
+      `l'ordre donné ne reprend pas exactement les ${la.length} usage(s) de ce chantier, ` +
       "chacun une fois : rien n'a été déplacé.");
   const transaction = commencer(db);
   try {
@@ -616,16 +616,16 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "        ranger --liste\n" +
       "        ranger --contenu \"chapitre II\"\n\n" +
       "  Une collection contient des USAGES, pas des citations : la même citation\n" +
-      "  rangée dans deux travaux y porte deux claim distincts, sans être copiée.\n\n" +
+      "  rangée dans deux chantiers y porte deux claim distincts, sans être copiée.\n\n" +
       "  --dans LIBELLÉ          la collection (créée si elle manque) ; un chemin\n" +
-      "                          « Thèse › Chapitre I » désigne un sous-travail\n" +
-      "  --sous LIBELLÉ          avec --dans seul : créer le travail sous celui-ci\n" +
+      "                          « Thèse › Chapitre I » désigne un sous-chantier\n" +
+      "  --sous LIBELLÉ          avec --dans seul : créer le chantier sous celui-ci\n" +
       "  --deplacer LIBELLÉ      le ranger sous --sous LIBELLÉ, ou à la racine (--sous \"\")\n" +
       "  --trouve \"mots\"         la citation à ranger\n" +
       "  --version IDENTIFIANT   la même, désignée sans ambiguïté\n" +
       "  --claim \"...\"           ce qu'elle sert à établir ICI\n" +
-      "  --contexte \"...\"        où, dans le travail\n" +
-      "  --usages                les usages de cette citation, tous travaux confondus\n" +
+      "  --contexte \"...\"        où, dans le chantier\n" +
+      "  --usages                les usages de cette citation, tous chantiers confondus\n" +
       "  --retirer IDENTIFIANT   retire un usage — son claim part, la citation reste.\n" +
       "                          Sans --ecrire, dit seulement ce qui partirait\n" +
       "  --contenu LIBELLÉ       ce qu'une collection contient\n" +
@@ -688,7 +688,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     // Chaque ligne n'apparaît que si elle est vraie de CET usage, comme dans `supprimer`.
     console.log([
       court(texteDe(u!.passage), 200),
-      `  cité dans ${r.collection ? `« ${r.collection} »` : "aucun travail (détaché)"}`,
+      `  cité dans ${r.collection ? `« ${r.collection} »` : "aucun chantier (détaché)"}`,
       "",
       ecrire ? "Sont partis avec l'usage :" : "Partiraient avec l'usage :",
       ...(r.claim ? [`  ce qu'il établissait : ${court(r.claim, 120)}`] : ["  — il ne formulait aucun claim"]),
@@ -703,7 +703,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     const dedans = contenu(db, id);
     const portes = sousTravaux(db, id);
     if (portes.length) {
-      console.error(`« ${supprime} » porte ${portes.length} sous-travail(aux) : ${portes.map((c) => c.label).join(", ")}.\n` +
+      console.error(`« ${supprime} » porte ${portes.length} sous-chantier(s) : ${portes.map((c) => c.label).join(", ")}.\n` +
         "Les déplacer (--deplacer … --sous …) ou les supprimer d'abord.");
       fin(1);
     }

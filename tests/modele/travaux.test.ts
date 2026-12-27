@@ -1,4 +1,4 @@
-// IHM-1 — l'écran Travaux : écarter un usage, ordonner un travail, exporter son document.
+// IHM-1 — l'écran Chantiers : écarter un usage, ordonner un travail, exporter son document.
 
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -97,7 +97,7 @@ describe("exporter le document d'un travail", () => {
   });
 });
 
-describe("l'écran Travaux, par la couture", () => {
+describe("l'écran Chantiers, par la couture", () => {
   const appel = (db: ReturnType<typeof ouvrir>, methode: string, chemin: string, corps?: unknown, qs = "") =>
     traiter(db, { methode, chemin, parametres: new URLSearchParams(qs), corps });
 

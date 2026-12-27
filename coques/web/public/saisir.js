@@ -309,7 +309,7 @@ $("dossier").addEventListener("change", () => {
 
 $("avec-travail").addEventListener("change", () => { $("champs-travail").hidden = !$("avec-travail").checked; });
 
-/** Venue de l'écran Travaux (« + Ajouter ici ») : le travail est déjà nommé. */
+/** Venue de l'écran Chantiers (« + Ajouter ici ») : le travail est déjà nommé. */
 function travailDeLAdresse() {
   const nom = new URLSearchParams(location.search).get("travail")?.trim();
   if (!nom) return;
@@ -492,7 +492,7 @@ function montrerLeRecu(recu) {
     ...(recu.dossiers?.length ? [["dossiers", recu.dossiers.map((id) =>
       dossiersConnus.find((d) => d.id === id)?.chemin.join(SEPARATEUR) ?? id).join(" · ")]] : []),
     ...(recu.traduction ? [["traduction", "ajoutée"]] : []),
-    ...(recu.usage ? [["travail", "rangée"]] : []),
+    ...(recu.usage ? [["chantier", "rangée"]] : []),
   ];
   for (const [quoi, valeur] of lignes) {
     const dt = document.createElement("dt");

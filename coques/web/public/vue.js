@@ -77,9 +77,9 @@ export function phraseDeLEtat(etat) {
   // Les dossiers en tête quand la couture les compte : c'est le contenant par lequel on
   // navigue. Sans compte — une couture plus ancienne —, on ne dit rien plutôt que zéro.
   const dossiers = typeof etat.dossiers === "number" ? `${etat.dossiers} dossier(s), ` : "";
-  // « travail », jamais « collection » : le mot du schéma ne passe pas l'écran (§2, trois
+  // « chantier », jamais « collection » : le mot du schéma ne passe pas l'écran (§2, trois
   // contenants que l'écran ne confond jamais).
-  const travaux = etat.collections === 1 ? "1 travail" : `${etat.collections} travaux`;
+  const travaux = etat.collections === 1 ? "1 chantier" : `${etat.collections} chantiers`;
   return `${dossiers}${etat.concepts} tag(s), ${travaux}`;
 }
 
@@ -149,7 +149,7 @@ export function quandTombe(iso, maintenant = new Date()) {
 
 /** Écran 8 : la séance finie. Le titre nomme la situation, la phrase dit la suite. */
 export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date()) {
-  const ici = filtre.travail ? " dans ce travail" : filtre.mode ? " dans ce mode" : "";
+  const ici = filtre.travail ? " dans ce chantier" : filtre.mode ? " dans ce mode" : "";
   return {
     titre: `Rien n'est dû${ici}`,
     phrase: prochaine
@@ -649,7 +649,7 @@ export function arianeDuLieu(lieu) {
   if (lieu.type === "aVerifier") return ["À vérifier"];
   if (lieu.type === "dossier") return [...lieu.chemin];
   const rubrique = {
-    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
+    travail: "Chantiers", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
   }[lieu.type];
   return [rubrique, lieu.libelle].filter(Boolean);
 }
@@ -816,7 +816,7 @@ export function phraseDeLaSuppressionEnLot(r) {
   if (r.ecrit) return r.citations > 1 ? `${r.citations} citations supprimées.` : "Citation supprimée.";
   if (r.bloquees)
     return `${r.bloquees > 1 ? `${r.bloquees} d'entre elles sont employées` : r.citations > 1 ? "Une d'entre elles est employée" : "Elle est employée"}` +
-      " dans un travail : rien ne sera supprimé. Retirer d'abord ces usages, ou les décocher.";
+      " dans un chantier : rien ne sera supprimé. Retirer d'abord ces usages, ou les décocher.";
   const avec = [
     `${r.versions} ${r.versions > 1 ? "versions" : "version"}`,
     ...(r.cartes ? [`${r.cartes} ${r.cartes > 1 ? "cartes" : "carte"} de révision`] : []),
@@ -968,14 +968,14 @@ export function phraseDuTag(t) {
 
 // ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
 
-/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux ». */
+/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 chantiers ». */
 export function phraseDeLOeuvre(f) {
   const n = (x, un, des) => `${x} ${x > 1 ? des : un}`;
   const sans = f.citations - f.placees;
   const morceaux = [n(f.citations, "citation", "citations")];
   if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans livre ni page`
     : f.citations > 1 ? "toutes placées dans le texte" : "placée dans le texte");
-  if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "travail", "travaux")}`);
+  if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "chantier", "chantiers")}`);
   return morceaux.join(" · ");
 }
 
@@ -1146,7 +1146,7 @@ export function ciblesDuDeplacement(liste, id) {
 export function caseDesSousTravaux(sous) {
   if (!sous?.length) return null;
   const n = sous.reduce((t, x) => t + (x.enJeu ?? 0), 0);
-  return `avec ${sous.length === 1 ? "son sous-travail" : `ses ${sous.length} sous-travaux`}` +
+  return `avec ${sous.length === 1 ? "son sous-chantier" : `ses ${sous.length} sous-chantiers`}` +
     (n ? ` (${n} citation${n > 1 ? "s" : ""} de plus)` : "") + ", à la suite";
 }
 

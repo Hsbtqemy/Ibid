@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ibid — Travaux</title>
+<title>ibid — Chantiers</title>
 <script src="/apparence.js"></script>
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
 </head>
 <!-- TRAVAUX (spécification des écrans, §7). L'espace d'un chapitre ou d'un article : ce
      qu'on compte citer, dans l'ordre, ce qu'on a écarté, et le document qu'on exporte.
-     Les travaux s'emboîtent : une thèse porte ses chapitres (migration 035). -->
+     Les chantiers s'emboîtent : une thèse porte ses chapitres (migration 035). -->
 <body class="coque">
 
 <header class="bandeau">
@@ -18,47 +18,47 @@
   <div id="choix-base"></div>
   <nav class="navigation" aria-label="écrans">
     <a href="/">Bibliothèque</a>
-    <a href="/travaux.html" aria-current="page">Travaux</a>
+    <a href="/travaux.html" aria-current="page">Chantiers</a>
     <a href="/reviser.html">Réviser</a>
     <a href="/base.html">Base</a>
   </nav>
   <a class="bouton plein" href="/saisir.html">+ Ajouter</a>
 </header>
 
-<nav class="laterale" id="laterale" aria-label="Travaux">
-  <p class="titre-laterale">Travaux</p>
+<nav class="laterale" id="laterale" aria-label="Chantiers">
+  <p class="titre-laterale">Chantiers</p>
   <ul class="entrees" id="liste-travaux"></ul>
   <form id="nouveau-travail" class="nouveau-dossier">
-    <input id="nouveau-nom" placeholder="+ Nouveau travail" aria-label="nom du nouveau travail">
+    <input id="nouveau-nom" placeholder="+ Nouveau chantier" aria-label="nom du nouveau chantier">
     <button>Créer</button>
   </form>
 </nav>
 
 <main class="travaux">
   <div class="centre-travail">
-    <label class="choix-travail">travail <select id="choix-travail"></select></label>
+    <label class="choix-travail">chantier <select id="choix-travail"></select></label>
     <form id="nouveau-travail-etroit" class="nouveau-travail-etroit">
-      <input id="nouveau-nom-etroit" placeholder="+ Nouveau travail" aria-label="nom du nouveau travail">
+      <input id="nouveau-nom-etroit" placeholder="+ Nouveau chantier" aria-label="nom du nouveau chantier">
       <button>Créer</button>
     </form>
     <p class="alerte" id="alerte" role="alert" hidden></p>
     <div id="vide" class="vide-travail" hidden>
-      <h1>Travaux</h1>
+      <h1>Chantiers</h1>
       <p>Ce qu'on compte citer dans un chapitre, un article ou un exposé, dans l'ordre.</p>
     </div>
     <div id="travail" hidden>
-      <nav class="ariane-travail" id="ariane-travail" aria-label="travail parent" hidden></nav>
+      <nav class="ariane-travail" id="ariane-travail" aria-label="chantier parent" hidden></nav>
       <div class="titre-saisie">
         <h1 id="titre-travail"></h1>
-        <a class="bouton" href="/" title="choisir des citations, puis « Ranger dans un travail »">+ Depuis la bibliothèque</a>
+        <a class="bouton" href="/" title="choisir des citations, puis « Ranger dans un chantier »">+ Depuis la bibliothèque</a>
         <a class="bouton" id="saisir-ici" href="/saisir.html">+ Ajouter ici</a>
       </div>
       <div id="note-travail" class="note-travail"></div>
       <section class="sous-travaux" id="sous-travaux" aria-labelledby="titre-sous-travaux">
-        <h2 class="sous-titre" id="titre-sous-travaux">Sous-travaux</h2>
+        <h2 class="sous-titre" id="titre-sous-travaux">Sous-chantiers</h2>
         <ol id="liste-sous-travaux"></ol>
         <form id="nouveau-sous-travail" class="nouveau-sous-travail">
-          <input id="nom-sous-travail" placeholder="+ Sous-travail (un chapitre…)" aria-label="nom du sous-travail">
+          <input id="nom-sous-travail" placeholder="+ Sous-chantier (un chapitre…)" aria-label="nom du sous-chantier">
           <button>Créer</button>
         </form>
         <label class="ranger-sous">ranger sous <select id="parent-travail"></select></label>

@@ -1,7 +1,7 @@
 // IHM-1 — relire le document d'un travail : ce qui y est cité, ce qui l'est peut-être,
 // ce qui y est cité sans être dans Ibid.
 //
-// L'écran Travaux (spécification des écrans, §7) range les usages d'un travail en « À
+// L'écran Chantiers (spécification des écrans, §7) range les usages d'un travail en « À
 // exploiter », « Citées » et « Écartées ». « Citées » se déduit du document : on relit ses
 // champs Zotero (`relire.ts`), qui portent la référence — la notice et le lieu — et jamais
 // le texte cité. Un usage est donc reconnu par SA NOTICE ET SON LIEU, et par rien d'autre.
@@ -159,7 +159,7 @@ export function trancherLApprochant(
   db: DatabaseSync, collectionId: string, usage: string, citee: boolean,
 ): RelectureGardee {
   const g = relectureGardee(db, collectionId);
-  if (!g) throw new RelectureAbsente("ce travail n'a pas de relecture : relire son document d'abord.");
+  if (!g) throw new RelectureAbsente("ce chantier n'a pas de relecture : relire son document d'abord.");
   if (!g.peutEtre.some((p) => p.usage === usage))
     throw new RelectureAbsente("cette citation n'est pas parmi les « peut-être citées » de la dernière relecture.");
   db.prepare(`INSERT INTO collection_reading_verdict (collection_id, use_id, verdict) VALUES (?, ?, ?)

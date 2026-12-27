@@ -229,7 +229,7 @@ async function poserLesOnglets() {
   lierLaFeuille(plus, feuille);
 
   const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
-    onglet("/", "Bibliothèque", "bibliotheque", courant), onglet("/travaux.html", "Travaux", "travaux", courant),
+    onglet("/", "Bibliothèque", "bibliotheque", courant), onglet("/travaux.html", "Chantiers", "travaux", courant),
     nouvelle, reviser, plus, facons, feuille);
   document.body.append(barre);
   document.body.classList.add("avec-onglets");

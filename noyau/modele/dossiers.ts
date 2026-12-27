@@ -400,7 +400,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "usage : dossiers --liste\n" +
       "        dossiers --creer \"République\" [--sous \"Platon\"] [--tri \"…\"]\n" +
       "        dossiers --ranger \"Platon › République\" --trouve \"mots de la citation\"\n\n" +
-      "  Un dossier range des CITATIONS — pas des usages, qui sont aux travaux. Une\n" +
+      "  Un dossier range des CITATIONS — pas des usages, qui sont aux chantiers. Une\n" +
       "  citation peut être dans plusieurs dossiers ; les dossiers s'emboîtent.\n" +
       "  Un dossier se désigne par son chemin (« Platon › République », ou avec >),\n" +
       "  par son libellé s'il est seul à le porter, ou par un fragment sans ambiguïté.\n\n" +
