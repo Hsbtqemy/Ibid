@@ -78,7 +78,7 @@ describe("ce que l'écran dit de la base", () => {
     const a = alerteDIndex({ perimees: 4 });
     assert.match(a!, /4 citation/);
     assert.match(a!, /incomplètes/);
-    assert.match(a!, /npm run indexer/, "un avertissement sans manœuvre ne s'actionne pas");
+    assert.match(a!, /écran Base/, "un avertissement sans manœuvre ne s'actionne pas");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 travaux");
     assert.equal(phraseDeLEtat({ concepts: 0, collections: 1 }), "0 tag(s), 1 travail");
     assert.doesNotMatch(phraseDeLEtat({ concepts: 1, collections: 4 }), /collection/, "le mot du schéma ne passe pas l'écran");
@@ -87,9 +87,9 @@ describe("ce que l'écran dit de la base", () => {
 
 describe("les citations qu'aucun mot ne retrouve", () => {
   test("elles se disent à part de l'alerte d'index", () => {
-    // Deux faits différents, donc deux phrases. Une clé périmée se répare en une
-    // commande ; une clé vide ne se répare qu'en recoupant le texte. Les confondre
-    // ferait croire qu'un `npm run indexer` suffit.
+    // Deux faits différents, donc deux phrases. Une clé périmée se répare d'un
+    // geste ; une clé vide ne se répare qu'en recoupant le texte. Les confondre
+    // ferait croire qu'recalculer l'index suffit.
     assert.equal(phraseDesMuettes({ muettes: 0 }), null);
     assert.match(String(phraseDesMuettes({ muettes: 3 })), /3 citation\(s\)/);
     assert.match(String(phraseDesMuettes({ muettes: 1 })), /aucune recherche par le texte/);

@@ -51,7 +51,7 @@ function dessiner() {
 
   $("lecture-etat").textContent = e.lecture
     ? `${e.lecture.nom}${e.lecture.langues.length ? ` — langues : ${e.lecture.langues.join(", ")}` : ""}.`
-    : "Non installée. Le guide : outils/ocr/moteurs/LISEZMOI.md";
+    : e.sansMoteur;
 
   $("styles-etat").textContent = e.styles.dossier
     ? `${e.styles.nombre} style${e.styles.nombre > 1 ? "s" : ""} CSL installé${e.styles.nombre > 1 ? "s" : ""} dans Zotero.`

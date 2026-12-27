@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ibid — Saisie rapide</title>
+<script src="/apparence.js"></script>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='14'%3E%C2%AB%3C/text%3E%3C/svg%3E">
+</head>
+<!-- LA SAISIE RAPIDE : la petite fenêtre que l'appli ouvre par un raccourci, le texte copié
+     déjà dedans et le livre de la dernière saisie repris. Le minimum pour qu'une citation
+     entre juste ; l'œuvre, le lieu et le reste se complètent dans « Modifier… ». -->
+<body class="coque page-rapide">
+<main>
+  <form id="rapide" novalidate>
+    <h1>Saisie rapide</h1>
+    <p class="alerte" id="alerte" role="alert" hidden></p>
+    <textarea id="texte" class="texte-saisi" autofocus spellcheck="false"
+              aria-label="le texte, tel qu'il est dans le livre" placeholder="le texte, tel qu'il est dans le livre"></textarea>
+    <p id="arrive" class="discret" hidden>Un autre texte a été copié. <button type="button" class="lien" id="prendre">le prendre à la place</button></p>
+    <p id="defauts" class="discret" hidden><span id="defauts-phrase"></span> <button type="button" class="lien" id="reparer">réparer</button></p>
+    <p id="langue-proposee" class="discret" hidden>langue reconnue : <span id="langue-nom"></span> <button type="button" class="lien" id="langue-appliquer">l'appliquer</button></p>
+    <p id="doublon" class="discret" hidden></p>
+    <div class="grille-champs">
+      <div class="champ-livre">
+        <label for="livre">livre</label>
+        <div class="ancre-livre">
+          <input id="livre" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                 aria-controls="livres" aria-describedby="livre-dit" autocomplete="off" spellcheck="false"
+                 placeholder="titre, auteur ou année">
+          <ul id="livres" class="livres" role="listbox" aria-label="livres" hidden></ul>
+        </div>
+        <p id="livre-dit" class="livre-dit" role="status"></p>
+      </div>
+      <label>page <input id="page" size="8" placeholder="273"></label>
+      <label>langue <input id="langue" size="6" value="fr"></label>
+      <label>tag <input id="tag" list="tags-connus" placeholder="facultatif"></label>
+      <datalist id="tags-connus"></datalist>
+    </div>
+    <div class="outils">
+      <button class="plein" id="enregistrer">Enregistrer</button>
+      <span class="discret"><kbd id="touche">Ctrl</kbd> + <kbd>Entrée</kbd> · <kbd>Échap</kbd> ferme</span>
+    </div>
+    <p class="fait" id="dit" role="status"></p>
+  </form>
+</main>
+<script type="module" src="/rapide.js"></script>
+</body>
+</html>

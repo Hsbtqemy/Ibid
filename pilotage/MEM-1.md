@@ -9,6 +9,10 @@ statut: interrompu
 citation, chacun avec son propre état ; FSRS dans le noyau, la révision se fait ici. Rien
 n'est écrit.
 
+**Depuis**, le 25 décembre — les cartes se créent à l'écran, commit `f4208d5` : « Apprendre »,
+sur la fiche, au reçu de la saisie et sur une sélection. `noyau/memo/apprendre.ts` dit ce qui
+a un sens pour une citation et ce qui existe déjà.
+
 ## Reste
 
 ### Arbitrages
