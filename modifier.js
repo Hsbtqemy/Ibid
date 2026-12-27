@@ -11,7 +11,7 @@
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
   changementsDeLaModif, phraseDesChangements, phraseDeLaSuppressionEnLot, ligneDUsage,
-  libelleDuRole, provenanceLisible, formeChangee, livreChange, phraseDesMarquesPerdues,
+  libelleDuRole, provenanceLisible, formeChangee, livreChange, ecritureDuRepere, phraseDeZoteroCorrige, phraseDesMarquesPerdues,
 } from "./vue.js";
 import { appeler, demande } from "./appel.js";
 import { poserLEditeur } from "./editeur.js";
@@ -63,6 +63,7 @@ const depuis = demande("depuis");
 if (depuis) $("retour").textContent = `‹ ${depuis}`;
 
 let roles = [];
+let systemes = [];
 let dossiersConnus = [];
 /** L'état tel que le noyau l'a rendu : la référence du décompte. */
 let charge = null;
@@ -84,6 +85,8 @@ function courant() {
       return {
         version: v.version,
         texte: champ("texte").value, marques: champ("texte").marques, langue: champ("langue").value.trim(), role: champ("role").value,
+        // Un original n'a pas de traducteur : le reclasser retire celui qu'il avait.
+        traducteur: champ("traducteur").disabled ? (v.role === "original" ? v.traducteur : "") : champ("traducteur").value,
         formeOubliee: formesOubliees.has(v.version),
         livre: document.querySelector(`[data-livre-de="${v.version}"]`)?.value ?? v.source ?? "",
         page: page && !page.disabled ? page.value.trim() || null : v.page,
@@ -96,6 +99,7 @@ function courant() {
       auteurs: b.querySelector('[data-livre-champ="auteurs"]').value,
       publication: Object.fromEntries([...b.querySelectorAll("[data-info]")].map((i) => [i.dataset.info, i.value])),
     })),
+    adresses: lesReperes(),
     tags, dossiers: [...dossiers], note: $("note").value.trim() || null,
   };
 }
@@ -138,6 +142,16 @@ function formePerdue(v) {
   return boite;
 }
 
+/** Une page ou une langue corrigée ici : ce que Zotero donne, et le moyen d'y revenir. */
+function deZoteroCorrige(v) {
+  return element("p", { classe: "discret" }, phraseDeZoteroCorrige(v.zotero), " ",
+    element("button", { type: "button", classe: "lien", texte: "reprendre celle de Zotero", onclick: () => {
+      if (v.zotero.langue !== undefined) document.querySelector(`[data-version="${v.version}"] [data-champ="langue"]`).value = v.zotero.langue;
+      if (v.zotero.page !== undefined) document.querySelector(`[data-page="${v.version}"]`).value = v.zotero.page ?? "";
+      majDecompte();
+    } }));
+}
+
 function sectionDeVersion(v, ouverte) {
   const { gauche, droite } = enteteDeVersion({ ...v, annonce: v.page ? `p. ${v.page}` : null });
   const origine = element("textarea", { classe: "texte-saisi", "data-champ": "texte", lang: v.langue, dir: v.sens,
@@ -148,6 +162,11 @@ function sectionDeVersion(v, ouverte) {
   const langue = element("input", { "data-champ": "langue", size: "6", value: v.langue, "aria-label": "langue" });
   const role = element("select", { "data-champ": "role", "aria-label": "rôle" },
     ...roles.map((r) => new Option(libelleDuRole(r), r, false, r === v.role)));
+  const traducteur = element("input", { "data-champ": "traducteur", size: "18", value: v.traducteur, placeholder: "Nom, Prénom" });
+  const accorder = () => { traducteur.disabled = role.value === "original";
+    traducteur.title = traducteur.disabled ? "un original n'a pas de traducteur" : ""; };
+  role.addEventListener("change", accorder);
+  accorder();
   const aVerifier = element("input", { type: "checkbox", "data-champ": "a-verifier", checked: v.aVerifier ? true : null });
   const fige = element("input", { type: "checkbox", "data-champ": "fige", checked: v.fige ? true : null });
   const cartes = phraseDesCartes(v.cartes);
@@ -156,16 +175,66 @@ function sectionDeVersion(v, ouverte) {
     cadreDuTexte,
     v.marquesPerdues.length ? formePerdue(v) : null,
     encadreImporte(v, zone),
+    v.zotero ? deZoteroCorrige(v) : null,
     cartes ? element("div", { classe: "defauts", role: "status", texte: cartes }) : null,
     element("div", { classe: "outils" },
       element("label", {}, "langue ", langue),
       element("label", {}, "rôle ", role),
+      element("label", {}, "traducteur ", traducteur),
       element("label", {}, aVerifier, " à vérifier"),
       v.lectureNonRelue ? element("span", { classe: "discret", texte: "une lecture de machine non relue la garde à vérifier" }) : null,
       element("label", { title: "le profil ne la retouchera pas à la copie" }, fige, " garder la typographie telle quelle")));
 }
 
 // ─── la référence ──────────────────────────────────────────────────────────
+
+/** Un repère : son système, ses rangs, et comment il s'écrit. */
+function ligneDeRepere(a = { systeme: "", de: "", a: "", libelle: "", preferee: false }) {
+  const systeme = element("select", { "data-repere-champ": "systeme" }, new Option("—", ""),
+    ...systemes.map((s) => new Option(s.libelle, s.id, false, s.id === a.systeme)));
+  const champ = (nom, valeur, aide) => element("input", { "data-repere-champ": nom, value: valeur, placeholder: aide });
+  const de = champ("de", a.de, "514 a"), fin = champ("a", a.a, "517 a"), libelle = champ("libelle", a.libelle, "Rép. 514a");
+  // L'écriture suit les rangs tant qu'elle les contient ; le noyau ne la devine pas.
+  for (const rangs of [de, fin]) {
+    let avant = rangs.value;
+    rangs.addEventListener("change", () => { libelle.value = ecritureDuRepere(libelle.value, avant, rangs.value); avant = rangs.value; });
+  }
+  const cote = () => { const opaque = systemes.find((s) => s.id === systeme.value)?.forme === "opaque";
+    for (const x of [de, fin]) { x.disabled = opaque; if (opaque) x.value = ""; } };
+  systeme.addEventListener("change", cote);
+  cote();
+  const montre = element("input", { type: "radio", name: "repere-montre", checked: a.preferee ? true : null });
+  const boite = element("div", { classe: "grille-champs repere", "data-repere": a.id ?? "" },
+    element("label", { classe: "large" }, "système ", systeme),
+    element("label", {}, "de ", de), element("label", {}, "à ", fin), element("label", {}, "s'écrit ", libelle),
+    element("div", { classe: "large outils" },
+      element("label", { classe: "repere-montre" }, montre, " celui qu'on affiche"),
+      element("button", { type: "button", classe: "lien", texte: "retirer ce repère",
+        onclick: () => { boite.remove(); accorderLesReperes(); majDecompte(); } })));
+  return boite;
+}
+
+/** Un seul repère s'affiche forcément : le choix ne se montre qu'à partir de deux. */
+function accorderLesReperes() {
+  const boites = [...$("reperes").querySelectorAll("[data-repere]")];
+  if (boites.length && !boites.some((b) => b.querySelector("[name=repere-montre]").checked))
+    boites[0].querySelector("[name=repere-montre]").checked = true;
+  for (const b of boites) b.querySelector(".repere-montre").hidden = boites.length < 2;
+}
+
+/** Les repères à l'écran. Une ligne ajoutée et laissée vide n'en est pas un. */
+const lesReperes = () => [...$("reperes").querySelectorAll("[data-repere]")].map((b) => {
+  const v = (n) => b.querySelector(`[data-repere-champ="${n}"]`).value;
+  return { ...(b.dataset.repere ? { id: b.dataset.repere } : {}), systeme: v("systeme"), de: v("de"), a: v("a"),
+           libelle: v("libelle"), preferee: b.querySelector("[name=repere-montre]").checked };
+}).filter((a) => a.id || a.systeme || a.de.trim() || a.a.trim() || a.libelle.trim());
+
+$("ajouter-repere").addEventListener("click", () => {
+  const b = ligneDeRepere();
+  $("reperes").append(b);
+  accorderLesReperes();
+  b.querySelector("select").focus();
+});
 
 const INFOS = [["editeur", "éditeur"], ["lieu", "lieu"], ["date", "date"], ["collection", "collection"],
   ["volume", "volume"], ["mention", "édition"], ["isbn", "ISBN"]];
@@ -174,8 +243,9 @@ function dessinerLeLieu(c) {
   const ligne = (dt, dd) => [element("dt", { texte: dt }), element("dd", { texte: dd })];
   $("ou").replaceChildren(
     ...ligne("œuvre", c.oeuvre ?? "non identifiée"),
-    ...ligne(c.auteurs.length > 1 ? "auteurs" : "auteur", c.auteurs.join(", ") || "—"),
-    ...ligne("endroit", c.adresses.map((a) => a.libelle).join(" ; ") || "aucun"));
+    ...ligne(c.auteurs.length > 1 ? "auteurs" : "auteur", c.auteurs.join(", ") || "—"));
+  $("reperes").replaceChildren(...c.adresses.map(ligneDeRepere));
+  accorderLesReperes();
   // Ce qu'on sait du livre vaut pour toutes ses citations. Celui de Zotero s'y corrige.
   $("livres").replaceChildren(...c.livres.map((l) => l.deZotero
     ? element("p", { classe: "discret", texte: `${l.libelle} · notice Zotero : son titre et son auteur se corrigent dans Zotero` })
@@ -195,11 +265,10 @@ function dessinerLeLieu(c) {
       placeholder: "sans livre", disabled: v.livreModifiable ? null : true,
       title: v.livreModifiable ? "un livre d'ibid, ou un nouveau titre" : "le livre d'une annotation est celui de Zotero",
       "aria-label": `livre, ${nomDeLangue(v.langue)}` }),
-    element("span", { classe: "discret", texte: "p." }),
-    element("input", { size: "7", "data-page": v.version, value: v.page ?? "",
+    element("span", { classe: "page-du-livre discret" }, "p. ", element("input", { size: "7", "data-page": v.version, value: v.page ?? "",
       disabled: v.pageModifiable ? null : true,
       title: v.pageModifiable ? null : "ce lieu n'est pas une page (position EPUB, emplacement Kindle)",
-      "aria-label": `page, ${nomDeLangue(v.langue)}` }))));
+      "aria-label": `page, ${nomDeLangue(v.langue)}` })))));
 }
 
 // ─── classer ──────────────────────────────────────────────────────────────────
@@ -245,6 +314,10 @@ async function charger(ouverte = version) {
   const c = await appeler("/api/modifier", { version });
   // La référence du décompte, dans la forme que `changementsDeLaModif` compare.
   formesOubliees = new Set();
+  // Une base peut porter des repères sans qu'aucun soit celui qu'on affiche : l'écran prend le
+  // premier, et ce n'est pas un changement.
+  const montre = Math.max(c.adresses.findIndex((a) => a.preferee), 0);
+  c.adresses = c.adresses.map((a, i) => ({ ...a, preferee: i === montre }));
   charge = { ...c, dossiers: c.dossiers.map((d) => d.id), dossiersDetail: c.dossiers };
   const base = c.versions.find((v) => v.base) ?? c.versions[0];
   const { titre: livre, place } = provenanceLisible({ ...c, source: base?.source,
@@ -294,12 +367,14 @@ $("modifier").addEventListener("submit", async (ev) => {
           ...(v.texte.trim() !== v0.texte || formeChangee(v0, v) ? { marques: v.marques } : {}),
           role: v.role,
           "a-verifier": v.aVerifier, fige: v.fige,
+          ...(v.traducteur.trim() !== v0.traducteur ? { traducteur: v.traducteur } : {}),
           ...(v.livre.trim() && v.livre.trim() !== (v0.source ?? "") ? { livre: v.livre.trim() } : {}),
           ...(v0.pageModifiable ? { page: v.page ?? "" } : {}),
         };
       }),
       // Seulement ceux qu'on a touchés : un livre renvoyé tel quel n'a rien à redire.
       livres: etat.livres.filter((l) => livreChange(charge.livres.find((x) => x.edition === l.edition), l)),
+      ...(dits.includes("le repère dans l'œuvre") ? { adresses: etat.adresses.map(({ de, a, ...r }) => ({ ...r, composantes: de, "jusqu-a": a })) } : {}),
       "tags-ajoutes": etat.tags.filter((t) => !t.id || !avant.has(t.id)).map((t) => t.label),
       "tags-retires": [...avant].filter((id) => !apres.has(id)),
       "dossiers-ajoutes": etat.dossiers.filter((d) => !dAvant.has(d)),
@@ -356,6 +431,7 @@ $("supprimer").addEventListener("click", async () => {
   try {
     const [quoi, concepts, arbre] = await Promise.all([appeler("/api/saisie"), appeler("/api/concepts"), appeler("/api/dossiers")]);
     roles = quoi.roles;
+    systemes = quoi.systemes;
     $("livres-connus").replaceChildren(...quoi.editions.map((e) => new Option(e.libelle)));
     $("tags-connus").replaceChildren(...concepts.map((c) => new Option(c.label)));
     dossiersConnus = arbre.dossiers;
