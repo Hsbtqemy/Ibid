@@ -1738,11 +1738,14 @@ if (demande("mots")) $("mots").value = demande("mots");
 const livreDemande = demande("edition");
 if (livreDemande) lieu = { type: "tout" };
 
-const facettes = poserLesFacettes().then(() => {
-  if (!livreDemande) return;
-  $("editions").value = livreDemande;
-  $("filtres").hidden = false;
-  $("ouvrir-filtres").setAttribute("aria-expanded", "true");
+const facettes = poserLesFacettes().then((etat) => {
+  if (livreDemande) {
+    $("editions").value = livreDemande;
+    $("filtres").hidden = false;
+    $("ouvrir-filtres").setAttribute("aria-expanded", "true");
+  }
+  // `poserLesStyles` attend l'état du service : ne pas le rendre vidait le menu de copie.
+  return etat;
 });
 facettes.then(poserLesStyles).catch((e) => dire("alerte", e.message));
 poserLesDossiers().then(async () => {
