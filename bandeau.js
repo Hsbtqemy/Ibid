@@ -28,6 +28,8 @@ async function changer(route, chemin, dit) {
   dit.textContent = "…";
   try {
     await appeler(`/api/bases/${route}`, {}, { chemin });
+    // La saisie rapide ouverte à côté tient le livre de l'autre base : elle se ferme.
+    new BroadcastChannel("ibid").postMessage("base");
     // L'adresse sans paramètre : une recherche de l'autre base n'a rien à faire ici.
     location.assign(location.pathname);
   } catch (e) {
@@ -227,7 +229,7 @@ async function poserLesOnglets() {
   lierLaFeuille(plus, feuille);
 
   const barre = element("nav", { class: "onglets", "aria-label": "écrans, sur téléphone" },
-    onglet("./", "Bibliothèque", "bibliotheque", courant), onglet("./travaux.html", "Travaux", "travaux", courant),
+    onglet("./", "Bibliothèque", "bibliotheque", courant), onglet("./travaux.html", "Chantiers", "travaux", courant),
     nouvelle, reviser, plus, facons, feuille);
   document.body.append(barre);
   document.body.classList.add("avec-onglets");

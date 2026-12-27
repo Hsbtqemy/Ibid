@@ -77,9 +77,9 @@ export function phraseDeLEtat(etat) {
   // Les dossiers en tête quand la couture les compte : c'est le contenant par lequel on
   // navigue. Sans compte — une couture plus ancienne —, on ne dit rien plutôt que zéro.
   const dossiers = typeof etat.dossiers === "number" ? `${etat.dossiers} dossier(s), ` : "";
-  // « travail », jamais « collection » : le mot du schéma ne passe pas l'écran (§2, trois
+  // « chantier », jamais « collection » : le mot du schéma ne passe pas l'écran (§2, trois
   // contenants que l'écran ne confond jamais).
-  const travaux = etat.collections === 1 ? "1 travail" : `${etat.collections} travaux`;
+  const travaux = etat.collections === 1 ? "1 chantier" : `${etat.collections} chantiers`;
   return `${dossiers}${etat.concepts} tag(s), ${travaux}`;
 }
 
@@ -87,7 +87,7 @@ export function alerteDIndex(etat) {
   if (!etat.perimees) return null;
   return `${etat.perimees} citation(s) ont une clé périmée et n'apparaissent dans AUCUN ` +
     "résultat de recherche par le texte. Les listes ci-dessous sont donc incomplètes.\n" +
-    "Les recalculer : npm run indexer";
+    "Les recalculer : écran Base, « Recherche ».";
 }
 
 /** Les citations qu'aucun mot ne retrouve, s'il y en a.
@@ -149,12 +149,12 @@ export function quandTombe(iso, maintenant = new Date()) {
 
 /** Écran 8 : la séance finie. Le titre nomme la situation, la phrase dit la suite. */
 export function etatDeFinDeSeance(prochaine, filtre = {}, maintenant = new Date()) {
-  const ici = filtre.travail ? " dans ce travail" : filtre.mode ? " dans ce mode" : "";
+  const ici = filtre.travail ? " dans ce chantier" : filtre.mode ? " dans ce mode" : "";
   return {
     titre: `Rien n'est dû${ici}`,
     phrase: prochaine
       ? `Prochaine carte ${quandTombe(prochaine.due, maintenant)}${prochaine.lieu ? ` : ${prochaine.lieu}` : ""}.`
-      : "Aucune carte encore. Pour l'instant, elles se créent en ligne de commande.",
+      : "Aucune carte n'attend. Pour en créer, ouvrir une citation dans la Bibliothèque, puis « Apprendre ».",
     action: "Retour à la bibliothèque",
   };
 }
@@ -449,6 +449,21 @@ export function etatDeZoteroFerme(inj, maintenant = new Date()) {
   };
 }
 
+/** Écran 8 : macOS garde les notes d'Apple Books. `appli` est celle qu'il faut autoriser —
+ *  Ibid installé, ou le terminal d'où il est lancé — et `null` quand on ne sait pas la nommer. */
+export function etatDAppleBooksProtege({ appli }) {
+  const nom = appli ? `« ${appli} »` : "l'appli d'où Ibid est lancé";
+  const elle = appli ? nom : "cette appli";
+  return {
+    titre: "Ton Mac protège les notes d'Apple Books",
+    phrase: `Dans Confidentialité et sécurité › Accès complet au disque, active ${nom}, à ajouter avec « + » s'il le faut. ` +
+      (appli === "Ibid" ? "Quitte ensuite Ibid (Cmd+Q), rouvre-le et relance l'import."
+        : `Quitte ensuite ${elle} (Cmd+Q), relance Ibid, puis l'import.`),
+    detail: `Cet accès vaut pour tous tes fichiers : tu peux le retirer après l'import.`,
+    action: "Ouvrir les réglages",
+  };
+}
+
 /** Écran 8 : un fichier que le recueil refuse. Rien n'est écrit, et la phrase dit la suite. */
 export function etatDuFichierRefuse(nom, message) {
   const kobo = /\.sqlite$/i.test(nom ?? "");
@@ -634,7 +649,7 @@ export function arianeDuLieu(lieu) {
   if (lieu.type === "aVerifier") return ["À vérifier"];
   if (lieu.type === "dossier") return [...lieu.chemin];
   const rubrique = {
-    travail: "Travaux", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
+    travail: "Chantiers", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
   }[lieu.type];
   return [rubrique, lieu.libelle].filter(Boolean);
 }
@@ -801,7 +816,7 @@ export function phraseDeLaSuppressionEnLot(r) {
   if (r.ecrit) return r.citations > 1 ? `${r.citations} citations supprimées.` : "Citation supprimée.";
   if (r.bloquees)
     return `${r.bloquees > 1 ? `${r.bloquees} d'entre elles sont employées` : r.citations > 1 ? "Une d'entre elles est employée" : "Elle est employée"}` +
-      " dans un travail : rien ne sera supprimé. Retirer d'abord ces usages, ou les décocher.";
+      " dans un chantier : rien ne sera supprimé. Retirer d'abord ces usages, ou les décocher.";
   const avec = [
     `${r.versions} ${r.versions > 1 ? "versions" : "version"}`,
     ...(r.cartes ? [`${r.cartes} ${r.cartes > 1 ? "cartes" : "carte"} de révision`] : []),
@@ -953,14 +968,14 @@ export function phraseDuTag(t) {
 
 // ─── la page d'une œuvre (§15) ────────────────────────────────────────────────
 
-/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux ». */
+/** « 115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 chantiers ». */
 export function phraseDeLOeuvre(f) {
   const n = (x, un, des) => `${x} ${x > 1 ? des : un}`;
   const sans = f.citations - f.placees;
   const morceaux = [n(f.citations, "citation", "citations")];
   if (f.citations) morceaux.push(sans ? `${f.placees} ${f.placees > 1 ? "placées" : "placée"} dans le texte, ${sans} sans livre ni page`
     : f.citations > 1 ? "toutes placées dans le texte" : "placée dans le texte");
-  if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "travail", "travaux")}`);
+  if (f.travaux?.length) morceaux.push(`citée dans ${n(f.travaux.length, "chantier", "chantiers")}`);
   return morceaux.join(" · ");
 }
 
@@ -1131,7 +1146,7 @@ export function ciblesDuDeplacement(liste, id) {
 export function caseDesSousTravaux(sous) {
   if (!sous?.length) return null;
   const n = sous.reduce((t, x) => t + (x.enJeu ?? 0), 0);
-  return `avec ${sous.length === 1 ? "son sous-travail" : `ses ${sous.length} sous-travaux`}` +
+  return `avec ${sous.length === 1 ? "son sous-chantier" : `ses ${sous.length} sous-chantiers`}` +
     (n ? ` (${n} citation${n > 1 ? "s" : ""} de plus)` : "") + ", à la suite";
 }
 
@@ -1274,4 +1289,53 @@ export function livreDeLAdresse(recherche) {
              type: q.get("zotero-type") === "groups" ? "groups" : "users",
              libelle: titre || cle };
   return titre ? { genre: "titre", libelle: titre } : null;
+}
+
+// ─── apprendre : créer des cartes ─────────────────────────────────────────────
+
+/** Ce qu'un exercice demandera, dit pour qui n'a jamais vu une carte. */
+export function phraseDeLExercice(e) {
+  switch (e.mode) {
+    case "cloze": return "retrouver les mots masqués";
+    case "quote_to_source": return "lire la citation, dire d'où elle vient";
+    case "source_to_quote": return "voir la source, retrouver la citation";
+    case "claim_to_quote": return `partir de « ${e.usage.claim} »${e.usage.travail ? `, dans ${e.usage.travail}` : ""}`;
+    case "version_confrontation": return `passer de ce texte à l'autre version (${nomDeLangue(e.enFace.langue)})`;
+    default: return "";
+  }
+}
+
+/** Ce qui est coché d'avance : un seul exercice, le plus simple, et rien dès qu'une carte
+ *  existe — la citation s'apprend déjà, en ajouter est un choix.
+ *  Le texte à trous ne se coche pas d'avance quand un autre est possible — son masque se
+ *  confirme. */
+export function exercicePropose(exercices) {
+  const neufs = exercices.some((e) => e.cartes.length) ? [] : exercices;
+  return (neufs.find((e) => e.mode === "quote_to_source") ?? neufs.find((e) => e.mode === "claim_to_quote")
+    ?? neufs.find((e) => e.mode === "cloze"))?.cle ?? null;
+}
+
+const cartesDites = (n) => `${n} carte${n > 1 ? "s" : ""}`;
+
+export const boutonApprendre = (n) => (n ? `Créer ${cartesDites(n)}` : "Créer les cartes");
+
+/** Le reçu : ce qui a été créé, ce qui existait. */
+export function phraseDesCartesCreees(r) {
+  const dits = [];
+  if (r.creees) dits.push(`${cartesDites(r.creees)} créée${r.creees > 1 ? "s" : ""}, à réviser dès maintenant`);
+  if (r.refaites) dits.push("texte à trous refait");
+  if (r.deja) dits.push(`${cartesDites(r.deja)} existai${r.deja > 1 ? "ent" : "t"} déjà`);
+  const t = dits.join(" ; ");
+  return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : "";
+}
+
+/** L'annonce d'un lot de cartes, puis son reçu. */
+export function phraseDuLotDeCartes(r) {
+  const dits = [];
+  if (r.aPoser) dits.push(`${cartesDites(r.aPoser)} ${r.ecrit ? "créée" : "à créer"}${r.ecrit && r.aPoser > 1 ? "s" : ""}`);
+  else dits.push("aucune carte à créer");
+  if (r.deja) dits.push(`${r.deja} existai${r.deja > 1 ? "ent" : "t"} déjà`);
+  if (r.horsSujet) dits.push(`${r.horsSujet} citation${r.horsSujet > 1 ? "s" : ""} sans rien à demander`);
+  const t = dits.join(" ; ");
+  return `${t[0].toUpperCase()}${t.slice(1)}.`;
 }

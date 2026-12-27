@@ -13,7 +13,7 @@
 import {
   lignesDuRecueil, avisDuRecueil, phraseDeZotero, compteDeLAnnonce, entreraientDeLOuvrage,
   piedDeLAnnonce, sourceDeLOuvrage, libelleDeLEcriture, issueDuSurlignage, lignesDeZotero,
-  avisDeZotero, etatDeZoteroFerme, etatDuFichierRefuse, nomDeLangue,
+  avisDeZotero, etatDeZoteroFerme, etatDuFichierRefuse, etatDAppleBooksProtege, nomDeLangue,
 } from "./vue.js";
 import { appeler, envoyerDesOctets, demande } from "./appel.js";
 
@@ -93,7 +93,10 @@ const parametres = (o = {}) => ({
 
 async function recueillir(o = {}) {
   const octets = source === "apple-books" ? new Uint8Array(0) : await fichier.arrayBuffer();
-  return envoyerDesOctets("/api/recueillir", octets, parametres(o));
+  const r = await envoyerDesOctets("/api/recueillir", octets, parametres(o));
+  // Un refus de macOS, et non une panne : l'écran en fait un état, avec son bouton.
+  if (r.protege) throw Object.assign(new Error(etatDAppleBooksProtege(r.protege).phrase), { protege: r.protege });
+  return r;
 }
 
 function ligneDOuvrage(o, ecrit) {
@@ -191,6 +194,10 @@ async function annoncer() {
   try {
     montrerRecueil(await recueillir());
   } catch (e) {
+    if (e.protege) return montrerEtat(etatDAppleBooksProtege(e.protege), async () => {
+      try { await appeler("/api/apple-books/reglage", {}, {}); }
+      catch (x) { dire("import-alerte", x.message); }
+    });
     if (source === "apple-books") return dire("import-alerte", e.message);
     const nom = fichier?.name;
     retirer();

@@ -249,7 +249,7 @@ async function charger(ouverte = version) {
   dessinerLesTags();
   dessinerLesDossiers();
   $("usages").replaceChildren(...(c.usages.length ? c.usages.map((u) => element("li", { texte: ligneDUsage(u) }))
-    : [element("li", { classe: "discret", texte: "citée dans aucun travail" })]));
+    : [element("li", { classe: "discret", texte: "citée dans aucun chantier" })]));
   $("note").value = c.note ?? "";
   majDecompte();
 }
