@@ -78,7 +78,7 @@ const bibliographieOuRien = (faite: [unknown, string[]] | false): string =>
 export async function referenceCsl(
   item: Record<string, unknown>,
   styleXml: string,
-  o: { locator?: string | null; typeLocator?: string | null; rtf?: boolean } = {},
+  o: { locator?: string | null; typeLocator?: string | null; rtf?: boolean; suffixe?: string | null } = {},
 ): Promise<Reference> {
   const CSL = await moteurCsl();
   const id = String(item.id ?? "ibid:sans-id");
@@ -93,7 +93,7 @@ export async function referenceCsl(
   moteur.updateItems([id]);
 
   const lieu = lieuCsl(o.locator, o.typeLocator);
-  const grappe = [{ id, ...(lieu ?? {}) }];
+  const grappe = [{ id, ...(lieu ?? {}), ...(o.suffixe ? { suffix: o.suffixe } : {}) }];
   const rendre = (format: string) => {
     moteur.setOutputFormat(format);
     return {

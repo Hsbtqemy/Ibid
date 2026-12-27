@@ -62,7 +62,7 @@ test("un conseil du noyau devient un geste, et le texte d'une citation n'est jam
   assert.equal(messageSansTerminal("Non relue.\nLa relire : npm run corriger -- --version X --texte \"…\"\nL'accepter : npm run corriger -- --relu"),
     "Non relue.\nLa relire : « Modifier… », sur la fiche de la citation");
   assert.equal(messageSansTerminal("aucune édition.\n  Les lister : npm run editions\n  Les rapatrier de Zotero : npm run importer"),
-    "aucune édition.\n  Les rapatrier de Zotero : écran Importer, « Zotero »");
+    "aucune édition.\n  Les rapatrier de Zotero : « + Ajouter », « Importer »");
   assert.equal(messageSansTerminal("aucun style « x ». Les lister : npm run styles -- --liste"), "aucun style « x ».");
   assert.deepEqual(sansTerminal({ texte: "npm run importer", avis: [{ message: "a\nb : npm run styles" }] }),
     { texte: "npm run importer", avis: [{ message: "a" }] });

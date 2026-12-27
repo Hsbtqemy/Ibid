@@ -4,6 +4,8 @@
 // quand même être vérifiés : ce fichier est le pont. Il ne décrit que ce que `vue.js`
 // exporte — en déclarer davantage donnerait à croire qu'on l'a vérifié.
 
+import type { Marque } from "./marques.js";
+
 export type Trouvaille = {
   source: string | null;
   adresse: string | null;
@@ -142,11 +144,18 @@ export type Lieu =
 export function phraseDuCompteDuLieu(total: number, montrees: number, ordre?: string): string;
 export function libelleDeLaSuite(total: number, montrees: number, page: number): string;
 export function lesLangues(langues: readonly string[] | undefined): string;
+export function sourceEnLigne(
+  t: { champs?: Record<string, string | null>; adresse?: string | null; annonce?: string | null;
+       precision?: string | null; langues?: readonly string[] },
+  choisis: readonly string[], ou?: { dansLOeuvre?: boolean },
+): { id: string; texte: string; suite: string }[];
 export function tagsDeLaLigne(tags: readonly string[] | undefined, place?: number): { montres: string[]; reste: number };
 export function nomDeLangue(etiquette: string): string;
 export function enteteDeVersion(v: {
-  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; annonce: string | null;
+  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; publication?: string | null; annonce: string | null;
 }): { gauche: string; droite: string };
+export function lignesVisibles<T extends { profondeur: number }>(items: readonly T[], ouvert: (item: T) => boolean):
+  Array<{ item: T; enfants: boolean; ouvert: boolean }>;
 export function arianeDuLieu(lieu: Lieu | null): string[];
 export function phraseDuLieuVide(lieu: Lieu | null): string;
 export function nomDOrigine(origine: string): string;
@@ -165,11 +174,15 @@ export function phraseDuGesteEnLot(geste: "classer" | "declasser" | "ranger" | "
 export function difference(avant: string, apres: string): Array<{ genre: "meme" | "retire" | "ajoute"; texte: string }>;
 export function phraseDesCartes(n: number): string;
 export type EtatDeModif = {
-  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean }>;
+  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean;
+    marques?: readonly Marque[]; formeOubliee?: boolean }>;
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];
   note: string | null;
+  livres?: Array<{ edition: string; libelle?: string; publication: Record<string, string | null> }>;
 };
+export function formeChangee(avant: { marques?: readonly Marque[] }, courant: { marques?: readonly Marque[]; formeOubliee?: boolean }): boolean;
+export function phraseDesMarquesPerdues(perdues: ReadonlyArray<{ kind: string; mots: string }>): string;
 export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
 export function phraseDesChangements(dits: readonly string[]): string;
 export function phraseDesPaires(n: number): string;
@@ -177,6 +190,10 @@ export function ligneDeLaPaire(p: { a: { label: string; citations: number }; b: 
 export function phraseDesLibres(n: number): string;
 export function tagCorrespond(label: string, requete: string): boolean;
 export function phraseDuTag(t: { citations: number; directes: number }): string;
+export function provenanceLisible(t: {
+  auteurs?: readonly string[]; oeuvre?: string | null; source?: string | null;
+  adresse?: string | null; annonce?: string | null;
+}): { titre: string | null; place: string | null };
 export function phraseDeLOeuvre(f: { citations: number; placees: number; travaux?: readonly unknown[] }): string;
 export function phraseDeLaFrise(f: { divisions: readonly unknown[]; systeme: { libelle: string } | null; frise: { marques: readonly unknown[] } }): string;
 export function etendueDuGroupe(g: { premiere: string | null; derniere: string | null }): string;

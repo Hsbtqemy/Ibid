@@ -19,6 +19,7 @@
 // version, jamais au niveau du passage.
 
 import type { DatabaseSync } from "node:sqlite";
+import { marquesDe, poserMarques, rogner, type LigneDeMarque, type Marque } from "./mise-en-forme.ts";
 import { commencer } from "./transaction.ts";
 import { corriger, figer } from "./corriger.ts";
 import { marquerAVerifier } from "./ocr.ts";
@@ -32,6 +33,7 @@ import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { empreinte } from "../memo/cartes.ts";
 import { Refusable } from "../refus.ts";
+import { publicationDe, decrireLeLivre, type Publication } from "./publication.ts";
 
 export class VersionInconnue extends Refusable {}
 export class VersionEtrangere extends Refusable {}
@@ -54,11 +56,16 @@ export type VersionAModifier = {
   lectureNonRelue: boolean;
   fige: boolean;
   /** Ce que Zotero ou la liseuse avait donné, s'il diffère du texte d'aujourd'hui. */
-  importe: { de: "zotero" | "liseuse"; texte: string } | null;
+  importe: { de: "zotero" | "liseuse"; texte: string; marques: Marque[] } | null;
   /** Les cartes à trous dont le masque tient sur le texte d'aujourd'hui, et deviendrait
    *  faux si le texte change. */
   cartes: number;
+  marques: Marque[];
+  /** Ce qui ne tombe plus sur ses mots, parce que le texte a changé sans l'écran. */
+  marquesPerdues: LigneDeMarque[];
 };
+
+export type LivreAModifier = { edition: string; libelle: string; deZotero: boolean; publication: Publication };
 
 export type CitationAModifier = {
   passage: string;
@@ -67,6 +74,8 @@ export type CitationAModifier = {
   auteurs: string[];
   adresses: ReturnType<typeof adressesDe>;
   versions: VersionAModifier[];
+  /** Les livres de ces versions, chacun une fois. Ceux de Zotero se corrigent dans Zotero. */
+  livres: LivreAModifier[];
   tags: Array<{ id: string; label: string }>;
   dossiers: Array<{ id: string; chemin: string[] }>;
   usages: Array<{ id: string; collection: string | null; claim: string | null }>;
@@ -79,6 +88,12 @@ const passageDe = (db: DatabaseSync, version: string): string => {
   if (!l?.p) throw new VersionInconnue(`aucune citation ne porte l'identifiant ${version}`);
   return String(l.p);
 };
+
+const livresDe = (db: DatabaseSync, passage: string): LivreAModifier[] => (db.prepare(`
+    SELECT e.id, e.label, e.zotero_item_key AS cle FROM edition e
+     WHERE e.id IN (SELECT edition_id FROM text_version WHERE passage_id = ?) ORDER BY e.label`)
+  .all(passage) as Array<{ id: string; label: string; cle: string | null }>)
+  .map((e) => ({ edition: e.id, libelle: e.label, deZotero: e.cle !== null, publication: publicationDe(db, e.id) }));
 
 /** Tout ce que l'écran « Modifier » montre, pour la citation dont `version` est une version. */
 export function aModifier(db: DatabaseSync, version: string, langue = "fr"): CitationAModifier {
@@ -95,20 +110,22 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     const t = parVersion(db, v.id)!;
     const l = db.prepare(`SELECT v.needs_review_at AS main, v.typography_frozen AS fige,
                                  EXISTS (SELECT 1 FROM ocr_reading o WHERE o.version_id = v.id AND o.reviewed_at IS NULL) AS ocr,
-                                 za.texte_importe AS zotero, rh.texte_importe AS liseuse
+                                 za.texte_importe AS zotero, za.imported_formats AS formats, rh.texte_importe AS liseuse
                             FROM text_version v
                             LEFT JOIN zotero_annotation za ON za.version_id = v.id
                             LEFT JOIN reader_highlight rh ON rh.version_id = v.id
                            WHERE v.id = ?`).get(v.id) as
-      { main: string | null; fige: number; ocr: number; zotero: string | null; liseuse: string | null };
-    const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero }
-      : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse } : null;
+      { main: string | null; fige: number; ocr: number; zotero: string | null; formats: string | null; liseuse: string | null };
+    const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero, marques: JSON.parse(l.formats ?? "[]") as Marque[] }
+      : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse, marques: [] } : null;
     const actuelle = empreinte(v.texte);
     const cartes = (db.prepare(`SELECT c.text_fingerprint AS f FROM card_cloze c
                                   JOIN card k ON k.id = c.card_id
                                  WHERE c.version_id = ? AND k.suspended_at IS NULL`).all(v.id) as
       Array<{ f: string }>).filter((c) => c.f === actuelle).length;
+    const { posees, perdues } = marquesDe(db, v.id);
     return {
+      marques: posees, marquesPerdues: perdues,
       version: v.id, base: v.base, role: v.role, langue: v.langue, texte: v.texte,
       traducteurs: v.traducteurs, source: t.source,
       page: t.typeLocator === "page" ? t.locator : null,
@@ -123,6 +140,7 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     oeuvre: p.oeuvre, auteurs,
     adresses: adressesDe(db, passage),
     versions,
+    livres: livresDe(db, passage),
     tags: conceptsDe(db, passage, langue).map((c) => ({ id: c.id, label: c.label })),
     dossiers: dossiersDe(db, passage, langue).map((d) => ({ id: d.id, chemin: d.chemin })),
     usages: usagesDe(db, passage).map((u) => ({
@@ -135,6 +153,9 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
 export type ModifVersion = {
   version: string;
   texte?: string;
+  /** TOUTE la mise en forme voulue, comptée sur `texte` — ou sur le texte enregistré quand
+   *  il n'est pas donné. Absente, rien n'y touche. */
+  marques?: readonly Marque[];
   langue?: string;
   role?: string;
   /** Vide : la page est retirée. */
@@ -145,6 +166,8 @@ export type ModifVersion = {
 
 export type Modification = {
   versions?: ModifVersion[];
+  /** Ce qu'on sait des livres : vaut pour TOUTES les citations du livre. */
+  livres?: Array<{ edition: string; publication: Partial<Publication> }>;
   /** Des libellés : un tag qui n'existe pas naît. */
   tagsAjoutes?: string[];
   /** Des identifiants de tag. */
@@ -157,8 +180,8 @@ export type Modification = {
 
 /** Un changement fait, pour que l'écran — et la commande — le disent. */
 export type Changement =
-  | { genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
-  | { genre: "tag" | "dossier" | "note"; n: number };
+  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
+  | { genre: "livre" | "tag" | "dossier" | "note"; n: number };
 
 /** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
  *  changé — une valeur reposée à l'identique ne compte pas. */
@@ -172,7 +195,7 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
         throw new VersionEtrangere(`la version ${mv.version} n'appartient pas à cette citation`);
       const avant = db.prepare("SELECT language, role, text_raw, locator, locator_kind FROM text_version WHERE id = ?")
         .get(mv.version) as { language: string; role: string; text_raw: string; locator: string | null; locator_kind: string | null };
-      const dire = (genre: "texte" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
+      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
         faits.push({ genre, version: mv.version, langue: mv.langue ?? avant.language });
 
       if (mv.langue !== undefined && mv.langue !== avant.language) {
@@ -190,6 +213,10 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
         corriger(db, mv.version, mv.texte);
         dire("texte");
       }
+      // APRÈS la correction : les bornes valent sur le texte qu'elle vient d'écrire.
+      if (mv.marques !== undefined &&
+          poserMarques(db, mv.version, mv.texte === undefined ? mv.marques : rogner(mv.texte, mv.marques).marques))
+        dire("mise-en-forme");
       if (mv.page !== undefined) {
         const page = mv.page.trim();
         const actuelle = avant.locator_kind === "page" ? avant.locator : null;
@@ -206,6 +233,14 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
       if (mv.aVerifier !== undefined && marquerAVerifier(db, mv.version, mv.aVerifier)) dire("a-verifier");
       if (mv.fige !== undefined && figer(db, mv.version, mv.fige)) dire("fige");
     }
+
+    let livres = 0;
+    for (const l of m.livres ?? []) {
+      if (!livresDe(db, passage).some((x) => x.edition === l.edition))
+        throw new VersionEtrangere(`le livre ${l.edition} n'est pas celui de cette citation`);
+      if (decrireLeLivre(db, l.edition, l.publication)) livres++;
+    }
+    if (livres) faits.push({ genre: "livre", n: livres });
 
     let tags = 0;
     for (const label of m.tagsAjoutes ?? []) {

@@ -16,6 +16,8 @@ describe("le prédicat de recherche", () => {
     // « strict » sans concepts ne qualifie rien : le garder ferait deux écritures d'un
     // même prédicat.
     assert.deepEqual(normaliser({ conceptsStricts: true }), {});
+    assert.deepEqual(normaliser({ concepts: ["A"], conceptsTous: true }), { concepts: ["A"] });
+    assert.deepEqual(lire(ecrire({ concepts: ["B", "A"], conceptsTous: true })), { concepts: ["A", "B"], conceptsTous: true });
     assert.deepEqual(normaliser({ concepts: ["A"], conceptsStricts: true }),
                      { concepts: ["A"], conceptsStricts: true });
   });

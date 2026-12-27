@@ -36,11 +36,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
+import { auteurDeNom, reconnaitreLAuteur } from "./oeuvres.ts";
+import { CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, lignePublication } from "./publication.ts";
 
 export class Introuvable extends Refusable {}
 export class Ambigue extends Refusable {}
 export class SousZotero extends Refusable {}
 export class LibelleVide extends Refusable {}
+export class AutreAuteur extends Refusable {}
 
 export type Edition = {
   id: string;
@@ -135,6 +138,45 @@ export function nommerEdition(
   return id;
 }
 
+/** L'auteur d'un LIVRE, quand on n'a pas nommé d'œuvre. Rend l'œuvre qui le porte.
+ *
+ *  Pour un livre courant, le livre et l'œuvre sont la même chose, et demander les deux
+ *  était une question sans réponse. Un auteur s'attache pourtant toujours à une œuvre
+ *  (`work_creator`) : on prend celle du livre, ou on lui en donne une à son titre.
+ *
+ *  L'œuvre neuve est NEUVE, jamais cherchée par son titre comme le fait `oeuvreDeTitre` :
+ *  « Poésies » est un livre de Rimbaud et un livre de Mallarmé, et personne n'a dit ici
+ *  que c'était la même œuvre.
+ *
+ *  Un livre qui a déjà un AUTRE auteur refuse : ajouter le second donnerait deux auteurs à
+ *  toutes les citations déjà prises dans ce livre, sans un mot. */
+export function auteurDuLivre(
+  db: DatabaseSync, edition: string, auteurs: ReadonlyArray<{ nom: string; tri?: string }>,
+): string {
+  const e = editions(db).find((x) => x.id === edition);
+  if (!e) throw new Introuvable(`aucune édition ${edition}`);
+  let oeuvre = e.oeuvre;
+  if (!oeuvre) {
+    oeuvre = ulid();
+    db.prepare("INSERT INTO work (id, title, sort_title) VALUES (?,?,?)")
+      .run(oeuvre, e.libelle, e.libelle);
+    db.prepare("UPDATE edition SET work_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+      .run(oeuvre, e.id);
+  }
+  const connus = (db.prepare(`
+    SELECT pe.name AS nom FROM work_creator wc JOIN person pe ON pe.id = wc.person_id
+     WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`)
+    .all(oeuvre) as Array<{ nom: string }>).map((x) => String(x.nom));
+  // Un seul reconnu suffit : « Deleuze » déjà là, « Guattari » le rejoint.
+  const nouveaux = auteurs.filter((a) => !reconnaitreLAuteur(db, oeuvre!, a));
+  if (connus.length && auteurs.length && nouveaux.length === auteurs.length) throw new AutreAuteur(
+    `« ${e.libelle} » est déjà enregistré avec pour auteur ${connus.join(", ")}.\n` +
+    "Si c'est la même personne, l'écrire de la même façon. Si le texte vient d'un livre " +
+    "à plusieurs auteurs, donner aussi son titre dans « œuvre ».");
+  for (const a of nouveaux) auteurDeNom(db, oeuvre, a.nom, a.tri);
+  return oeuvre;
+}
+
 /** Reprend le libellé d'une édition qui nous appartient.
  *
  *  Une édition rapatriée est REFUSÉE : son libellé se recalcule depuis le cache à chaque
@@ -172,6 +214,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const arg = lecteur(args);
 
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "nommer", "de", "renommer", "en",
+                   "decrire", ...CHAMPS_DU_LIVRE,
                    "help", "aide"];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -188,7 +231,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.error(
       "usage : editions\n" +
       "        editions --nommer \"Les Belles Lettres, 1932\" --de \"La République\"\n" +
-      "        editions --renommer \"Belles Lettres\" --en \"Les Belles Lettres, 1932\"\n\n" +
+      "        editions --renommer \"Belles Lettres\" --en \"Les Belles Lettres, 1932\"\n" +
+      "        editions --decrire \"Mille plateaux\" --lieu Paris --editeur Minuit --date 1980\n\n" +
       "  Les éditions, et de quoi en nommer une que Zotero ne connaît pas : une\n" +
       "  photocopie de salle de lecture, un tiré à part, une édition ancienne. Celles\n" +
       "  qui viennent d'une notice portent leur libellé de Zotero, qui fait foi.\n\n" +
@@ -197,6 +241,9 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --de TITRE           l'œuvre à laquelle la rattacher (créée si besoin)\n" +
       "  --renommer LIBELLÉ   l'édition à reprendre, entière ou par un fragment\n" +
       "  --en LIBELLÉ         son nouveau libellé\n" +
+      "  --decrire LIBELLÉ    le livre dont on donne l'adresse, entier ou par un fragment :\n" +
+      "                       --lieu --editeur --date --collection --volume --mention --isbn ;\n" +
+      "                       une valeur vide efface\n" +
       "  --base FICHIER       défaut : ibid.db");
     process.exit(2);
   }
@@ -206,10 +253,12 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const MODES: Array<[string, string[]]> = [
     ["--nommer", ["de"]],
     ["--renommer", ["en"]],
+    ["--decrire", CHAMPS_DU_LIVRE],
     ["(liste)", []],
   ];
   const mode = arg("nommer") !== undefined ? "--nommer"
-    : arg("renommer") !== undefined ? "--renommer" : "(liste)";
+    : arg("renommer") !== undefined ? "--renommer"
+    : arg("decrire") !== undefined ? "--decrire" : "(liste)";
   const propres = new Set(MODES.flatMap(([, o]) => o));
   const permises = new Set(MODES.find(([m]) => m === mode)![1]);
   const hors = args.filter((a) => a.startsWith("--"))
@@ -269,6 +318,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     fin();
   }
 
+  const decrite = arg("decrire");
+  if (decrite !== undefined) {
+    try {
+      const e = designerEdition(db, decrite);
+      const dits = Object.fromEntries(CHAMPS_DU_LIVRE.filter((c) => arg(c) !== undefined).map((c) => [c, arg(c)!]));
+      const change = decrireLeLivre(db, e.id, dits);
+      console.log(`${change ? "décrit" : "inchangé"}  ${e.libelle}`);
+      for (const [c, v] of Object.entries(publicationDe(db, e.id))) if (v) console.log(`  ${c} : ${v}`);
+    } catch (e) {
+      if (!(e instanceof Refusable)) throw e;
+      console.error((e as Error).message);
+      fin(1);
+    }
+    fin();
+  }
+
   const liste = editions(db);
   if (liste.length === 0) {
     console.log("Aucune édition. Elles viennent de Zotero — npm run importer — ou se" +
@@ -278,6 +343,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   }
   for (const e of liste) {
     console.log(`${e.libelle}${e.deZotero ? "   [Zotero]" : ""}`);
+    const adresse = lignePublication(publicationDe(db, e.id));
+    if (adresse) console.log(`  ${adresse}`);
     console.log(`  ${e.oeuvreTitre ? `« ${e.oeuvreTitre} »` : "— sans œuvre"}` +
                 ` · ${e.versions} version${e.versions > 1 ? "s" : ""}`);
   }

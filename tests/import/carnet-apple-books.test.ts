@@ -394,7 +394,7 @@ describe("l'écran", () => {
     assert.equal(r.lecture.format, "carnet");
     const tout = [...lignesDuRecueil(r).flat(), ...avisDuRecueil(r)].join("\n");
     assert.match(tout, /carnet de l'appli Kindle \(html\)/);
-    assert.match(tout, /appareil « kindle »/);
+    assert.match(tout, /depuis la liseuse/);
   });
 
   test("une source inconnue est refusée", async (ctx) => {

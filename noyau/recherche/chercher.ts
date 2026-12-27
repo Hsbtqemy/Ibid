@@ -35,6 +35,7 @@
 // des cent mille lignes, pas celui de la recherche. Le remède n'est pas un index, c'est
 // une page bornée — d'où la forme de ce module.
 
+import { fonctionPage } from "../modele/page.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { REGLE_VERSION, plierAccents, plier } from "../typo/regles.ts";
 import { base } from "../typo/langue.ts";
@@ -45,8 +46,10 @@ import { sqlAVerifier } from "../modele/ocr.ts";
 import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
 import { encoderIntervalle } from "../modele/locus.ts";
 import { verifierVocabulaire } from "../modele/saisie.ts";
+import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
+import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes } from "./colonnes.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
@@ -74,12 +77,14 @@ export type Trouvaille = {
    *  le résultat, parce qu'une marque qu'il faut aller chercher est une marque qu'un
    *  écran sur deux oubliera. */
   aVerifier: boolean;
+  /** Sa mise en forme, surlignage compris : c'est un écran d'Ibid. */
+  marques: Marque[];
   /** LE TEXTE DE BASE du passage, quand ce n'est pas lui qui a répondu. Un axe de
    *  version — la langue, l'édition, le traducteur — fait répondre une traduction ; la
    *  citation, elle, est le passage, et le lecteur veut les deux : les mots de Chambry
    *  ET le grec qu'ils traduisent. `null` quand la base a répondu elle-même, ou quand le
    *  passage n'en a plus. */
-  base: { version: string; texte: string; langue: string } | null;
+  base: { version: string; texte: string; langue: string; marques: Marque[] } | null;
 };
 
 export type Reponse = {
@@ -189,35 +194,63 @@ function fonctionPli(db: DatabaseSync): void {
 
 /** Comment ranger une liste qui n'a pas d'adresse pour la ranger d'elle-même.
  *
- *  - `texte` : l'ordre du texte, œuvre par œuvre — le titre replié, puis la clé de tri
- *    de l'adresse préférée (invariant 6). Un passage sans œuvre, ou sans adresse, vient
- *    après ceux qui en ont : il n'a pas de place dans l'ordre, et le mettre devant le
- *    donnerait pour le premier.
+ *  - `texte` : l'ordre du texte, œuvre par œuvre — le titre replié —, puis la clé de tri
+ *    de l'adresse préférée (invariant 6), puis LE LIVRE ET LA PAGE, qui sont le cas
+ *    courant. La page ne se compare que dans son édition. Ce qui n'a ni l'un ni l'autre
+ *    vient après : le mettre devant le donnerait pour le premier.
  *  - `recent` : l'ajout le plus récent d'abord, par la date du passage.
+ *  - une colonne de la Bibliothèque (`colonnes.ts`) : sa valeur, puis l'ordre du texte entre
+ *    les lignes qui ont la même. Une case vide vient après, dans les deux sens.
  *
  *  Sans ordre demandé, la liste garde le sien : celui de l'adresse quand il y en a une,
  *  celui des identifiants sinon. */
-export type Ordre = "texte" | "recent";
-export const ORDRES: readonly Ordre[] = ["texte", "recent"];
+export type Ordre = string;
+export type Sens = "asc" | "desc";
+export const ORDRES: readonly Ordre[] = ["texte", "recent", ...COLONNES_TRIABLES];
 export class OrdreInconnu extends Refusable {}
 
 type Cle = { sql: string; valeurs: unknown[]; sens?: "DESC" };
 
-function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, adresse: Cle | null): Cle[] {
+function clesDOrdre(db: DatabaseSync, ordre: Ordre | undefined, sens: Sens | undefined, adresse: Cle | null,
+                    editions: readonly string[] = []): Cle[] {
   if (ordre !== undefined && !ORDRES.includes(ordre))
     throw new OrdreInconnu(`ordre inconnu : « ${ordre} ». Ceux qui existent : ${ORDRES.join(", ")}.`);
-  if (ordre === "recent")
-    return [{ sql: "(SELECT created_at FROM passage WHERE id = v.passage_id)", valeurs: [], sens: "DESC" }];
-  if (ordre !== "texte") return adresse ? [adresse] : [];
+  if (sens !== undefined && sens !== "asc" && sens !== "desc")
+    throw new OrdreInconnu(`sens inconnu : « ${sens} ». Ceux qui existent : asc, desc.`);
+  if (sens !== undefined && (ordre === undefined || ordre === "recent"))
+    throw new OrdreInconnu("un sens va avec un ordre qui en a deux : « texte », ou une colonne.");
+  const inverse = (c: Cle): Cle => (sens === "desc" ? { ...c, sens: "DESC" } : c);
+  if (ordre === "recent") return [{ sql: cleDeColonne("ajout")!, valeurs: [], sens: "DESC" }];
+  if (ordre === undefined) return adresse ? [adresse] : [];
+  if (ordre === "texte") return clesDuTexte(db, adresse, editions).map(inverse);
+  fonctionsDesColonnes(db);
+  return [inverse({ sql: cleDeColonne(ordre)!, valeurs: [] }), ...clesDuTexte(db, adresse, editions)];
+}
+
+function clesDuTexte(db: DatabaseSync, adresse: Cle | null, editions: readonly string[]): Cle[] {
   fonctionPli(db);
+  fonctionPage(db);
+  // Le livre et la page viennent de la MÊME version (invariant 3) : celle du livre demandé
+  // quand on en a demandé un, sinon le texte de base, pourvu qu'il ait une page.
+  const laPage = (colonne: string): Cle => ({
+    sql: `(SELECT ${colonne} FROM text_version vp LEFT JOIN edition e ON e.id = vp.edition_id
+            WHERE vp.passage_id = v.passage_id
+            ORDER BY ${editions.length ? `vp.edition_id IN (${editions.map(() => "?").join(", ")}) DESC, ` : ""}
+                     vp.edition_id IS NULL, vp.locator IS NULL, vp.is_base DESC, vp.id LIMIT 1)`,
+    valeurs: [...editions],
+  });
   return [
     // L'adresse demandée d'abord : elle ordonne dans SON système, ce qui est plus sûr que
     // l'adresse préférée de chaque passage.
     ...(adresse ? [adresse] : []),
-    { sql: `(SELECT ibid_plier(w.sort_title) FROM passage pp JOIN work w ON w.id = pp.work_id
-              WHERE pp.id = v.passage_id)`, valeurs: [] },
+    // Un livre sans œuvre se range à son propre titre, parmi les autres.
+    { sql: `coalesce((SELECT ibid_plier(w.sort_title) FROM passage pp JOIN work w ON w.id = pp.work_id
+              WHERE pp.id = v.passage_id), ${laPage("ibid_plier(e.label)").sql})`, valeurs: [...editions] },
     { sql: `(SELECT sort_start FROM locus WHERE passage_id = v.passage_id
               ORDER BY is_preferred DESC, sort_start LIMIT 1)`, valeurs: [] },
+    laPage("ibid_plier(e.label)"),
+    laPage("vp.edition_id"),
+    laPage("ibid_page(vp.locator, vp.locator_kind)"),
   ];
 }
 
@@ -308,13 +341,15 @@ function clause(db: DatabaseSync, p: Predicat):
     // L'héritage est le défaut : chercher « rhétorique » rend ce qui porte
     // « métaphore ». Les descendants s'obtiennent dans le noyau, une fois, plutôt que
     // par un WITH RECURSIVE recopié ici.
-    const ids = p.conceptsStricts
-      ? [...p.concepts]
-      : [...new Set(p.concepts.flatMap((c) => descendants(db, c)))];
-    if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
-    ou.push(`v.passage_id IN (SELECT passage_id FROM passage_concept
-                               WHERE concept_id IN (${ids.map(() => "?").join(", ")}))`);
-    valeurs.push(...ids);
+    const branche = (c: string) => (p.conceptsStricts ? [c] : descendants(db, c));
+    // Un groupe : l'un OU l'autre. « Tous » fait un groupe par concept demandé.
+    const groupes = p.conceptsTous ? p.concepts.map(branche) : [[...new Set(p.concepts.flatMap(branche))]];
+    for (const ids of groupes) {
+      if (!ids.length) return { sql: "0", valeurs: [], fold, ordre };
+      ou.push(`v.passage_id IN (SELECT passage_id FROM passage_concept
+                                 WHERE concept_id IN (${ids.map(() => "?").join(", ")}))`);
+      valeurs.push(...ids);
+    }
   }
 
   if (p.collections?.length) {
@@ -405,14 +440,14 @@ const DE = (fold: boolean) =>
 
 /** Exécute un prédicat. `page` borne les lignes rendues, jamais le total. */
 export function chercher(
-  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number; ordre?: Ordre } = {},
+  db: DatabaseSync, p: Predicat, o: { page?: number; depuis?: number; ordre?: Ordre; sens?: Sens } = {},
 ): Reponse {
   // Une recherche sans critère rendrait la base entière sous couleur de résultat. Ce
   // n'est pas une recherche, et la refuser vaut mieux que de sortir dix mille lignes.
   if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
 
   const { sql, valeurs, fold, ordre } = clause(db, p);
-  const cles = clesDOrdre(db, o.ordre, ordre);
+  const cles = clesDOrdre(db, o.ordre, o.sens, ordre, p.editions);
   // Un nombre qui n'en est pas un — `Number("abc")` — descendait jusqu'à SQLite, qui
   // répondait « datatype mismatch ». Une faute de frappe ne doit pas ressortir en
   // message de moteur de base de données.
@@ -431,20 +466,23 @@ export function chercher(
   // identifiants — stable d'un appel à l'autre, ce que la pagination exige.
   // Chaque clé est une colonne nommée du SELECT, rangée sans valeur après celles qui en
   // ont : un passage sans adresse n'a pas de place dans l'ordre du texte, il vient après.
+  // Les clés se lisent sur la version que la ligne montrera, choisie comme plus bas.
   const passages = db.prepare(
-    `SELECT DISTINCT v.passage_id AS p${cles.map((c, i) => `, ${c.sql} AS o${i}`).join("")}
-       ${DE(fold)} WHERE ${sql}
+    `WITH r AS (SELECT v.id, row_number() OVER (PARTITION BY v.passage_id ORDER BY v.is_base DESC, v.id) AS n
+                  ${DE(fold)} WHERE ${sql})
+     SELECT v.passage_id AS p${cles.map((c, i) => `, ${c.sql} AS o${i}`).join("")}
+       FROM r JOIN text_version v ON v.id = r.id WHERE r.n = 1
       ORDER BY ${cles.map((c, i) => `o${i} ${c.sens ?? "ASC"} NULLS LAST, `).join("")}v.passage_id
       LIMIT ? OFFSET ?`)
-    // Les paramètres de l'ordre vivent dans le SELECT, donc ils précèdent ceux du WHERE.
-    .all(...cles.flatMap((c) => c.valeurs) as never[], ...valeurs as never[], taille, depuis)
+    // Dans l'ordre où ils s'écrivent : la clause, puis les clés.
+    .all(...valeurs as never[], ...cles.flatMap((c) => c.valeurs) as never[], taille, depuis)
     .map((l) => String((l as { p: unknown }).p));
 
   // Pour chaque passage, LA version qui a répondu. Le texte de base d'abord : c'est
   // celui qu'on reconnaît, et l'ordre doit être le même d'un appel à l'autre.
   const laVersion = db.prepare(
     `SELECT v.id, v.text_raw, v.language, v.locator, v.locator_kind, v.edition_id,
-            ${sqlAVerifier("v.id")} AS a_verifier
+            ${sqlAVerifier("v.id")} AS a_verifier, ${sqlMarques("v.id")} AS marques
        ${DE(fold)}
       WHERE ${sql} AND v.passage_id = ?
       ORDER BY v.is_base DESC, v.id LIMIT 1`);
@@ -459,7 +497,8 @@ export function chercher(
       WHERE l.passage_id = ? ORDER BY l.is_preferred DESC LIMIT 1`);
   const sourceDe = db.prepare("SELECT label FROM edition WHERE id = ?");
   const baseDe = db.prepare(
-    "SELECT id, text_raw, language FROM text_version WHERE passage_id = ? AND is_base = 1");
+    `SELECT id, text_raw, language, ${sqlMarques("text_version.id")} AS marques
+       FROM text_version WHERE passage_id = ? AND is_base = 1`);
 
   const trouvailles = passages.map((passage) => {
     const l = laVersion.get(...valeurs as never[], passage) as Record<string, unknown>;
@@ -469,6 +508,7 @@ export function chercher(
       passage,
       version: String(l.id),
       texte: String(l.text_raw),
+      marques: trierMarques(String(l.text_raw), l.marques).posees,
       langue: String(l.language),
       locator: txt(l.locator),
       typeLocator: txt(l.locator_kind),
@@ -484,7 +524,8 @@ export function chercher(
       base: (() => {
         const b = baseDe.get(passage) as Record<string, unknown> | undefined;
         if (!b || String(b.id) === String(l.id)) return null;
-        return { version: String(b.id), texte: String(b.text_raw), langue: String(b.language) };
+        return { version: String(b.id), texte: String(b.text_raw), langue: String(b.language),
+                 marques: trierMarques(String(b.text_raw), b.marques).posees };
       })(),
     };
   });
@@ -510,4 +551,22 @@ export function chercher(
     tronquee: depuis + trouvailles.length < total,
     avertissement: dits.length ? dits.join("\n\n") : null,
   };
+}
+
+/** Les tags que portent les passages d'une recherche, et combien de ces passages chacun
+ *  rendrait si on l'y ajoutait. Par héritage, comme la recherche : un passage qui porte
+ *  « métaphore » compte aussi pour « rhétorique ». La liste est entière, jamais une page. */
+export function conceptsPortes(db: DatabaseSync, p: Predicat): Array<{ id: string; passages: number }> {
+  if (vide(p)) throw new RechercheVide("une recherche sans aucun critère n'en est pas une");
+  const { sql, valeurs, fold } = clause(db, p);
+  return db.prepare(
+    `WITH RECURSIVE porte(passage_id, concept_id) AS (
+       SELECT passage_id, concept_id FROM passage_concept
+        WHERE passage_id IN (SELECT v.passage_id ${DE(fold)} WHERE ${sql})
+       UNION
+       SELECT porte.passage_id, c.parent_id FROM porte JOIN concept c ON c.id = porte.concept_id
+        WHERE c.parent_id IS NOT NULL)
+     SELECT concept_id AS id, count(*) AS n FROM porte GROUP BY concept_id ORDER BY concept_id`)
+    .all(...valeurs as never[])
+    .map((l) => ({ id: String((l as { id: unknown }).id), passages: Number((l as { n: unknown }).n) }));
 }

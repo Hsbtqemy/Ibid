@@ -71,8 +71,8 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     // Un traducteur est une personne, mais pas une facette d'auteur : il ne rendrait rien.
     versionner(db, { passage: c.passage, texte: "the cave", langue: "en", traducteur: "Benjamin Jowett" });
 
-    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; citations: number }>;
-    assert.deepEqual(auteurs.map((a) => [a.nom, a.citations]), [["Platon", 2]]);
+    const auteurs = (await traiter(db, q("/api/auteurs"))).corps as Array<{ id: string; nom: string; enListe: string; citations: number }>;
+    assert.deepEqual(auteurs.map((a) => [a.nom, a.enListe, a.citations]), [["Platon", "Platon", 2]]);
     const oeuvres = (await traiter(db, q("/api/oeuvres"))).corps as Array<{ id: string; titre: string; citations: number }>;
     // Dans l'ordre de la forme à trier : « Les Lois » sous L, « La République » sous R.
     assert.deepEqual(oeuvres.map((o) => [o.titre, o.citations]), [["Les Lois", 1], ["La République", 1]]);
@@ -89,7 +89,7 @@ describe("les facettes que l'écran demande à chaque ouverture", () => {
     const t = (r.trouvailles as unknown as Array<{ texte: string; base: { texte: string; langue: string; sens: string } | null }>)[0]!;
     assert.equal(t.texte, "the cave");
     // Les deux versions, et le sens du texte de base vient du noyau comme l'autre.
-    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr" });
+    assert.deepEqual(t.base, { version: c.version, texte: "la caverne", langue: "fr", sens: "ltr", marques: [] });
   });
 
   test("un lieu dans l'œuvre se cherche par les mêmes champs qu'à la saisie, et la liste sort dans l'ordre du texte", async (ctx) => {
@@ -591,7 +591,7 @@ writeFileSync(travail.resultat, JSON.stringify({
                   parametres: new URLSearchParams(params), corps }, c);
 
   const citer = (db: ReturnType<typeof ouvrir>, c: object, corps: unknown) =>
-    traiter(db, { methode: "POST", chemin: "/api/ocr/citer",
+    traiter(db, { methode: "POST", chemin: "/api/citer",
                   parametres: new URLSearchParams(), corps }, c);
 
   test("sans exécutant, l'écran le dit et nomme la manœuvre", async (ctx) => {
@@ -638,6 +638,16 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(prov.reviewed_at, null, "personne ne l'a relue tant qu'on ne le dit pas");
   });
 
+  test("le passage relu garde la mise en forme qu'on y pose, blancs de bord compris", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    const r = await citer(db, ctxService, {
+      lecture: lu.lecture, texte: "\n lire le Cratyle ", marques: [{ kind: "italic", debut: 10, fin: 17 }],
+    });
+    assert.equal(r.statut, 200);
+    assert.deepEqual((r.corps as { marques: unknown }).marques, [{ kind: "italic", debut: 8, fin: 15 }]);
+  });
+
   test("l'écran ne dicte pas la provenance : la demande est REFUSÉE", async (ctx) => {
     const { db, ctxService } = avecMoteur(ctx);
     const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
@@ -680,6 +690,41 @@ writeFileSync(travail.resultat, JSON.stringify({
     assert.equal(encore.statut, 400);
     assert.match((encore.corps as { erreur: string }).erreur, /plus en attente/);
     assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 1);
+  });
+
+  test("une page scannée prend le même formulaire que la saisie, et un refus garde la lecture", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+    const demande = { lecture: lu.lecture, texte: "μῆνιν ἄειδε θεά", langue: "grc",
+                      "livre-nomme": "Iliade", page: "12", note: "l'ouverture", tags: ["colère"] };
+    const refuse = await citer(db, ctxService, { ...demande, composantes: "1 1" });
+    assert.equal(refuse.statut, 400, "des rangs sans système");
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    const r = await citer(db, ctxService, demande);
+    assert.equal(r.statut, 200);
+    assert.deepEqual((r.corps as { tags: string[] }).tags, ["colère"]);
+    assert.equal(db.prepare("SELECT note FROM passage").get()!.note, "l'ouverture");
+    assert.equal(db.prepare("SELECT engine FROM ocr_reading").get()!.engine, "essai");
+  });
+
+  test("l'aperçu d'une page scannée n'écrit rien et ne consomme pas la lecture", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    const lu = (await lire(db, ctxService, image())).corps as { lecture: string; texte: string };
+    const vu = await citer(db, ctxService, { lecture: lu.lecture, texte: lu.texte, apercu: true });
+    assert.equal(vu.statut, 200);
+    assert.equal(db.prepare("SELECT count(*) n FROM text_version").get()!.n, 0);
+    assert.equal((await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage" })).statut, 200);
+  });
+
+  test("« à vérifier » décoché devant la page vaut relecture ; coché, la marque reste une seule", async (ctx) => {
+    const { db, ctxService } = avecMoteur(ctx);
+    for (const [aVerifier, relecture] of [[true, null], [false, "accepted"]] as const) {
+      const lu = (await lire(db, ctxService, image())).corps as { lecture: string };
+      const r = await citer(db, ctxService, { lecture: lu.lecture, texte: "un passage", "a-verifier": aVerifier });
+      const v = (r.corps as { version: string }).version;
+      assert.equal(db.prepare("SELECT review_kind FROM ocr_reading WHERE version_id = ?").get(v)!.review_kind, relecture);
+      assert.equal(db.prepare("SELECT needs_review_at FROM text_version WHERE id = ?").get(v)!.needs_review_at, null);
+    }
   });
 
   test("écrire exige de choisir, et TOUTE forme proposée est la page entière", async (ctx) => {
@@ -1072,11 +1117,124 @@ describe("l'écran peut dire de quelle œuvre, de qui, et ce que le texte EST", 
     assert.deepEqual(c.auteurs, ["Platon"]);
   });
 
-  test("un auteur sans œuvre est refusé : il s'attache à l'œuvre, pas au passage", async (ctx) => {
+  test("un auteur sans œuvre ni livre est refusé : il n'a rien à quoi s'attacher", async (ctx) => {
     const db = neuve(ctx);
     const r = await poser(db, { texte: "x", langue: "fr", auteur: "Platon" });
     assert.equal(r.statut, 400);
     assert.match((r.corps as { erreur: string }).erreur, /s'attache à une œuvre/);
+  });
+
+  test("titre, auteur et page suffisent pour un livre courant, et l'auteur sort dans la copie", async (ctx) => {
+    const db = neuve(ctx);
+    const livre = { texte: "Longtemps", langue: "fr", "livre-nomme": "À la recherche du temps perdu",
+                    auteur: "Proust", page: "12" };
+    const r = await poser(db, livre);
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    const c = r.corps as { oeuvre: string; auteurs: string[]; source: string };
+    assert.deepEqual([c.oeuvre, c.auteurs, c.source],
+      ["À la recherche du temps perdu", ["Proust"], "À la recherche du temps perdu"]);
+    const vu = await poser(db, { ...livre, texte: "Une autre", apercu: true, profil: "francais" });
+    assert.equal((vu.corps as { rendus: Array<{ reference: string }> }).rendus[0]!.reference,
+                 "Proust, À la recherche du temps perdu, p. 12");
+    // La suivante, prise dans le livre sans redire l'auteur, l'a quand même.
+    const edition = (db.prepare("SELECT id FROM edition").get() as { id: string }).id;
+    const suite = await poser(db, { texte: "Suite", langue: "fr", edition });
+    assert.deepEqual((suite.corps as { auteurs: string[] }).auteurs, ["Proust"]);
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM work").get() as { n: number }).n), 1);
+  });
+
+  test("nom et prénom à part : affichés, rangés, et le nom seul dans la copie", async (ctx) => {
+    const db = neuve(ctx);
+    const essai = async (livre: string, auteurs: Array<{ nom: string; prenom?: string }>) => {
+      const c = { texte: "x", langue: "fr", "livre-nomme": livre, auteurs, page: "12" };
+      const a = await poser(db, { ...c, apercu: true, profil: "francais" });
+      assert.equal(a.statut, 200, JSON.stringify(a.corps));
+      const r = await poser(db, c);
+      return [(r.corps as { auteurs: string[] }).auteurs,
+              (a.corps as { rendus: Array<{ reference: string }> }).rendus[0]!.reference];
+    };
+    assert.deepEqual(await essai("L1", [{ nom: "Proust", prenom: "Marcel" }]), [["Marcel Proust"], "Proust, L1, p. 12"]);
+    assert.deepEqual(await essai("L2", [{ nom: "Proust, Marcel" }]), [["Marcel Proust"], "Proust, L2, p. 12"]);
+    assert.deepEqual(await essai("L3", [{ nom: "Beauvoir", prenom: "Simone de" }]), [["Simone de Beauvoir"], "Beauvoir, L3, p. 12"]);
+    assert.deepEqual(await essai("L4", [{ nom: "Urfé", prenom: "Honoré d'" }]), [["Honoré d'Urfé"], "Urfé, L4, p. 12"]);
+    assert.deepEqual(await essai("L5", [{ nom: "Platon" }]), [["Platon"], "Platon, L5, p. 12"]);
+    assert.deepEqual(await essai("L6", [{ nom: "Deleuze", prenom: "Gilles" }, { nom: "Guattari", prenom: "Félix" }]),
+                     [["Gilles Deleuze", "Félix Guattari"], "Deleuze et Guattari, L6, p. 12"]);
+    assert.deepEqual((db.prepare("SELECT sort_name AS t FROM person ORDER BY sort_name").all() as Array<{ t: string }>).map((x) => x.t),
+      ["Beauvoir, Simone de", "Deleuze, Gilles", "Guattari, Félix", "Platon", "Proust, Marcel", "Urfé, Honoré d'"]);
+    assert.equal((await poser(db, { texte: "x", "livre-nomme": "L7", auteurs: [{ nom: "", prenom: "Marcel" }] })).statut, 400);
+  });
+
+  test("éditeur, lieu et date : saisis, dans la copie, gardés pour le livre et corrigés", async (ctx) => {
+    const db = neuve(ctx);
+    const c = { texte: "Longtemps", langue: "fr", "livre-nomme": "Swann", page: "3",
+                auteurs: [{ nom: "Proust", prenom: "Marcel" }],
+                publication: { editeur: "Gallimard", lieu: "Paris", date: "1988" } };
+    const apercu = async (x: object) => ((await poser(db, { ...x, apercu: true, profil: "francais" })).corps as {
+      rendus: Array<{ reference: string }> }).rendus[0]!.reference;
+    assert.equal(await apercu(c), "Proust, Swann, Paris, Gallimard, 1988, p. 3");
+    const pose = (await poser(db, c)).corps as { version: string };
+    const livre = async () => (corps(await traiter(db, q("/api/saisie"))).editions as unknown as Array<{
+      id: string; publication: Record<string, string | null> }>)[0]!;
+    // Renommé sans ses infos, le livre les garde ; désigné et vidé, il les perd.
+    await poser(db, { ...c, publication: { editeur: "", lieu: "", date: "1992" } });
+    assert.deepEqual([(await livre()).publication.editeur, (await livre()).publication.date], ["Gallimard", "1992"]);
+    const { id } = await livre();
+    await poser(db, { texte: "autre", langue: "fr", edition: id, publication: { lieu: "" } });
+    assert.equal((await livre()).publication.lieu, null);
+    // L'écran Modifier, et le refus d'un livre qui n'est pas le sien.
+    const modif = (edition: string) => traiter(db, { ...q("/api/modifier"), methode: "POST",
+      corps: { version: pose.version, livres: [{ edition, publication: { lieu: "Paris" } }] } });
+    assert.deepEqual(((await modif(id)).corps as { changements: unknown }).changements, [{ genre: "livre", n: 1 }]);
+    assert.equal((await modif("inconnu")).statut, 400);
+    assert.equal((await poser(db, { texte: "x", langue: "fr", publication: { editeur: "Minuit" } })).statut, 400);
+    assert.equal((await poser(db, { ...c, publication: { prix: "12" } })).statut, 400);
+  });
+
+  test("la liste donne auteur et titre, et nomme l'édition seulement quand il y en a deux", async (ctx) => {
+    const db = neuve(ctx);
+    const swann = { texte: "Longtemps", langue: "fr", oeuvre: "Swann", auteurs: [{ nom: "Proust", prenom: "Marcel" }], page: "3" };
+    const court = async () => ((await traiter(db, q("/api/chercher", "tout=1"))).corps as {
+      trouvailles: Array<{ champs: { auteur: string; titre: string }; precision: string | null }> })
+      .trouvailles.map((t) => [t.champs.auteur, t.champs.titre, t.precision]);
+    await poser(db, { ...swann, "livre-nomme": "Swann (Folio, 1988)" });
+    assert.deepEqual(await court(), [["Proust, Marcel", "Swann", null]]);
+    // Une traduction dans son propre livre ne crée pas d'ambiguïté : la langue diffère.
+    await poser(db, { ...swann, langue: "en", texte: "For a long time", "livre-nomme": "Swann's Way (Penguin)" });
+    assert.deepEqual((await court()).map((c) => c[2]), [null, null]);
+    await poser(db, { ...swann, page: "9", "livre-nomme": "Recherche, I (Pléiade)" });
+    assert.deepEqual((await court()).map((c) => c[2] ?? "").sort(), ["", "Recherche, I (Pléiade)", "Swann (Folio, 1988)"]);
+  });
+
+  test("« Proust » puis « Marcel Proust » sur le même livre : une seule personne, la plus complète", async (ctx) => {
+    const db = neuve(ctx);
+    const c = { texte: "x", langue: "fr", "livre-nomme": "Swann" };
+    const vus = [];
+    for (const auteurs of [[{ nom: "Proust" }], [{ nom: "Proust", prenom: "Marcel" }], [{ nom: "Proust" }]])
+      vus.push(((await poser(db, { ...c, auteurs })).corps as { auteurs: string[] }).auteurs);
+    assert.deepEqual(vus, [["Proust"], ["Marcel Proust"], ["Marcel Proust"]]);
+    assert.equal((await poser(db, { ...c, auteurs: [{ nom: "Proust", prenom: "Adrien" }] })).statut, 400);
+    const deux = await poser(db, { ...c, auteurs: [{ nom: "Proust", prenom: "Marcel" }, { nom: "Bréan", prenom: "Simon" }] });
+    assert.deepEqual((deux.corps as { auteurs: string[] }).auteurs, ["Marcel Proust", "Simon Bréan"]);
+  });
+
+  test("deux livres de même titre font deux œuvres, chacune son auteur", async (ctx) => {
+    const db = neuve(ctx);
+    oeuvreDeTitre(db, "Poésies");
+    const r = await poser(db, { texte: "x", langue: "fr", "livre-nomme": "Poésies", auteur: "Rimbaud" });
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM work WHERE title = 'Poésies'").get() as { n: number }).n), 2);
+  });
+
+  test("un autre auteur pour un livre déjà attribué est refusé, sauf à nommer l'œuvre", async (ctx) => {
+    const db = neuve(ctx);
+    const livre = { texte: "x", langue: "fr", "livre-nomme": "Mélanges" };
+    assert.equal((await poser(db, { ...livre, auteur: "Rimbaud" })).statut, 200);
+    assert.equal((await poser(db, { ...livre, auteur: "rimbaud" })).statut, 200, "la casse ne fait pas une autre personne");
+    const refus = await poser(db, { ...livre, auteur: "Mallarmé" });
+    assert.equal(refus.statut, 400);
+    assert.match((refus.corps as { erreur: string }).erreur, /déjà enregistré avec pour auteur Rimbaud/);
+    assert.equal(Number((db.prepare("SELECT count(*) n FROM person").get() as { n: number }).n), 1);
   });
 
   test("une citation refusée ne laisse derrière elle ni œuvre ni personne", async (ctx) => {
@@ -1210,6 +1368,11 @@ describe("la Bibliothèque, depuis l'écran", () => {
     assert.equal(ligne.traduction.texte, "le commencement");
     assert.equal(ligne.traduction.sens, "ltr");
     assert.equal((await traiter(db, q("/api/chercher", "tout=1&ordre=alpha"))).statut, 400);
+    assert.equal((await traiter(db, q("/api/chercher", "tout=1&ordre=date&sens=haut"))).statut, 400);
+    const parTexte = lu(await traiter(db, q("/api/chercher", "tout=1&ordre=citation&sens=desc")));
+    assert.deepEqual(parTexte.trouvailles.map((t: any) => t.texte), ["ἀρχὴ", "le soleil"]);
+    assert.equal(ligne.champs.titre, null);
+    assert.ok(ligne.champs.ajout);
 
     // Quand c'est la traduction qui répond, elle est la ligne, et l'original est sous `base`.
     const fr = lu(await traiter(db, q("/api/chercher", "texte=commencement"))).trouvailles[0];
@@ -1555,5 +1718,34 @@ describe("l'écran Travaux", () => {
     assert.equal(e.nom, "Chapitre III.docx");
     assert.equal(Buffer.from(e.base64, "base64").subarray(0, 2).toString(), "PK");
     assert.match(e.phrase, /^2 citation/);
+  });
+});
+
+describe("la mise en forme par la couture", () => {
+  const poster = (chemin: string, corps: unknown) =>
+    ({ methode: "POST", chemin, parametres: new URLSearchParams(), corps });
+
+  test("elle entre avec la citation, revient dans la liste, et un intervalle faux se refuse", async (ctx) => {
+    const db = neuve(ctx);
+    const marques = [{ kind: "italic", debut: 3, fin: 10 }, { kind: "highlight", debut: 0, fin: 2 }];
+    const entree = await traiter(db, poster("/api/citer", { texte: "le Cratyle", langue: "fr", marques }));
+    assert.equal(entree.statut, 200);
+    assert.equal((corps(entree).marques as unknown as unknown[]).length, 2, "le reçu la montre");
+    const r = corps(await traiter(db, q("/api/chercher", "texte=cratyle")));
+    const [t] = r.trouvailles as unknown as Array<{ texte: string; marques: Array<{ kind: string }> }>;
+    assert.equal(t!.texte, "le Cratyle");
+    assert.deepEqual(t!.marques.map((m) => m.kind).sort(), ["highlight", "italic"]);
+    for (const faux of [[{ kind: "italic", debut: 3, fin: 99 }], [{ kind: "rouge", debut: 0, fin: 1 }], "gras"])
+      assert.equal((await traiter(db, poster("/api/citer", { texte: "autre texte", langue: "fr", marques: faux }))).statut, 400);
+    assert.equal(corps(await traiter(db, q("/api/chercher", "texte=autre"))).total, 0, "rien n'est entré à moitié");
+  });
+
+  test("un doublon signalé à la saisie se montre avec la sienne", async (ctx) => {
+    const db = neuve(ctx);
+    const texte = "Une chose est de lire le Cratyle, une autre de le comprendre";
+    await traiter(db, poster("/api/citer", { texte, langue: "fr", marques: [{ kind: "italic", debut: 25, fin: 32 }] }));
+    const r = corps(await traiter(db, poster("/api/saisie/proposer", { texte, langue: "fr" })));
+    const { doublons } = r.approchant as unknown as { doublons: Array<{ marques: unknown }> };
+    assert.deepEqual(doublons[0]!.marques, [{ kind: "italic", debut: 25, fin: 32 }]);
   });
 });

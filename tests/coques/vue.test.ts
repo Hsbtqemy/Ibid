@@ -8,8 +8,8 @@ import {
   libelleSansSource,
   lignesDuRecu, phraseDeLaTrouvabilite, phraseDuRetrait, ligneDUsage,
   compteDuDossier, precisionDuDossier, phraseDeLaSuppression, phraseDesDossiers,
-  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, nomDeLangue, enteteDeVersion,
-  arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse,
+  phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, sourceEnLigne, nomDeLangue, enteteDeVersion,
+  lignesVisibles, arianeDuLieu, phraseDuLieuVide, nomDOrigine, compteDuTexte, phraseDesDefauts, phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot, ligneDuDoublon, difference, phraseDesCartes, changementsDeLaModif, phraseDesChangements, phraseDesPaires, ligneDeLaPaire, phraseDesLibres, tagCorrespond, phraseDuTag, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, ongletDeLaPage, pastilleDesDues, libelleDeReviser, phraseDuLivre, titreDuGroupeZotero, precisionDeLaNotice, quandLisible, phraseDeLaSauvegarde, phraseDeLIndex, phraseDeLaBibliotheque, comptesDuTravail, avertissementDeLExport, ordreApresDeplacement, phraseDesGroupesMuets, partageDesUsages, phraseDuPeutEtre, phraseDeLaRelecture, marqueDeCopie, sousLeTag, toucheDansLArbre, phraseDuTagPris, adresseDeSaisie, livreDeLAdresse, formeChangee, phraseDesMarquesPerdues,
 } from "../../coques/web/public/vue.js";
 import type { Recu } from "../../coques/web/public/vue.js";
 
@@ -251,26 +251,40 @@ describe("ce que l'écran dit des dossiers", () => {
     const s = { label: "X", citations: 3, sousDossiers: 0, ecrit: false };
     assert.match(phraseDeLaSuppression(s), /n'en supprime aucune/);
     assert.match(phraseDeLaSuppression({ ...s, ecrit: true }), /aucune n'a disparu/);
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0 }), "« X » est vide.");
+    assert.equal(phraseDeLaSuppression({ ...s, citations: 0, ecrit: true }), "« X » supprimé.");
     assert.match(phraseDeLaSuppression({ ...s, sousDossiers: 2 }), /d'abord/);
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
-    assert.equal(phraseDesDossiers([]), "Rangée dans aucun dossier.");
+    assert.equal(phraseDesDossiers([]), "aucun dossier");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
                  "5 dossier(s), 3 tag(s), 2 travaux");
   });
 });
 
 describe("la Bibliothèque, en phrases", () => {
-  test("la ligne de compte dit « toutes » quand la liste est entière, et dans quel ordre", () => {
-    assert.equal(phraseDuCompteDuLieu(37, 37, "texte"), "37 citations — toutes, dans l'ordre du texte");
-    assert.equal(phraseDuCompteDuLieu(1, 1, "recent"), "1 citation — la seule, les plus récentes d'abord");
-    assert.equal(phraseDuCompteDuLieu(37, 30, "texte"), "37 citations — les 30 premières, dans l'ordre du texte");
-    assert.equal(phraseDuCompteDuLieu(0, 0, "texte"), "Aucune citation.");
+  test("la ligne de compte donne le total, et ce qui manque quand la liste est coupée", () => {
+    assert.equal(phraseDuCompteDuLieu(37, 37), "37 citations");
+    assert.equal(phraseDuCompteDuLieu(1, 1), "1 citation");
+    assert.equal(phraseDuCompteDuLieu(37, 30), "37 citations, 30 affichées");
+    assert.equal(phraseDuCompteDuLieu(0, 0), "Aucune citation.");
   });
 
   test("le bouton de suite dit combien il en montre, jamais un défilement sans total", () => {
     assert.equal(libelleDeLaSuite(37, 30, 30), "Montrer les 7 dernières");
     assert.equal(libelleDeLaSuite(100, 30, 30), "Montrer les 30 suivantes (sur 70)");
     assert.equal(libelleDeLaSuite(31, 30, 30), "Montrer la dernière");
+  });
+
+  test("la source d'une citation tient en une ligne, sans virgule orpheline", () => {
+    const t = { champs: { auteur: "Proust, Marcel", titre: "Du côté de chez Swann", livre: "Du côté de chez Swann",
+                          editeur: "Gallimard", traducteur: null }, annonce: "p. 3", langues: ["fr"] };
+    const dite = (choisis: string[], ou = {}) => sourceEnLigne(t, choisis, ou).map((m) => m.texte + m.suite).join("");
+    assert.equal(dite(["auteur", "titre", "texte", "page", "tags"]), "Proust, Marcel, Du côté de chez Swann, p. 3");
+    // Le livre qui porte le nom de l'œuvre ne se répète pas ; un champ vide ne laisse rien.
+    assert.equal(dite(["titre", "livre", "traducteur", "editeur"]), "Du côté de chez Swann, Gallimard");
+    // Sur la page d'une œuvre, l'auteur et le titre sont déjà en tête.
+    assert.equal(dite(["auteur", "titre", "page"], { dansLOeuvre: true }), "p. 3");
+    assert.deepEqual(sourceEnLigne({}, ["auteur", "page"]), []);
   });
 
   test("langues, tags, origine et en-tête de version", () => {
@@ -287,10 +301,22 @@ describe("la Bibliothèque, en phrases", () => {
                  "grec ancien · original, texte de base");
   });
 
+  test("un arbre replié cache toute la branche, et rien d'autre", () => {
+    const items = [["thèse", 0], ["partie", 1], ["chapitre", 2], ["annexe", 1], ["postdoc", 0]]
+      .map(([nom, profondeur]) => ({ nom: String(nom), profondeur: Number(profondeur) }));
+    const noms = (replie: string) => lignesVisibles(items, (x) => x.nom !== replie)
+      .map((l) => l.item.nom + (l.enfants ? (l.ouvert ? " -" : " +") : ""));
+    assert.deepEqual(noms(""), ["thèse -", "partie -", "chapitre", "annexe", "postdoc"]);
+    assert.deepEqual(noms("partie"), ["thèse -", "partie +", "annexe", "postdoc"]);
+    assert.deepEqual(noms("thèse"), ["thèse +", "postdoc"]);
+  });
+
   test("le fil d'Ariane du lieu", () => {
     assert.deepEqual(arianeDuLieu(null), ["Toute la base"]);
     assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
     assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
+    assert.deepEqual(arianeDuLieu({ type: "aVerifier" }), ["À vérifier"]);
+    assert.deepEqual(arianeDuLieu({ type: "recherche", id: "x", libelle: "mimèsis" }), ["Recherches enregistrées", "mimèsis"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
   });
 });
@@ -368,6 +394,16 @@ describe("modifier une citation, en phrases", () => {
     assert.equal(phraseDesChangements(dits), "3 changements : le texte grec ancien, 2 tags, ma note");
     assert.equal(phraseDesChangements([]), "aucun changement");
   });
+
+  test("la mise en forme seule est un changement, et le texte changé la comprend", () => {
+    const v = { version: "V1", langue: "fr", texte: "le Cratyle", role: "original", page: "", aVerifier: false, fige: false, marques: [] };
+    const charge = { versions: [v], tags: [], dossiers: [], note: "" };
+    const mise = { ...v, marques: [{ kind: "italic" as const, debut: 3, fin: 10 }] };
+    assert.deepEqual(changementsDeLaModif(charge, { ...charge, versions: [mise] }), ["la mise en forme"]);
+    assert.equal(changementsDeLaModif(charge, { ...charge, versions: [{ ...mise, texte: "un Cratyle" }] }).length, 1);
+    assert.equal(formeChangee(v, { ...v }), false);
+    assert.match(phraseDesMarquesPerdues([{ kind: "italic", mots: "Cratyle" }]), /« Cratyle » \(en italique\)/);
+  });
 });
 
 describe("la page des tags, en phrases", () => {
@@ -384,14 +420,25 @@ describe("la page des tags, en phrases", () => {
   });
 });
 
+describe("d'où vient une citation", () => {
+  test("le livre et la page d'abord ; un repère les remplace, dans l'œuvre", () => {
+    const proust = { auteurs: ["Proust"], oeuvre: "À la recherche", source: "Swann (Folio, 1988)", adresse: null, annonce: "p. 12" };
+    assert.deepEqual(provenanceLisible(proust), { titre: "Proust, Swann (Folio, 1988)", place: "p. 12" });
+    assert.deepEqual(provenanceLisible({ auteurs: ["Platon"], oeuvre: "La République", source: "Belles Lettres 1932",
+      adresse: "Rép. 514a", annonce: "p. 273" }), { titre: "Platon, La République", place: "Rép. 514a" });
+    assert.deepEqual(provenanceLisible({ auteurs: ["Pascal"], oeuvre: "Pensées" }), { titre: "Pascal, Pensées", place: null });
+    assert.deepEqual(provenanceLisible({}), { titre: null, place: null });
+  });
+});
+
 describe("la page d'une œuvre, en phrases", () => {
   test("le compte, la frise, l'étendue d'un groupe", () => {
     assert.equal(phraseDeLOeuvre({ citations: 115, placees: 96, travaux: [1, 2] }),
-                 "115 citations · 96 placées dans le texte, 19 sans adresse · citée dans 2 travaux");
+                 "115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux");
     assert.equal(phraseDeLOeuvre({ citations: 3, placees: 3, travaux: [] }), "3 citations · toutes placées dans le texte");
     assert.equal(phraseDeLOeuvre({ citations: 0, placees: 0 }), "0 citation");
     assert.equal(phraseDeLaFrise({ divisions: [1, 2], systeme: { libelle: "Stephanus" }, frise: { marques: [1, 2, 3] } }),
-                 "Où tombent mes citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
+                 "Répartition des citations : 3 citations placées dans l'œuvre (Stephanus), découpée en 2 livres.");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 541b" }), "Rép. 514a–Rép. 541b");
     assert.equal(etendueDuGroupe({ premiere: "Rép. 514a", derniere: "Rép. 514a" }), "Rép. 514a");
   });
@@ -405,7 +452,7 @@ describe("la barre d'onglets du téléphone", () => {
     assert.equal(ongletDeLaPage("/saisir.html"), "saisie");
     assert.equal(ongletDeLaPage("/reviser.html"), "reviser");
     assert.equal(ongletDeLaPage("/travaux.html"), "travaux");
-    for (const p of ["/importer.html", "/oceriser.html", "/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
+    for (const p of ["/tags.html", "/base.html"]) assert.equal(ongletDeLaPage(p), "plus");
     assert.equal(ongletDeLaPage("/inconnue.html"), null);
   });
 
@@ -426,13 +473,13 @@ describe("la barre d'onglets du téléphone", () => {
 });
 
 describe("le livre, à la saisie", () => {
-  test("chaque sorte de livre dit ce que l'enregistrement en fera", () => {
+  test("chaque sorte de livre se dit en deux mots", () => {
     assert.equal(phraseDuLivre(null), "");
     assert.match(phraseDuLivre(null, "Folio"), /« Folio » n'est pas choisi .* sans livre/);
     assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 3 }), "dans Ibid · 3 citations");
     assert.equal(phraseDuLivre({ genre: "base", edition: "E", libelle: "x", citations: 0 }), "dans Ibid · aucune citation encore");
-    assert.match(phraseDuLivre({ genre: "zotero", cle: "K", bibliotheque: "1", libelle: "x" }), /à l'enregistrement/);
-    assert.match(phraseDuLivre({ genre: "nomme", libelle: "x" }), /sans notice/);
+    assert.match(phraseDuLivre({ genre: "zotero", cle: "K", bibliotheque: "1", libelle: "x" }), /^notice Zotero$/);
+    assert.match(phraseDuLivre({ genre: "nomme", libelle: "x" }), /^nouveau livre$/);
   });
 
   test("le groupe Zotero compte les AUTRES notices", () => {
@@ -461,20 +508,20 @@ describe("l'écran Base", () => {
   });
 
   test("jamais sauvegardée se dit franchement", () => {
-    assert.equal(phraseDeLaSauvegarde({ derniere: null, nombre: 0 }, maintenant), "Aucune sauvegarde de cette base dans ce dossier.");
+    assert.equal(phraseDeLaSauvegarde({ derniere: null, nombre: 0 }, maintenant), "Aucune sauvegarde.");
     assert.equal(phraseDeLaSauvegarde({ derniere: { le: new Date(2026, 11, 12, 18, 2).toISOString() }, nombre: 3 }, maintenant),
       "Dernière : 12 décembre, 18 h 02 · 3 sauvegardes dans ce dossier");
   });
 
   test("l'index dit ce qui manque, puis ce qui est muet", () => {
     assert.equal(phraseDeLIndex({ versions: 0, perimees: 0, muettes: 0 }), "Aucune citation encore.");
-    assert.equal(phraseDeLIndex({ versions: 9, perimees: 0, muettes: 0 }), "À jour : chaque citation se retrouve par ses mots.");
+    assert.equal(phraseDeLIndex({ versions: 9, perimees: 0, muettes: 0 }), "À jour.");
     assert.equal(phraseDeLIndex({ versions: 9, perimees: 2, muettes: 1 }),
-      "2 citations pas encore indexées : une recherche ne les trouverait pas · 1 citation ne se retrouve par aucun mot.");
+      "2 citations pas encore indexées · 1 citation ne se retrouve par aucun mot.");
   });
 
   test("la bibliothèque dit d'où elle vient", () => {
-    assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /ne peut pas chercher/);
+    assert.match(phraseDeLaBibliotheque({ bibliotheque: null, provenance: null }), /Aucune bibliothèque/);
     assert.equal(phraseDeLaBibliotheque({ bibliotheque: "2979700", provenance: "editions" }),
       "Bibliothèque 2979700 — celle d'où viennent les livres importés.");
   });
@@ -712,7 +759,7 @@ describe("l'écran Importer (écran 2)", async () => {
 
   test("la carte Zotero date sa dernière lecture, ou dit qu'il n'y en a pas eu", () => {
     const maintenant = new Date(2026, 11, 16, 18, 0);
-    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /écran Base/);
+    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /dans Base/);
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: null, annotations: 0 }),
                  "Bibliothèque 1 · jamais lue depuis cette base");
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: new Date(2026, 11, 16, 8, 40).toISOString(), annotations: 3 }, maintenant),

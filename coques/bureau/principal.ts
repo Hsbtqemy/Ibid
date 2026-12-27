@@ -181,7 +181,7 @@ function menus(): Menu {
     {
       label: "Fichier",
       submenu: [
-        { label: "Nouvelle citation", accelerator: "CmdOrCtrl+N", click: () => allerA("/saisir.html") },
+        { label: "Ajouter une citation", accelerator: "CmdOrCtrl+N", click: () => allerA("/saisir.html") },
         { label: "Saisie rapide", accelerator: RACCOURCI, registerAccelerator: false, click: () => { void saisieRapide(); } },
         { label: "Raccourci actif dans tous les logiciels", type: "checkbox",
           checked: globalShortcut.isRegistered(RACCOURCI), click: (c) => changerLeRaccourci(c.checked) },

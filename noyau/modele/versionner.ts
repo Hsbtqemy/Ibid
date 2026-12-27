@@ -39,6 +39,7 @@ import { traducteurDeNom, traducteursDe } from "./oeuvres.ts";
 // légitime de le demander à celle-ci.
 export { ROLES, AUTORITES, RoleInconnue, AutoriteInconnue };
 import { avisDeLangueNeuve } from "./saisie.ts";
+import { rogner, poserMarques, type Marque } from "./mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 
 export class PassageInconnu extends Refusable {}
@@ -65,6 +66,8 @@ export type Ajout = {
    *  la RANGE. */
   traducteur?: string | null;
   traducteurTri?: string | null;
+  /** La mise en forme, comptée sur `texte` tel qu'il est donné ici. */
+  marques?: readonly Marque[];
 };
 
 /** Ajoute une version à un passage existant, et rend son identifiant.
@@ -133,6 +136,7 @@ export function versionner(db: DatabaseSync, a: Ajout): string {
     // rien n'a été enregistré. C'est le défaut que TYP-1 poursuit.
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(id, plier(texte), REGLE_VERSION);
+    if (a.marques?.length) poserMarques(db, id, rogner(a.texte, a.marques).marques);
     // DANS la transaction : une version refusée pour son traducteur — un original qui en
     // nommerait un — ne doit pas rester en base sans lui.
     if (a.traducteur?.trim())

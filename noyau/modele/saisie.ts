@@ -14,11 +14,13 @@ import { encoderIntervalle, type Composante } from "./locus.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { sqlAVerifier, sqlMoteur } from "./ocr.ts";
 import { AVIS_MUETTE } from "./indexer.ts";
-import { oeuvreDeTitre, auteurDeNom } from "./oeuvres.ts";
+import { oeuvreDeTitre, auteurDeNom, nomCourt } from "./oeuvres.ts";
+import { lignePublication } from "./publication.ts";
 import { commencer } from "./transaction.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { plainteDeLangue, avisDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { traducteurDeNom, traducteursDe, abreger, sqlAbreviation } from "./oeuvres.ts";
+import { sqlMarques, trierMarques, poserMarques, type Marque } from "./mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 
 export type Adresse = {
@@ -62,6 +64,8 @@ export type Citation = {
   /** « À vérifier », posé à la main à la saisie : on a recopié vite et on veut reprendre
    *  au livre. Dans la même insertion que le texte, pour la même raison que `ocr`. */
   aVerifier?: boolean;
+  /** L'italique, le gras, « je souligne » et le surlignage, à côté du texte nu. */
+  marques?: readonly Marque[];
   /** La note du lecteur sur le passage (`passage.note`) : ses mots, jamais ceux du texte. */
   note?: string;
 };
@@ -237,6 +241,8 @@ export function saisir(db: DatabaseSync, c: Citation): Saisie {
     db.prepare("INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)")
       .run(version, plier(c.texte), REGLE_VERSION);
 
+    if (c.marques?.length) poserMarques(db, version, c.marques);
+
     // La marque « à vérifier » naît avec le texte : `reviewed_at` reste nul, et c'est
     // l'absence de date qui porte la marque.
     if (c.ocr)
@@ -285,6 +291,8 @@ export type Recu = {
   passage: string;
   version: string;
   texte: string;
+  /** Sa mise en forme, relue de la base elle aussi. */
+  marques: Marque[];
   langue: string;
   /** Ce que ce texte EST. Relu de la base, et non de ce qu'on croit avoir demandé. */
   role: string;
@@ -312,7 +320,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
     SELECT v.language AS langue, v.locator AS page, v.text_raw AS texte, v.role AS role,
            e.label AS source, w.title AS oeuvre, w.sort_title AS oeuvre_tri,
            l.label AS adresse, w.abbreviation AS abreviation,
-           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin
+           l.system_id AS systeme, l.sort_start AS debut, l.sort_end AS fin,
+           ${sqlMarques("v.id")} AS marques
       FROM text_version v
       JOIN passage p ON p.id = v.passage_id
  LEFT JOIN edition e ON e.id = v.edition_id
@@ -322,7 +331,8 @@ export function recu(db: DatabaseSync, s: Saisie): Recu {
   if (!l) throw new Error(`aucune version ${s.version}`);
   const texte = String(l.texte);
   return {
-    passage: s.passage, version: s.version, texte, langue: String(l.langue),
+    passage: s.passage, version: s.version, texte, marques: trierMarques(texte, l.marques).posees,
+    langue: String(l.langue),
     role: String(l.role),
     oeuvre: l.oeuvre ?? null, oeuvreTri: l.oeuvre_tri ?? null,
     auteurs: (db.prepare(`
@@ -372,7 +382,14 @@ export type Trouvee = {
    *  est le piège que le dépôt s'est interdit sur `version`. */
   titreOeuvre: string | null;
   triOeuvre: string | null;
+  /** Les auteurs de l'œuvre, dans l'ordre, au NOM DE FAMILLE seul (`nomCourt`). La référence sans style les écrit devant le
+   *  titre : sans eux, « Proust » saisi à l'écran ne se retrouvait pas dans la copie. */
+  auteurs: string[];
   source: string | null;
+  /** Le livre, et ce qu'on en sait quand il est à nous : « Paris, Gallimard, 1949 ». `null`
+   *  pour un livre de Zotero, dont le libellé porte déjà l'éditeur et l'année. */
+  edition: string | null;
+  publication: string | null;
   /** De quelle notice Zotero vient la source, quand elle en vient d'une. C'est par là
    *  qu'on retrouve sa forme CSL, et sans ces deux-là il faudrait une seconde requête
    *  par citation rendue. */
@@ -397,6 +414,9 @@ export type Trouvee = {
    *  voyage AVEC la citation, comme la marque « à vérifier », et pour la même raison :
    *  une traduction se cite avec son traducteur partout où elle se cite. */
   traducteurs: string[];
+  /** La mise en forme qui vaut encore sur ce texte (`mise-en-forme.ts`). Celle qu'une
+   *  correction a décalée n'y est pas : elle ne se rend nulle part. */
+  marques: Marque[];
 };
 
 /** Les colonnes d'une citation prête à citer, écrites une seule fois.
@@ -430,7 +450,13 @@ const COLONNES = `
            -- haut.
            (SELECT w.sort_title FROM passage p JOIN work w ON w.id = p.work_id
              WHERE p.id = v.passage_id) AS tri_oeuvre,
-           e.label AS source, e.zotero_library_id AS bibliotheque,
+           (SELECT group_concat(nom, char(31)) FROM (
+              SELECT pe.name || char(30) || pe.sort_name AS nom FROM passage p
+                JOIN work_creator wc ON wc.work_id = p.work_id AND wc.role = 'author'
+                JOIN person pe ON pe.id = wc.person_id
+               WHERE p.id = v.passage_id ORDER BY wc.rank)) AS auteurs,
+           e.label AS source, e.id AS edition, e.publisher_place AS lieu,
+           e.publisher AS editeur, e.issued AS date, e.zotero_library_id AS bibliotheque,
            e.zotero_library_type AS type_bibliotheque,
            e.zotero_item_key AS cle_item,
            -- En sous-requêtes et non en jointure : le FROM de ces colonnes est écrit à
@@ -443,7 +469,8 @@ const COLONNES = `
            (SELECT group_concat(nom, char(31)) FROM (
               SELECT pe.name AS nom FROM text_version_creator tc
                 JOIN person pe ON pe.id = tc.person_id
-               WHERE tc.version_id = v.id ORDER BY tc.rank)) AS traducteurs`;
+               WHERE tc.version_id = v.id ORDER BY tc.rank)) AS traducteurs,
+           ${sqlMarques("v.id")} AS marques`;
 
 const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
@@ -455,7 +482,13 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   tri: l.tri as string | null,
   titreOeuvre: l.oeuvre as string | null,
   triOeuvre: l.tri_oeuvre as string | null,
+  auteurs: l.auteurs ? String(l.auteurs).split("\u001f").map((a) => {
+    const [nom, tri] = a.split("\u001e");
+    return nomCourt(nom!, tri!);
+  }) : [],
   source: l.source as string | null,
+  edition: l.edition as string | null,
+  publication: lignePublication(l as { lieu: string | null; editeur: string | null; date: string | null }),
   bibliotheque: l.bibliotheque as string | null,
   typeBibliotheque: l.type_bibliotheque as "users" | "groups" | null,
   cleItem: l.cle_item as string | null,
@@ -463,6 +496,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   aVerifier: l.a_verifier === 1,
   moteur: l.moteur as string | null,
   traducteurs: l.traducteurs ? String(l.traducteurs).split("\u001f") : [],
+  marques: trierMarques(String(l.texte), l.marques).posees,
 });
 
 /** Une citation par son identifiant, sans passer par l'index de repli.
@@ -697,8 +731,20 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     }
   }
   const nomAuteur = arg("auteur") || undefined;
-  if (nomAuteur && !oeuvre) {
-    console.error("--auteur demande --oeuvre : un auteur s'attache à une œuvre, pas à un passage.");
+  if (nomAuteur && !oeuvre && edition) {
+    // Un livre courant EST son œuvre : `saisir` la relira de l'édition.
+    const { auteurDuLivre } = await import("./editions.ts");
+    try { auteurDuLivre(db, edition, [{ nom: nomAuteur, ...(arg("auteur-tri") ? { tri: arg("auteur-tri")! } : {}) }]); }
+    catch (e) {
+      if (!(e instanceof Refusable)) throw e;
+      console.error(e.message);
+      transaction.annuler();
+      db.close();
+      process.exit(1);
+    }
+  } else if (nomAuteur && !oeuvre) {
+    console.error("--auteur demande --oeuvre ou --edition : un auteur s'attache à une œuvre " +
+                  "ou à un livre, pas à un passage.");
     transaction.annuler();
     db.close();
     process.exit(2);

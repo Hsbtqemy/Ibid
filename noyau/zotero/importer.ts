@@ -14,7 +14,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { LecteurZotero } from "./lecteur.ts";
 import { rapatrierParCle, lirePortee } from "./cache.ts";
-import { interpreter, type Interpretation } from "./annotations.ts";
+import { denuder, interpreter, type Interpretation } from "./annotations.ts";
+import { marquesDe, poserMarques } from "../modele/mise-en-forme.ts";
 import { ecartees } from "./ecarter.ts";
 import { etat, noter, joursDepuisIntegral, type Etat } from "./etat.ts";
 import { appliquer } from "./couleurs.ts";
@@ -309,14 +310,14 @@ export function ecrireCitation(
   // adopterait ses lignes les volerait à leur bibliothèque.
   const existante = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw AS local, za.texte_importe AS base,
-           za.couleur AS couleur_avant
+           za.couleur AS couleur_avant, za.imported_formats AS formats_avant
       FROM text_version v
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
      WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?
        AND (v.origin_scope = ? OR (v.origin_scope = '' AND ? = 'users'))`)
     .get(cleAnnotation, bibliotheque, lirePortee(bibliotheque).type) as {
       id?: string; passage_id?: string; local?: string; base?: string | null;
-      couleur_avant?: string | null;
+      couleur_avant?: string | null; formats_avant?: string | null;
     } | undefined;
 
   // L'ordre des trois questions compte, et c'est la première qui rend la divergence
@@ -325,8 +326,11 @@ export function ecrireCitation(
   // fois le resterait pour toujours.
   let issue: Issue = "creee";
   if (existante?.id) {
-    const base = existante.base ?? null;   // NULL : ligne sans base connue, donc intouchée
+    // Une base d'avant la mise en forme porte les balises de Zotero dans son texte : la
+    // comparer telle quelle signalerait une divergence que personne n'a faite.
+    const base = existante.base == null ? null : denuder(existante.base).texte;   // NULL : ligne sans base connue, donc intouchée
     if (existante.local === i.texte || base === null || existante.local === base) issue = "maj";
+    else if (existante.local === existante.base) issue = "maj";
     else issue = i.texte === base ? "preservee" : "divergente";
   }
   const preserve = issue === "preservee" || issue === "divergente";
@@ -385,27 +389,38 @@ export function ecrireCitation(
                   computed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
       .run(version, plier(texte), REGLE_VERSION);
 
+    // L'italique et le gras de Zotero, quand il les a changés — ou quand le texte sous eux a
+    // changé. Le reste est à nous et n'y passe pas : un surlignage, un « je souligne », et
+    // l'italique retiré à la main, qu'une simple réimportation ne doit pas remettre.
+    const formats = i.marques?.length ? JSON.stringify(i.marques) : null;
+    if (!preserve && (formats !== (existante?.formats_avant ?? null) || (formats && existante?.local !== texte)))
+      poserMarques(db, version, [
+        ...marquesDe(db, version).posees.filter((m) => m.kind !== "italic" && m.kind !== "bold"),
+        ...(i.marques ?? [])]);
+
     // La base ne bouge pas tant que la divergence n'est pas tranchée : l'adopter
     // reviendrait à signaler le conflit une seule fois, puis à l'oublier.
     db.prepare(`INSERT INTO zotero_annotation
                 (version_id, forme, provenance, couleur, position_json, ordre, texte_importe,
-                 commentaire, piece, piece_format)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
+                 commentaire, piece, piece_format, imported_formats)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT (version_id) DO UPDATE SET forme = excluded.forme,
                   provenance = excluded.provenance, couleur = excluded.couleur,
                   position_json = excluded.position_json, ordre = excluded.ordre,
                   texte_importe = excluded.texte_importe,
+                  imported_formats = excluded.imported_formats,
                   commentaire = excluded.commentaire,
                   -- Une lecture --rapide ne revoit pas la pièce qui n'a pas bougé : elle
                   -- connaît sa clé, pas son format. Ne pas savoir n'est pas savoir que non.
                   piece = COALESCE(excluded.piece, piece),
                   piece_format = COALESCE(excluded.piece_format, piece_format)`)
       .run(version, i.forme, i.provenance, i.couleur, i.position, i.ordre,
-           preserve ? existante!.base! : i.texte,
+           preserve ? denuder(existante!.base!).texte : i.texte,
            // Les mots du LECTEUR, gardés à part de ceux de l'auteur. Ils ne touchent
            // jamais `text_raw` : l'invariant 1 les en exclut dans son esprit même.
            "commentaire" in i ? i.commentaire : null,
-           piece?.cle ?? null, piece?.format ?? null);
+           piece?.cle ?? null, piece?.format ?? null,
+           preserve ? existante!.formats_avant ?? null : formats);
 
     // Dans la même transaction que la ligne qui porte la couleur : un tag posé sans que
     // la couleur soit enregistrée serait rétracté au prochain import, et une couleur

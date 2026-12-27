@@ -5,7 +5,7 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — le retour au PDF à la bonne page, commit `37c7c41`, 16 octobre : la pièce
+**Arrêté sur** — l'italique et le gras du lecteur de Zotero, lus au lieu de rester en balises, commit `ce35157`, 26 décembre (PR séparée vers `dev`). Avant eux, le retour au PDF à la bonne page, commit `37c7c41`, 16 octobre : la pièce
 jointe est gardée, et `voir` donne un lien `zotero://open-pdf/…` qui ouvre le lecteur sur la
 page du fichier. Écrit et éprouvé contre la forme du protocole, pas encore dans Zotero — la
 case reste ouverte pour ça, et la passe `cheminement` le demande. Avant lui, la table des
@@ -26,6 +26,7 @@ provenances, commit `443add1`, 19 septembre. Reste la localisation EPUB.
 - [x] Le commentaire d'une annotation est conservé, et pas seulement compté
 - [x] Une note de lecture ne part jamais dans un rendu, ni dans le texte cité
 - [x] La couleur d'une annotation produit un tag
+- [x] Une balise du lecteur de Zotero devient une mise en forme, et une réimportation complète répare les citations déjà entrées
 - [ ] Une annotation d'EPUB conserve sa localisation exploitable
 - [x] Deux annotations visant le même paragraphe produisent deux passages, et aucune fusion automatique
 - [x] La couleur produit un tag libre, promouvable dans le thésaurus sans perdre ses affectations

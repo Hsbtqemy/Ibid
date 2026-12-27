@@ -54,9 +54,10 @@ function dessiner() {
     : e.sansMoteur;
 
   $("styles-etat").textContent = e.styles.dossier
-    ? `${e.styles.nombre} style${e.styles.nombre > 1 ? "s" : ""} CSL installé${e.styles.nombre > 1 ? "s" : ""} dans Zotero (${e.styles.dossier}).`
-    : "Aucun dossier de styles Zotero trouvé : les références sortent dans la forme minimale.";
-  $("profils-etat").textContent = `Profils typographiques : ${e.profils.map(libelleDuProfil).join(" · ")}.`;
+    ? `${e.styles.nombre} style${e.styles.nombre > 1 ? "s" : ""} CSL installé${e.styles.nombre > 1 ? "s" : ""} dans Zotero.`
+    : "Aucun style Zotero : références en forme minimale.";
+  $("styles-etat").title = e.styles.dossier ?? "";
+  $("profils-etat").textContent = `Profils : ${e.profils.map(libelleDuProfil).join(" · ")}.`;
 }
 
 async function charger() {

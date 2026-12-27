@@ -26,7 +26,7 @@
 // échouer la compilation : elle laisse la police par défaut, et des glyphes manquants que
 // LuaLaTeX signale dans son journal — un défaut visible, et non une erreur bloquante.
 
-import { fragments, type Fragment, type Paragraphe } from "./docx.ts";
+import { couperLaFinale, fragments, type Fragment, type Paragraphe } from "./docx.ts";
 import { estDroiteAGauche } from "./typographie.ts";
 
 /** Les caractères que TeX lit comme des commandes, et ce qu'ils doivent devenir pour être
@@ -113,7 +113,7 @@ function couper(morceaux: Fragment[], motif: RegExp, debut: boolean): string {
 }
 
 function paragraphe(p: Paragraphe, principale: string): string {
-  const morceaux = fragments(p.html).map((f) => ({ ...f }));
+  let morceaux = fragments(p.html).map((f) => ({ ...f }));
   const note = p.note ? deFragments(fragments(p.note)) : "";
   const enNote = Boolean(note) && p.placement !== "texte";
 
@@ -131,9 +131,10 @@ function paragraphe(p: Paragraphe, principale: string): string {
   if (enNote && p.appelAvantPonctuation) {
     // L'appel AVANT la ponctuation finale, comme dans le docx : « …positif\footnote{…}. »
     // et non « …positif. »\footnote{…}.
-    const finale = couper(morceaux, PONCTUATION_FINALE, false);
+    const coupe = couperLaFinale(morceaux, PONCTUATION_FINALE);
+    morceaux = coupe.avant;
     corps = echapperTex(ouvre) + dansLangue(deFragments(morceaux)) + `\\footnote{${note}}` +
-      echapperTex(finale) + echapperTex(ferme);
+      deFragments(coupe.finale) + echapperTex(ferme);
   } else {
     corps = echapperTex(ouvre) + dansLangue(deFragments(morceaux)) + echapperTex(ferme) +
       (enNote ? `\\footnote{${note}}` : note ? ` ${note}` : "");

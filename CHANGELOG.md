@@ -25,6 +25,61 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Dans la saisie ordinaire, Ctrl ou Cmd + Entrée enregistre et continue.
 - L'écran ne conseille plus de commandes : il nomme l'écran où faire le geste.
 
+### Un seul bouton pour ajouter
+
+- **« + Ajouter »** remplace « + Nouvelle citation » et réunit trois façons de faire entrer des
+  citations : **Écrire**, **Scanner** et **Importer**. Les onglets Importer et Océriser
+  disparaissent ; leurs anciennes adresses ouvrent le bon mode.
+- **Scanner** a maintenant tout le formulaire de la saisie : recherche du livre, éditeur et
+  date, tags, dossiers, travail, note et aperçu.
+- Décocher « à vérifier » devant la page dit qu'on l'a relue.
+- **Importer** tient en trois lignes. Un fichier Kindle, Kobo ou le carnet de l'appli Kindle se
+  choisit au même endroit : Ibid le reconnaît.
+- Au téléphone, le « + » ouvre un menu : Écrire, Scanner, Importer.
+- Rappuyer sur « + Ajouter » dans Ajouter ne vide plus le formulaire en cours.
+- **Au doigt**, sur iPad comme sur téléphone : boutons de 44 px, et des champs assez grands pour
+  que Safari n'agrandisse plus la page à chaque saisie.
+- Les formulaires sont plus serrés, et les titres plus marqués : même taille et même filet sur
+  tous les écrans.
+- Au téléphone, la barre du bas a des **icônes**, avec leur nom en petit dessous, et deux champs
+  courts partagent une rangée.
+- Au téléphone, la barre d'enregistrement tient sur une ligne, et l'annonce d'un import dans la
+  largeur de l'écran.
+- La page scannée se voit entière, et sur iPad elle reste en vue pendant qu'on corrige le texte.
+- Après « Enregistrer », l'écran montre la citation enregistrée.
+
+### Sur iPad et sur téléphone
+
+- **Bibliothèque** : au téléphone, la barre d'onglets revient en bas ; elle était montée sous le
+  bandeau. Le volet des dossiers se ferme en touchant à côté.
+- Sur iPad et sur ordinateur, la liste défile seule : la recherche, les filtres et les noms des
+  colonnes restent en place.
+- Les menus ouverts au bas de l'écran s'affichent en entier.
+- Dans Ajouter et Modifier, les titres sont écrits dans leur cadre, et non plus sur sa bordure.
+- « Où ça se trouve » s'appelle **« Référence »**, « Classer » « Classement », et les autres titres
+  sont raccourcis : « Répartition des citations », « Contenu du fichier », « Repère dans l'œuvre ».
+- **Des textes plus courts** dans Travaux, Réviser, Base et Tags. Base ne demande plus de taper
+  une commande.
+
+### Italique, gras et surlignage
+
+- Quatre boutons au-dessus du texte, dans Ajouter et dans Modifier : italique, gras,
+  « je souligne » et surlignage. Ctrl+I et Ctrl+B marchent aussi.
+- **L'italique et le gras sortent** à la copie, en Word et en LaTeX.
+- **« Je souligne »** met en italique des mots que vous soulignez vous-même, et la référence
+  l'ajoute : « p. 46, je souligne ». Avec un style, la mention suit sa langue.
+- **Le surlignage ne sort jamais** d'Ibid : c'est un repère pour vous.
+- Coller depuis Word garde l'italique et le gras, et laisse les polices, les tailles et les
+  couleurs.
+- Le texte enregistré reste nu : la recherche ne change pas. Si un texte est corrigé et que
+  l'italique ne tombe plus sur ses mots, il n'est plus montré, et Modifier dit quoi refaire.
+- **Zotero** : l'italique et le gras posés dans son lecteur arrivent comme tels. Ils
+  s'affichaient en balises, `<i>Cratyle</i>`. Pour les citations déjà importées, relancer
+  un import complet suffit.
+- La mise en forme se voit partout où une citation s'affiche, dans la section Ibid de Zotero
+  aussi (sans le surlignage), et se pose aussi dans « + autre version » et dans Scanner.
+- En ligne de commande : `npm run mettre-en-forme`.
+
 ### Le greffon Zotero, après un essai dans Zotero 10
 
 - Dans la section « Ibid », la page se lit sous sa citation, et non plus à sa gauche.
@@ -34,7 +89,7 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ### L'océrisation a ses moteurs
 
-- L'écran **Océriser** peut lire une page une fois RapidOCR et Tesseract installés :
+- Le mode **Scanner** peut lire une page une fois RapidOCR et Tesseract installés :
   `--executant outils/ocr/moteurs/ibid-ocr.json` au lancement, et le guide est dans
   `outils/ocr/moteurs/LISEZMOI.md`.
 - Le moteur se choisit d'après la langue : RapidOCR pour le français, l'anglais,
@@ -50,6 +105,61 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 - Une sauvegarde faite avec la 1.0.0 se relit, livres de Zotero compris : elle était refusée.
 - Un chapitre rangé sous une thèse créée après lui ne fait plus échouer la restauration.
+
+### Saisir un livre courant
+
+- **Livre, auteur et page suffisent.** Le traducteur se montre en
+  cochant « traduction » ; l'œuvre et l'endroit du texte sont repliés sous
+  « autre repère que la page ». Un auteur sans œuvre était refusé : il
+  s'attache maintenant au livre.
+- Les libellés de la saisie tiennent en un ou deux mots.
+- **Le nom et le prénom de l'auteur se donnent à part**, et un livre peut avoir plusieurs
+  auteurs. La copie porte le nom seul, les listes se rangent à « Proust, Marcel ».
+- **Éditeur, lieu et date** d'un livre nommé à la main, et au besoin collection, volume,
+  édition et ISBN. Tout est facultatif. Ils sortent dans la copie, et avec un style dans la
+  note, le champ Word et la bibliographie, où ces livres manquaient. Ils se corrigent dans
+  l'écran Modifier, pour toutes les citations du livre, ou par `npm run editions -- --decrire`.
+- « Copier pour citer » sans style écrit l'auteur devant le titre : « (Proust, À la
+  recherche du temps perdu, p. 12) ».
+
+### Le volet gauche de la Bibliothèque
+
+- Un seul arbre, comme dans Zotero : la base et ses dossiers, « Non classées », « À vérifier »,
+  puis Travaux, Auteurs, Œuvres et Recherches enregistrées. Chaque ligne a son icône, chaque
+  branche se replie, et le pli se retient. Une rubrique vide ne s'affiche pas.
+- Les tags sont au pied du volet : ceux que portent les citations de la liste, avec un champ
+  pour les filtrer. Un clic resserre la liste du lieu, un deuxième tag la resserre encore. Les
+  tags choisis se lisent au-dessus de la table, avec leur croix.
+- Le lieu choisi est à plat, dans le bleu du bandeau. Les auteurs s'y lisent « Proust, Marcel ».
+- L'icône au bout de « Toute la base » ouvre une fenêtre pour créer un dossier. Le crayon du dossier choisi ouvre la même,
+  pour le renommer, le déplacer ou le supprimer.
+- Le nom de la base est centré dans son cadre, sur tous les écrans.
+
+### La Bibliothèque est un tableau
+
+- Une colonne par info : auteur, titre, citation, page, éditeur, lieu, date, tags, et, dans
+  « Affichage », traducteur, collection, paru dans, livre, langues et date d'ajout. Pour un
+  livre de Zotero, elles se lisent dans sa notice. L'auteur s'écrit « Proust, Marcel ».
+- Un clic sur l'en-tête range la liste, un second renverse. Les pages suivent leur livre, et
+  les cases vides viennent toujours à la fin.
+- Les colonnes et le tri choisis se retiennent d'une séance à l'autre, sur chaque appareil.
+- « Trier » quitte le menu « Affichage » : la colonne « page » donne l'ordre du texte, et
+  « ajoutée le » l'ajout récent. En ligne de commande : `chercher --trier date --sens desc`.
+- **Plus de place pour la liste** : la recherche tient à côté du compte. Chercher, filtres,
+  affichage et gestes sur un dossier sont des icônes, qui disent leur nom au survol.
+- Un filtre agit dès qu'on le choisit, et vider la recherche rend la liste entière.
+
+### Le livre et la page d'abord
+
+- **Bibliothèque** : la page s'affiche pour chaque citation. La liste ne montrait que les repères du type « Rép. 514a », et restait vide pour un roman.
+- **L'ordre du texte** suit les pages, livre par livre ; un repère passe devant quand une
+  citation en a un.
+- **La page d'une œuvre** groupe ses citations par édition, dans l'ordre des pages.
+- **Filtres** : un filtre « livre » ; les repères sont repliés sous « autre repère que
+  la page ».
+- L'édition revient sous la page quand l'œuvre est citée dans deux livres.
+- Tri, traductions, texte entier et colonnes sont réunis dans un menu « Affichage ».
+- La fiche et l'écran Modifier s'ouvrent sur le livre et la page.
 
 ### Un mode sombre
 

@@ -38,6 +38,8 @@ import { lieuCsl, nettoyer } from "./reference.ts";
 export type Note = {
   item: Record<string, unknown>;
   locator?: string | null;
+  /** Ce qui suit la référence, dans la même note : « , je souligne ». */
+  suffixe?: string | null;
   typeLocator?: string | null;
 };
 
@@ -89,7 +91,7 @@ export async function suiteDeNotes(
       const lieu = lieuCsl(n.locator, n.typeLocator);
       const grappe = {
         citationID: `ibid-${i}`,
-        citationItems: [{ id: ids[i]!, ...(lieu ?? {}) }],
+        citationItems: [{ id: ids[i]!, ...(lieu ?? {}), ...(n.suffixe ? { suffix: n.suffixe } : {}) }],
         // Une note par appel de note : c'est ce que `noteType=1` veut dire dans les
         // préférences qu'un document Word porte, et ce que les styles à notes attendent.
         properties: { noteIndex: i + 1 },

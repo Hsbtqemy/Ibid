@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { interpreter, repartir } from "../../noyau/zotero/annotations.ts";
+import { denuder, interpreter, repartir } from "../../noyau/zotero/annotations.ts";
 
 // Les six annotations réelles du 18 septembre 2026, dans leurs quatre formes.
 const SIX = [
@@ -126,5 +126,19 @@ describe("une forme qui porte le nom d'une propriété de prototype", () => {
     assert.equal(interpreter({ annotationType: "note", annotationComment: "x" }).provenance,
                  "lecteur");
     assert.equal(interpreter({ annotationType: "ink" }).sorte, "sans objet");
+  });
+});
+
+describe("les balises que le lecteur de Zotero écrit dans le texte", () => {
+  test("l'italique et le gras deviennent une mise en forme, le texte reste nu", () => {
+    const i = interpreter({ annotationType: "highlight", annotationText: "le <i>Cratyle</i> de <b>Platon</b>, n<sup>o</sup> 2" });
+    assert.ok(i.sorte === "citation");
+    assert.equal(i.texte, "le Cratyle de Platon, no 2");
+    assert.deepEqual(i.marques, [{ kind: "italic", debut: 3, fin: 10 }, { kind: "bold", debut: 14, fin: 20 }]);
+  });
+
+  test("un signe qui n'est pas une balise appariée reste du texte", () => {
+    for (const t of ["a < b et c > d", "la balise <b> seule", "</i> au début", "une <em>autre</em>"])
+      assert.deepEqual(denuder(t), { texte: t, marques: [] });
   });
 });

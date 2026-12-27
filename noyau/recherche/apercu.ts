@@ -10,20 +10,32 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { trier } from "../typo/collation.ts";
+import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 
 export type Apercu = {
   oeuvre: string | null;
   auteurs: string[];
+  /** Les langues où cette œuvre est citée dans PLUS D'UN livre : son titre seul n'y dit
+   *  plus dans lequel se trouve la page. */
+  plusieursLivres: string[];
   /** Les langues de toutes les versions du passage, la base d'abord. */
   langues: string[];
   /** Les libellés des tags du passage, rangés. */
   tags: string[];
   /** La première version qui n'est pas le texte de base — la traduction qu'on montre
    *  sous l'original. `null` pour un passage qui n'en a pas. */
-  traduction: { version: string; texte: string; langue: string } | null;
+  traduction: { version: string; texte: string; langue: string; marques: Marque[] } | null;
 };
 
-const vide = (): Apercu => ({ oeuvre: null, auteurs: [], langues: [], tags: [], traduction: null });
+const vide = (): Apercu => ({ oeuvre: null, auteurs: [], plusieursLivres: [], langues: [], tags: [], traduction: null });
+
+/** Le livre à nommer sous la page, quand l'œuvre est citée dans deux livres de la même
+ *  langue : « p. 12 » n'y désigne plus une seule page. `null` partout ailleurs. */
+export function livreAPreciser(
+  a: Apercu, t: { source: string | null; adresse: string | null; langue: string },
+): string | null {
+  return t.adresse === null && a.plusieursLivres.includes(t.langue) ? t.source : null;
+}
 
 export function apercus(db: DatabaseSync, passages: readonly string[], langue = "fr"): Map<string, Apercu> {
   const r = new Map<string, Apercu>(passages.map((p) => [p, vide()]));
@@ -40,18 +52,28 @@ export function apercus(db: DatabaseSync, passages: readonly string[], langue = 
     `SELECT p.id AS passage, pe.name AS nom FROM passage p
        JOIN work_creator wc ON wc.work_id = p.work_id AND wc.role = 'author'
        JOIN person pe ON pe.id = wc.person_id
-      WHERE p.id IN (${marques}) ORDER BY wc.rank`).all(...ids) as Array<{ passage: string; nom: string }>)
+      WHERE p.id IN (${marques}) ORDER BY wc.rank`).all(...ids) as Array<{ passage: string; nom: string }>) {
     r.get(String(l.passage))!.auteurs.push(String(l.nom));
+  }
 
   for (const l of db.prepare(
-    `SELECT passage_id AS passage, id, language, text_raw, is_base FROM text_version
+    `SELECT p.id AS passage, v.language AS langue FROM passage p
+       JOIN passage q ON q.work_id = p.work_id JOIN text_version v ON v.passage_id = q.id
+      WHERE p.id IN (${marques}) GROUP BY p.id, v.language HAVING count(DISTINCT v.edition_id) > 1`)
+    .all(...ids) as Array<{ passage: string; langue: string }>)
+    r.get(String(l.passage))!.plusieursLivres.push(String(l.langue));
+
+  for (const l of db.prepare(
+    `SELECT passage_id AS passage, id, language, text_raw, is_base,
+            ${sqlMarques("text_version.id")} AS marques FROM text_version
       WHERE passage_id IN (${marques}) ORDER BY is_base DESC, created_at, id`)
     .all(...ids) as Array<Record<string, unknown>>) {
     const a = r.get(String(l.passage))!;
     const langue = String(l.language);
     if (!a.langues.includes(langue)) a.langues.push(langue);
     if (Number(l.is_base) !== 1 && !a.traduction)
-      a.traduction = { version: String(l.id), texte: String(l.text_raw), langue };
+      a.traduction = { version: String(l.id), texte: String(l.text_raw), langue,
+                       marques: trierMarques(String(l.text_raw), l.marques).posees };
   }
 
   // Rangés sur leur forme à trier, comme partout où les tags se listent.

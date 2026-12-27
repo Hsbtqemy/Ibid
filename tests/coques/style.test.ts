@@ -43,6 +43,24 @@ describe("la feuille de style", () => {
   });
 });
 
+describe("les titres des cadres", () => {
+  test("aucun n'est posé sur la bordure : un cadre se titre à l'intérieur", () => {
+    // Une `legend` se dessine à cheval sur la bordure de son `fieldset`. Le groupe se dit
+    // au lecteur d'écran par `role="group"` et le titre qui le nomme.
+    const public_ = join(import.meta.dirname, "..", "..", "coques", "web", "public");
+    for (const f of readdirSync(public_).filter((x) => x.endsWith(".html")))
+      assert.doesNotMatch(readFileSync(join(public_, f), "utf8"), /<fieldset class="[^"]*\bcadre\b/, f);
+  });
+});
+
+describe("la barre du bas", () => {
+  test("chaque icône garde son nom écrit : seule, elle ne se devinerait pas", () => {
+    const js = readFileSync(join(import.meta.dirname, "..", "..", "coques", "web", "public", "bandeau.js"), "utf8");
+    assert.match(js, /a\.append\(icone\(nom\)\);\s*if \(libelle\) a\.append\(element\("span", \{ class: "libelle"/);
+    assert.doesNotMatch(STYLE, /\.onglets[^{}]*\.libelle[^{}]*\{[^}]*display:\s*none/);
+  });
+});
+
 describe("les écrans étroits", () => {
   test("rien ne cache la barre latérale de la Bibliothèque une fois ouverte", () => {
     // Travaux et la Bibliothèque ont la même barre, `#laterale`. Une règle de Travaux qui la
@@ -51,7 +69,7 @@ describe("les écrans étroits", () => {
     const caches = [...STYLE.matchAll(/^\s*([^{}\n]*\.laterale[^{}\n]*)\{\s*display:\s*none/gm)].map((m) => m[1]!.trim());
     assert.ok(caches.length >= 2, "la feuille a changé : relire cet essai");
     for (const c of caches.filter((x) => !x.includes("summary")))
-      assert.ok(c === ".coque > .laterale" || c.includes(".travaux"), `« ${c} » cacherait aussi la Bibliothèque`);
+      assert.ok(c === ".coque > .laterale:not(.ouverte)" || c.includes(".travaux"), `« ${c} » cacherait aussi la Bibliothèque`);
   });
 });
 
@@ -87,6 +105,7 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
     const paires = [
       ...["--texte-1", "--texte-2", "--texte-3"].flatMap((t) =>
         ["--fond", "--surface", "--lateral", "--teinte"].map((f) => [t, f])),
+      ["--texte-1", "--surligne"],
       ["--lieu", "--surface"], ["--lieu", "--survol"], ["--lieu", "--choisi"], ["--lieu", "--selection"],
       ["--encre", "--surface"], ["--encre", "--fond"], ["--encre", "--choisi"], ["--sur-encre", "--encre"],
       ["--ambre", "--ambre-fond"], ["--erreur", "--surface"],
@@ -111,6 +130,12 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
   test("chaque écran a un titre de premier rang", () => {
     for (const f of readdirSync(PUBLIC).filter((x) => x.endsWith(".html")))
       assert.match(readFileSync(join(PUBLIC, f), "utf8"), /<h1\b/, f);
+  });
+
+  test("la liste à lire n'a ni en-têtes ni colonnes de côté, et le téléphone y est toujours", () => {
+    assert.match(STYLE, /\.en-liste \.table thead, \.en-liste \.table td \{ display: none; \}/);
+    assert.match(STYLE, /\.en-liste \.table tbody td\.col-texte \{ display: block;/);
+    assert.match(readFileSync(join(PUBLIC, "app.js"), "utf8"), /const enListe = \(\) => telephone\.matches \|\|/);
   });
 
   test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {

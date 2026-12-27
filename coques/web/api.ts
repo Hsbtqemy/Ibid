@@ -12,11 +12,13 @@
 // remonte, parce qu'une erreur inconnue déguisée en message d'utilisateur est un défaut
 // qu'on ne retrouve plus.
 
+import { reporter, type Marque } from "../../noyau/modele/mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, RechercheVide, AdresseIndicible, type Ordre } from "../../noyau/recherche/chercher.ts";
-import { apercus } from "../../noyau/recherche/apercu.ts";
+import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
+import { champsDe } from "../../noyau/recherche/colonnes.ts";
+import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
-import { marquerAVerifier } from "../../noyau/modele/ocr.ts";
+import { accepter, marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import {
   etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot,
   type Cochee,
@@ -61,17 +63,20 @@ import {
   parVersion, saisir, derniereSaisie, systemes, recu, ROLES, AUTORITES, RoleInconnue, AutoriteInconnue,
   type Trouvee,
 } from "../../noyau/modele/saisie.ts";
-import { editions, nommerEdition } from "../../noyau/modele/editions.ts";
+import { auteurDuLivre, editions, nommerEdition } from "../../noyau/modele/editions.ts";
+import {
+  CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, type Publication,
+} from "../../noyau/modele/publication.ts";
 import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
-  oeuvreDeTitre, auteurDeNom, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
+  oeuvreDeTitre, auteurDeNom, nomEtPrenom, nomDeListe, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
   citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
 import {
-  lire as lireLaPage, ecrireRetenu, joindre, type Attente,
+  lire as lireLaPage, passageRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
 import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
@@ -191,7 +196,7 @@ export class Refus extends Error {}
  *  reste à l'écran : brancher un moteur ne se fait encore qu'au lancement du service. */
 const sansMoteur = (ctx: Contexte): string => ctx.appli
   ? "L'appli ne sait pas encore lire une photo de page. En attendant, recopier le passage " +
-    "dans « Nouvelle citation »."
+    "dans « + Ajouter »."
   : "Aucun moteur d'océrisation n'a été donné au service.\n" +
     "Le relancer avec : npm run coque -- --executant outils/ocr/moteurs/ibid-ocr.json";
 
@@ -242,6 +247,7 @@ function predicat(p: URLSearchParams): Predicat {
     accentsExacts: p.get("accents") === "1",
     concepts: p.getAll("tag"),
     conceptsStricts: p.get("strict") === "1",
+    conceptsTous: p.get("tous-les-tags") === "1",
     collections: p.getAll("collection"),
     // Les dossiers, sous-dossiers compris sauf demande contraire : la case « avec les
     // sous-dossiers » est cochée d'office, et c'est sa forme décochée qui voyage.
@@ -338,6 +344,25 @@ function versions(db: DatabaseSync, ids: readonly string[]): Trouvee[] {
 /** Ce que la saisie pose AUTOUR du texte, dans la transaction de `/api/citer` : la
  *  traduction tout de suite, les tags, les dossiers, l'usage dans un travail. Un refus de
  *  l'un d'eux annule tout — une citation n'entre pas à moitié classée. */
+/** La mise en forme que l'écran envoie avec un texte. Sa FORME se contrôle ici ; ses bornes
+ *  et ses genres, le noyau les juge contre le texte. */
+function marquesDites(v: unknown): Marque[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v)) throw new Refus("« marques » est une liste");
+  return v.map((x) => {
+    const m = seulement(x, ["kind", "debut", "fin"]);
+    return { kind: m.kind as Marque["kind"], debut: Number(m.debut), fin: Number(m.fin) };
+  });
+}
+
+/** Ce que l'écran dit d'un livre. Refuse un champ inconnu ; rend ceux qui sont là. */
+function publicationDite(x: unknown): Partial<Publication> {
+  const d = seulement(x, CHAMPS_DU_LIVRE);
+  for (const [n, v] of Object.entries(d))
+    if (v !== null && typeof v !== "string") throw new Refus(`« ${n} » est un texte`);
+  return d as Partial<Publication>;
+}
+
 function poserLaSuite(
   db: DatabaseSync, pose: { passage: string; version: string }, dit: Record<string, unknown>,
   livreDuTexte: string | null = null,
@@ -351,7 +376,7 @@ function poserLaSuite(
   };
   let traduction: string | null = null;
   if (dit.traduction !== undefined && dit.traduction !== null) {
-    const t = seulement(dit.traduction, ["texte", "langue", "page", "edition", "meme-livre", "traducteur", "traducteur-tri"]);
+    const t = seulement(dit.traduction, ["texte", "marques", "langue", "page", "edition", "meme-livre", "traducteur", "traducteur-tri"]);
     const mot = (n: string) => (typeof t[n] === "string" ? (t[n] as string).trim() : "");
     // « le même livre » (édition bilingue) se dit par un drapeau, et non en recopiant
     // l'identifiant du livre du texte : quand ce livre est une notice de Zotero ou un nom
@@ -360,7 +385,8 @@ function poserLaSuite(
     // Une traduction vide est une case dépliée et laissée blanche : rien à poser.
     if (mot("texte")) {
       traduction = versionner(db, {
-        passage: pose.passage, texte: mot("texte"), langue: mot("langue"),
+        passage: pose.passage, texte: String(t.texte), langue: mot("langue"),
+        marques: marquesDites(t.marques) ?? [],
         ...(mot("edition") || memeLivre ? { edition: mot("edition") || memeLivre } : {}),
         ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
         ...(mot("traducteur") ? { traducteur: mot("traducteur"), traducteurTri: mot("traducteur-tri") || null } : {}),
@@ -427,7 +453,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           page: entier(p.get("page"), 20),
           depuis: entier(p.get("depuis"), 0),
           // Le noyau refuse un ordre qu'il ne connaît pas, nommément.
-          ...(p.get("ordre") ? { ordre: p.get("ordre") as Ordre } : {}),
+          ...(p.get("ordre") ? { ordre: p.get("ordre")! } : {}),
+          ...(p.get("sens") ? { sens: p.get("sens") as Sens } : {}),
         });
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
@@ -442,6 +469,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       // Ce que les colonnes de la Bibliothèque montrent d'un passage — langues, tags,
       // œuvre, la traduction sous l'original —, pour toute la page en une fois.
       const vus = apercus(db, reponse.trouvailles.map((t) => t.passage));
+      const champs = champsDe(db, reponse.trouvailles.map((t) => t.version));
       // Rien ne répond : la graphie grecque de ce qu'on a tapé en lettres latines, si elle
       // rendrait quelque chose ici. APPROCHANTE, hors de la liste — un bouton, jamais un
       // résultat mêlé aux autres (invariant 7).
@@ -470,6 +498,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
               // ligne, et l'original est `base`. Sinon, la première traduction du passage.
               const traduction = t.base ? null : a.traduction;
               return {
+                champs: champs.get(t.version)!, precision: livreAPreciser(a, t),
                 oeuvre: a.oeuvre, auteurs: a.auteurs, langues: a.langues, tags: a.tags,
                 traduction: traduction
                   ? { ...traduction, sens: estDroiteAGauche(traduction.langue) ? "rtl" : "ltr" }
@@ -479,6 +508,16 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           })),
         },
       };
+    }
+
+    // Les tags du lieu : ceux que portent les citations de la liste, toutes pages
+    // confondues. Les mêmes paramètres que la liste, donc le même prédicat.
+    if (r.methode === "GET" && chemin === "/api/tags-du-lieu") {
+      try { return { statut: 200, corps: conceptsPortes(db, predicat(p)) }; }
+      catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
     }
 
     // LA FICHE : une citation, toutes ses versions avec CHACUNE son livre et sa page
@@ -562,7 +601,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
     if (r.methode === "POST" && chemin === "/api/modifier") {
       const dit = seulement(r.corps, ["version", "versions", "tags-ajoutes", "tags-retires",
-        "dossiers-ajoutes", "dossiers-retires", "note"]);
+        "dossiers-ajoutes", "dossiers-retires", "note", "livres"]);
       const liste = (n: string): string[] | undefined => {
         if (dit[n] === undefined) return undefined;
         if (!Array.isArray(dit[n]) || (dit[n] as unknown[]).some((x) => typeof x !== "string"))
@@ -571,7 +610,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
       if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
       const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
-        const v = seulement(x, ["version", "texte", "langue", "role", "page", "a-verifier", "fige"]);
+        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "page", "a-verifier", "fige"]);
         if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
         const mot = (n: string) => {
           if (v[n] === undefined) return undefined;
@@ -581,11 +620,18 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page");
         return {
           version: v.version,
-          ...(texte !== undefined ? { texte } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
+          ...(texte !== undefined ? { texte } : {}),
+          ...(v.marques !== undefined ? { marques: marquesDites(v.marques)! } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
           ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
           ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
         };
+      });
+      if (dit.livres !== undefined && !Array.isArray(dit.livres)) throw new Refus("« livres » est une liste");
+      const livres = ((dit.livres ?? []) as unknown[]).map((x) => {
+        const l = seulement(x, ["edition", "publication"]);
+        if (typeof l.edition !== "string") throw new Refus("chaque livre se désigne par « edition »");
+        return { edition: l.edition, publication: publicationDite(l.publication) };
       });
       if (dit.note !== undefined && dit.note !== null && typeof dit.note !== "string") throw new Refus("« note » est un texte");
       try {
@@ -593,7 +639,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         const tagsAjoutes = liste("tags-ajoutes"), tagsRetires = liste("tags-retires");
         const dossiersAjoutes = liste("dossiers-ajoutes"), dossiersRetires = liste("dossiers-retires");
         const fait = modifier(db, d.version, {
-          versions,
+          versions, livres,
           ...(tagsAjoutes ? { tagsAjoutes } : {}), ...(tagsRetires ? { tagsRetires } : {}),
           ...(dossiersAjoutes ? { dossiersAjoutes } : {}), ...(dossiersRetires ? { dossiersRetires } : {}),
           ...(dit.note !== undefined ? { note: dit.note as string | null } : {}),
@@ -623,7 +669,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
               const t = parVersion(db, x.id)!;
               return {
                 version: x.id, role: x.role, base: x.base, langue: x.langue, sens: sens(x.langue),
-                texte: x.texte, traducteurs: x.traducteurs, source: t.source,
+                texte: x.texte, marques: t.marques, traducteurs: x.traducteurs, source: t.source,
+                publication: t.publication,
                 annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
                 aVerifier: t.aVerifier,
               };
@@ -770,7 +817,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         statut: 200,
         corps: toutesLesPersonnes(db, p.get("langue") || "fr")
           .filter((x) => comptes.has(x.id))
-          .map((x) => ({ ...x, citations: comptes.get(x.id)! })),
+          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri), citations: comptes.get(x.id)! })),
       };
     }
     if (r.methode === "GET" && chemin === "/api/traducteurs") {
@@ -996,7 +1043,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
             const t = v ? parVersion(db, v) : null;
             return {
               id: u.id, claim: u.claim, contexte: u.contexte, ecarteLe: u.ecarteLe, copieeLe: u.copieeLe,
-              version: t?.version ?? null, texte: t?.texte ?? null, langue: t?.langue ?? null,
+              version: t?.version ?? null, texte: t?.texte ?? null, marques: t?.marques ?? [], langue: t?.langue ?? null,
               sens: t && estDroiteAGauche(t.langue) ? "rtl" : "ltr",
               source: t?.source ?? null, oeuvre: t?.titreOeuvre ?? null, adresse: t?.adresse ?? null,
               page: t?.locator ?? null, aVerifier: t?.aVerifier ?? false,
@@ -1387,12 +1434,13 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
 
     // Réparer ce qu'on a demandé, et seulement ça, AVANT l'enregistrement.
     if (r.methode === "POST" && chemin === "/api/saisie/reparer") {
-      const dit = seulement(r.corps, ["texte", "genres"]);
+      const dit = seulement(r.corps, ["texte", "genres", "marques"]);
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à réparer");
       const genres = dit.genres;
       if (!Array.isArray(genres) || genres.some((g) => !GENRES.includes(g as Genre)))
         throw new Refus(`« genres » est une liste prise dans : ${GENRES.join(", ")}.`);
-      return { statut: 200, corps: { texte: reparer(dit.texte, genres as Genre[]) } };
+      const repare = reparer(dit.texte, genres as Genre[]);
+      return { statut: 200, corps: { texte: repare, marques: reporter(dit.texte, repare, marquesDites(dit.marques) ?? []) } };
     }
 
     if (r.methode === "GET" && chemin === "/api/saisie") {
@@ -1406,7 +1454,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       return { statut: 200, corps: {
         systemes: systemes(db),
         // Le nombre de citations, que la liste des livres montre à côté de chacun.
-        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle, citations: e.versions })),
+        editions: editions(db).map((e) => ({ id: e.id, libelle: e.libelle, citations: e.versions,
+          deZotero: e.deZotero, publication: publicationDe(db, e.id) })),
         // Les rôles viennent du noyau, comme les systèmes : l'écran qui les réécrirait
         // en ferait une seconde liste, et le schéma en a déjà une sous forme de CHECK.
         roles: [...ROLES],
@@ -1440,9 +1489,11 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
 
     if (r.methode === "POST" && chemin === "/api/citer") {
-      const dit = seulement(r.corps, ["texte", "langue", "edition", "role",
+      const dit = seulement(r.corps, ["texte", "marques", "langue", "edition", "role",
                                       "oeuvre", "oeuvre-tri", "auteur", "auteur-tri",
                                       "traducteur", "traducteur-tri",
+                                      // Nom et prénom donnés à part, un ou plusieurs.
+                                      "auteurs", "traducteur-prenom",
                                       // La saisie refaite (écran 3) : tout ce qui se
                                       // décide en saisissant entre dans la MÊME
                                       // transaction que le texte.
@@ -1453,6 +1504,11 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
                                       // base : une notice de Zotero à rapatrier, ou un
                                       // nom donné à la main.
                                       "zotero", "zotero-bibliotheque", "zotero-type", "livre-nomme",
+                                      // Éditeur, lieu, date et le reste.
+                                      "publication",
+                                      // Une page scannée : le jeton de la lecture, et
+                                      // « la page EST le passage ».
+                                      "lecture", "tout",
                                       ...CHAMPS_ADRESSE]);
       // Le formulaire passe par la MÊME lecture d'adresse que les deux commandes, et
       // c'est tout l'intérêt de lui donner cette forme : `adresseDemandee` prend un
@@ -1463,7 +1519,19 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         const v = dit[n];
         return typeof v === "string" ? v : undefined;
       };
-      const texte = champ("texte") ?? "";
+      // UNE PAGE SCANNÉE passe par le même formulaire que le texte tapé. L'écran ne donne
+      // qu'un jeton : le moteur enregistré est celui de la lecture gardée. L'aperçu
+      // n'enregistre rien, et ne demande donc pas encore d'avoir coupé la page.
+      const jetonLu = champ("lecture") || undefined;
+      if (jetonLu && !ctx.attente) throw new Refus("ce service ne retient pas de lecture");
+      let retenu: ReturnType<typeof passageRetenu> | null = null;
+      if (jetonLu) {
+        try {
+          retenu = passageRetenu(ctx.attente!, jetonLu, champ("texte") ?? "",
+                                 marquesDites(dit.marques) ?? [], oui(dit, "tout") || oui(dit, "apercu"));
+        } catch (e) { if (estUnRefus(e)) throw new Refus((e as Error).message); throw e; }
+      }
+      const texte = retenu?.texte ?? champ("texte") ?? "";
       const cleZotero = champ("zotero")?.trim() || undefined;
       const livreNomme = champ("livre-nomme")?.trim() || undefined;
       if ([champ("edition"), cleZotero, livreNomme].filter(Boolean).length > 1)
@@ -1488,15 +1556,35 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       }
       let edition = champ("edition") || undefined;
       const titre = champ("oeuvre")?.trim() || undefined;
-      const nomAuteur = champ("auteur")?.trim() || undefined;
+      // Qui a écrit : `auteur` et sa forme à trier, ou `auteurs`, nom et prénom à part. Le
+      // noyau compose les deux formes, pour que l'écran n'ait pas à savoir laquelle est où.
+      const personnesDites = dit.auteurs ?? [];
+      if (!Array.isArray(personnesDites) || personnesDites.some((a) =>
+        typeof a?.nom !== "string" || (a.prenom !== undefined && typeof a.prenom !== "string")))
+        throw new Refus("« auteurs » est une liste de noms, chacun avec « nom » et « prenom ».");
+      const sansNom = (personnesDites as Array<{ nom: string; prenom?: string }>)
+        .find((a) => !a.nom.trim() && a.prenom?.trim());
+      if (sansNom) throw new Refus(`« ${sansNom.prenom!.trim()} » est un prénom sans nom : remplir aussi le nom de l'auteur.`);
+      const auteurs: Array<{ nom: string; tri?: string }> = [
+        ...(champ("auteur")?.trim()
+          ? [{ nom: champ("auteur")!.trim(), ...(champ("auteur-tri")?.trim() ? { tri: champ("auteur-tri")!.trim() } : {}) }] : []),
+        ...(personnesDites as Array<{ nom: string; prenom?: string }>).filter((a) => a.nom.trim())
+          .map((a) => { const c = nomEtPrenom(a.nom, a.prenom); return c.tri === c.nom ? { nom: c.nom } : c; }),
+      ];
+      const traducteur = champ("traducteur-prenom")?.trim() && champ("traducteur")?.trim()
+        ? nomEtPrenom(champ("traducteur")!, champ("traducteur-prenom"))
+        : { nom: champ("traducteur")?.trim() ?? "", tri: champ("traducteur-tri")?.trim() ?? "" };
       // L'ÉCRAN NE DEMANDAIT NI L'ŒUVRE NI L'AUTEUR, que la ligne de commande demande
       // depuis toujours. Une citation saisie à l'écran ne pouvait donc jamais paraître
       // sous les niveaux « auteur » et « œuvre » de l'index locorum — celui que tout
       // REN-2 a construit. Il fallait repasser par le terminal pour un geste que le
       // formulaire avait sous la main.
-      if (nomAuteur && !titre)
-        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
-                        "aussi l'œuvre.");
+      //
+      // L'ŒUVRE NE SE DEMANDE PLUS POUR UN LIVRE COURANT : le livre suffit à porter son
+      // auteur (`auteurDuLivre`). Sans livre ni œuvre, il n'y a rien à quoi l'attacher.
+      if (auteurs.length && !titre && !edition && !cleZotero && !livreNomme)
+        throw new Refus("un auteur s'attache à une œuvre ou à un livre, pas à un passage : " +
+                        "choisir le livre dans la liste, ou le nommer à la main.");
       // TOUT OU RIEN, comme à la ligne de commande : une citation refusée ne doit pas
       // laisser derrière elle une œuvre et une personne sans passage.
       const transaction = commencer(db);
@@ -1509,27 +1597,43 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         // ensemble, ou rien.
         if (notice) edition = rapatrier(db, bibliothequeZotero!, "local", notice, typeZotero).edition;
         else if (livreNomme) edition = nommerEdition(db, livreNomme, oeuvre ?? null);
-        if (oeuvre && nomAuteur)
-          auteurDeNom(db, oeuvre, nomAuteur, champ("auteur-tri")?.trim() || undefined);
+        if (dit.publication !== undefined) {
+          const pub = publicationDite(dit.publication);
+          if (!edition && CHAMPS_DU_LIVRE.some((c) => pub[c]?.trim()))
+            throw new Refus("l'éditeur, le lieu et la date sont ceux d'un livre : choisir le livre, ou le nommer.");
+          // Un livre nommé peut porter le nom d'un livre déjà là, dont l'écran n'a pas
+          // montré les champs : un vide n'y efface rien.
+          if (edition) decrireLeLivre(db, edition, livreNomme
+            ? Object.fromEntries(Object.entries(pub).filter(([, v]) => v?.trim())) : pub);
+        }
+        if (oeuvre) {
+          for (const a of auteurs) if (!reconnaitreLAuteur(db, oeuvre, a)) auteurDeNom(db, oeuvre, a.nom, a.tri);
+        } else if (edition && auteurs.length) auteurDuLivre(db, edition, auteurs);
         const pose = saisir(db, {
           ...(oeuvre ? { oeuvre } : {}),
           ...(champ("role") ? { role: champ("role") as Role } : {}),
           // QUI A FAIT CETTE VERSION, comme aux deux commandes : le noyau refuse un
           // original qui en nommerait un, et le refus arrive en phrase.
-          ...(champ("traducteur")?.trim()
-            ? { traducteur: champ("traducteur")!.trim(),
-                ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
+          ...(traducteur.nom
+            ? { traducteur: traducteur.nom, ...(traducteur.tri ? { traducteurTri: traducteur.tri } : {}) }
             : {}),
           texte,
+          marques: retenu?.marques ?? marquesDites(dit.marques) ?? [],
+          ...(retenu ? { ocr: retenu.ocr } : {}),
           // PRÉSENTE MAIS VIDE n'est pas ABSENTE. Le champ vidé par qui saisit
           // devenait « fr » en silence, et une citation grecque entrait en français.
           // Absent, le défaut s'applique ; vidé, `saisir` refuse et le dit.
-          langue: "langue" in dit ? (champ("langue") ?? "") : "fr",
+          langue: "langue" in dit ? (champ("langue") ?? "") : (retenu?.langue ?? "fr"),
           ...(edition ? { edition } : {}),
           ...adresseDemandee(champ),
-          ...(oui(dit, "a-verifier") ? { aVerifier: true } : {}),
+          // Une lecture de machine porte déjà sa marque : une seconde, posée à la main,
+          // survivrait à la correction du texte.
+          ...(!retenu && oui(dit, "a-verifier") ? { aVerifier: true } : {}),
           ...(champ("note")?.trim() ? { note: champ("note")!.trim() } : {}),
         });
+        // Décocher « à vérifier » devant la page, c'est dire qu'on l'a relue. Ne rien en
+        // dire ne lève rien.
+        if (retenu && "a-verifier" in dit && !oui(dit, "a-verifier")) accepter(db, pose.version);
         const suite = poserLaSuite(db, pose, dit, edition ?? null);
         // L'APERÇU : tout est écrit, rendu, puis annulé. Le rendu voit donc exactement ce
         // que l'enregistrement donnerait — l'œuvre, l'adresse, la page —, sans qu'une
@@ -1544,6 +1648,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           return { statut: 200, corps: { apercu: true, ...rendu } };
         }
         transaction.valider();
+        if (jetonLu) ctx.attente!.rendre(jetonLu);
         const ecrit = recu(db, pose);
         return {
           statut: 200,
@@ -1685,7 +1790,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
 
     if (r.methode === "POST" && chemin === "/api/versionner") {
       const dit = seulement(r.corps,
-                            ["version", "texte", "langue", "role", "edition", "page",
+                            ["version", "texte", "marques", "langue", "role", "edition", "page",
                              "traducteur", "traducteur-tri"]);
       const mot = (n: string) => (typeof dit[n] === "string" ? (dit[n] as string) : undefined);
       const version = mot("version") ?? "";
@@ -1697,6 +1802,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         const d = designer(db, { version });
         const ajoutee = versionner(db, {
           passage: d.passage, texte: mot("texte") ?? "", langue,
+          marques: marquesDites(dit.marques) ?? [],
           ...(mot("role") ? { role: mot("role") as Role } : {}),
           ...(mot("edition") ? { edition: mot("edition") } : {}),
           ...(mot("page") ? { locator: mot("page"), typeLocator: "page" as const } : {}),
@@ -1795,65 +1901,10 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       // évidente : le tiret de fin de ligne se garde, le blanc de paragraphe sépare. En
       // la réécrivant à l'écran on en ferait une seconde copie, et ce dépôt a passé la
       // journée à réparer des secondes copies.
-      const dit = seulement(r.corps, ["texte"]);
+      const dit = seulement(r.corps, ["texte", "marques"]);
       if (typeof dit.texte !== "string") throw new Refus("aucun texte à joindre");
-      return { statut: 200, corps: { prose: joindre(dit.texte.split("\n")) } };
-    }
-
-    if (r.methode === "POST" && chemin === "/api/ocr/citer") {
-      if (!ctx.attente) throw new Refus("ce service ne retient pas de lecture");
-      const dit = seulement(r.corps,
-        ["lecture", "texte", "langue", "edition", "tout", "role",
-         "oeuvre", "oeuvre-tri", "auteur", "auteur-tri", "traducteur", "traducteur-tri",
-         ...CHAMPS_ADRESSE]);
-      const champ = (n: string): string | undefined => {
-        const v = dit[n];
-        return typeof v === "string" ? v : undefined;
-      };
-      const edition = champ("edition") || undefined;
-      const titre = champ("oeuvre")?.trim() || undefined;
-      const nomAuteur = champ("auteur")?.trim() || undefined;
-      // LA MÊME QUESTION QU'À LA SAISIE, à la porte où l'œuvre est le plus évidente : on
-      // photographie une page d'un ouvrage qu'on a sous les yeux et qui ne sort pas.
-      if (nomAuteur && !titre)
-        throw new Refus("un auteur s'attache à une œuvre, pas à un passage : donner " +
-                        "aussi l'œuvre.");
-      // L'œuvre est résolue par `ecrireRetenu`, au moment d'écrire et sous le même point
-      // de reprise que la citation : voir `enEcrivant`.
-      const oeuvreDemandee = titre
-        ? {
-            titre,
-            ...(champ("oeuvre-tri")?.trim() ? { tri: champ("oeuvre-tri")!.trim() } : {}),
-            ...(nomAuteur ? { auteur: nomAuteur } : {}),
-            ...(champ("auteur-tri")?.trim() ? { auteurTri: champ("auteur-tri")!.trim() } : {}),
-          }
-        : undefined;
-      try {
-        const pose = ecrireRetenu(db, ctx.attente, champ("lecture") ?? "",
-          champ("texte") ?? "", {
-            ...(champ("langue") ? { langue: champ("langue")! } : {}),
-            ...(edition ? { edition } : {}),
-            ...(champ("role") ? { role: champ("role") as Role } : {}),
-            ...(champ("traducteur")?.trim()
-              ? { traducteur: champ("traducteur")!.trim(),
-                  ...(champ("traducteur-tri")?.trim() ? { traducteurTri: champ("traducteur-tri")!.trim() } : {}) }
-              : {}),
-            ...adresseDemandee(champ),
-          }, oui(dit, "tout"), oeuvreDemandee);
-        const ecrit = recu(db, pose);
-        return {
-          statut: 200,
-          corps: {
-            ...ecrit,
-            sens: estDroiteAGauche(ecrit.langue) ? "rtl" : "ltr",
-            avisMuette: ecrit.repli === "" ? AVIS_MUETTE : null,
-          },
-        };
-      } catch (e) {
-        if (estUnRefus(e))
-          throw new Refus((e as Error).message);
-        throw e;
-      }
+      const prose = joindre(dit.texte.split("\n"));
+      return { statut: 200, corps: { prose, marques: reporter(dit.texte, prose, marquesDites(dit.marques) ?? []) } };
     }
 
     // ─── relire les annotations de Zotero depuis l'écran ─────────────────────

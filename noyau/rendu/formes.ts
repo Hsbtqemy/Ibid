@@ -58,14 +58,16 @@ export function annoncerLocator(locator: string, type: string | null): string {
   }
 }
 
-/** La référence, dans l'ordre où on la lit : la source, puis le lieu dans le texte,
- *  puis la page — qui appartient à la version et non au passage. */
+/** La référence, dans l'ordre où on la lit : l'auteur, la source, ce qu'on
+ *  sait de sa publication, puis le lieu
+ *  dans le texte, puis la page — qui appartient à la version et non au passage. */
 export function reference(t: Trouvee): string {
   // Le traducteur APRÈS la source et avant le lieu : « trad. » qualifie l'édition qu'on
   // lit, pas le passage. Sans lui, une traduction personnelle se citait comme un texte
   // tombé du ciel.
-  return [t.source, t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
-          t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
+  const { auteurs: qui } = t;
+  return [qui.length > 1 ? `${qui.slice(0, -1).join(", ")} et ${qui.at(-1)}` : qui[0], t.source, t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
+          t.publication, t.adresse, t.locator && annoncerLocator(t.locator, t.typeLocator)]
     .filter(Boolean).join(", ");
 }
 
@@ -89,6 +91,8 @@ export function enNote(t: Trouvee, note: string): string {
 // elle vient de `--langue`. Un guillemet droit dedans sortait de l'attribut et cassait le
 // balisage de la citation — dans la sortie même qui va vers Word.
 import { echapper } from "./docx.ts";
+import { baliser } from "./mise-en-forme.ts";
+import type { Marque } from "../modele/mise-en-forme.ts";
 
 /** Le texte d'une citation, en HTML.
  *
@@ -99,12 +103,13 @@ import { echapper } from "./docx.ts";
  *
  *  Le docx dit la même chose dans sa langue — `w:br` —, et c'est `runsDe` qui l'écrit :
  *  deux formats pour une règle, et non deux règles. */
-export const htmlDuTexte = (s: string) => echapper(s).replace(/\n/g, "<br/>");
+export const htmlDuTexte = (s: string, marques: readonly Marque[] = []) =>
+  baliser(s, marques).replace(/\n/g, "<br/>");
 
 /** La même chose en HTML : c'est la représentation que Word, LibreOffice et Google
  *  Docs consomment tous en préservant la mise en forme. */
 export function enHtml(t: Trouvee, ref = reference(t), refEstDuHtml = false): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte)}&#160;&#187;` +
+  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte, t.marques)}&#160;&#187;` +
          (ref ? ` <span class="reference">(${refEstDuHtml ? ref : echapper(ref)})</span>` : "") +
          "</p>";
 }
@@ -119,8 +124,9 @@ export function enBlocTexte(texte: string, ref: string): string {
   return ref ? `${texte}\n\n${ref}` : texte;
 }
 
-export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuHtml = false): string {
-  return `<blockquote lang="${echapper(langue)}"><p>${htmlDuTexte(texte)}</p></blockquote>` +
+export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuHtml = false,
+                           marques: readonly Marque[] = []): string {
+  return `<blockquote lang="${echapper(langue)}"><p>${htmlDuTexte(texte, marques)}</p></blockquote>` +
          (ref ? `\n<p class="reference">${refEstDuHtml ? ref : echapper(ref)}</p>` : "");
 }
 
@@ -131,6 +137,6 @@ export function enBlocHtml(texte: string, langue: string, ref: string, refEstDuH
  *  détruirait ; c'est pour ça qu'il arrive par un chemin séparé du texte de la
  *  citation, qui, lui, est toujours échappé. */
 export function enNoteHtml(t: Trouvee, noteHtml: string): string {
-  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte)}&#160;&#187;</p>\n` +
+  return `<p lang="${echapper(t.langue)}">&#171;&#160;${htmlDuTexte(t.texte, t.marques)}&#160;&#187;</p>\n` +
          `<p class="reference">${noteHtml}</p>`;
 }

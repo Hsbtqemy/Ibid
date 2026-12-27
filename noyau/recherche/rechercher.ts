@@ -11,7 +11,8 @@ import { parLibelle as tagParLibelle } from "../modele/concepts.ts";
 import { designerCollection } from "../modele/collections.ts";
 import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
 import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
-import { chercher, RechercheVide, AdresseIndicible, type Reponse } from "./chercher.ts";
+import { chercher, RechercheVide, AdresseIndicible, ORDRES, type Reponse, type Sens } from "./chercher.ts";
+import { COLONNES_TRIABLES } from "./colonnes.ts";
 import { TexteIndicible, type Predicat } from "./predicat.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 import {
@@ -36,6 +37,7 @@ const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
   "base", "texte", "oeuvre", "auteur", "traducteur",
   "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim", "role", "autorite",
+  "trier", "sens",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -95,7 +97,10 @@ if (drapeau(args, "help") || args.length === 0) {
     "                          « Mes traductions personnelles » : --role translation\n" +
     "                          --autorite own\n" +
     "  --page N                combien de lignes (défaut 20). Le total, lui, est exact\n" +
-    "  --depuis N              la suite\n\n" +
+    "  --depuis N              la suite\n" +
+    "  --trier COLONNE         texte (l'ordre du livre), recent, ou une colonne :\n" +
+    `                          ${COLONNES_TRIABLES.join(", ")}\n` +
+    "  --sens desc             la même liste, à l'envers\n\n" +
     "  --sauver LIBELLÉ        enregistre CETTE recherche sous ce nom\n" +
     "  --recherches            les recherches enregistrées\n" +
     "  --rejouer LIBELLÉ       rejoue l'une d'elles, sur la base d'aujourd'hui\n" +
@@ -117,6 +122,19 @@ const borne = (nom: string, defaut: number): number => {
   }
   return Math.trunc(n);
 };
+
+/** Le tri, vérifié avant d'ouvrir la base : une faute de frappe se dit sans la lire. */
+const tri: { ordre?: string; sens?: Sens } = (() => {
+  const ordre = arg("trier"), sens = arg("sens");
+  const refuser = (m: string): never => { console.error(m); process.exit(2); };
+  if (ordre !== undefined && !ORDRES.includes(ordre))
+    refuser(`--trier ne connaît pas « ${ordre} ». Les colonnes : ${ORDRES.join(", ")}.`);
+  if (sens !== undefined && sens !== "asc" && sens !== "desc")
+    refuser(`--sens attend asc ou desc, et « ${sens} » n'en est pas un.`);
+  if (sens !== undefined && (ordre === undefined || ordre === "recent"))
+    refuser("--sens va avec --trier et une colonne.");
+  return { ...(ordre ? { ordre } : {}), ...(sens ? { sens: sens as Sens } : {}) };
+})();
 
 const db = baseOuSortirNommee(arg("base"));
 migrer(db);
@@ -252,7 +270,7 @@ if (rejoue) {
   // Refaite, jamais relue : c'est ce qui fait qu'elle intègre les citations ajoutées
   // depuis qu'on l'a écrite.
   const depuis = borne("depuis", 0);
-  afficher(rejouer(db, r!.id, { page: borne("page", 20), depuis }), `« ${r!.label} »`, depuis);
+  afficher(rejouer(db, r!.id, { page: borne("page", 20), depuis, ...tri }), `« ${r!.label} »`, depuis);
   fin();
 }
 
@@ -317,7 +335,7 @@ if (predicat.adresse && !predicat.adresse.systeme) {
 const depuis = borne("depuis", 0);
 let reponse: Reponse;
 try {
-  reponse = chercher(db, predicat, { page: borne("page", 20), depuis });
+  reponse = chercher(db, predicat, { page: borne("page", 20), depuis, ...tri });
 } catch (e) {
   if (e instanceof TexteIndicible || e instanceof AdresseIndicible
       || e instanceof RoleInconnue || e instanceof AutoriteInconnue) { console.error(e.message); fin(2); }

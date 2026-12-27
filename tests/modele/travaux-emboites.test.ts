@@ -182,7 +182,7 @@ describe("la migration 035 reconstruit la table sans rien perdre", () => {
     const p = saisir(db, { texte: "Gardé", langue: "fr" }).passage;
     db.prepare("INSERT INTO passage_use (id, passage_id, collection_id) VALUES ('u1', ?, ?)").run(p, c);
     db.prepare("INSERT INTO collection_reading (collection_id, document_name, field_count, unreadable_count, bookmark_count, result_json) VALUES (?, 'd.docx', 0, 0, 0, '{}')").run(c);
-    assert.deepEqual(migrer(db), ["035-travaux-emboites"]);
+    assert.deepEqual(migrer(db, toutes.filter((m) => m.id < "036")), ["035-travaux-emboites"]);
     assert.equal((db.prepare("SELECT collection_id AS c FROM passage_use WHERE id = 'u1'").get() as { c: string }).c, c);
     assert.equal(Number((db.prepare("SELECT count(*) AS n FROM collection_reading").get() as { n: number }).n), 1);
     assert.equal(collection(db, c).parent, null);

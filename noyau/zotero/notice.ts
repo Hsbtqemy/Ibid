@@ -13,10 +13,12 @@
 
 import type { TypeDeBibliotheque } from "./cache.ts";
 import type { DatabaseSync } from "node:sqlite";
+import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 
 export type CitationDeNotice = {
   version: string;
   texte: string;
+  marques: Marque[];
   langue: string;
   role: string;
   /** La page, telle que la version la porte (invariant 3). `null` pour un EPUB. */
@@ -37,7 +39,7 @@ export function citationsDeLaNotice(
 ): CitationDeNotice[] {
   const lignes = db.prepare(`
     SELECT v.id, v.text_raw, v.language, v.role, v.locator, v.locator_kind,
-           za.commentaire, za.couleur, za.texte_importe
+           za.commentaire, za.couleur, za.texte_importe, ${sqlMarques("v.id")} AS marques
       FROM edition e
       JOIN text_version v ON v.edition_id = e.id
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
@@ -47,6 +49,7 @@ export function citationsDeLaNotice(
   return lignes.map((l) => ({
     version: String(l.id),
     texte: String(l.text_raw),
+    marques: trierMarques(String(l.text_raw), l.marques).posees,
     langue: String(l.language),
     role: String(l.role),
     page: l.locator_kind === "page" ? l.locator ?? null : null,

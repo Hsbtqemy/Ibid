@@ -5,8 +5,18 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le mode sombre, commit `95066d9`, 23 décembre (PR séparée vers `dev`).
-Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
+**Arrêté sur** — un seul écran « Ajouter » pour écrire, scanner et importer, sans onglet Importer ni
+Océriser (décision de Hugo), commit `a5bd4ec`, 26 décembre, conduit dans un navigateur sans tête avec un
+moteur d'essai ; la passe de Hugo reste à faire (zone « Ajouter, les trois modes » de `qa/refonte.md`).
+Avant lui, la mise en forme montrée partout où une citation s'affiche, commit `6b6863a`, 26 décembre (PR 59 vers `dev`),
+après sa barre sur la saisie et Modifier (`ce35157`). Avant elle,
+le volet gauche en un seul arbre et les tags à son pied, comme dans Zotero,
+commit `4e91b27`, 26 décembre (PR 58 vers `dev`), après la fenêtre des dossiers (`1e2e820`). Avant lui, la Bibliothèque en tableau, une colonne par champ et le tri par colonne, la barre en icônes, commit
+`6ca9be5`, 26 décembre (PR séparée vers `dev`). Avant elle, éditeur, lieu et date d'un livre nommé à la main (migration 036), commit
+`25dc4f0`, 26 décembre (PR séparée vers `dev`). Avant eux, la Bibliothèque au livre et à la page, allégée, commit `1a0a843`, 26 décembre (PR
+séparée vers `dev`). Avant elle, la saisie d'un livre courant (livre, auteur en nom et prénom, page ; le
+reste replié), commit `7fa2cd0`, 26 décembre (PR séparée vers `dev`). Avant elle, le mode sombre, commit `95066d9`,
+23 décembre (PR séparée vers `dev`). Avant lui, la passe `qa/refonte.md` jouée au navigateur et ses défauts repris, commit `c80833c`,
 23 décembre (PR séparée vers `dev`). Avant elle, les travaux emboîtés à l'écran, commit `dbca83c`, 16 décembre (PR
 séparée vers `dev`) : la décision de CON-1 portée dans Travaux et dans la barre latérale
 de la Bibliothèque. Vérifié dans un navigateur sans tête ; la passe de Hugo reste à faire
@@ -131,7 +141,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Bibliothèque, fiche : « et la ranger dans le travail en cours » et « Apprendre » — le travail en cours est à écrire, Apprendre attend MEM
 - [ ] Les intitulés de la barre latérale en petites capitales, comme la maquette — trancher contre `style.test.ts`, qui interdit à la feuille de toucher à la casse
 - [x] La saisie refaite : champs qui grandissent, « Classer », aperçu pour citer, « à vérifier » à la main — mode « je tape le texte » ; ce qui manque est ci-dessous
-- [ ] Saisie, mode « je photographie la page » dans le même écran — il renvoie aujourd'hui à l'écran d'océrisation
+- [x] Saisie, mode « Scanner » dans le même écran, avec tout le formulaire
 - [ ] Saisie, le livre en liste de choix à trois groupes (déjà dans Ibid, dans Zotero, à la main) — attend la route de recherche Zotero
 - [ ] Saisie, l'encadré « s'affichera Il. I, 1–7 · ordre du texte : 1.1 → 1.7 » avant d'enregistrer, et « déjà sur cette œuvre » sous les tags
 - [x] Ce que la saisie propose sans l'appliquer : doublon probable, défauts de PDF, langue reconnue
@@ -142,7 +152,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [ ] Lot : « Apprendre les N » — attend MEM
 - [ ] Lot : suggestions de tags sous « ajouter un tag » — aujourd'hui la liste de tous les tags, sans choix
 - [x] Modifier une citation, version par version — l'écran 10 ; ce qui manque est ci-dessous
-- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Où ça se trouve » les montre sans les modifier
+- [ ] Modifier : changer l'œuvre, l'auteur et l'endroit — « Référence » les montre sans les modifier
 - [ ] Modifier : « détacher la traduction (elle redevient une citation à part) » — à écrire, MOD-3
 - [ ] Modifier : « voir la carte » depuis le bandeau des cartes à refaire
 - [x] La page des tags — l'écran 11 ; ce qui manque est ci-dessous
@@ -172,6 +182,12 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] Groupes Zotero : l'import des annotations d'un groupe — `importer --groupe ID`, portée « groups/ID »
 - [x] Groupes Zotero : le recueil depuis le greffon — la bibliothèque sélectionnée ; à voir dans un vrai Zotero (`qa/greffon.md`)
 - [ ] Notice Zotero : choisir une notice crée son œuvre d'après le titre, même si l'œuvre tapée existe déjà — à rapprocher avec la fusion d'éditions (MOD-3)
+- [x] « Ajouter » : écrire, scanner, importer sous un seul bouton
+- [x] Ajouter sur iPad et téléphone : ce qui reste fixé, ce qui défile, textes raccourcis — vérifié au navigateur ; Safari reste à voir (`qa/refonte.md`)
+- [x] Les autres écrans sur iPad et téléphone : onglets du téléphone revenus en bas, liste qui défile sous ses noms de colonnes, volet qui se ferme, textes raccourcis
+- [ ] Réviser : créer des cartes depuis l'écran — elles ne se créent encore qu'en ligne de commande
+- [ ] Scanner : prendre plusieurs passages de la même page — une lecture ne s'enregistre aujourd'hui qu'une fois
+- [ ] Base : dire comment installer la lecture de page sans commande à taper
 - [x] Importer, Réviser et Océriser prennent le bandeau commun — ils gardaient l'ancien, sans Travaux ni Base
 - [x] Importer refait d'après la maquette — l'écran 2 : cartes de source, annonce en table, barre collée ; ce qui manque est ci-dessous
 - [ ] Importer : la source « aucune · choisir… » — rattacher un ouvrage à n'importe quelle édition, pas seulement à la notice suggérée
@@ -186,6 +202,8 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] L'audit noté d'impeccable, le 23 décembre — de 14 à 17 sur 20, commit `8c28d25`
 - [x] Mode sombre — d'après le système ou au choix dans Base, commit `95066d9`
 - [x] Mode sombre : la teinte — noir profond, choisie par Hugo sur captures le 23 décembre
+- [x] Mise en forme : italique, gras, « je souligne », surlignage à la saisie et dans Modifier, montrés partout ; le collage garde l'italique et le gras de Word
+- [x] Mise en forme : aussi dans « + autre version » de la fiche, Océriser, le reçu, le doublon signalé et la section Ibid de Zotero
 - [ ] Éprouver les écrans avec un vrai lecteur d'écran — seul le contrôle automatique est passé
 - [ ] Modifier : quitter l'écran avec des changements non enregistrés ne prévient pas
 - [ ] À voir sur la machine de Hugo : vrai Zotero, vraies liseuses, collage et index dans Word, moteur d'océrisation, vrai téléphone

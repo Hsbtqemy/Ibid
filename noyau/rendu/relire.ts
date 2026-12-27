@@ -48,9 +48,9 @@ const PARTIES = ["word/document.xml", "word/footnotes.xml", "word/endnotes.xml"]
 // ─── L'URI, qui nous apprend ce que notre schéma ne sait pas ─────────────────
 //
 // `http://zotero.org/users/2979700/items/JV96PR7W` porte le TYPE de la bibliothèque —
-// `users` ou `groups` —, son identifiant et la clé de l'item. C'est exactement ce que
-// notre schéma ne stocke pas, et qui nous empêche d'écrire une `uris` dans nos propres
-// champs : un document produit par Zotero nous le rend.
+// `users` ou `groups` —, son identifiant et la clé de l'item. C'est la seule
+// identité qui ne bouge pas quand on corrige une notice, et nos propres champs la
+// portent aussi, quand Zotero nous l'a donnée.
 
 
 export type Uri = { type: "users" | "groups"; bibliotheque: string; cle: string };
@@ -60,7 +60,7 @@ const URI_ZOTERO = /^https?:\/\/zotero\.org\/(users|groups)\/([^/]+)\/items\/([^
 /** L'URI d'un item Zotero, décomposée — ou rien si ce n'en est pas une.
  *
  *  `null` plutôt qu'une erreur : un champ peut porter une URI que nous ne connaissons
- *  pas, et nos propres champs n'en portent aucune. Ne pas reconnaître n'est pas
+ *  pas, ou n'en porter aucune. Ne pas reconnaître n'est pas
  *  une panne. */
 export function lireUri(uri: string): Uri | null {
   const m = URI_ZOTERO.exec(uri.trim());
@@ -95,7 +95,7 @@ export function ouvrages(r: Releve): Ouvrage[] {
   const par = new Map<string, Ouvrage>();
   for (const c of r.citations)
     for (const i of c.items) {
-      // Les `uris` quand Zotero les a écrites ; sinon l'`id`, où nos propres exports
+      // Les `uris` quand Zotero les a écrites ; sinon l'`id`, où nos exports d'avant
       // mettent l'URI de la notice (c'est l'`id` du CSL-JSON que Zotero nous a rendu).
       const uri = (i.uris ?? []).map(lireUri).find((u) => u)
         ?? (typeof i.id === "string" ? lireUri(i.id) : null) ?? undefined;

@@ -7,7 +7,7 @@
 // quand l'écran montre déjà ce qu'elle proposait d'aller lister.
 
 const GESTES: Record<string, string> = {
-  importer: "écran Importer, « Zotero »",
+  importer: "« + Ajouter », « Importer »",
   corriger: "« Modifier… », sur la fiche de la citation",
   indexer: "écran Base, « Recherche »",
   sauvegarder: "écran Base, « Sauvegarde »",

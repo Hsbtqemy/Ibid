@@ -16,6 +16,8 @@
 //     — la page et les coordonnées, matière première de la lecture de la marge — et
 //     `annotationSortIndex`, l'ordre de lecture dans le document, déjà calculé.
 
+import { normaliserMarques, type Marque } from "../modele/mise-en-forme.ts";
+
 /** Les formes observées. Zotero peut en ajouter : ce qu'on ne connaît pas se range
  *  dans `inconnue` plutôt que d'être traité comme un surlignage par défaut. */
 export type Forme = "highlight" | "underline" | "image" | "note" | "text" | "ink" | "inconnue";
@@ -55,7 +57,7 @@ const PROVENANCES: Record<string, Provenance> = Object.assign(Object.create(null
 
 export type Interpretation =
   /** Des mots de l'auteur : ils deviennent une citation. */
-  | { sorte: "citation"; provenance: "auteur"; texte: string; page: string | null;
+  | { sorte: "citation"; provenance: "auteur"; texte: string; marques?: Marque[]; page: string | null;
       commentaire: string | null; couleur: string | null; position: string | null;
       ordre: string | null; forme: Forme }
   /** Des mots du lecteur posés sur la page : ils ne sont pas du texte cité. */
@@ -63,7 +65,7 @@ export type Interpretation =
       couleur: string | null; forme: Forme }
   /** Une forme que nous ne connaissons pas, porteuse d'un texte. Ni importée en
    *  silence, ni jetée en silence : montrée, pour qu'on tranche une fois. */
-  | { sorte: "à confirmer"; provenance: "inconnue"; texte: string; page: string | null;
+  | { sorte: "à confirmer"; provenance: "inconnue"; texte: string; marques?: Marque[]; page: string | null;
       commentaire: string | null; couleur: string | null; position: string | null;
       ordre: string | null; forme: Forme }
   /** Rien d'exploitable — une annotation vide, un trait de crayon. */
@@ -75,12 +77,49 @@ const chaine = (v: unknown): string | null =>
 const forme = (v: unknown): Forme =>
   typeof v === "string" && v in PROVENANCES ? (v as Forme) : "inconnue";
 
+/** Le texte d'une annotation, sans les balises que Zotero y écrit.
+ *
+ *  Son lecteur met en forme le texte d'un surlignage et le range tel quel, « le
+ *  <i>Cratyle</i> » : quatre balises, `i`, `b`, `sub`, `sup`, et rien d'échappé. Importées
+ *  comme du texte, elles s'affichaient et se collaient. L'italique et le gras deviennent
+ *  notre mise en forme ; l'exposant et l'indice, que nous ne tenons pas, perdent leur
+ *  balise et gardent leurs signes.
+ *
+ *  Seules les PAIRES comptent, comme chez Zotero : un « <b> » seul est du texte. */
+export function denuder(brut: string): { texte: string; marques: Marque[] } {
+  const balises = [...brut.matchAll(/<(\/?)(i|b|sub|sup)>/gi)]
+    .map((m) => ({ ou: m.index, long: m[0].length, ferme: m[1] === "/", nom: m[2]!.toLowerCase() }));
+  const ouvertes: typeof balises = [];
+  const paires: Array<[(typeof balises)[number], (typeof balises)[number]]> = [];
+  for (const b of balises) {
+    if (!b.ferme) { ouvertes.push(b); continue; }
+    const rang = ouvertes.map((o) => o.nom).lastIndexOf(b.nom);
+    if (rang >= 0) paires.push([ouvertes.splice(rang, 1)[0]!, b]);
+  }
+  if (!paires.length) return { texte: brut, marques: [] };
+  const otees = paires.flat().sort((a, b) => a.ou - b.ou);
+  let texte = "", curseur = 0;
+  const place = new Map<unknown, number>();
+  for (const b of otees) {
+    texte += brut.slice(curseur, b.ou);
+    curseur = b.ou + b.long;
+    place.set(b, [...texte].length);
+  }
+  texte += brut.slice(curseur);
+  return { texte, marques: normaliserMarques(texte, paires
+    .filter(([o]) => o.nom === "i" || o.nom === "b")
+    .map(([o, f]): Marque => ({ kind: o.nom === "i" ? "italic" : "bold", debut: place.get(o)!, fin: place.get(f)! }))
+    .filter((m) => m.fin > m.debut)) };
+}
+
 /** Ce qu'une annotation Zotero devient chez nous. */
 export function interpreter(donnees: Record<string, unknown>): Interpretation {
   const f = forme(donnees.annotationType);
   const provenance = PROVENANCES[f] ?? "inconnue";
-  const texte = chaine(donnees.annotationText);
-  const commentaire = chaine(donnees.annotationComment);
+  const lu = denuder(chaine(donnees.annotationText) ?? "");
+  const texte = chaine(lu.texte);
+  const marques = lu.marques.length ? { marques: lu.marques } : {};
+  const commentaire = chaine(denuder(chaine(donnees.annotationComment) ?? "").texte);
   const page = chaine(donnees.annotationPageLabel);
   const couleur = chaine(donnees.annotationColor);
   const commun = { page, couleur, forme: f,
@@ -99,7 +138,7 @@ export function interpreter(donnees: Record<string, unknown>): Interpretation {
 
   if (provenance === "auteur") {
     return texte
-      ? { sorte: "citation", provenance, texte, commentaire, ...commun }
+      ? { sorte: "citation", provenance, texte, ...marques, commentaire, ...commun }
       : { sorte: "sans objet", provenance, forme: f,
           raison: f === "image" ? "une région de page sans texte" : "un geste sans texte" };
   }
@@ -109,7 +148,7 @@ export function interpreter(donnees: Record<string, unknown>): Interpretation {
   // citations sans que rien ne le dise. On la montre, et on tranche une fois pour
   // toutes les suivantes.
   return texte
-    ? { sorte: "à confirmer", provenance, texte, commentaire, ...commun }
+    ? { sorte: "à confirmer", provenance, texte, ...marques, commentaire, ...commun }
     : { sorte: "sans objet", provenance, forme: f, raison: `forme inconnue « ${String(donnees.annotationType ?? "")} » sans texte` };
 }
 

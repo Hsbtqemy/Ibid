@@ -24,6 +24,7 @@
     "start": "npm run coque --",
     "coque": "node --disable-warning=ExperimentalWarning coques/web/service.ts",
     "indexer": "node --disable-warning=ExperimentalWarning noyau/modele/indexer.ts",
+    "mettre-en-forme": "node --disable-warning=ExperimentalWarning noyau/modele/mettre-en-forme.ts",
     "corriger": "node --disable-warning=ExperimentalWarning noyau/modele/corriger.ts",
     "supprimer": "node --disable-warning=ExperimentalWarning noyau/modele/supprimer.ts",
     "classer": "node --disable-warning=ExperimentalWarning noyau/modele/concepts.ts",
