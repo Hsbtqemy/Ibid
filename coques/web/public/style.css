@@ -758,6 +758,11 @@ body.coque {
 .lot .parts .pastille { margin: 0; }
 .lot .parts .part { color: var(--texte-3); font-variant-numeric: tabular-nums; }
 .lot .parts button { margin-left: auto; }
+.corriger-lot { display: grid; gap: .45rem; margin-top: .4rem; }
+.corriger-lot label { display: grid; gap: .1rem; margin: 0; font-size: 12.5px; color: var(--texte-2); opacity: 1; }
+.corriger-lot input { width: 100%; box-sizing: border-box; }
+.corriger-lot p { margin: 0; }
+.lot .actions > details { justify-self: stretch; }
 .lot .actions { display: grid; gap: .45rem; margin: 1rem 0; justify-items: start; }
 .coque .lot button.danger { color: var(--erreur); }
 .lot .annonce { font-size: 13px; color: var(--texte-2); margin: .3rem 0; }
@@ -779,7 +784,8 @@ body.coque {
 .importe ins { background: var(--ajout-fond); color: var(--ajout); text-decoration: none; }
 .pages { display: grid; gap: .35rem; }
 .page-de-version { display: flex; align-items: center; gap: .6rem; font-size: 13px; color: var(--texte-2); opacity: 1; }
-.page-de-version span { flex: 1; }
+.page-de-version .livre-de-version { flex: 1; min-width: 0; }
+.grille-champs .large { grid-column: 1 / -1; }
 .suppression { margin: 1rem 0 0; font-size: 13px; }
 .suppression .annonce { margin-left: .6rem; color: var(--texte-2); }
 .saisie .usages { list-style: none; padding: 0; margin: 0 0 .6rem; font-size: 13px; }
@@ -1023,8 +1029,21 @@ body.coque {
   display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; }
 .table-annonce .extraits td { background: var(--teinte); }
 .table-annonce .extraits ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .5rem; }
+.table-annonce .extraits p { margin: 0; }
 .table-annonce .extraits .citation { font-size: 15px; margin: 0; }
 .table-annonce .extraits .note { font-size: 12.5px; color: var(--texte-2); margin: .1rem 0 0; }
+/* Prendre ou laisser : ce qu'on laisse s'efface sans disparaître. */
+.col-choix { width: 1.6rem; padding-right: 0 !important; }
+.table-annonce td.col-choix input, .table-annonce .extraits input[type=checkbox] { width: 16px; }
+.table-annonce tr.laisse > :not(.col-choix) { opacity: .6; }
+.sous-ouvrage { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .7rem; font-size: 12.5px; font-weight: 400; color: var(--texte-2); }
+.sous-ouvrage a { color: var(--encre); }
+.sous-ouvrage .manque { color: var(--erreur); }
+.corriger-ouvrage { display: grid; gap: .35rem; margin: .35rem 0 .2rem; max-width: 26rem; }
+.corriger-ouvrage label { display: grid; gap: .1rem; margin: 0; font-size: 12.5px; font-weight: 400; color: var(--texte-2); opacity: 1; }
+.corriger-ouvrage input { width: 100%; box-sizing: border-box; }
+.un-extrait { display: flex; align-items: baseline; gap: .5rem; margin: 0; opacity: 1; }
+.un-extrait input { flex: none; }
 .lecture-du-fichier { margin-top: .8rem; }
 .lecture-du-fichier summary { cursor: pointer; color: var(--encre); font-size: 13px; }
 .lecture-du-fichier dl { font-size: 12.5px; }
@@ -1086,10 +1105,11 @@ body.coque {
   /* L'annonce tient en largeur : la source passe sous l'ouvrage, et le nombre de surlignages
      est déjà dans « voir les 12 ». */
   .table-annonce, .table-annonce :is(thead, tbody, tfoot) { display: block; }
-  .table-annonce tr { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem 6rem; border-bottom: 1px solid var(--filet); }
+  .table-annonce tr { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) 5.5rem 6rem; border-bottom: 1px solid var(--filet); }
   .table-annonce tr > * { border: 0 !important; min-width: 0 !important; }
-  .table-annonce tr > :nth-child(2):not([colspan]), .table-annonce thead th:last-child { display: none; }
+  .table-annonce tr > :nth-child(3):not([colspan]), #annonce thead th:last-child { display: none; }
   .table-annonce .col-source, .table-annonce [colspan] { grid-column: 1 / -1; }
+  .table-annonce .col-source { grid-column-start: 2; }
   .table-annonce [colspan]:empty { display: none; }
   .table-annonce td input { width: 5.2rem; }
 }

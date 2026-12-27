@@ -724,8 +724,8 @@ describe("l'écran Importer (écran 2)", async () => {
     surlignages: 492, nouveaux: 471, inchanges: 14, majes: 0, preserves: 0, ecartes: 7, notes: 38,
     ouvrages: { total: 6, nouveaux: [] }, connusDeZotero: [], extraits: null, ecrit: false,
     parOuvrage: Array.from({ length: 6 }, (_, i) => ({
-      ouvrage: `L${i}`, surlignages: 1, nouveaux: 1, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
-      langue: "fr", source: { edition: null, libelle: `L${i}`, deZotero: false, nouvelle: true }, suggestion: null })),
+      ouvrage: `L${i}`, surlignages: 1, nouveaux: 1, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, laisses: 0, notes: 0, aCompleter: null,
+      langue: "fr", source: { edition: null, auteurs: "", libelle: `L${i}`, deZotero: false, nouvelle: true }, suggestion: null })),
   };
 
   test("l'en-tête et le pied disent les comptes de la maquette, sans « (s) »", () => {
@@ -740,7 +740,7 @@ describe("l'écran Importer (écran 2)", async () => {
   test("la source d'un ouvrage dit si elle naîtrait, et d'où elle vient", () => {
     const o = rap.parOuvrage[0]!;
     assert.equal(v.sourceDeLOuvrage(o), "nouvelle : « L0 »");
-    assert.equal(v.sourceDeLOuvrage({ ...o, source: { edition: "E", libelle: "Essais, éd. Villey", deZotero: true, nouvelle: false } }),
+    assert.equal(v.sourceDeLOuvrage({ ...o, source: { edition: "E", auteurs: "", libelle: "Essais, éd. Villey", deZotero: true, nouvelle: false } }),
                  "Essais, éd. Villey (Zotero)");
   });
 
@@ -805,5 +805,56 @@ describe("les étiquettes du noyau, à l'écran", () => {
     assert.equal(v.libelleDuProfil("francais"), "français");
     assert.equal(v.libelleDuProfil("un-profil-neuf"), "un-profil-neuf", "l'inconnu se montre tel quel");
     assert.equal(v.libelleDuRole("constructor"), "constructor");
+  });
+});
+
+describe("choisir et corriger ce qu'on importe", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  const x = [{ cle: "a", issue: "nouveau" }, { cle: "b", issue: "maj" }, { cle: "c", issue: "inchange" }];
+  const o = { nouveaux: 1, majes: 1 };
+
+  test("décocher un surlignage, puis le dernier : l'ouvrage entier est laissé", () => {
+    const un = v.basculerUn(undefined, x, "a", false);
+    assert.deepEqual(un, new Set(["a"]));
+    assert.deepEqual(v.apresLesChoix(o, un, x), { nouveaux: 0, majes: 1, laisses: 1 });
+    assert.equal(v.basculerUn(un, x, "b", false), true);
+    assert.deepEqual(v.apresLesChoix(o, true), { nouveaux: 0, majes: 0, laisses: 2 });
+    assert.deepEqual(v.basculerUn(true, x, "a", true), new Set(["b"]), "en reprendre un seul d'un ouvrage laissé");
+    assert.equal(v.basculerUn(new Set(["b"]), x, "b", true), undefined);
+    assert.deepEqual(v.apresLesChoix(o, undefined), { nouveaux: 1, majes: 1, laisses: 0 });
+  });
+
+  test("un livre sans auteur se voit, et compléter se dit", () => {
+    const source = { edition: null, libelle: "L", auteurs: "", deZotero: false, nouvelle: true };
+    assert.deepEqual(v.auteurDeLOuvrage({ source, aCompleter: null }), { texte: "sans auteur", manque: true });
+    assert.deepEqual(v.auteurDeLOuvrage({ source, aCompleter: "Platon" }), { texte: "recevra son auteur : Platon", manque: false });
+    assert.equal(v.auteurDeLOuvrage({ source: { ...source, deZotero: true }, aCompleter: null }), null);
+    const la = { ...source, libelle: "La République", nouvelle: false };
+    assert.equal(v.nomDeLOuvrage({ ouvrage: "La République (Platon)", source: la }), "La République");
+    assert.equal(v.nomDeLOuvrage({ ouvrage: "scan_12", source: la }), "scan_12");
+    assert.equal(v.libelleDeLEcriture(0, 0, 2), "Donner leur auteur à 2 livres");
+  });
+
+  const livre = (l: string, auteurs: string, cochees: number, citations: number) =>
+    ({ libelle: l, auteurs, cochees, citations, publication: { editeur: "GF", lieu: null, date: null } });
+  test("le lot dit sa portée, et ne montre que ce que ses livres partagent", () => {
+    const etat = { livres: [livre("A", "Platon", 1, 3), livre("B", "", 1, 1)], sansLivre: 0, langues: [{ langue: "fr", n: 2 }] };
+    const c = v.champsDuLot(etat);
+    assert.equal(c.titre, null);
+    assert.deepEqual(c.auteurs, { valeur: "", differe: true });
+    assert.deepEqual(c.editeur, { valeur: "GF", differe: false });
+    assert.equal(v.porteeDuLot(etat), "Vaut pour toutes les citations de ces 2 livres : 4, dont 2 cochées.");
+    assert.equal(v.porteeDuLot({ ...etat, livres: [livre("B", "", 1, 1)] }), "Vaut pour la citation de ce livre.");
+    assert.equal(v.phraseDeLaCorrection({ deplacees: 0, livres: 2, langue: 1 }), "2 livres corrigés, langue corrigée sur 1 citation.");
+  });
+
+  test("« Modifier » compte le livre corrigé et le livre changé", () => {
+    const ver = { version: "V", langue: "fr", texte: "t", role: "original", page: null, aVerifier: false, fige: false, source: "A" };
+    const charge = { versions: [ver], tags: [], dossiers: [], note: null,
+      livres: [{ edition: "E", libelle: "A", auteurs: "", publication: { editeur: null } }] };
+    const courant = (livreDeV: string, titre: string, auteurs: string) => ({ ...charge, versions: [{ ...ver, livre: livreDeV }],
+      livres: [{ edition: "E", titre, auteurs, publication: { editeur: "" } }] });
+    assert.deepEqual(changementsDeLaModif(charge, courant("A", "A", "")), []);
+    assert.deepEqual(changementsDeLaModif(charge, courant("B", "A", "Platon")), ["le livre", "les infos de « A »"]);
   });
 });

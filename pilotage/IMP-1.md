@@ -5,7 +5,11 @@ statut: interrompu
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — l'appli Kindle et Apple Books, commit `aa4eb7d`, 13 décembre :
+**Arrêté sur** — le choix de ce qu'on importe et l'auteur des livres (demande de Hugo, après son
+premier import d'Apple Books), commit `c6e01f2`, 27 décembre : on décoche un livre ou un
+surlignage, ce qu'on laisse revient à l'import suivant, et l'auteur que donne la source devient
+celui du livre au lieu de rester collé au titre. Vérifié dans un navigateur sans tête, sur une base
+Apple Books fabriquée ; la passe de Hugo reste à faire. Avant lui, l'appli Kindle et Apple Books, commit `aa4eb7d`, 13 décembre :
 `recueillir --carnet` lit le carnet exporté par l'appli Kindle (HTML ou CSV) et le range
 sous `kindle`, avec l'identité de la liseuse ; `recueillir --apple-books` lit les deux
 bases d'Apple Books sur le Mac, copiées, l'UUID pour identité. Écrits sans fichier réel,
@@ -92,6 +96,12 @@ Avant lui, le cadrage du 19 septembre.
 - [ ] Une vraie base Apple Books : les noms de colonnes, `ZANNOTATIONDELETED`, les signets sans texte
 - [ ] macOS laisse-t-il lire le conteneur d'Apple Books sans « Accès complet au disque »
 - [ ] Le CFI d'Apple Books, utilisable par le retour au texte
+
+### Choisir et corriger, après le premier import réel d'Apple Books
+- [x] Un livre ou un surlignage se laisse de côté avant d'écrire, dans tous les imports, et revient à l'import suivant
+- [x] L'auteur donné par la source devient celui du livre, et un livre déjà entré sans auteur le reçoit
+- [x] Le titre et l'auteur d'un livre neuf se corrigent avant qu'il entre
+- [ ] Trancher s'il faut un « ne plus proposer » pour ce qu'on laisse chaque fois
 
 ### Ce que l'import n'a pas le droit de faire
 - [x] Aucun fichier source n'est modifié, jamais

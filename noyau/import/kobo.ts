@@ -283,7 +283,7 @@ export function lireSurlignagesKobo(db: DatabaseSync): LectureKobo {
     const pos = { chapitre: l.chapitre ?? null, de: l.de ?? null, deDecalage: l.de_decalage ?? null,
                   a: l.a ?? null, aDecalage: l.a_decalage ?? null };
     r.surlignages.push({
-      cle: id, ouvrage, texte,
+      cle: id, ouvrage, auteur: l.auteur ? String(l.auteur) : null, texte,
       note: l.note && String(l.note).trim() ? String(l.note) : null,
       langue: l.langue && String(l.langue).trim() ? String(l.langue).trim() : null,
       page: null, emplacement: null,

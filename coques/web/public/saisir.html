@@ -249,7 +249,7 @@
       </div>
       <div class="defile">
         <table class="table table-annonce">
-          <thead><tr><th scope="col">Ouvrage</th><th scope="col" class="nombre">Surlignages</th>
+          <thead><tr><th scope="col" class="col-choix"><input type="checkbox" id="tout-prendre" aria-label="prendre tous les ouvrages"></th><th scope="col">Ouvrage</th><th scope="col" class="nombre">Surlignages</th>
             <th scope="col" class="nombre" id="col-entreraient">Entreraient</th><th scope="col">Langue</th><th scope="col">Source</th></tr></thead>
           <tbody id="ouvrages"></tbody>
           <tfoot><tr id="pied"></tr></tfoot>
@@ -272,6 +272,14 @@
       <div class="tete-annonce">
         <h2 id="zotero-titre"></h2>
         <p class="compte" id="zotero-source"></p>
+      </div>
+      <div class="defile">
+        <table class="table table-annonce" id="table-zotero">
+          <thead><tr><th scope="col" class="col-choix"><input type="checkbox" id="tout-prendre-zotero" aria-label="prendre tous les documents"></th>
+            <th scope="col">Document</th><th scope="col" class="nombre">Annotations</th>
+            <th scope="col" class="nombre" id="col-entreraient-zotero">Entreraient</th></tr></thead>
+          <tbody id="documents"></tbody>
+        </table>
       </div>
       <dl id="lignes-zotero"></dl>
       <div id="avis-zotero"></div>

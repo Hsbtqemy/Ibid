@@ -33,7 +33,8 @@ import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
 import { plainteDuLocator } from "../rendu/formes.ts";
 import { empreinte } from "../memo/cartes.ts";
 import { Refusable } from "../refus.ts";
-import { publicationDe, decrireLeLivre, type Publication } from "./publication.ts";
+import { publicationDe, type Publication } from "./publication.ts";
+import { auteursDuLivre, corrigerLeLivre, changerDeLivre, nommerEdition, editionDeLibelle, type CorrectionDeLivre } from "./editions.ts";
 
 export class VersionInconnue extends Refusable {}
 export class VersionEtrangere extends Refusable {}
@@ -48,6 +49,8 @@ export type VersionAModifier = {
   /** Le livre de CETTE version, et sa page (invariant 3). `pageModifiable` est faux quand
    *  le lieu n'est pas une page — une position EPUB ne se retape pas en page. */
   source: string | null;
+  /** Faux pour une annotation Zotero : son livre est la notice où elle a été surlignée. */
+  livreModifiable: boolean;
   page: string | null;
   pageModifiable: boolean;
   /** Posée à la main (migration 027). */
@@ -65,7 +68,11 @@ export type VersionAModifier = {
   marquesPerdues: LigneDeMarque[];
 };
 
-export type LivreAModifier = { edition: string; libelle: string; deZotero: boolean; publication: Publication };
+export type LivreAModifier = { edition: string; libelle: string; deZotero: boolean; publication: Publication;
+  /** Ses auteurs, d'un trait : « Deleuze, Gilles ; Guattari, Félix ». Vide pour Zotero. */
+  auteurs: string;
+  /** Combien de citations viennent de ce livre : le corriger les touche toutes. */
+  citations: number };
 
 export type CitationAModifier = {
   passage: string;
@@ -90,10 +97,12 @@ const passageDe = (db: DatabaseSync, version: string): string => {
 };
 
 const livresDe = (db: DatabaseSync, passage: string): LivreAModifier[] => (db.prepare(`
-    SELECT e.id, e.label, e.zotero_item_key AS cle FROM edition e
+    SELECT e.id, e.label, e.zotero_item_key AS cle,
+           (SELECT count(DISTINCT v.passage_id) FROM text_version v WHERE v.edition_id = e.id) AS n FROM edition e
      WHERE e.id IN (SELECT edition_id FROM text_version WHERE passage_id = ?) ORDER BY e.label`)
-  .all(passage) as Array<{ id: string; label: string; cle: string | null }>)
-  .map((e) => ({ edition: e.id, libelle: e.label, deZotero: e.cle !== null, publication: publicationDe(db, e.id) }));
+  .all(passage) as Array<{ id: string; label: string; cle: string | null; n: number }>)
+  .map((e) => ({ edition: e.id, libelle: e.label, deZotero: e.cle !== null, publication: publicationDe(db, e.id),
+    auteurs: e.cle !== null ? "" : auteursDuLivre(db, e.id), citations: Number(e.n) }));
 
 /** Tout ce que l'écran « Modifier » montre, pour la citation dont `version` est une version. */
 export function aModifier(db: DatabaseSync, version: string, langue = "fr"): CitationAModifier {
@@ -108,14 +117,14 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     Array<{ n: string }>).map((x) => String(x.n));
   const versions = versionsDe(db, passage).map((v): VersionAModifier => {
     const t = parVersion(db, v.id)!;
-    const l = db.prepare(`SELECT v.needs_review_at AS main, v.typography_frozen AS fige,
+    const l = db.prepare(`SELECT v.needs_review_at AS main, v.typography_frozen AS fige, v.origin,
                                  EXISTS (SELECT 1 FROM ocr_reading o WHERE o.version_id = v.id AND o.reviewed_at IS NULL) AS ocr,
                                  za.texte_importe AS zotero, za.imported_formats AS formats, rh.texte_importe AS liseuse
                             FROM text_version v
                             LEFT JOIN zotero_annotation za ON za.version_id = v.id
                             LEFT JOIN reader_highlight rh ON rh.version_id = v.id
                            WHERE v.id = ?`).get(v.id) as
-      { main: string | null; fige: number; ocr: number; zotero: string | null; formats: string | null; liseuse: string | null };
+      { main: string | null; fige: number; origin: string; ocr: number; zotero: string | null; formats: string | null; liseuse: string | null };
     const importe = l.zotero !== null ? { de: "zotero" as const, texte: l.zotero, marques: JSON.parse(l.formats ?? "[]") as Marque[] }
       : l.liseuse !== null ? { de: "liseuse" as const, texte: l.liseuse, marques: [] } : null;
     const actuelle = empreinte(v.texte);
@@ -127,7 +136,7 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
     return {
       marques: posees, marquesPerdues: perdues,
       version: v.id, base: v.base, role: v.role, langue: v.langue, texte: v.texte,
-      traducteurs: v.traducteurs, source: t.source,
+      traducteurs: v.traducteurs, source: t.source, livreModifiable: l.origin !== "zotero_annotation",
       page: t.typeLocator === "page" ? t.locator : null,
       pageModifiable: t.typeLocator === null || t.typeLocator === "page",
       aVerifier: l.main !== null, lectureNonRelue: l.ocr === 1, fige: l.fige === 1,
@@ -160,6 +169,8 @@ export type ModifVersion = {
   role?: string;
   /** Vide : la page est retirée. */
   page?: string;
+  /** Le livre où la ranger : l'identifiant ou le libellé d'un livre de la base, ou un nom neuf. */
+  livre?: string;
   aVerifier?: boolean;
   fige?: boolean;
 };
@@ -167,7 +178,7 @@ export type ModifVersion = {
 export type Modification = {
   versions?: ModifVersion[];
   /** Ce qu'on sait des livres : vaut pour TOUTES les citations du livre. */
-  livres?: Array<{ edition: string; publication: Partial<Publication> }>;
+  livres?: Array<{ edition: string } & CorrectionDeLivre>;
   /** Des libellés : un tag qui n'existe pas naît. */
   tagsAjoutes?: string[];
   /** Des identifiants de tag. */
@@ -180,7 +191,7 @@ export type Modification = {
 
 /** Un changement fait, pour que l'écran — et la commande — le disent. */
 export type Changement =
-  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige"; version: string; langue: string }
+  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "livre-de" | "page" | "a-verifier" | "fige"; version: string; langue: string }
   | { genre: "livre" | "tag" | "dossier" | "note"; n: number };
 
 /** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
@@ -190,12 +201,20 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
   const t = commencer(db);
   try {
     const faits: Changement[] = [];
+    // AVANT les versions : une citation qui change de livre n'est plus de celui qu'on corrige.
+    let livres = 0;
+    for (const l of m.livres ?? []) {
+      if (!livresDe(db, passage).some((x) => x.edition === l.edition))
+        throw new VersionEtrangere(`le livre ${l.edition} n'est pas celui de cette citation`);
+      if (corrigerLeLivre(db, l.edition, l)) livres++;
+    }
+    if (livres) faits.push({ genre: "livre", n: livres });
     for (const mv of m.versions ?? []) {
       if (passageDe(db, mv.version) !== passage)
         throw new VersionEtrangere(`la version ${mv.version} n'appartient pas à cette citation`);
       const avant = db.prepare("SELECT language, role, text_raw, locator, locator_kind FROM text_version WHERE id = ?")
         .get(mv.version) as { language: string; role: string; text_raw: string; locator: string | null; locator_kind: string | null };
-      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "page" | "a-verifier" | "fige") =>
+      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "livre-de" | "page" | "a-verifier" | "fige") =>
         faits.push({ genre, version: mv.version, langue: mv.langue ?? avant.language });
 
       if (mv.langue !== undefined && mv.langue !== avant.language) {
@@ -217,6 +236,8 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
       if (mv.marques !== undefined &&
           poserMarques(db, mv.version, mv.texte === undefined ? mv.marques : rogner(mv.texte, mv.marques).marques))
         dire("mise-en-forme");
+      if (mv.livre?.trim() && changerDeLivre(db, mv.version, editionDeLibelle(db, mv.livre.trim())?.id ?? nommerEdition(db, mv.livre)))
+        dire("livre-de");
       if (mv.page !== undefined) {
         const page = mv.page.trim();
         const actuelle = avant.locator_kind === "page" ? avant.locator : null;
@@ -233,14 +254,6 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
       if (mv.aVerifier !== undefined && marquerAVerifier(db, mv.version, mv.aVerifier)) dire("a-verifier");
       if (mv.fige !== undefined && figer(db, mv.version, mv.fige)) dire("fige");
     }
-
-    let livres = 0;
-    for (const l of m.livres ?? []) {
-      if (!livresDe(db, passage).some((x) => x.edition === l.edition))
-        throw new VersionEtrangere(`le livre ${l.edition} n'est pas celui de cette citation`);
-      if (decrireLeLivre(db, l.edition, l.publication)) livres++;
-    }
-    if (livres) faits.push({ genre: "livre", n: livres });
 
     let tags = 0;
     for (const label of m.tagsAjoutes ?? []) {

@@ -13,7 +13,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { LecteurZotero } from "./lecteur.ts";
-import { rapatrierParCle, lirePortee } from "./cache.ts";
+import { rapatrierParCle, lirePortee, libelle } from "./cache.ts";
 import { denuder, interpreter, type Interpretation } from "./annotations.ts";
 import { marquesDe, poserMarques } from "../modele/mise-en-forme.ts";
 import { ecartees } from "./ecarter.ts";
@@ -28,7 +28,11 @@ import { lienZotero, type Piece } from "./liens.ts";
 export type Rapport = {
   annotations: number;
   /** `dejaLa` n'est compté qu'à l'annonce : les citations qui sont déjà dans la base. */
-  citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number };
+  citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number;
+    /** Laissées de côté dans l'annonce : ni entrées, ni écartées. */
+    laissees: number };
+  /** Document par document, dans l'ordre de la lecture : ce que l'annonce met en table. */
+  parOuvrage: OuvrageZotero[];
   /** Les annotations corrigées ici ET modifiées depuis côté Zotero. Signalées, jamais
    *  tranchées : choisir à la place de l'utilisateur, c'est perdre l'une des deux
    *  versions sans qu'il l'ait su. */
@@ -66,6 +70,28 @@ export type Rapport = {
   ecrit: boolean;
 };
 
+/** Un document annoté. `cle` est la clé de sa notice, vide pour une pièce jointe sans notice. */
+export type OuvrageZotero = {
+  cle: string; libelle: string; auteurs: string;
+  /** Le livre où ses citations sont entrées, une fois écrites. */
+  edition: string | null;
+  annotations: number; nouvelles: number; dejaLa: number; laissees: number;
+  /** Les annotations qui entreraient, pour en laisser une à une. Celles déjà là n'y sont
+   *  pas : il n'y a rien à en décider. */
+  extraits: Array<{ cle: string; texte: string; page: string | null; note: string | null }>;
+};
+
+/** Ce qu'on n'importe pas, par notice (la clé vide pour ce qui n'en a pas) : tout le
+ *  document, ou les clés de ses annotations. Ne vaut que pour ce qui n'est pas déjà là. */
+export type ALaisser = Readonly<Record<string, true | readonly string[]>>;
+
+/** De quoi reconnaître une notice dans l'annonce, avant qu'elle soit rapatriée. */
+const auteursDeNotice = (d: Record<string, unknown>): string =>
+  (Array.isArray(d.creators) ? d.creators as Array<Record<string, unknown>> : [])
+    .filter((c) => c?.creatorType === "author")
+    .map((c) => [c.lastName ?? c.name, c.firstName].map((x) => String(x ?? "").trim()).filter(Boolean).join(", "))
+    .filter(Boolean).join(" ; ");
+
 type Filiation = { type: string; parent: string | null; format: string | null };
 
 /** Ce qu'il faut ajouter pour qu'« elles n'ont pas été comparées » soit actionnable.
@@ -91,7 +117,7 @@ function rappelIntegral(connu: Etat | null): string {
  *  de la lecture se range ; le client, lui, doit viser la même bibliothèque. */
 export async function importer(
   db: DatabaseSync, client: LecteurZotero, bibliotheque: string,
-  options: { ecrire?: boolean; rapide?: boolean } = {},
+  options: { ecrire?: boolean; rapide?: boolean; laisser?: ALaisser } = {},
 ): Promise<Rapport> {
   const ecrire = options.ecrire ?? false;
   const lieu = lirePortee(bibliotheque);
@@ -108,6 +134,7 @@ export async function importer(
   const depuis = options.rapide ? connu?.version : undefined;
   const filiation = new Map<string, Filiation>();
   let annotations: Array<Record<string, unknown>> = [];
+  const noms = new Map<string, { libelle: string; auteurs: string }>();
   // Ce que la lecture permet de conclure sur ce qui MANQUE. Une lecture incrémentale ne
   // rapporte que ce qui a changé : comparer la base à ce qu'elle rapporte marquerait
   // disparue toute la bibliothèque inchangée. Le client le dit déjà, page par page ; il
@@ -141,12 +168,15 @@ export async function importer(
         format: typeof d.contentType === "string" ? d.contentType : null,
       });
       if (d.itemType === "annotation") annotations.push(d);
+      else if (d.itemType !== "attachment" && d.itemType !== "note")
+        noms.set(cle, { libelle: libelle(d), auteurs: auteursDeNotice(d) });
     }
   }
 
   const rapport: Rapport = {
     annotations: annotations.length,
-    citations: { total: 0, creees: 0, majes: 0, preservees: 0, dejaLa: 0 }, divergentes: [],
+    citations: { total: 0, creees: 0, majes: 0, preservees: 0, dejaLa: 0, laissees: 0 }, divergentes: [],
+    parOuvrage: [],
     commentaires: 0, ecartees: 0, aConfirmer: 0,
     formesAConfirmer: [], sansObjet: 0, orphelines: 0, sources: 0, csl: 0, couleurs: {},
     notes: 0, disparues: [], revenues: [], disparitionsNonComparees: null, ecrit: ecrire,
@@ -156,6 +186,25 @@ export async function importer(
   const refusees = ecartees(db, bibliotheque);
   const notices = new Set<string>();         // les notices qui SERAIENT sollicitées
   const sources = new Map<string, string>(); // clé de notice → identifiant d'édition
+
+  const ouvrages = new Map<string, OuvrageZotero>();
+  // Une lecture --rapide ne rapporte pas une notice qui n'a pas bougé : son nom est en base.
+  const nomEnBase = db.prepare(`SELECT label FROM edition
+    WHERE zotero_library_type = ? AND zotero_library_id = ? AND zotero_item_key = ?`);
+  const ouvrageDe = (cle: string): OuvrageZotero => {
+    let o = ouvrages.get(cle);
+    if (!o) {
+      const nom = noms.get(cle);
+      o = { cle, edition: null, auteurs: nom?.auteurs ?? "", annotations: 0, nouvelles: 0, dejaLa: 0, laissees: 0, extraits: [],
+            libelle: nom?.libelle ?? (nomEnBase.get(lieu.type, lieu.id, cle) as { label?: string } | undefined)?.label ?? cle };
+      ouvrages.set(cle, o);
+    }
+    return o;
+  };
+  const enBase = db.prepare(`
+    SELECT 1 FROM text_version
+     WHERE origin = 'zotero_annotation' AND origin_key = ?
+       AND (origin_scope = ? OR (origin_scope = '' AND ? = 'users'))`);
 
   for (const a of annotations) {
     // Avant toute interprétation : une annotation écartée n'a pas à être reclassée à
@@ -173,9 +222,26 @@ export async function importer(
     // Deux sauts jusqu'à la notice. Une pièce jointe sans notice — un PDF déposé seul
     // dans la bibliothèque — donne une citation orpheline de source, ce qui est un
     // état prévu par le modèle et non une erreur.
+    const cle = String(a.key ?? "");
+    const piece = typeof a.parentItem === "string" ? filiation.get(a.parentItem) : undefined;
+    const cleNotice = piece?.parent ?? null;
+
+    // L'annonce dit aussi ce qui est DÉJÀ là : un second recueil annonçait « 8
+    // deviendraient des citations » pour huit citations déjà entrées (vu dans le greffon,
+    // sur la machine de l'auteur). Même requête d'identité qu'`ecrireCitation`.
+    const deja = Boolean(enBase.get(cle, bibliotheque, lieu.type));
+    const ouvrage = ouvrageDe(cleNotice ?? "");
+    ouvrage.annotations++;
     // Compté dans les deux modes. Ne l'incrémenter qu'à l'écriture faisait annoncer
     // zéro citation au mode qui existe précisément pour les annoncer.
     rapport.citations.total++;
+    if (deja) ouvrage.dejaLa++;
+    else {
+      const laisser = options.laisser?.[cleNotice ?? ""];
+      if (!ecrire) ouvrage.extraits.push({ cle, texte: i.texte, page: i.page ?? null, note: i.commentaire ?? null });
+      if (laisser === true || laisser?.includes(cle)) { rapport.citations.laissees++; ouvrage.laissees++; continue; }
+      ouvrage.nouvelles++;
+    }
     if ("commentaire" in i && i.commentaire) rapport.notes++;
     if (i.couleur) {
       // En minuscules, comme la clé : deux casses de la même couleur donneraient deux
@@ -183,21 +249,10 @@ export async function importer(
       const c = i.couleur.toLowerCase();
       rapport.couleurs[c] = (rapport.couleurs[c] ?? 0) + 1;
     }
-
-    const piece = typeof a.parentItem === "string" ? filiation.get(a.parentItem) : undefined;
-    const cleNotice = piece?.parent ?? null;
     if (!cleNotice) rapport.orphelines++;
     else notices.add(cleNotice);
 
     if (!ecrire) {
-      // L'annonce dit aussi ce qui est DÉJÀ là : un second recueil annonçait « 8
-      // deviendraient des citations » pour huit citations déjà entrées (vu dans le greffon,
-      // sur la machine de l'auteur). Même requête d'identité qu'`ecrireCitation`.
-      const deja = db.prepare(`
-        SELECT 1 FROM text_version
-         WHERE origin = 'zotero_annotation' AND origin_key = ?
-           AND (origin_scope = ? OR (origin_scope = '' AND ? = 'users'))`)
-        .get(String(a.key ?? ""), bibliotheque, lieu.type);
       if (deja) rapport.citations.dejaLa++;
       continue;
     }
@@ -210,8 +265,8 @@ export async function importer(
         sources.set(cleNotice, deja);
       }
       edition = deja;
+      ouvrage.edition = deja;
     }
-    const cle = String(a.key ?? "");
     // Zotero ne dit pas la langue d'un surlignage, mais il dit souvent celle de
     // l'ouvrage. Un surlignage dans un texte grec est du grec ; s'en tenir à
     // « indéterminé » rendrait inutile, sur tout l'import, le filtre par langue que
@@ -260,9 +315,13 @@ export async function importer(
 
   // Après tout le reste, et seulement si l'on écrit. Une annonce qui noterait la version
   // ferait sauter à l'import suivant tout ce qu'elle s'est contentée de décrire.
+  // Quand on a laissé des annotations de côté, la lecture se date mais le compteur N'AVANCE
+  // PAS : avancé, une lecture --rapide ne les redemanderait jamais, et « laissée »
+  // deviendrait « perdue » sans un mot.
   if (ecrire && atteinte !== null)
-    noter(db, bibliotheque, source, atteinte, { integral: integrale });
+    noter(db, bibliotheque, source, rapport.citations.laissees ? connu?.version ?? 0 : atteinte, { integral: integrale });
 
+  rapport.parOuvrage = [...ouvrages.values()];
   rapport.formesAConfirmer = [...formes];
   // Le nombre de sources vaut dans les deux modes : l'annonce doit dire combien
   // d'ouvrages seraient sollicités, pas combien l'ont été.
@@ -485,7 +544,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
 
   const args = process.argv.slice(2);
   const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } = await import("../modele/entree.ts");
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "bibliotheque", "groupe", "disparues", "ecrire", "rapide"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "bibliotheque", "groupe", "disparues", "seulement", "ecrire", "rapide"],
     "l'import aurait porté sur une autre bibliothèque, ou n'aurait rien écrit.");
   const arg = lecteur(args);
   const compte = arg("bibliotheque");
@@ -533,6 +592,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Sans --ecrire, rien n'est enregistré : la commande annonce seulement ce\n" +
       "  qu'elle ferait. C'est le mode par défaut, et c'est voulu — un import qui\n" +
       "  écrit avant d'avoir dit ce qu'il fait ne se relit pas.\n\n" +
+      "  --seulement TITRE ne fait entrer que les documents dont le nom contient TITRE.\n" +
+      "  Le reste n'est pas écarté : l'import suivant le propose de nouveau.\n\n" +
       "  --rapide reprend au compteur de la dernière lecture au lieu de relire la\n" +
       "  bibliothèque entière : la seconde exécution d'affilée ne coûte qu'un aller-\n" +
       "  retour. En échange, elle ne peut RIEN dire de ce qui a disparu de Zotero — une\n" +
@@ -566,8 +627,22 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // Une clé absente n'est pas une panne : c'est une manœuvre à faire, et son message
   // le dit déjà. Le laisser sortir en trace d'exception noierait la manœuvre sous une
   // pile d'appels qui n'apprend rien.
-  const r = await importer(db, client, bibliotheque,
-                           { ecrire: drapeau(args, "ecrire"), rapide: drapeau(args, "rapide") })
+  const mode = { ecrire: drapeau(args, "ecrire"), rapide: drapeau(args, "rapide") };
+  const seulement = arg("seulement")?.trim().toLocaleLowerCase();
+  // Les noms ne se savent qu'en lisant : une annonce d'abord, qui dit quoi laisser.
+  const lire = async () => {
+    if (!seulement) return importer(db, client, bibliotheque, mode);
+    const { parOuvrage } = await importer(db, client, bibliotheque, { ...mode, ecrire: false });
+    const laisses = parOuvrage.filter((o) => !o.libelle.toLocaleLowerCase().includes(seulement));
+    if (laisses.length === parOuvrage.length) {
+      console.error(`aucun document annoté ne contient « ${arg("seulement")} »` +
+                    (mode.rapide ? " parmi ceux qui ont changé." : "."));
+      db.close();
+      process.exit(1);
+    }
+    return importer(db, client, bibliotheque, { ...mode, laisser: Object.fromEntries(laisses.map((o) => [o.cle, true as const])) });
+  };
+  const r = await lire()
     .catch((e: unknown) => {
       if (!(e instanceof CleAbsente)) throw e;
       console.error(e.message);
@@ -583,6 +658,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       (r.ecrit ? `   (${r.citations.creees} créée(s), ${r.citations.majes} mise(s) à jour` +
                  (r.citations.preservees ? `, ${r.citations.preservees} corrigée(s) ici, laissée(s) telle(s)` : "") + ")"
                : r.citations.dejaLa ? `   (${r.citations.dejaLa} déjà dans la base)` : ""),
+    ...(r.citations.laissees ? [`  laissées      ${r.citations.laissees}   — l'import suivant les propose de nouveau`] : []),
     `  dont notées   ${r.notes}   — elles portent une note de lecture, gardée à côté`,
     `  commentaires  ${r.commentaires}   — les mots du lecteur, jamais du texte cité`,
     `  écartées      ${r.ecartees}` +

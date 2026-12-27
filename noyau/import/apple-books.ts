@@ -208,7 +208,7 @@ export function lireSurlignagesAppleBooks(
     const date = typeof l.date === "number" || (typeof l.date === "string" && l.date.trim() && Number.isFinite(Number(l.date)))
       ? new Date((Number(l.date) + EPOQUE_CORE_DATA) * 1000).toISOString() : null;
     r.surlignages.push({
-      cle: id, ouvrage, texte,
+      cle: id, ouvrage, auteur: connu?.auteur ?? null, texte,
       note: l.note && String(l.note).trim() ? String(l.note) : null,
       langue: connu?.langue ?? null,
       page: null, emplacement: null,

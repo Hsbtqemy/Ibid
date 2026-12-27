@@ -36,8 +36,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "./id.ts";
 import { Refusable } from "../refus.ts";
-import { auteurDeNom, reconnaitreLAuteur } from "./oeuvres.ts";
-import { CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, lignePublication } from "./publication.ts";
+import { commencer } from "./transaction.ts";
+import { auteurDeNom, reconnaitreLAuteur, nomEtPrenom, nomDeListe } from "./oeuvres.ts";
+import { CHAMPS_DU_LIVRE, publicationDe, decrireLeLivre, lignePublication, type Publication } from "./publication.ts";
 
 export class Introuvable extends Refusable {}
 export class Ambigue extends Refusable {}
@@ -201,6 +202,102 @@ export function renommerEdition(db: DatabaseSync, id: string, libelle: string): 
   return editions(db).find((e) => e.id === id)!;
 }
 
+// ─── corriger un livre ────────────────────────────────────────────────────────
+//
+// Ce qu'un import a mal nommé se reprend ici : le titre, les auteurs, l'adresse. Une
+// correction porte sur le LIVRE, donc sur toutes ses citations ; ranger une citation dans un
+// autre livre est l'autre geste, `changerDeLivre`.
+
+/** Les auteurs écrits d'un trait : « Deleuze, Gilles ; Guattari, Félix ». */
+export const lireAuteurs = (texte: string): Array<{ nom: string; tri: string }> =>
+  texte.split(";").map((x) => x.trim()).filter(Boolean).map((x) => nomEtPrenom(x));
+
+/** L'œuvre qui porte les auteurs d'un livre : la sienne, ou celle que toutes ses citations
+ *  partagent quand il n'en a pas. */
+export function oeuvreDuLivre(db: DatabaseSync, edition: string): string | null {
+  const l = db.prepare(`
+    SELECT COALESCE(e.work_id, (SELECT max(p.work_id) FROM text_version v JOIN passage p ON p.id = v.passage_id
+                                 WHERE v.edition_id = e.id HAVING count(DISTINCT p.work_id) = 1)) AS w
+      FROM edition e WHERE e.id = ?`).get(edition) as { w: string | null } | undefined;
+  return l?.w ?? null;
+}
+
+/** Les auteurs d'un livre, dans la forme que `lireAuteurs` relit. Vide quand il n'en a pas. */
+export function auteursDuLivre(db: DatabaseSync, edition: string): string {
+  const oeuvre = oeuvreDuLivre(db, edition);
+  return oeuvre === null ? "" : (db.prepare(`
+    SELECT pe.name AS nom, pe.sort_name AS tri FROM work_creator wc JOIN person pe ON pe.id = wc.person_id
+     WHERE wc.work_id = ? AND wc.role = 'author' ORDER BY wc.rank`).all(oeuvre) as Array<{ nom: string; tri: string }>)
+    .map((x) => nomDeListe(String(x.nom), String(x.tri))).join(" ; ");
+}
+
+export type CorrectionDeLivre = {
+  titre?: string;
+  /** TOUS les auteurs, d'un trait. Vide : le livre n'en a plus. */
+  auteurs?: string;
+  publication?: Partial<Publication>;
+};
+
+/** Corrige un livre à nous. Un champ absent ne bouge pas. Rend vrai si quelque chose a
+ *  changé. À appeler dans une transaction. */
+export function corrigerLeLivre(db: DatabaseSync, id: string, c: CorrectionDeLivre): boolean {
+  const e = editions(db).find((x) => x.id === id);
+  if (!e) throw new Introuvable(`aucune édition ${id}`);
+  let change = false;
+  if (c.titre !== undefined && c.titre.trim() !== e.libelle) {
+    const apres = renommerEdition(db, id, c.titre);
+    // L'œuvre née du titre de ce livre le suit ; une œuvre nommée à part garde le sien.
+    db.prepare(`UPDATE work SET sort_title = CASE WHEN sort_title = title THEN ? ELSE sort_title END, title = ?
+                 WHERE id = ? AND title = ?`).run(apres.libelle, apres.libelle, e.oeuvre, e.libelle);
+    change = true;
+  }
+  if (c.auteurs !== undefined && c.auteurs.trim() !== auteursDuLivre(db, id)) {
+    if (e.deZotero) throw new SousZotero(
+      `« ${e.libelle} » vient d'une notice Zotero, qui fait foi : ses auteurs se corrigent dans\n` +
+      "Zotero, puis :  npm run importer -- --ecrire");
+    const auteurs = lireAuteurs(c.auteurs);
+    const oeuvre = oeuvreDuLivre(db, id) ?? (auteurs.length ? auteurDuLivre(db, id, []) : null);
+    if (oeuvre) {
+      db.prepare("DELETE FROM work_creator WHERE work_id = ? AND role = 'author'").run(oeuvre);
+      for (const a of auteurs) auteurDeNom(db, oeuvre, a.nom, a.tri === a.nom ? undefined : a.tri);
+      db.prepare(`UPDATE passage SET work_id = ? WHERE work_id IS NULL
+                     AND id IN (SELECT passage_id FROM text_version WHERE edition_id = ? AND is_base = 1)`).run(oeuvre, id);
+      change = true;
+    }
+  }
+  if (c.publication && decrireLeLivre(db, id, c.publication)) change = true;
+  return change;
+}
+
+/** Range une version dans un autre livre. Rend faux quand elle y est déjà.
+ *
+ *  Une annotation Zotero est refusée : son livre est la notice dont elle pend, et l'import
+ *  suivant l'y remettrait sans rien dire. */
+export function changerDeLivre(db: DatabaseSync, version: string, edition: string): boolean {
+  const v = db.prepare("SELECT passage_id, edition_id, origin, is_base FROM text_version WHERE id = ?").get(version) as
+    { passage_id: string; edition_id: string | null; origin: string; is_base: number } | undefined;
+  if (!v) throw new Introuvable(`aucune version ${version}`);
+  if (v.edition_id === edition) return false;
+  if (v.origin === "zotero_annotation") throw new SousZotero(
+    "cette citation vient d'une annotation Zotero : son livre est la notice où elle a été\n" +
+    "surlignée, et l'import suivant l'y remettrait. La déplacer dans Zotero.");
+  const oeuvreDe = (id: string | null) => (id === null ? undefined : db.prepare(
+    "SELECT e.work_id AS w, w.title = e.label AS sienne FROM edition e LEFT JOIN work w ON w.id = e.work_id WHERE e.id = ?")
+    .get(id) as { w: string | null; sienne: number | null } | undefined);
+  const nouveau = oeuvreDe(edition);
+  if (!nouveau) throw new Introuvable(`aucune édition ${edition}`);
+  const ancien = oeuvreDe(v.edition_id);
+  db.prepare("UPDATE text_version SET edition_id = ? WHERE id = ?").run(edition, version);
+  if (v.is_base) {
+    // Le passage suit l'œuvre de son livre, et seulement elle : une œuvre qu'on lui a donnée
+    // à part reste la sienne. Vers un livre sans œuvre, seule tombe l'œuvre née de l'ancien.
+    const actuelle = (db.prepare("SELECT work_id AS w FROM passage WHERE id = ?").get(v.passage_id) as { w: string | null }).w;
+    if (actuelle === null || (actuelle === ancien?.w && (nouveau.w !== null || ancien.sienne === 1)))
+      db.prepare("UPDATE passage SET work_id = ? WHERE id = ?").run(nouveau.w, v.passage_id);
+  }
+  return true;
+}
+
 // ─── ligne de commande ────────────────────────────────────────────────────────
 // « Tout dans le noyau s'exerce en ligne de commande. » Et ici c'est la porte elle-même :
 // sans elle, une édition que Zotero ne connaît pas ne pouvait naître que d'un INSERT.
@@ -214,7 +311,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const arg = lecteur(args);
 
   const CONNUES = [...OPTIONS_DE_LA_PORTE, "nommer", "de", "renommer", "en",
-                   "decrire", ...CHAMPS_DU_LIVRE,
+                   "decrire", "titre", "auteurs", ...CHAMPS_DU_LIVRE,
                    "help", "aide"];
   const inconnues = args.filter((a) => a.startsWith("--"))
     .map((a) => a.replace(/^--/, "").split("=")[0]!)
@@ -243,6 +340,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --en LIBELLÉ         son nouveau libellé\n" +
       "  --decrire LIBELLÉ    le livre dont on donne l'adresse, entier ou par un fragment :\n" +
       "                       --lieu --editeur --date --collection --volume --mention --isbn ;\n" +
+      "                       et --titre, --auteurs \"Deleuze, Gilles ; Guattari, Félix\" ;\n" +
       "                       une valeur vide efface\n" +
       "  --base FICHIER       défaut : ibid.db");
     process.exit(2);
@@ -253,7 +351,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const MODES: Array<[string, string[]]> = [
     ["--nommer", ["de"]],
     ["--renommer", ["en"]],
-    ["--decrire", CHAMPS_DU_LIVRE],
+    ["--decrire", ["titre", "auteurs", ...CHAMPS_DU_LIVRE]],
     ["(liste)", []],
   ];
   const mode = arg("nommer") !== undefined ? "--nommer"
@@ -323,8 +421,18 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     try {
       const e = designerEdition(db, decrite);
       const dits = Object.fromEntries(CHAMPS_DU_LIVRE.filter((c) => arg(c) !== undefined).map((c) => [c, arg(c)!]));
-      const change = decrireLeLivre(db, e.id, dits);
-      console.log(`${change ? "décrit" : "inchangé"}  ${e.libelle}`);
+      const t = commencer(db);
+      let change: boolean;
+      try {
+        change = corrigerLeLivre(db, e.id, {
+          publication: dits,
+          ...(arg("titre") !== undefined ? { titre: arg("titre")! } : {}),
+          ...(arg("auteurs") !== undefined ? { auteurs: arg("auteurs")! } : {}),
+        });
+        t.valider();
+      } catch (x) { t.annuler(); throw x; }
+      console.log(`${change ? "décrit" : "inchangé"}  ${editions(db).find((x) => x.id === e.id)!.libelle}`);
+      if (auteursDuLivre(db, e.id)) console.log(`  auteurs : ${auteursDuLivre(db, e.id)}`);
       for (const [c, v] of Object.entries(publicationDe(db, e.id))) if (v) console.log(`  ${c} : ${v}`);
     } catch (e) {
       if (!(e instanceof Refusable)) throw e;
