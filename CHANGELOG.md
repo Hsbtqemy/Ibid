@@ -24,6 +24,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   livre de la dernière saisie. Ibid ne lit ce qui est copié qu'à ce moment-là.
 - Dans la saisie ordinaire, Ctrl ou Cmd + Entrée enregistre et continue.
 - L'écran ne conseille plus de commandes : il nomme l'écran où faire le geste.
+- **Apple Books** : quand le Mac en protège les notes, l'écran nomme l'appli à autoriser et un
+  bouton ouvre le réglage.
 
 ### Un seul bouton pour ajouter
 

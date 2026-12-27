@@ -79,6 +79,8 @@ import {
   lire as lireLaPage, passageRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
+import { AppleBooksProtege } from "../../noyau/import/apple-books.ts";
+import { ouvrirLeReglage, quiLit } from "./acces.ts";
 import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
 import { type Executant } from "../../outils/ocr/contrat.ts";
 import { profil, livres, ProfilIllisible } from "../../noyau/rendu/profils.ts";
@@ -132,6 +134,8 @@ export type Contexte = {
   appli?: boolean;
   /** Le dossier `Documents` d'Apple Books. Absent : celui du Mac où tourne le service. */
   appleBooks?: string;
+  /** Ouvre « Accès complet au disque ». Absent : le vrai réglage de ce Mac. */
+  ouvrirReglage?: () => Promise<void>;
   /** La base tenue, les récentes, et le changement sur place. Absent : un appel sans
    *  service — un essai, une commande —, qui ne sait pas changer de base. */
   bases?: {
@@ -1969,6 +1973,17 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     // que le geste. L'appareil se lit à la signature du fichier : une base Kobo commence
     // par celle de SQLite, un Kindle ne donne que du texte.
 
+    // Le réglage de macOS qui laisse lire Apple Books. L'adresse ouverte est FIXE : rien de
+    // la demande n'arrive jusqu'au système.
+    if (r.methode === "POST" && chemin === "/api/apple-books/reglage") {
+      try { await (ctx.ouvrirReglage ?? ouvrirLeReglage)(); }
+      catch (e) {
+        if (estUnRefus(e)) throw new Refus((e as Error).message);
+        throw e;
+      }
+      return { statut: 200, corps: { ouvert: true } };
+    }
+
     if (r.methode === "POST" && chemin === "/api/recueillir") {
       const lus = ["nom", "langue", "ecrire", "source", "langues", "rattacher", "extraits"];
       const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
@@ -2005,6 +2020,9 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         const { surlignages: _s, remplaces, ...lecture } = lu;
         return { statut: 200, corps: { ...fait, lecture: { ...lecture, remplaces: remplaces.length } } };
       } catch (e) {
+        // Un état de ce Mac, comme Zotero fermé, et non une demande mal faite.
+        if (e instanceof AppleBooksProtege)
+          return { statut: 200, corps: { protege: { appli: quiLit(ctx.appli === true) } } };
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
       }
