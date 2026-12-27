@@ -5,7 +5,8 @@ statut: interrompu
 
 # ZOT-2 — les annotations deviennent des citations
 
-**Arrêté sur** — l'italique et le gras du lecteur de Zotero, lus au lieu de rester en balises, commit `ce35157`, 26 décembre (PR séparée vers `dev`). Avant eux, le retour au PDF à la bonne page, commit `37c7c41`, 16 octobre : la pièce
+**Arrêté sur** — la page et la langue corrigées dans Ibid gardées à la relecture (migration 038),
+commit `642e97a`, 27 décembre. Avant elles, l'italique et le gras du lecteur de Zotero, lus au lieu de rester en balises, commit `ce35157`, 26 décembre (PR séparée vers `dev`). Avant eux, le retour au PDF à la bonne page, commit `37c7c41`, 16 octobre : la pièce
 jointe est gardée, et `voir` donne un lien `zotero://open-pdf/…` qui ouvre le lecteur sur la
 page du fichier. Écrit et éprouvé contre la forme du protocole, pas encore dans Zotero — la
 case reste ouverte pour ça, et la passe `cheminement` le demande. Avant lui, la table des

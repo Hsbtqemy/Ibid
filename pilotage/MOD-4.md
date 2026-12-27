@@ -5,7 +5,9 @@ statut: interrompu
 
 # MOD-4 — les portes d'entrée qui manquaient
 
-**Arrêté sur** — la porte du traducteur, commit `9583f93`, 22 septembre : `text_version_creator`
+**Arrêté sur** — le repère et le traducteur corrigés depuis « Modifier » (demande de Hugo), commit
+`642e97a`, 27 décembre ; la passe de Hugo reste à faire (zone « Modifier une citation » de
+`qa/refonte.md`). Avant eux, la porte du traducteur, commit `9583f93`, 22 septembre : `text_version_creator`
 était dans le schéma depuis la première migration et rien ne l'écrivait, pas même le jeu
 d'essai — le même cas que `work_creator`, trouvé par la vérification de ce qui pend d'une
 citation (MOD-1, même jour). Avant elle, le jeu d'essai passé par les portes, commit
@@ -71,6 +73,7 @@ l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les re
 - [x] Un point de reprise annulé est RETIRÉ : sans quoi tout ce qui suit se perd à la fermeture
 
 ### La porte des adresses
+- [x] Une adresse posée se corrige ou se retire, et sa clé de tri suit — `poserLesAdresses`
 - [x] Une adresse d'un autre système s'ajoute à un passage déjà saisi
 - [x] Une seconde adresse dans le MÊME système est refusée, en nommant celle qui occupe la place
 - [x] `--preferee` déplace la préférence, dans une transaction, et dit laquelle a cédé
