@@ -181,6 +181,35 @@ export function traducteurDeNom(
   return id;
 }
 
+/** Les traducteurs d'une version, d'un trait, dans la forme que « Modifier » relit :
+ *  « Robin, Léon ; Moreau, Joseph ». */
+export function traducteursDUnTrait(db: DatabaseSync, version: string): string {
+  return (db.prepare(`SELECT pe.name AS nom, pe.sort_name AS tri FROM text_version_creator tc
+                        JOIN person pe ON pe.id = tc.person_id
+                       WHERE tc.version_id = ? ORDER BY tc.rank`).all(version) as Array<{ nom: string; tri: string }>)
+    .map((x) => nomDeListe(String(x.nom), String(x.tri))).join(" ; ");
+}
+
+/** Remplace TOUS les traducteurs d'une version. Vide : elle n'en a plus. Rend faux quand rien
+ *  n'a changé. */
+export function poserLesTraducteurs(db: DatabaseSync, version: string, texte: string): boolean {
+  if (texte.trim() === traducteursDUnTrait(db, version)) return false;
+  db.prepare("DELETE FROM text_version_creator WHERE version_id = ?").run(version);
+  for (const x of texte.split(";").map((n) => n.trim()).filter(Boolean)) {
+    const { nom, tri } = nomEtPrenom(x);
+    traducteurDeNom(db, version, nom, tri === nom ? undefined : tri);
+  }
+  return true;
+}
+
+/** Le rôle des traducteurs suit celui de la version : une traduction reclassée en
+ *  translittération a un translittérateur. Un original garde les siens jusqu'à ce qu'on les
+ *  retire : les effacer d'ici perdrait un nom sans le dire. */
+export function accorderLesTraducteurs(db: DatabaseSync, version: string, role: string): void {
+  const leur = ROLE_DU_CREATEUR[role];
+  if (leur) db.prepare("UPDATE text_version_creator SET role = ? WHERE version_id = ?").run(leur, version);
+}
+
 /** Les noms de ceux qui ont fait cette version — traduit, translittéré, modernisé —,
  *  dans l'ordre où on les a donnés. */
 export function traducteursDe(db: DatabaseSync, version: string): string[] {

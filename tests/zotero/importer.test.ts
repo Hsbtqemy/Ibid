@@ -120,6 +120,33 @@ describe("importer des annotations", () => {
     assert.equal(annonce.csl, 0);
   });
 
+  test("une page et une langue corrigées ici survivent à la relecture, et Zotero reste lisible", async (ctx) => {
+    const items = structuredClone(BIBLIOTHEQUE) as Array<{ data: Record<string, unknown> }>;
+    const { db, client } = await monterSur(ctx, items);
+    await importer(db, client, "1", { ecrire: true });
+    const v = String(db.prepare("SELECT id FROM text_version WHERE origin_key = 'A1'").get()!.id);
+    const lu = () => { const x = db.prepare("SELECT locator AS p, language AS l FROM text_version WHERE id = ?").get(v)!; return [x.p, x.l]; };
+    const vue = () => aModifier(db, v).versions[0]!.zotero;
+    assert.equal(vue(), null);
+    db.prepare("UPDATE text_version SET locator = '514', language = 'fr' WHERE id = ?").run(v);
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(lu(), ["514", "fr"]);
+    assert.deepEqual(vue(), { page: "273", langue: "grc" });
+    // Revenue à celle de Zotero, elle la suit de nouveau.
+    db.prepare("UPDATE text_version SET locator = '273', language = 'grc' WHERE id = ?").run(v);
+    items[2]!.data.annotationPageLabel = "275";
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(lu(), ["275", "grc"]);
+    // Une page retirée ici ne revient pas ; d'avant la migration 038, on garde aussi.
+    db.prepare("UPDATE text_version SET locator = NULL, locator_kind = NULL WHERE id = ?").run(v);
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(lu(), [null, "grc"]);
+    db.exec("UPDATE zotero_annotation SET imported_locator = NULL, imported_language = NULL");
+    db.prepare("UPDATE text_version SET locator = '9', locator_kind = 'page', language = 'und' WHERE id = ?").run(v);
+    await importer(db, client, "1", { ecrire: true });
+    assert.deepEqual(lu(), ["9", "grc"]);
+  });
+
   test("ce qu'on laisse n'entre pas, et la lecture rapide suivante le repropose", async (ctx) => {
     const { db, client } = await monter(ctx);
     const vu = await importer(db, client, "1");

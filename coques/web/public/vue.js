@@ -982,6 +982,34 @@ export function phraseDesMarquesPerdues(perdues) {
     perdues.map((p) => `« ${p.mots} » (${noms[p.kind]})`).join(", ")}.`;
 }
 
+const traceDesReperes = (adresses) => JSON.stringify(adresses.map((a) =>
+  [a.id ?? "", a.systeme, a.de.trim(), a.a.trim(), a.libelle.trim(), a.preferee]));
+
+/** L'écriture d'un repère dont les rangs viennent de changer : « Rép. 514a » devient
+ *  « Rép. 517a ». Les rangs s'y retrouvent collés, espacés ou à la virgule ; s'ils n'y sont
+ *  pas, l'écriture est à celui qui l'a tapée, et elle ne bouge pas. */
+export function ecritureDuRepere(libelle, avant, apres) {
+  const morceaux = (r) => r.split(/[\s,]+/).filter(Boolean);
+  const x = morceaux(avant), y = morceaux(apres);
+  if (!x.length || !y.length) return libelle;
+  for (const lien of ["", " ", ", ", ",", "."]) {
+    const i = libelle.lastIndexOf(x.join(lien));
+    // Un « 14 » trouvé dans « 514 » n'est pas ce rang-là.
+    if (i < 0 || /\d/.test(libelle[i - 1] ?? "") || /[\da-z]/i.test(libelle[i + x.join(lien).length] ?? "")) continue;
+    return libelle.slice(0, i) + y.join(lien) + libelle.slice(i + x.join(lien).length);
+  }
+  return libelle;
+}
+
+/** Ce que Zotero donne, quand on l'a corrigé ici. */
+export function phraseDeZoteroCorrige(z) {
+  const dits = [
+    ...(z.page !== undefined ? [z.page ? `page ${z.page}` : "aucune page"] : []),
+    ...(z.langue !== undefined ? [`langue : ${nomDeLangue(z.langue)}`] : []),
+  ];
+  return `Zotero donne ${dits.join(", ")}. Votre correction est gardée quand on le relit.`;
+}
+
 /** Une info du livre — titre, auteurs, adresse — n'est plus celle qu'on a chargée. */
 export const livreChange = (avant, l) =>
   (l.titre !== undefined && l.titre.trim() !== avant.libelle) ||
@@ -1002,6 +1030,7 @@ export function changementsDeLaModif(charge, courant) {
     else if (formeChangee(avant, v)) dits.push(`la mise en forme${de}`);
     if (v.langue.trim() !== avant.langue) dits.push(`la langue${de}`);
     if (v.role !== avant.role) dits.push(`le rôle${de}`);
+    if (v.traducteur !== undefined && v.traducteur.trim() !== avant.traducteur) dits.push(`le traducteur${de}`);
     if (v.livre !== undefined && v.livre.trim() && v.livre.trim() !== (avant.source ?? "")) dits.push(`le livre${de}`);
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
     if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
@@ -1011,6 +1040,8 @@ export function changementsDeLaModif(charge, courant) {
     const avant = charge.livres.find((x) => x.edition === l.edition);
     if (livreChange(avant, l)) dits.push(`les infos de « ${avant.libelle} »`);
   }
+  if (courant.adresses && traceDesReperes(courant.adresses) !== traceDesReperes(charge.adresses))
+    dits.push("le repère dans l'œuvre");
   const compte = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
   const idsAvant = new Set(charge.tags.map((t) => t.id));
   const idsApres = new Set(courant.tags.filter((t) => t.id).map((t) => t.id));

@@ -344,13 +344,19 @@ export async function importer(
  *  a changé le sien depuis — c'est le seul cas qui demande une décision humaine. */
 export type Issue = "creee" | "maj" | "preservee" | "divergente";
 
+/** Une valeur que Zotero donne et que nous pouvons corriger : la nôtre, si elle n'est plus
+ *  celle de l'import. Sans import connu — les lignes d'avant la migration 038 —, une valeur
+ *  différente est gardée aussi : on ne peut pas savoir qui a changé, et « Modifier » montre
+ *  celle de Zotero à côté. `vide` n'est jamais une correction dans ce cas-là. */
+const retenir = (locale: string, importee: string | null, donnee: string, vide: string): string =>
+  (importee === null ? locale === vide : locale === importee) ? donnee : locale;
+
 /** Écrit, ou met à jour, la citation d'une annotation. L'idempotence tient à la clé de
  *  l'annotation : c'est elle qui porte l'identité, et non une reconnaissance de texte.
  *
- *  Le texte local ne se réécrit que s'il est resté celui de l'import. Le reste — page,
- *  langue, édition, et ce que Zotero dit du geste — se rafraîchit toujours : c'est le
- *  texte qu'on recoupe à la main, pas la pagination, et rien ne permet encore de savoir
- *  qu'un autre champ aurait été retouché. */
+ *  Le texte, la page et la langue ne se réécrivent que s'ils sont restés ceux de l'import.
+ *  Le reste — l'édition, et ce que Zotero dit du geste — se rafraîchit toujours : il ne se
+ *  corrige que dans Zotero. */
 export function ecrireCitation(
   db: DatabaseSync, bibliotheque: string, cleAnnotation: string, i: Interpretation,
   edition?: string, langue = "und", piece?: Piece,
@@ -369,7 +375,9 @@ export function ecrireCitation(
   // adopterait ses lignes les volerait à leur bibliothèque.
   const existante = db.prepare(`
     SELECT v.id, v.passage_id, v.text_raw AS local, za.texte_importe AS base,
-           za.couleur AS couleur_avant, za.imported_formats AS formats_avant
+           za.couleur AS couleur_avant, za.imported_formats AS formats_avant,
+           v.locator, v.locator_kind AS genre, v.language AS langue,
+           za.imported_locator AS page_avant, za.imported_language AS langue_avant
       FROM text_version v
       LEFT JOIN zotero_annotation za ON za.version_id = v.id
      WHERE v.origin = 'zotero_annotation' AND v.origin_key = ?
@@ -377,6 +385,8 @@ export function ecrireCitation(
     .get(cleAnnotation, bibliotheque, lirePortee(bibliotheque).type) as {
       id?: string; passage_id?: string; local?: string; base?: string | null;
       couleur_avant?: string | null; formats_avant?: string | null;
+      locator?: string | null; genre?: string | null; langue?: string;
+      page_avant?: string | null; langue_avant?: string | null;
     } | undefined;
 
   // L'ordre des trois questions compte, et c'est la première qui rend la divergence
@@ -406,13 +416,16 @@ export function ecrireCitation(
       passage = String(existante.passage_id);
       // Réimporter met à jour, sans toucher au passage ni à ce qui aura été ajouté
       // localement autour.
-      // La langue se rafraîchit aussi : une règle d'attribution améliorée doit pouvoir
-      // se propager par une simple réimportation, sans reprise à la main.
+      // La langue se rafraîchit aussi, tant qu'on ne l'a pas corrigée : une règle
+      // d'attribution améliorée doit pouvoir se propager par une simple réimportation.
+      const page = retenir(existante.locator ?? "", existante.page_avant ?? null, i.page ?? "", "");
+      const genre = page && page === existante.locator ? existante.genre! : page ? "page" : null;
       db.prepare(`UPDATE text_version SET text_raw = ?, locator = ?, locator_kind = ?,
                                           language = ?, edition_id = COALESCE(?, edition_id),
                                           origin_scope = ?
                    WHERE id = ?`)
-        .run(texte, i.page ?? null, i.page ? "page" : null, langue, edition ?? null,
+        .run(texte, page || null, genre,
+             retenir(existante.langue!, existante.langue_avant ?? null, langue, "und"), edition ?? null,
              // L'adoption d'une ligne d'avant la migration 013 : elle avait une portée
              // vide, elle prend celle de la bibliothèque qui vient de la relire.
              bibliotheque, version);
@@ -461,13 +474,15 @@ export function ecrireCitation(
     // reviendrait à signaler le conflit une seule fois, puis à l'oublier.
     db.prepare(`INSERT INTO zotero_annotation
                 (version_id, forme, provenance, couleur, position_json, ordre, texte_importe,
-                 commentaire, piece, piece_format, imported_formats)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                 commentaire, piece, piece_format, imported_formats, imported_locator, imported_language)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT (version_id) DO UPDATE SET forme = excluded.forme,
                   provenance = excluded.provenance, couleur = excluded.couleur,
                   position_json = excluded.position_json, ordre = excluded.ordre,
                   texte_importe = excluded.texte_importe,
                   imported_formats = excluded.imported_formats,
+                  imported_locator = excluded.imported_locator,
+                  imported_language = excluded.imported_language,
                   commentaire = excluded.commentaire,
                   -- Une lecture --rapide ne revoit pas la pièce qui n'a pas bougé : elle
                   -- connaît sa clé, pas son format. Ne pas savoir n'est pas savoir que non.
@@ -479,7 +494,8 @@ export function ecrireCitation(
            // jamais `text_raw` : l'invariant 1 les en exclut dans son esprit même.
            "commentaire" in i ? i.commentaire : null,
            piece?.cle ?? null, piece?.format ?? null,
-           preserve ? existante!.formats_avant ?? null : formats);
+           preserve ? existante!.formats_avant ?? null : formats,
+           i.page ?? "", langue);
 
     // Dans la même transaction que la ligne qui porte la couleur : un tag posé sans que
     // la couleur soit enregistrée serait rétracté au prochain import, et une couleur

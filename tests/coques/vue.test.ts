@@ -858,3 +858,25 @@ describe("choisir et corriger ce qu'on importe", async () => {
     assert.deepEqual(changementsDeLaModif(charge, courant("B", "A", "Platon")), ["le livre", "les infos de « A »"]);
   });
 });
+
+describe("« Modifier » : le repère, le traducteur, et ce que Zotero donne", async () => {
+  const v = await import("../../coques/web/public/vue.js");
+  test("l'écriture d'un repère suit ses rangs, quand elle les contient", () => {
+    assert.equal(v.ecritureDuRepere("Rép. 514a", "514 a", "517 b"), "Rép. 517b");
+    assert.equal(v.ecritureDuRepere("Il. I, 7", "1 7", "1 9"), "Il. I, 7", "un chiffre romain ne se devine pas");
+    assert.equal(v.ecritureDuRepere("Ps 50, 1", "50 1", "51 3"), "Ps 51, 3");
+    assert.equal(v.ecritureDuRepere("Rép. 514a–517a", "517 a", "518 c"), "Rép. 514a–518c");
+    assert.equal(v.ecritureDuRepere("Rép. 514", "14", "15"), "Rép. 514");
+    assert.equal(v.ecritureDuRepere("", "", "5"), "");
+  });
+  test("un repère ou un traducteur changé se compte, et Zotero se dit", () => {
+    const ver = { version: "V", langue: "fr", texte: "t", role: "translation", page: null, aVerifier: false, fige: false, traducteur: "Robin, Léon" };
+    const rep = { id: "R", systeme: "stephanus", de: "514 a", a: "", libelle: "Rép. 514a", preferee: true };
+    const charge = { versions: [ver], tags: [], dossiers: [], note: null, adresses: [rep] };
+    assert.deepEqual(changementsDeLaModif(charge, charge), []);
+    assert.deepEqual(changementsDeLaModif(charge, { ...charge, versions: [{ ...ver, traducteur: "" }], adresses: [] }),
+                     ["le traducteur", "le repère dans l'œuvre"]);
+    assert.equal(v.phraseDeZoteroCorrige({ page: "273", langue: "grc" }),
+                 "Zotero donne page 273, langue : grec ancien. Votre correction est gardée quand on le relit.");
+  });
+});

@@ -173,12 +173,16 @@ export function phraseDeLaSuppressionEnLot(r: {
 export function phraseDuGesteEnLot(geste: "classer" | "declasser" | "ranger" | "sortir" | "marquer" | "lever", n: number): string;
 export function difference(avant: string, apres: string): Array<{ genre: "meme" | "retire" | "ajoute"; texte: string }>;
 export function phraseDesCartes(n: number): string;
+export type Repere = { id?: string; systeme: string; de: string; a: string; libelle: string; preferee: boolean };
+export function ecritureDuRepere(libelle: string, avant: string, apres: string): string;
+export function phraseDeZoteroCorrige(z: { page?: string | null; langue?: string }): string;
 export type EtatDeModif = {
   versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean;
-    marques?: readonly Marque[]; formeOubliee?: boolean; source?: string | null; livre?: string }>;
+    marques?: readonly Marque[]; formeOubliee?: boolean; source?: string | null; livre?: string; traducteur?: string }>;
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];
   note: string | null;
+  adresses?: Repere[];
   livres?: Array<{ edition: string; libelle?: string; titre?: string; auteurs?: string; publication: Record<string, string | null> }>;
 };
 export function livreChange(

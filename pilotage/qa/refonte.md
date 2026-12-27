@@ -155,6 +155,10 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Ajouter et Modifier : « Référence » et « Classement » sont écrits en haut de leur cadre, pas sur sa bordure
 
 ### Modifier une citation
+- [ ] Corriger un repère (« 514 a » en « 515 b ») : son écriture suit, et la citation change de place dans l'ordre du texte
+- [ ] Ajouter un second repère, choisir celui qu'on affiche, retirer l'autre
+- [ ] Changer le traducteur d'une traduction : la Bibliothèque et la référence copiée le montrent
+- [ ] Corriger la page d'une citation de Zotero, relire Zotero : la correction reste, et « reprendre celle de Zotero » y revient
 
 - [ ] « modifier » depuis la fiche ouvre une section par version, celle qu'on corrige ouverte
 - [ ] Corriger le texte d'une version ne change que cette version ; la Bibliothèque montre la correction
