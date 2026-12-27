@@ -138,6 +138,19 @@ describe("ce que l'audit d'accessibilité a fait tenir", () => {
     assert.match(readFileSync(join(PUBLIC, "app.js"), "utf8"), /const enListe = \(\) => telephone\.matches \|\|/);
   });
 
+  test("la Bibliothèque passe l'état du service jusqu'au menu de copie", () => {
+    // `poserLesFacettes` rend l'état, `poserLesStyles` le lit. Un maillon ajouté entre les
+    // deux sans le rendre laissait le menu sans profil ni style, à chaque chargement.
+    const source = readFileSync(join(PUBLIC, "app.js"), "utf8");
+    const maillon = /const facettes = poserLesFacettes\(\)(?:\.then\(\((\w+)\) => \{([\s\S]*?)\n\}\))?;/.exec(source);
+    assert.ok(maillon, "`facettes` ne se lit plus : reprendre cet essai avec le code");
+    if (maillon[2] !== undefined) {
+      assert.match(maillon[2], new RegExp(`\\n  return ${maillon[1]};$`));
+      assert.doesNotMatch(maillon[2], /return;/);
+    }
+    assert.match(source, /facettes\.then\(poserLesStyles\)/);
+  });
+
   test("au téléphone, un champ se lit à 16 px : en dessous, Safari agrandit la page", () => {
     assert.match(STYLE, /\.coque textarea \{ font-size: 16px; \}/);
   });
