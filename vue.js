@@ -273,6 +273,7 @@ export function lignesDuRecueil(r) {
     ...(rap.majes ? [`${rap.majes} ${ecrit ? "mise(s) à jour" : "à mettre à jour"}`] : []),
     ...(rap.preserves ? [`${rap.preserves} corrigée(s) ici depuis, laissée(s) telle(s)`] : []),
     ...(rap.ecartes ? [`${rap.ecartes} supprimée(s) ici, qui ne reviennent pas`] : []),
+    ...(rap.laisses ? [`${rap.laisses} laissée(s) de côté`] : []),
   ].join(", ");
   const lignes = [
     ["lu", lu.format === "carnet"
@@ -333,6 +334,9 @@ export function avisDuRecueil(r) {
     avis.push("Langue inconnue (« und ») : la choisir ici évite de la corriger ensuite, citation par citation.");
   // Les ouvrages qui ressemblent à une notice de Zotero ne se redisent pas ici : la table
   // les suggère, ligne par ligne, sous un filet pointillé, avec « Rattacher ».
+  if (r.rapport.completes && !r.rapport.ecrit)
+    avis.push(`${r.rapport.completes > 1 ? `${r.rapport.completes} livres déjà là n'ont` : "Un livre déjà là n'a"} pas d'auteur ` +
+      "dans Ibid, alors que la source le donne : écrire l'ajoutera, sans toucher aux citations.");
   if (r.anciens)
     avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu depuis. Elles restent.`);
   return avis;
@@ -361,6 +365,7 @@ export function compteDeLAnnonce(rap) {
     ...(rap.inchanges ? [`${rap.inchanges} déjà là`] : []),
     ...(rap.majes ? [`${rap.majes} ${ecrit ? "mise" : "à mettre"}${ecrit && rap.majes > 1 ? "s" : ""} à jour`] : []),
     ...(rap.preserves ? [`${rap.preserves} corrigée${rap.preserves > 1 ? "s" : ""} ici, laissée${rap.preserves > 1 ? "s" : ""} telle${rap.preserves > 1 ? "s" : ""}`] : []),
+    ...(rap.laisses ? [`${rap.laisses} laissé${rap.laisses > 1 ? "s" : ""} de côté`] : []),
     ...(rap.ecartes ? [`${rap.ecartes} écarté${rap.ecartes > 1 ? "s" : ""}, supprimé${rap.ecartes > 1 ? "s" : ""} ici, ne reviennent pas`] : []),
   ].join(" · ");
 }
@@ -383,7 +388,9 @@ export function sourceDeLOuvrage(o) {
 }
 
 /** Le bouton de la barre collée : ce qu'il fera, en nombre. */
-export function libelleDeLEcriture(nouveaux, majes) {
+export function libelleDeLEcriture(nouveaux, majes, completes = 0) {
+  if (!nouveaux && !majes && completes)
+    return completes > 1 ? `Donner leur auteur à ${completes} livres` : "Donner son auteur au livre";
   if (nouveaux && majes) return `Faire entrer ${accorde(nouveaux, "citation")}, en mettre ${majes} à jour`;
   if (majes) return `Mettre à jour ${accorde(majes, "citation")}`;
   return `Faire entrer ${accorde(nouveaux, "citation")}`;
@@ -393,6 +400,42 @@ const ISSUES = { nouveau: "entrerait", inchange: "déjà là", maj: "à mettre �
                  preserve: "corrigée ici, laissée telle", ecarte: "écarté, ne revient pas" };
 /** Ce qu'il adviendrait d'un surlignage montré sous son ouvrage. */
 export function issueDuSurlignage(issue) { return ISSUES[issue] ?? issue; }
+
+/** Ce qu'un ouvrage ferait entrer une fois retiré ce qu'on laisse. `laisse` : rien, `true`
+ *  pour tout l'ouvrage, ou les clés écartées — qui se lisent alors dans ses `extraits`. */
+export function apresLesChoix(o, laisse, extraits = []) {
+  if (!laisse) return { nouveaux: o.nouveaux, majes: o.majes, laisses: 0 };
+  if (laisse === true) return { nouveaux: 0, majes: 0, laisses: o.nouveaux + o.majes };
+  const n = (issue) => extraits.filter((x) => x.issue === issue && laisse.has(x.cle)).length;
+  const nouveaux = n("nouveau"), majes = n("maj");
+  return { nouveaux: o.nouveaux - nouveaux, majes: o.majes - majes, laisses: nouveaux + majes };
+}
+
+/** Un surlignage se choisit s'il a encore quelque chose à faire entrer. */
+export const seChoisit = (x) => x.issue === "nouveau" || x.issue === "maj";
+
+/** Les choix d'un ouvrage après avoir coché ou décoché UN de ses surlignages : `true` quand
+ *  plus aucun n'est pris, rien quand tous le sont. */
+export function basculerUn(laisse, extraits, cle, pris) {
+  const cles = extraits.filter(seChoisit).map((x) => x.cle);
+  const s = new Set(laisse === true ? cles : laisse ?? []);
+  if (pris) s.delete(cle); else s.add(cle);
+  return s.size === 0 ? undefined : s.size === cles.length ? true : s;
+}
+
+/** Le nom d'un ouvrage. Son auteur est écrit dessous : on ne le répète pas entre parenthèses,
+ *  mais un livre renommé depuis garde ici le nom que la source lui donne. */
+export function nomDeLOuvrage(o) {
+  const { nouvelle, libelle } = o.source;
+  return nouvelle || o.ouvrage.startsWith(`${libelle} (`) ? libelle : o.ouvrage;
+}
+
+/** La ligne sous le titre d'un ouvrage : son auteur, ou qu'il n'en a pas. */
+export function auteurDeLOuvrage(o) {
+  if (o.aCompleter) return { texte: `recevra son auteur : ${o.aCompleter}`, manque: false };
+  if (o.source.auteurs) return { texte: o.source.auteurs, manque: false };
+  return o.source.deZotero ? null : { texte: "sans auteur", manque: true };
+}
 
 /** L'annonce d'une relecture de Zotero, en lignes : le compte des citations d'abord. */
 export function lignesDeZotero(r) {
@@ -405,6 +448,7 @@ export function lignesDeZotero(r) {
         (c.preservees ? `, ${c.preservees} corrigée${c.preservees > 1 ? "s" : ""} ici, laissée${c.preservees > 1 ? "s" : ""} telle${c.preservees > 1 ? "s" : ""}` : "") + ")"
       : `${c.total}${c.dejaLa ? ` (${c.dejaLa} déjà là)` : ""}`],
   ];
+  if (c.laissees) lignes.push(["laissées", `${c.laissees} — proposées de nouveau à la prochaine relecture`]);
   if (rap.notes) lignes.push(["dont notées", `${rap.notes} — la note de lecture reste à côté du texte`]);
   if (rap.commentaires) lignes.push(["commentaires", `${rap.commentaires} — tes mots, jamais du texte cité`]);
   if (rap.ecartees) lignes.push(["écartées", `${rap.ecartees} — décidées non citables ici`]);
@@ -842,6 +886,51 @@ export function phraseDuGesteEnLot(geste, n) {
   }
 }
 
+// ─── corriger plusieurs citations à la fois ───────────────────────────────────
+
+const INFOS_DU_LOT = ["auteurs", "editeur", "lieu", "date"];
+
+/** Ce que le formulaire du lot montre au départ. Une valeur que tous les livres cochés
+ *  partagent s'écrit dans le champ ; quand ils diffèrent, le champ est vide et le dit. */
+export function champsDuLot(etat) {
+  const livres = etat.livres;
+  const commun = (valeurs) => {
+    const uniques = [...new Set(valeurs)];
+    return uniques.length > 1 ? { valeur: "", differe: true } : { valeur: uniques[0] ?? "", differe: false };
+  };
+  return {
+    // Le titre ne se corrige qu'un livre à la fois.
+    titre: livres.length === 1 ? { valeur: livres[0].libelle, differe: false } : null,
+    ...Object.fromEntries(INFOS_DU_LOT.map((c) => [c,
+      commun(livres.map((l) => (c === "auteurs" ? l.auteurs : l.publication[c]) ?? ""))])),
+    langue: commun(etat.langues.map((l) => l.langue)),
+  };
+}
+
+/** Ce que corriger ces livres toucherait. Le livre a parfois plus de citations que celles
+ *  qu'on a cochées, et c'est ce qu'il faut lire avant. */
+export function porteeDuLot(etat) {
+  const total = etat.livres.reduce((n, l) => n + l.citations, 0);
+  const cochees = etat.livres.reduce((n, l) => n + l.cochees, 0);
+  const n = etat.livres.length;
+  if (!n) return "Aucune n'a de livre : en donner un ci-dessous, l'auteur s'y attache.";
+  const quoi = n > 1 ? `ces ${n} livres` : "ce livre";
+  return (total > cochees
+    ? `Vaut pour toutes les citations de ${quoi} : ${total}, dont ${cochees} cochée${cochees > 1 ? "s" : ""}.`
+    : `Vaut pour ${total > 1 ? `les ${total} citations` : "la citation"} de ${quoi}.`) +
+    (etat.sansLivre ? ` ${etat.sansLivre} cochée${etat.sansLivre > 1 ? "s" : ""} sans livre n'y gagne${etat.sansLivre > 1 ? "nt" : ""} rien.` : "");
+}
+
+/** Ce que la correction en lot a fait. */
+export function phraseDeLaCorrection(r) {
+  const dits = [
+    ...(r.deplacees ? [`${r.deplacees} citation${r.deplacees > 1 ? "s" : ""} changée${r.deplacees > 1 ? "s" : ""} de livre`] : []),
+    ...(r.livres ? [`${r.livres} livre${r.livres > 1 ? "s" : ""} corrigé${r.livres > 1 ? "s" : ""}`] : []),
+    ...(r.langue ? [`langue corrigée sur ${r.langue} citation${r.langue > 1 ? "s" : ""}`] : []),
+  ];
+  return dits.length ? `${dits.join(", ")}.` : "Rien n'a changé.";
+}
+
 // ─── modifier une citation (§13) ──────────────────────────────────────────────
 
 /** Ce que Zotero avait donné, face au texte d'aujourd'hui : la différence mot à mot, en
@@ -893,6 +982,12 @@ export function phraseDesMarquesPerdues(perdues) {
     perdues.map((p) => `« ${p.mots} » (${noms[p.kind]})`).join(", ")}.`;
 }
 
+/** Une info du livre — titre, auteurs, adresse — n'est plus celle qu'on a chargée. */
+export const livreChange = (avant, l) =>
+  (l.titre !== undefined && l.titre.trim() !== avant.libelle) ||
+  (l.auteurs !== undefined && l.auteurs.trim() !== avant.auteurs) ||
+  Object.keys(l.publication).some((c) => l.publication[c].trim() !== (avant.publication[c] ?? ""));
+
 /** Ce qui a changé entre l'état chargé et l'état courant, en mots, dans l'ordre de
  *  l'écran. Chaque état : `{ versions: [{version, langue, texte, role, page, aVerifier,
  *  fige}], tags: [{id?, label}], dossiers: [id], note }`. */
@@ -907,14 +1002,14 @@ export function changementsDeLaModif(charge, courant) {
     else if (formeChangee(avant, v)) dits.push(`la mise en forme${de}`);
     if (v.langue.trim() !== avant.langue) dits.push(`la langue${de}`);
     if (v.role !== avant.role) dits.push(`le rôle${de}`);
+    if (v.livre !== undefined && v.livre.trim() && v.livre.trim() !== (avant.source ?? "")) dits.push(`le livre${de}`);
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
     if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
     if (v.fige !== avant.fige) dits.push(`la typographie${de}`);
   }
   for (const l of courant.livres ?? []) {
     const avant = charge.livres.find((x) => x.edition === l.edition);
-    if (Object.keys(l.publication).some((c) => l.publication[c].trim() !== (avant.publication[c] ?? "")))
-      dits.push(`les infos de « ${avant.libelle} »`);
+    if (livreChange(avant, l)) dits.push(`les infos de « ${avant.libelle} »`);
   }
   const compte = (n, un, des) => (n > 1 ? `${n} ${des}` : un);
   const idsAvant = new Set(charge.tags.map((t) => t.id));

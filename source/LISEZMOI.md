@@ -1,6 +1,6 @@
 # Ibid sur iPad — essai du 26 décembre 2026
 
-Une web app statique : les écrans de `dev` (PR 66 comprise, version 5a1e33b1), le noyau inchangé et SQLite WebAssembly
+Une web app statique : les écrans de `dev` (PR 67 comprise, version 84835847), le noyau inchangé et SQLite WebAssembly
 (fichier OPFS) dans un worker, un service worker qui garde tout, un manifeste pour l'écran d'accueil.
 Adresses relatives : le dossier peut se poser sous n'importe quel chemin, en HTTPS.
 
@@ -16,6 +16,8 @@ mémoire, car WebKitGTK n'a pas `createSyncAccessHandle`.
 gardées ; tous les écrans et une saisie serveur éteint.
 **Éprouvé** (Chromium, 1180 × 820) : une base créée par d7985422 s'ouvre avec 5a1e33b1, citations et chantier
 gardés ; tous les écrans, serveur éteint, sans le mot « Travaux ».
+**Éprouvé** (Chromium, 390 × 844 et 1180 × 820) : une base créée par 5a1e33b1 s'ouvre avec 84835847, citations
+gardées ; import choisi d'un `My Clippings.txt`, correction en lot et dans Modifier, serveur éteint.
 `site/importer.html`, `oceriser.html` et `oceriser.js` sont des restes de 495b3272, sans usage.
 
 **Éprouvé** (Chromium, 390 × 844) : une base créée par 48de854c s'ouvre avec d7985422 (et par 5a0650c3 avec 48de854c), serveur éteint, citations
@@ -23,7 +25,7 @@ gardées ; liste du téléphone, fiche et retour, vue liste en 938 × 1389, tous
 
 « Copier pour citer » attend le noyau
 avant d'écrire dans le presse-papier ; Safari l'accepte (voir plus bas).
-Hors de l'essai : océrisation, sauvegarde en fichier, Zotero.
+Hors de l'essai : océrisation, sauvegarde en fichier, Zotero, Apple Books.
 
 ## Résultat sur l'iPad de Hugo (Safari 27.2, 26 décembre 2026)
 
@@ -35,7 +37,7 @@ En ligne : https://hsbtqemy.github.io/Ibid/essai.html (branche `gh-pages`, à su
 - Stockage protégé (`navigator.storage.persist()`) : refusé. Prévoir copie de secours ou synchronisation.
 - Haut de l'écran flouté par iPadOS : bande fixe ajoutée dans `pont.js` (version 495b3272), net sur l'iPad, confirmé par Hugo.
 - Portrait : pas encore confirmé sur l'appareil.
-- Version 5a1e33b1 (PR 60 à 66) : à vérifier, liste dans `essai.html`.
+- Version 84835847 (PR 60 à 67) : à vérifier, liste dans `essai.html`.
 
 ## Pour la reprise (Hugo a choisi « Plus tard » pour la vraie version)
 

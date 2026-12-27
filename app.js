@@ -11,7 +11,7 @@ import {
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, sourceEnLigne, enteteDeVersion,
   lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
-  phraseDuLotDeCartes, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
+  phraseDuLotDeCartes, champsDuLot, porteeDuLot, phraseDeLaCorrection, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "./vue.js";
 // Le jeton, l'en-tête et la lecture d'un refus vivent dans `appel.js` : ils étaient
 // écrits trois fois, et les trois copies avaient déjà divergé.
@@ -143,7 +143,7 @@ if (lieu.type === "tag") {
   retenir("tags", tagsChoisis);
 }
 /** Les listes de la barre latérale, gardées pour retrouver un libellé. */
-const listes = { auteurs: [], oeuvres: [], tags: [], travaux: [], vues: [] };
+const listes = { auteurs: [], oeuvres: [], livres: [], tags: [], travaux: [], vues: [] };
 
 const avecSous = () => $("sous-dossiers").checked;
 const noeud = (id) => arbre.dossiers.find((n) => n.id === id) ?? null;
@@ -181,6 +181,7 @@ async function poserLesFacettes() {
 
   listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.enListe, nom: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
+  listes.livres = saisie.editions.map((e) => e.libelle);
   listes.tags = concepts.map((c) => ({ id: c.id, libelle: c.label }));
   // Dans l'ordre de l'arbre : une thèse, puis ses chapitres en retrait. Le chemin entier
   // sert aux listes à taper — deux « Chapitre I » ne se distinguent que par là.
@@ -1345,6 +1346,48 @@ async function apresLeGeste(mot) {
   majSelection();
 }
 
+/** Corriger les informations des citations cochées. Titre, auteur, adresse sont au LIVRE :
+ *  les corriger touche toutes ses citations, et le panneau le dit avant. Seul ce qu'on a
+ *  changé part : un champ laissé vide parce que les livres diffèrent ne les efface pas. */
+function corrigerLeLot(etat, faire) {
+  const depart = champsDuLot(etat);
+  const zotero = etat.livres.filter((l) => l.deZotero);
+  const saisies = {};
+  const champ = (nom, libelle, aide = "") => {
+    const d = depart[nom];
+    if (!d) return null;
+    saisies[nom] = element("input", { value: d.valeur, placeholder: d.differe ? "plusieurs valeurs" : aide });
+    return element("label", {}, `${libelle} `, saisies[nom]);
+  };
+  const livre = element("input", { list: "livres-connus-lot", placeholder: "garder le leur" });
+  const change = (nom) => saisies[nom] && saisies[nom].value.trim() !== depart[nom].valeur;
+  return element("details", { classe: "geste-fiche" },
+    element("summary", { texte: "Corriger les informations" }),
+    element("form", { classe: "corriger-lot", onsubmit: (ev) => {
+      ev.preventDefault();
+      const publication = Object.fromEntries(["editeur", "lieu", "date"].filter(change).map((n) => [n, saisies[n].value.trim()]));
+      const corps = {
+        ...(livre.value.trim() ? { livre: livre.value.trim() } : {}),
+        ...Object.fromEntries(["titre", "auteurs", "langue"].filter(change).map((n) => [n, saisies[n].value.trim()])),
+        ...(Object.keys(publication).length ? { publication } : {}),
+      };
+      if (Object.keys(corps).length) void faire("corriger", corps, phraseDeLaCorrection);
+    } },
+      element("ul", { classe: "parts" }, ...etat.livres.map((l) => element("li", {},
+        element("span", { texte: l.deZotero ? `${l.libelle} (Zotero)` : l.libelle }),
+        element("span", { classe: "part", texte: partDuLot(l.cochees, etat.citations) })))),
+      zotero.length
+        ? element("p", { classe: "discret", texte: "Le titre et l'auteur d'un livre de Zotero se corrigent dans Zotero, puis se relisent ici." +
+            (zotero.length < etat.livres.length ? " Pour corriger les autres livres, décocher ses citations." : "") })
+        : element("p", { classe: "discret", texte: porteeDuLot(etat) }),
+      ...(zotero.length ? [] : [champ("titre", "titre"), champ("auteurs", "auteur", "Nom, Prénom ; Nom, Prénom"),
+        champ("editeur", "éditeur"), champ("lieu", "lieu"), champ("date", "date")]),
+      champ("langue", "langue du texte"),
+      element("label", {}, "changer de livre ", livre),
+      element("datalist", { id: "livres-connus-lot" }, ...listes.livres.map((t) => new Option(t))),
+      element("button", { texte: "Corriger" })));
+}
+
 let numeroDuLot = 0;
 async function dessinerLeLot() {
   const moi = ++numeroDuLot;
@@ -1404,6 +1447,8 @@ async function dessinerLeLot() {
         (r) => `Rangées dans « ${r.collection} » : ${r.usages} usage${r.usages > 1 ? "s" : ""}.`);
     } }, travail, element("datalist", { id: "travaux-connus-lot" }, ...listes.travaux.map((t) => new Option(t.nom))),
       claim, element("button", { texte: "Ranger" })));
+
+  const gesteCorrigerLot = corrigerLeLot(etat, faire);
 
   // Apprendre : les exercices qui se déduisent. Le premier clic ANNONCE, le second pose.
   // Le texte à trous n'y est pas : ses mots se choisissent citation par citation.
@@ -1487,7 +1532,7 @@ async function dessinerLeLot() {
     etat.dossiers.length ? dossiers : element("p", { classe: "discret", texte: "dans aucun dossier" }),
     arbre.dossiers.length ? choixDossier : null,
     element("h3", { texte: "Actions" }),
-    element("div", { classe: "actions" }, gesteTravailLot, gesteApprendreLot, marque,
+    element("div", { classe: "actions" }, gesteCorrigerLot, gesteTravailLot, gesteApprendreLot, marque,
       element("div", { classe: "copie" }, copier, " ", ditCopie)),
     element("p", { classe: "fait", role: "status", texte: dernierMot }),
     element("div", { classe: "actions" }, supprimer, annonce),
@@ -1689,8 +1734,20 @@ appliquerLesReglages();
 // pour vérifier qu'une citation qu'on vient d'entrer se retrouve VRAIMENT.
 if (demande("mots")) $("mots").value = demande("mots");
 
-poserLesFacettes().then(poserLesStyles).catch((e) => dire("alerte", e.message));
-poserLesDossiers().then(() => {
+// Arriver sur un livre : c'est par là que l'écran d'import renvoie vers ce qu'il a écrit.
+const livreDemande = demande("edition");
+if (livreDemande) lieu = { type: "tout" };
+
+const facettes = poserLesFacettes().then(() => {
+  if (!livreDemande) return;
+  $("editions").value = livreDemande;
+  $("filtres").hidden = false;
+  $("ouvrir-filtres").setAttribute("aria-expanded", "true");
+});
+facettes.then(poserLesStyles).catch((e) => dire("alerte", e.message));
+poserLesDossiers().then(async () => {
+  // Sans la liste des livres, le filtre demandé ne prendrait pas, et la liste serait entière.
+  if (livreDemande) await facettes;
   // Un dossier retenu qui n'existe plus : on repart de toute la base plutôt que d'un refus.
   if (lieu.type === "dossier" && !noeud(lieu.id)) lieu = { type: "tout" };
   if (lieu.type === "dossier") montrerLeDossier(lieu.id);

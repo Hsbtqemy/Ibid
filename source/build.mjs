@@ -37,7 +37,7 @@ const tete = `<script src="./pont.js"></script><link rel="manifest" href="./mani
 for (const f of readdirSync(PUB)) {
   if (!/\.(html|js)$/.test(f) || f === "worker.js") continue;
   let t = readFileSync(join(PUB, f), "utf8");
-  t = t.replace(/(["'`])\/(?=[a-z]+\.(?:html|js|css)\b|\?mots=)/g, "$1./").replace(/(href(?:=|: ?|\s*=\s*))"\/"/g, '$1"./"');
+  t = t.replace(/(["'`])\/(?=[a-z]+\.(?:html|js|css)\b|\?(?:mots|edition)=)/g, "$1./").replace(/(href(?:=|: ?|\s*=\s*))"\/"/g, '$1"./"');
   if (f === "bandeau.js") t = remplacer(remplacer(t, 'location.pathname.replace(/^\\/+$/, "/")', '"./" + location.pathname.split("/").pop()'), 'onglet("/", ', 'onglet("./", ');
   if (f === "vue.js") t = remplacer(t, 'String(chemin).replace(/^\\/+/, "")', 'String(chemin).replace(/^.*\\//, "")');
   if (f.endsWith(".html")) t = remplacer(t, "<head>", "<head>" + tete);
