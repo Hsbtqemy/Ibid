@@ -449,6 +449,21 @@ export function etatDeZoteroFerme(inj, maintenant = new Date()) {
   };
 }
 
+/** Écran 8 : macOS garde les notes d'Apple Books. `appli` est celle qu'il faut autoriser —
+ *  Ibid installé, ou le terminal d'où il est lancé — et `null` quand on ne sait pas la nommer. */
+export function etatDAppleBooksProtege({ appli }) {
+  const nom = appli ? `« ${appli} »` : "l'appli d'où Ibid est lancé";
+  const elle = appli ? nom : "cette appli";
+  return {
+    titre: "Ton Mac protège les notes d'Apple Books",
+    phrase: `Dans Confidentialité et sécurité › Accès complet au disque, active ${nom}, à ajouter avec « + » s'il le faut. ` +
+      (appli === "Ibid" ? "Quitte ensuite Ibid (Cmd+Q), rouvre-le et relance l'import."
+        : `Quitte ensuite ${elle} (Cmd+Q), relance Ibid, puis l'import.`),
+    detail: `Cet accès vaut pour tous tes fichiers : tu peux le retirer après l'import.`,
+    action: "Ouvrir les réglages",
+  };
+}
+
 /** Écran 8 : un fichier que le recueil refuse. Rien n'est écrit, et la phrase dit la suite. */
 export function etatDuFichierRefuse(nom, message) {
   const kobo = /\.sqlite$/i.test(nom ?? "");

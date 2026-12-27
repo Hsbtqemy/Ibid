@@ -262,6 +262,7 @@ export type RelectureZotero = {
 export function lignesDeZotero(r: RelectureZotero): Array<[string, string]>;
 export function avisDeZotero(r: RelectureZotero): string[];
 export type EtatVide = { titre: string; phrase: string; detail?: string | null; action: string };
+export function etatDAppleBooksProtege(protege: { appli: string | null }): EtatVide;
 export function etatDeZoteroFerme(inj: { constat: string; derniere: string | null }, maintenant?: Date): EtatVide;
 export function etatDuFichierRefuse(nom: string | null | undefined, message: string): EtatVide;
 // ─── l'écran Réviser ─────────────────────────────────────────────────────────

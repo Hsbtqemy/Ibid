@@ -43,6 +43,18 @@ import type { Surlignage } from "./liseuse.ts";
 export class AppleBooksIntrouvable extends Refusable {}
 export class SchemaAppleBooksInattendu extends Refusable {}
 
+/** macOS refuse à l'appli qui lance ibid de lire le dossier d'une autre appli. Une classe à
+ *  elle : l'écran en fait un état, avec un bouton vers le réglage. */
+export class AppleBooksProtege extends AppleBooksIntrouvable {
+  constructor() {
+    super("macOS protège les notes d'Apple Books.\n" +
+      "Dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, activer\n" +
+      "l'appli d'où part cette commande (Terminal, le plus souvent), la quitter, puis recommencer.");
+  }
+}
+const estProtege = (e: unknown): boolean =>
+  ["EPERM", "EACCES"].includes((e as NodeJS.ErrnoException)?.code ?? "");
+
 /** Le dossier d'Apple Books sur ce Mac, ou `null` hors de macOS. */
 export async function dossierAppleBooksParDefaut(): Promise<string | null> {
   const { homedir, platform } = await import("node:os");
@@ -62,12 +74,8 @@ export async function basesAppleBooks(dossier: string): Promise<{ annotations: s
     let noms: string[];
     try { noms = readdirSync(d); }
     catch (e) {
-      throw new AppleBooksIntrouvable(
-        `${d} ne se lit pas.\n` +
-        "macOS protège le dossier des autres applis : il faut peut-être autoriser le Terminal\n" +
-        "(ou l'appli qui lance ibid) dans Réglages Système › Confidentialité et sécurité ›\n" +
-        "Accès complet au disque.\n" +
-        `(${(e as Error).message})`);
+      if (estProtege(e)) throw new AppleBooksProtege();
+      throw new AppleBooksIntrouvable(`${d} ne se lit pas.\n(${(e as Error).message})`);
     }
     const trouves = noms.filter((n) => n.startsWith(prefixe) && n.endsWith(".sqlite"));
     if (trouves.length > 1)
@@ -90,9 +98,13 @@ async function ouvrirCopie(chemin: string, dossier: string, nom: string): Promis
   const { copyFileSync, existsSync } = await import("node:fs");
   const { join } = await import("node:path");
   const copie = join(dossier, nom);
-  copyFileSync(chemin, copie);
-  for (const suffixe of ["-wal", "-shm"])
-    if (existsSync(chemin + suffixe)) copyFileSync(chemin + suffixe, copie + suffixe);
+  try {
+    copyFileSync(chemin, copie);
+    for (const suffixe of ["-wal", "-shm"])
+      if (existsSync(chemin + suffixe)) copyFileSync(chemin + suffixe, copie + suffixe);
+  } catch (e) {
+    throw estProtege(e) ? new AppleBooksProtege() : e;
+  }
   try {
     return await ouvrirKobo(copie);
   } catch (e) {

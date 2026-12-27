@@ -460,10 +460,13 @@ façon. Amazon peut tronquer le carnet d'un livre, selon la limite fixée par l'
 **Apple Books** n'exporte rien. Sur un Mac, `--apple-books` lit ses deux bases dans
 `~/Library/Containers/com.apple.iBooksX/Data/Documents/` — copiées avant d'être ouvertes,
 Apple Books peut rester ouvert. L'identité est l'UUID de chaque annotation ; une
-annotation supprimée dans Apple Books est comptée, jamais recueillie. macOS peut demander
-d'autoriser le Terminal à lire les données des autres applis. Les surlignages faits sur
+annotation supprimée dans Apple Books est comptée, jamais recueillie. macOS protège ce
+dossier : s'il refuse, activer Ibid (ou le Terminal d'où il est lancé) dans Réglages Système ›
+Confidentialité et sécurité › Accès complet au disque, le quitter et recommencer. L'écran a un
+bouton qui y mène. L'appli n'étant pas signée, une nouvelle version peut demander de retirer
+Ibid de cette liste et de l'y remettre. Les surlignages faits sur
 iPhone n'arrivent sur le Mac que si Books est synchronisé par iCloud. À l'écran, c'est le
-bouton « Lire Apple Books sur ce Mac » : rien à choisir.
+bouton « Relire », sur la ligne Apple Books : rien à choisir.
 
 **Écrit avant d'avoir vu un vrai fichier.** La forme reconnue est la forme publique du
 format, en sept langues. Ce qui ne se reconnaît pas est compté et montré, jamais deviné :
