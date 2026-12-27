@@ -79,8 +79,8 @@ describe("ce que l'écran dit de la base", () => {
     assert.match(a!, /4 citation/);
     assert.match(a!, /incomplètes/);
     assert.match(a!, /écran Base/, "un avertissement sans manœuvre ne s'actionne pas");
-    assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 travaux");
-    assert.equal(phraseDeLEtat({ concepts: 0, collections: 1 }), "0 tag(s), 1 travail");
+    assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 chantiers");
+    assert.equal(phraseDeLEtat({ concepts: 0, collections: 1 }), "0 tag(s), 1 chantier");
     assert.doesNotMatch(phraseDeLEtat({ concepts: 1, collections: 4 }), /collection/, "le mot du schéma ne passe pas l'écran");
   });
 });
@@ -257,7 +257,7 @@ describe("ce que l'écran dit des dossiers", () => {
     assert.match(phraseDuLieuVide({ type: "dossier", id: "x", chemin: ["A", "Livre X"] }), /« Livre X » est vide/);
     assert.equal(phraseDesDossiers([]), "aucun dossier");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2, dossiers: 5 }),
-                 "5 dossier(s), 3 tag(s), 2 travaux");
+                 "5 dossier(s), 3 tag(s), 2 chantiers");
   });
 });
 
@@ -314,7 +314,7 @@ describe("la Bibliothèque, en phrases", () => {
   test("le fil d'Ariane du lieu", () => {
     assert.deepEqual(arianeDuLieu(null), ["Toute la base"]);
     assert.deepEqual(arianeDuLieu({ type: "dossier", id: "x", chemin: ["Platon", "République"] }), ["Platon", "République"]);
-    assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Travaux", "Chapitre II"]);
+    assert.deepEqual(arianeDuLieu({ type: "travail", id: "x", libelle: "Chapitre II" }), ["Chantiers", "Chapitre II"]);
     assert.deepEqual(arianeDuLieu({ type: "aVerifier" }), ["À vérifier"]);
     assert.deepEqual(arianeDuLieu({ type: "recherche", id: "x", libelle: "mimèsis" }), ["Recherches enregistrées", "mimèsis"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
@@ -434,7 +434,7 @@ describe("d'où vient une citation", () => {
 describe("la page d'une œuvre, en phrases", () => {
   test("le compte, la frise, l'étendue d'un groupe", () => {
     assert.equal(phraseDeLOeuvre({ citations: 115, placees: 96, travaux: [1, 2] }),
-                 "115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 travaux");
+                 "115 citations · 96 placées dans le texte, 19 sans livre ni page · citée dans 2 chantiers");
     assert.equal(phraseDeLOeuvre({ citations: 3, placees: 3, travaux: [] }), "3 citations · toutes placées dans le texte");
     assert.equal(phraseDeLOeuvre({ citations: 0, placees: 0 }), "0 citation");
     assert.equal(phraseDeLaFrise({ divisions: [1, 2], systeme: { libelle: "Stephanus" }, frise: { marques: [1, 2, 3] } }),
@@ -527,7 +527,7 @@ describe("l'écran Base", () => {
   });
 });
 
-describe("l'écran Travaux", () => {
+describe("l'écran Chantiers", () => {
   const U = (id: string, o: { ecarteLe?: string; texte?: string | null; source?: string | null } = {}) =>
     ({ id, ecarteLe: o.ecarteLe ?? null, texte: o.texte === undefined ? "t" : o.texte, source: o.source === undefined ? "s" : o.source });
 
@@ -792,7 +792,7 @@ describe("l'écran Réviser (écran 5)", async () => {
     const fin = v.etatDeFinDeSeance({ due: new Date(2026, 11, 17, 8, 10).toISOString(), lieu: "Il. I, 1–2" }, {}, maintenant);
     assert.equal(fin.titre, "Rien n'est dû");
     assert.equal(fin.phrase, "Prochaine carte demain matin : Il. I, 1–2.");
-    assert.equal(v.etatDeFinDeSeance(null, { travail: "T" }).titre, "Rien n'est dû dans ce travail");
+    assert.equal(v.etatDeFinDeSeance(null, { travail: "T" }).titre, "Rien n'est dû dans ce chantier");
   });
 });
 

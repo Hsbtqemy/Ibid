@@ -214,7 +214,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  Supprime une citation. Sans --ecrire, rien n'est touché : la commande dit ce\n" +
       "  qui disparaîtrait avec elle.\n\n" +
       "  Elle refuse si un usage cite cette version : une citation employée dans un\n" +
-      "  travail ne s'efface pas sous le travail qui l'emploie. Elle refuse aussi si une\n" +
+      "  chantier ne s'efface pas sous le chantier qui l'emploie. Elle refuse aussi si une\n" +
       "  autre version en dérive : une translittération seule ne translittère plus rien.\n\n" +
       "  Une citation venue de Zotero ou d'une liseuse est en outre ÉCARTÉE : sans ça\n" +
       "  l'import suivant la recrée, et la décision est défaite en silence. L'annotation\n" +
@@ -326,7 +326,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "",
       `${c.usages} usage(s) citent cette version, nommément ou par le texte de base :`,
       "rien n'a été supprimé.",
-      "Une citation employée dans un travail ne s'efface pas sous le travail qui",
+      "Une citation employée dans un chantier ne s'efface pas sous le chantier qui",
       "l'emploie. Retirer l'usage d'abord :",
       `    npm run ranger -- --usages --version ${c.version}`,
       "    npm run ranger -- --retirer IDENTIFIANT --ecrire",

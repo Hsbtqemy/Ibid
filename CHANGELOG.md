@@ -11,6 +11,12 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### « Travaux » s'appelle « Chantiers »
+
+- L'écran **Travaux** devient **Chantiers**, partout où le mot se lit : la barre, la
+  Bibliothèque, la saisie, Réviser et les messages. On crée un « nouveau chantier », qui
+  porte des « sous-chantiers ». Rien ne change dans la base ni dans ce qui y est rangé.
+
 ### Ibid sans terminal
 
 - **Une appli à installer**, pour Mac (puce Apple), Windows et Linux. Elle n'est pas

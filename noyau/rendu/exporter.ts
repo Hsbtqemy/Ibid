@@ -1,7 +1,7 @@
 // IHM-1 / REN-2 — le document d'un travail, en un fichier.
 //
 // Ce que `rendre --collection … --docx` faisait déjà, devenu une fonction pour que l'écran
-// Travaux l'appelle : le MÊME montage (`monter`), les MÊMES pages, le MÊME compte rendu.
+// Chantiers l'appelle : le MÊME montage (`monter`), les MÊMES pages, le MÊME compte rendu.
 // La commande se sert de `pagesDuDocument` et de `resumeDuDocument` ; deux assemblages
 // parallèles n'auraient pas tardé à sortir deux documents différents.
 
@@ -83,7 +83,7 @@ export async function exporterLeTravail(
     : new TextEncoder().encode((await import("./latex.ts")).latex(pages));
   // Un nom de fichier qu'aucun système ne refuse : le libellé, sans ce qui sépare les
   // dossiers ni ce que Windows interdit.
-  const nom = `${travail.label.replace(/[\\/:*?"<>|]+/g, "-").trim() || "travail"}.${o.format === "docx" ? "docx" : "tex"}`;
+  const nom = `${travail.label.replace(/[\\/:*?"<>|]+/g, "-").trim() || "chantier"}.${o.format === "docx" ? "docx" : "tex"}`;
   return {
     nom,
     type: o.format === "docx"

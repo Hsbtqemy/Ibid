@@ -36,7 +36,7 @@ export type Citees = {
  *  prévoit le schéma de `passage_use_version` : « liste vide : on retombe sur le texte
  *  de base du passage ». */
 /** Le texte de base d'un passage : ce qu'un usage rend quand il n'a choisi aucune
- *  version. Une fonction, parce que la carte de l'écran Travaux et le document doivent
+ *  version. Une fonction, parce que la carte de l'écran Chantiers et le document doivent
  *  montrer le même texte. */
 export function versionDeRepli(db: DatabaseSync, passage: string): string | null {
   const l = db.prepare(`SELECT id FROM text_version WHERE passage_id = ?

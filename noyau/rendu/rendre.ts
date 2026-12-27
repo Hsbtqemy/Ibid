@@ -298,7 +298,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     console.log(trouvees.map((t) => t.texte).join("\n\n"));
   } else if (docxVers || latexVers) {
     const { ecrireFichier, CibleEstUneBase } = await import("../modele/fichier.ts");
-    // Les pages et l'annonce viennent d'`exporter.ts`, que l'écran Travaux appelle aussi :
+    // Les pages et l'annonce viennent d'`exporter.ts`, que l'écran Chantiers appelle aussi :
     // la bibliographie après un paragraphe vide, puis l'index, l'ordre d'une annexe.
     const { pagesDuDocument, resumeDuDocument } = await import("./exporter.ts");
     const pages = await pagesDuDocument(sortie!, { index: avecIndex });

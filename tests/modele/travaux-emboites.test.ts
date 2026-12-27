@@ -165,8 +165,8 @@ describe("depuis l'écran", () => {
     assert.deepEqual(ciblesDuDeplacement(liste, "i").map((c) => c.nom), ["à la racine", "Thèse", "Article"]);
     assert.deepEqual(ciblesDuDeplacement(liste, "a").map((c) => c.id), ["", "t", "i", "s"]);
     assert.equal(caseDesSousTravaux([]), null);
-    assert.equal(caseDesSousTravaux([{ enJeu: 2 }, { enJeu: 1 }]), "avec ses 2 sous-travaux (3 citations de plus), à la suite");
-    assert.equal(caseDesSousTravaux([{ enJeu: 0 }]), "avec son sous-travail, à la suite");
+    assert.equal(caseDesSousTravaux([{ enJeu: 2 }, { enJeu: 1 }]), "avec ses 2 sous-chantiers (3 citations de plus), à la suite");
+    assert.equal(caseDesSousTravaux([{ enJeu: 0 }]), "avec son sous-chantier, à la suite");
   });
 });
 

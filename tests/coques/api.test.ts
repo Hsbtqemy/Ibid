@@ -365,7 +365,7 @@ describe("réviser depuis l'écran", () => {
     }
   });
 
-  test("le filtre « travail » restreint la séance aux passages qu'il cite (écran 5)", async (ctx) => {
+  test("le filtre « chantier » restreint la séance aux passages qu'il cite (écran 5)", async (ctx) => {
     const { db } = avecDesCartes(ctx);
     // Un second passage, hors de tout travail, avec sa carte.
     const autre = saisir(db, { texte: "ἀπείκασον", langue: "grc" });
@@ -383,7 +383,7 @@ describe("réviser depuis l'écran", () => {
     assert.match(carte.carte.recto[0]!.texte, /ταῦτα/, "la carte vient du travail, pas de l'autre passage");
     const refus = await traiter(db, q("/api/memo/etat", "travail=PASUNTRAVAIL"));
     assert.equal(refus.statut, 400);
-    assert.match((refus.corps as { erreur: string }).erreur, /aucun travail/);
+    assert.match((refus.corps as { erreur: string }).erreur, /aucun chantier/);
   });
 
   test("rien n'est dû : l'état dit quand tombe la suivante, et où", async (ctx) => {
@@ -992,7 +992,7 @@ describe("les trois gestes qui restaient au terminal", () => {
     const db = neuve(ctx);
     const v = une(db);
     for (const [chemin, corpsEnvoye, motif] of [
-      ["/api/ranger", { version: v.version }, /travail où ranger/],
+      ["/api/ranger", { version: v.version }, /chantier où ranger/],
       ["/api/ranger", { version: "PASUNE", collection: "x" }, /aucune version/],
       ["/api/classer", { version: v.version }, /thème à poser/],
       ["/api/versionner", { version: v.version, texte: "x" }, /langue manque/],
@@ -1060,7 +1060,7 @@ describe("un refus du noyau devient une réponse, jamais une sortie du service",
        /la langue manque/],
       ["/api/versionner", { version: "01PASUNEVERSION", texte: "x", langue: "fr" },
        /aucune version/],
-      ["/api/ranger", { version: s.version, collection: "" }, /il faut un travail/],
+      ["/api/ranger", { version: s.version, collection: "" }, /il faut un chantier/],
       ["/api/ranger", { version: "01PASUNEVERSION", collection: "ch. II" }, /aucune version/],
       ["/api/classer", { version: s.version, tag: "" }, /il faut un thème/],
       ["/api/memo/repondre", { carte: "01PASUNECARTE", note: 3 }, /aucune carte/],
@@ -1633,7 +1633,7 @@ describe("la page d'une œuvre, par la couture", () => {
   });
 });
 
-describe("l'écran Travaux", () => {
+describe("l'écran Chantiers", () => {
   const poste = (db: ReturnType<typeof ouvrir>, chemin: string, corps: unknown) =>
     traiter(db, { methode: "POST", chemin, parametres: new URLSearchParams(), corps });
 

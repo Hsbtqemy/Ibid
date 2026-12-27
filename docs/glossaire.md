@@ -65,7 +65,9 @@ ce qu'elles sont.
 avec le travail et meurt avec lui. Une collection ne contient pas des citations mais des
 **usages** — c'est tout l'objet : la même citation, portée par deux collections, y établit
 deux choses différentes. Supprimer une collection ne supprime aucune citation ; ses usages
-deviennent orphelins, pas anéantis. `ranger --dans` en crée une au besoin.
+deviennent orphelins, pas anéantis. `ranger --dans` en crée une au besoin. À l'écran, elle
+s'appelle un **chantier** ; il s'est appelé « travail » jusqu'au 27 décembre 2026, et le
+code garde ce nom.
 
 **usage** — le mot français de `passage_use` : l'acte de citer un passage dans une
 collection, avec le `claim` qu'il y sert à établir et, s'il y a lieu, son contexte. C'est

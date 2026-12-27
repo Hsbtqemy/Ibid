@@ -410,7 +410,7 @@ function poserLaSuite(
     usage = citerDans(db, { passage: pose.passage, collection: col.id, ...(claim ? { claim } : {}),
                             versions: [pose.version] }).id;
   } else if (claim) {
-    throw new Refus("ce que la citation établit se dit dans un travail : nommer aussi le travail.");
+    throw new Refus("ce que la citation établit se dit dans un chantier : nommer aussi le chantier.");
   }
   return { traduction, tags, dossiers, usage };
 }
@@ -1028,7 +1028,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }
 
-    // ─── l'écran Travaux (spécification des écrans, §7) ────────────────────────
+    // ─── l'écran Chantiers (spécification des écrans, §7) ────────────────────────
     //
     // Un travail est une collection : ses usages, dans l'ordre qu'on leur donne, en jeu ou
     // écartés. Les travaux s'emboîtent (migration 035, tranché le 16 décembre) : la liste
@@ -1067,18 +1067,18 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         if (r.methode === "POST" && chemin === "/api/travail/creer") {
           const dit = seulement(r.corps, ["libelle", "parent"]);
           const libelle = typeof dit.libelle === "string" ? dit.libelle.trim() : "";
-          if (!libelle) throw new Refus("un travail a besoin d'un nom.");
+          if (!libelle) throw new Refus("un chantier a besoin d'un nom.");
           if (dit.parent !== undefined && dit.parent !== null && typeof dit.parent !== "string")
-            throw new Refus("« parent » est l'identifiant d'un travail, ou null pour la racine.");
+            throw new Refus("« parent » est l'identifiant d'un chantier, ou null pour la racine.");
           // Depuis l'écran, un nouveau travail sans parent naît À LA RACINE : le nom tapé
-          // dans « + Nouveau travail » ne doit pas rendre un chapitre homonyme d'une thèse.
+          // dans « + Nouveau chantier » ne doit pas rendre un chapitre homonyme d'une thèse.
           const c = creerCollection(db, libelle, { parent: typeof dit.parent === "string" && dit.parent ? dit.parent : null });
           return { statut: 200, corps: { id: c.id, libelle: c.label, parent: c.parent } };
         }
         if (r.methode === "POST" && chemin === "/api/travail/deplacer") {
           const dit = seulement(r.corps, ["travail", "parent"]);
           if (dit.parent !== null && typeof dit.parent !== "string")
-            throw new Refus("« parent » est l'identifiant d'un travail, ou null pour la racine.");
+            throw new Refus("« parent » est l'identifiant d'un chantier, ou null pour la racine.");
           const c = deplacerCollection(db, typeof dit.travail === "string" ? dit.travail : "",
             typeof dit.parent === "string" && dit.parent ? dit.parent : null);
           return { statut: 200, corps: { id: c.id, parent: c.parent, chemin: cheminDuTravail(db, c.id) } };
@@ -1087,7 +1087,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           const dit = seulement(r.corps, ["travail", "ordre"]);
           const ordre = dit.ordre;
           if (!Array.isArray(ordre) || ordre.some((x) => typeof x !== "string"))
-            throw new Refus("« ordre » est la liste des sous-travaux, dans l'ordre voulu.");
+            throw new Refus("« ordre » est la liste des sous-chantiers, dans l'ordre voulu.");
           const s = ordonnerSousTravaux(db, typeof dit.travail === "string" ? dit.travail : "", ordre as string[]);
           return { statut: 200, corps: { ordre: s.map((c) => c.id) } };
         }
@@ -1114,7 +1114,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           const dit = seulement(r.corps, ["travail", "ordre"]);
           const ordre = dit.ordre;
           if (!Array.isArray(ordre) || ordre.some((x) => typeof x !== "string"))
-            throw new Refus("« ordre » est la liste des usages du travail, dans l'ordre voulu.");
+            throw new Refus("« ordre » est la liste des usages du chantier, dans l'ordre voulu.");
           const u = ordonnerUsages(db, typeof dit.travail === "string" ? dit.travail : "", ordre as string[]);
           return { statut: 200, corps: { ordre: u.map((x) => x.id) } };
         }
@@ -1155,7 +1155,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           const c = collectionDe(db, p.get("travail") ?? "");
           const octets = r.corps;
           if (!(octets instanceof Uint8Array) || octets.length === 0)
-            throw new Refus("aucun document reçu : choisir le .docx du travail.");
+            throw new Refus("aucun document reçu : choisir le .docx du chantier.");
           try {
             // Relue, puis gardée : la relecture remplace la précédente et ses verdicts.
             const r = relireLeTravail(db, c.id, octets);
@@ -1275,14 +1275,14 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     // dans `noyau/memo/` : la coque demande la carte suivante, la retourne, et rapporte
     // la note. Elle ne choisit ni l'ordre, ni le moment, ni ce qui s'affiche au recto.
 
-    // Le travail restreint la séance aux passages qu'il cite (écran 5, filtre « travail »).
+    // Le travail restreint la séance aux passages qu'il cite (écran 5, filtre « chantier »).
     // Un identifiant qui ne désigne aucun travail est refusé : ignoré, il rendrait la
     // séance entière en laissant croire qu'elle est filtrée.
     const travailDeLaSeance = (): string | undefined => {
       const t = p.get("travail")?.trim();
       if (!t) return undefined;
       if (!db.prepare("SELECT 1 FROM collection WHERE id = ?").get(t))
-        throw new Refus(`aucun travail ne porte l'identifiant ${t}`);
+        throw new Refus(`aucun chantier ne porte l'identifiant ${t}`);
       return t;
     };
 
@@ -1303,7 +1303,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
             .map((m) => ({ mode: m, libelle: LIBELLES[m],
                            dues: compterDues(db, maintenant, { ...(travail ? { travail } : {}), mode: m }) }))
             .filter((x) => x.dues > 0),
-          // Les travaux qui ont quelque chose de dû, pour le menu « travail ».
+          // Les travaux qui ont quelque chose de dû, pour le menu « chantier ».
           travaux: collections(db)
             .map((c) => ({ id: c.id, libelle: c.label, dues: compterDues(db, maintenant, { travail: c.id }) }))
             .filter((c) => c.dues > 0 || c.id === travail),
@@ -1697,7 +1697,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       const libelle = typeof dit.collection === "string" ? dit.collection.trim() : "";
       const claim = typeof dit.claim === "string" ? dit.claim.trim() : "";
       const tri = typeof dit.tri === "string" ? dit.tri.trim() : "";
-      if (!libelle) throw new Refus("il faut un travail où ranger la citation");
+      if (!libelle) throw new Refus("il faut un chantier où ranger la citation");
       try {
         const d = designer(db, { version });
         // Le travail naît s'il n'existe pas : c'est le geste de l'écran — on range dans

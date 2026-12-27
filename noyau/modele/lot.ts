@@ -157,7 +157,7 @@ export function supprimerLot(
   if (!o.ecrire) return { ...annonce, ecrit: false };
   if (bloquees)
     throw new LotBloque(
-      `${bloquees} citation(s) cochée(s) sont employées dans un travail : rien n'a été supprimé.\n` +
+      `${bloquees} citation(s) cochée(s) sont employées dans un chantier : rien n'a été supprimé.\n` +
       "Retirer d'abord ces usages, ou décocher ces citations.");
   return enLot(db, () => {
     for (const x of liste) {
