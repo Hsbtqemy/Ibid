@@ -14,21 +14,32 @@
 //   · une citation corrigée ICI depuis le dernier import est gardée telle quelle : le
 //     texte de l'appareil ne la remplace que si elle n'a pas bougé. La mécanique de ZOT-2 ;
 //   · la note du lecteur reste à côté, dans `reader_highlight`, jamais dans `text_raw` ;
-//   · un ouvrage donne UNE édition, nommée par son titre, reprise si elle existe déjà.
+//   · un ouvrage donne UNE édition, nommée par son titre, reprise si elle existe déjà ;
+//   · l'auteur que l'appareil donne devient l'AUTEUR du livre. Il restait collé au titre —
+//     « La République (Platon) » —, et la Bibliothèque montrait des livres sans auteur ;
+//   · ce qu'on laisse dans l'annonce n'entre pas, et n'est pas écarté pour autant : le
+//     recueil suivant le propose de nouveau. Écarter est le geste de la suppression.
 
 import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { commencer } from "../modele/transaction.ts";
-import { editionDeLibelle, nommerEdition } from "../modele/editions.ts";
+import { auteursDuLivre, corrigerLeLivre, editionDeLibelle, nommerEdition } from "../modele/editions.ts";
+import { Refusable } from "../refus.ts";
 import { plainteDeLangue } from "../typo/langue.ts";
+
+export class LivreDejaLa extends Refusable {}
 
 export type Appareil = "kindle" | "kobo" | "apple_books";
 
 /** Un surlignage, tel que la lecture d'un fichier le rend — quel que soit l'appareil. */
 export type Surlignage = {
   cle: string;
+  /** Le nom de l'ouvrage, auteur compris : l'identité qu'un recueil suivant reconnaît. */
   ouvrage: string;
+  /** L'auteur, quand l'appareil le donne à part ; `null` s'il n'en donne pas. Absent : il est
+   *  dans le titre, entre parenthèses, comme l'écrit le « My Clippings.txt ». */
+  auteur?: string | null;
   texte: string;
   note: string | null;
   langue: string | null;
@@ -47,6 +58,10 @@ export type RapportLiseuse = {
   preserves: number;
   /** Supprimés ici depuis : écartés, ils ne reviennent pas. */
   ecartes: number;
+  /** Laissés de côté dans l'annonce : ni entrés, ni mis à jour, ni écartés. */
+  laisses: number;
+  /** Les livres déjà là, sans auteur, qui reçoivent celui que l'appareil donne. */
+  completes: number;
   notes: number;
   ouvrages: { total: number; nouveaux: string[] };
   /** Les ouvrages dont le titre ressemble à une notice venue de Zotero. Signalés, jamais
@@ -70,6 +85,7 @@ export type OuvrageDuRecueil = {
   majes: number;
   preserves: number;
   ecartes: number;
+  laisses: number;
   notes: number;
   /** La langue que recevraient les citations NOUVELLES de cet ouvrage : celle qu'on a
    *  choisie pour lui, sinon celle que le fichier donne le plus souvent, sinon le défaut.
@@ -77,21 +93,65 @@ export type OuvrageDuRecueil = {
   langue: string;
   /** L'édition où entreraient ses nouvelles citations. `nouvelle` : elle n'existe pas
    *  encore, et naîtrait du titre de l'ouvrage. */
-  source: { edition: string | null; libelle: string; deZotero: boolean; nouvelle: boolean };
+  source: { edition: string | null; libelle: string; auteurs: string; deZotero: boolean; nouvelle: boolean };
+  /** L'auteur que recevrait un livre déjà là qui n'en a pas. */
+  aCompleter: string | null;
   /** Une notice venue de Zotero dont le libellé contient le titre : APPROCHANT, jamais
    *  appliqué seul (invariant 7). `rattacher` le fait, sur demande. */
   suggestion: { edition: string; libelle: string } | null;
 };
 
 export type ExtraitDuRecueil = {
+  cle: string;
   texte: string;
   note: string | null;
   lieu: string | null;
+  /** Ce qu'il en adviendrait si on le prend. */
   issue: "nouveau" | "inchange" | "maj" | "preserve" | "ecarte";
+  laisse: boolean;
 };
 
 /** Le titre sans l'auteur que Kindle met entre parenthèses à la fin. */
 const titreNu = (ouvrage: string) => ouvrage.replace(/\s*\([^()]*\)\s*$/, "").trim();
+
+const SANS_NOM = /^(unknown( author)?|(auteur )?inconnu)$/i;
+
+/** Les auteurs tels qu'une liseuse les écrit, ramenés à notre forme : « A ; B ».
+ *
+ *  Une virgule sépare tantôt un nom de son prénom — « Proust, Marcel » —, tantôt deux
+ *  personnes — « Gilles Deleuze, Félix Guattari ». Deux personnes, quand chaque morceau porte
+ *  déjà un nom et un prénom ; un seul nom sinon. L'annonce montre le résultat avant d'écrire. */
+export function auteursDeLiseuse(brut: string): string {
+  return brut.split(/\s*;\s*|\s+&\s+/).flatMap((x) => {
+    const bouts = x.split(",").map((b) => b.trim()).filter(Boolean);
+    return bouts.length > 2 || (bouts.length === 2 && bouts.every((b) => /\s/.test(b))) ? bouts : [bouts.join(", ")];
+  }).filter((x) => x && !SANS_NOM.test(x)).join(" ; ");
+}
+
+/** Le titre et les auteurs d'un ouvrage, séparés. */
+export function titreEtAuteurs(s: Pick<Surlignage, "ouvrage" | "auteur">): { titre: string; auteurs: string } {
+  const auteur = s.auteur === undefined ? /\(([^()]*)\)\s*$/.exec(s.ouvrage)?.[1] ?? null : s.auteur;
+  if (!auteur) return { titre: s.ouvrage, auteurs: "" };
+  const fin = `(${auteur})`, nom = s.ouvrage.trimEnd();
+  const titre = nom.endsWith(fin) ? nom.slice(0, -fin.length).trim() : s.ouvrage;
+  return { titre: titre || s.ouvrage, auteurs: auteursDeLiseuse(auteur) };
+}
+
+/** Le livre à nous qui est celui-là : même titre, mêmes auteurs. Un autre « Poésies » n'est
+ *  pas le même livre, et rien ici ne les rapproche. */
+function livreConnu(db: DatabaseSync, titre: string, auteurs: string): string | null {
+  const e = editionDeLibelle(db, titre);
+  return e && (!auteurs || (!e.deZotero && plier(auteursDuLivre(db, e.id)) === plier(auteurs))) ? e.id : null;
+}
+const libelleLibre = (db: DatabaseSync, titre: string, auteurs: string): string =>
+  auteurs && editionDeLibelle(db, titre) ? `${titre} (${auteurs})` : titre;
+
+export type ChoixDuRecueil = {
+  /** Ce qu'on n'importe pas, par ouvrage : tout l'ouvrage, ou les clés de ses surlignages. */
+  laisser?: Readonly<Record<string, true | readonly string[]>>;
+  /** Le titre et les auteurs d'un livre NEUF, corrigés avant qu'il entre. */
+  corriger?: Readonly<Record<string, { titre?: string; auteurs?: string }>>;
+};
 
 export function portee(appareil: Appareil, nom: string): string {
   return `${appareil}:${nom.trim() || appareil}`;
@@ -108,10 +168,11 @@ export function ecrireSurlignages(
     rattacher?: Readonly<Record<string, string>>;
     /** L'ouvrage dont on veut voir les surlignages. */
     extraits?: string;
-  },
+  } & ChoixDuRecueil,
 ): RapportLiseuse {
   const r: RapportLiseuse = {
-    surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
+    surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0,
+    laisses: 0, completes: 0, notes: 0,
     ouvrages: { total: 0, nouveaux: [] }, connusDeZotero: [], parOuvrage: [],
     extraits: o.extraits === undefined ? null : [], ecrit: o.ecrire,
   };
@@ -128,11 +189,12 @@ export function ecrireSurlignages(
   const libelleDEdition = db.prepare("SELECT label, zotero_item_key FROM edition WHERE id = ?");
   // L'édition où sont déjà entrés les surlignages de cet ouvrage, sur cet appareil. Elle
   // l'emporte sur celle que le titre nommerait : un ouvrage rattaché une fois à sa notice
-  // de Zotero — à l'import ou depuis « Modifier » — ne se redédouble pas au suivant.
+  // de Zotero — à l'import ou depuis « Modifier » — ne se redédouble pas au suivant. Celle
+  // qui en porte le PLUS : une citation déplacée à part n'entraîne pas les suivantes.
   const dejaRangee = db.prepare(`
     SELECT v.edition_id AS e FROM reader_highlight rh JOIN text_version v ON v.id = rh.version_id
      WHERE v.origin = 'file_import' AND v.origin_scope = ? AND rh.ouvrage = ? AND v.edition_id IS NOT NULL
-     ORDER BY v.created_at DESC LIMIT 1`);
+     GROUP BY v.edition_id ORDER BY count(*) DESC, max(v.created_at) DESC LIMIT 1`);
 
   const ecartes = surlignagesEcartes(db, laPortee);
   // Tous les ouvrages du fichier, dans son ordre — même ceux dont tout est écarté : la
@@ -142,26 +204,40 @@ export function ecrireSurlignages(
   r.ouvrages.total = ouvrages.length;
   const choisie = new Map<string, string | null>();
   const ligne = new Map<string, OuvrageDuRecueil>();
+  const nomme = new Map<string, { titre: string; auteurs: string }>();
+  for (const s of liste) if (!nomme.has(s.ouvrage)) nomme.set(s.ouvrage, titreEtAuteurs(s));
+  const laisses = new Map(Object.entries(o.laisser ?? {}).map(([ouv, l]) => [ouv, l === true ? true : new Set(l)] as const));
+  const estLaisse = (s: Surlignage) => { const l = laisses.get(s.ouvrage); return l === true || (l?.has(s.cle) ?? false); };
   for (const ouv of tousLesOuvrages) {
     const nu = plier(titreNu(ouv));
     // Un titre trop court ressemble à tout : « Odes » est dans trop de notices pour dire
     // quoi que ce soit. Huit caractères pliés, et on se tait en deçà.
     const notice = nu.length >= 8 ? zotero.find((z) => plier(z.label).includes(nu)) : undefined;
-    const edition = o.rattacher?.[ouv]
+    const connue = o.rattacher?.[ouv]
       ?? ((dejaRangee.get(laPortee, ouv) as { e?: string } | undefined)?.e)
       ?? editionDeLibelle(db, ouv)?.id ?? null;
+    const dit = o.corriger?.[ouv];
+    if (dit && connue) throw new LivreDejaLa(
+      `« ${ouv} » a déjà son livre dans la base : le corriger depuis la Bibliothèque, pas dans l'import.`);
+    const { titre, auteurs } = { ...nomme.get(ouv)!, ...(dit?.titre?.trim() ? { titre: dit.titre.trim() } : {}),
+                                 ...(dit?.auteurs !== undefined ? { auteurs: dit.auteurs.trim() } : {}) };
+    nomme.set(ouv, { titre, auteurs });
+    const edition = connue ?? livreConnu(db, titre, auteurs);
     choisie.set(ouv, edition);
     const vue = edition ? libelleDEdition.get(edition) as { label: string; zotero_item_key: string | null } | undefined : undefined;
     const enCompte = ouvrages.includes(ouv);
-    if (enCompte && !vue) r.ouvrages.nouveaux.push(ouv);
+    const auteursConnus = vue ? auteursDuLivre(db, edition!) : "";
+    if (enCompte && !vue && laisses.get(ouv) !== true) r.ouvrages.nouveaux.push(ouv);
     if (enCompte && notice && notice.id !== edition)
       r.connusDeZotero.push({ ouvrage: ouv, notice: notice.label, edition: notice.id });
     ligne.set(ouv, {
-      ouvrage: ouv, surlignages: 0, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, notes: 0,
+      ouvrage: ouv, surlignages: 0, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, laisses: 0, notes: 0,
       langue: o.langueParDefaut,
       source: vue
-        ? { edition, libelle: String(vue.label), deZotero: vue.zotero_item_key !== null, nouvelle: false }
-        : { edition: null, libelle: ouv, deZotero: false, nouvelle: true },
+        ? { edition, libelle: String(vue.label), auteurs: auteursConnus, deZotero: vue.zotero_item_key !== null, nouvelle: false }
+        : { edition: null, libelle: libelleLibre(db, titre, auteurs), auteurs, deZotero: false, nouvelle: true },
+      aCompleter: vue && vue.zotero_item_key === null && !auteursConnus && auteurs && enCompte && laisses.get(ouv) !== true
+        ? auteurs : null,
       suggestion: notice && notice.id !== edition ? { edition: notice.id, libelle: notice.label } : null,
     });
   }
@@ -180,33 +256,51 @@ export function ecrireSurlignages(
   const transaction = o.ecrire ? commencer(db) : null;
   try {
     const editions = new Map<string, string>();
+    r.completes = r.parOuvrage.filter((l) => l.aCompleter).length;
+    if (o.ecrire) for (const l of r.parOuvrage) {
+      if (!l.aCompleter) continue;
+      const { titre } = nomme.get(l.ouvrage)!;
+      // Le titre perd l'auteur qu'il portait entre parenthèses, sauf si on l'a renommé
+      // depuis, ou si un autre livre a déjà ce titre.
+      corrigerLeLivre(db, l.source.edition!, { auteurs: l.aCompleter,
+        ...(l.source.libelle === l.ouvrage && !editionDeLibelle(db, titre) ? { titre } : {}) });
+      editions.set(l.ouvrage, l.source.edition!);
+    }
     for (const s of liste) {
       const l = ligne.get(s.ouvrage)!;
       l.surlignages++;
       const extrait = o.extraits === s.ouvrage
         ? (issue: ExtraitDuRecueil["issue"]) => r.extraits!.push({
-            texte: s.texte, note: s.note,
+            cle: s.cle, texte: s.texte, note: s.note, laisse: estLaisse(s),
             lieu: s.page ? `p. ${s.page}` : s.emplacement ? `empl. ${s.emplacement}` : null, issue })
         : () => {};
       // Supprimé ici exprès : on ne le recrée pas. Compté, pour que l'annonce dise
       // pourquoi le fichier porte plus de surlignages que la base n'en reçoit.
       if (ecartes.has(s.cle)) { r.ecartes++; l.ecartes++; extrait("ecarte"); continue; }
-      if (s.note) { r.notes++; l.notes++; }
       const vue = existante.get(laPortee, s.cle) as { id?: string; local?: string; base?: string | null } | undefined;
       let issue: "nouveau" | "inchange" | "maj" | "preserve";
       if (!vue?.id) issue = "nouveau";
       else if (vue.local === s.texte) issue = "inchange";
       else if (vue.base === null || vue.base === undefined || vue.local === vue.base) issue = "maj";
       else issue = "preserve";
-      const champ = issue === "nouveau" ? "nouveaux" : issue === "inchange" ? "inchanges" : issue === "maj" ? "majes" : "preserves";
+      // Ce qui est déjà là ne se laisse pas : il n'y a rien à en décider.
+      const laisse = (issue === "nouveau" || issue === "maj") && estLaisse(s);
+      if (s.note && !laisse) { r.notes++; l.notes++; }
+      const champ = laisse ? "laisses" : issue === "nouveau" ? "nouveaux" : issue === "inchange" ? "inchanges" : issue === "maj" ? "majes" : "preserves";
       r[champ]++;
       l[champ]++;
       extrait(issue);
-      if (!o.ecrire) continue;
+      if (!o.ecrire || laisse) continue;
 
       let edition = editions.get(s.ouvrage);
       if (!edition) {
-        edition = choisie.get(s.ouvrage) ?? nommerEdition(db, s.ouvrage);
+        edition = choisie.get(s.ouvrage) ?? undefined;
+        if (!edition) {
+          const { titre, auteurs } = nomme.get(s.ouvrage)!;
+          edition = livreConnu(db, titre, auteurs) ?? nommerEdition(db, libelleLibre(db, titre, auteurs));
+          // Avant la première citation : elle prend l'œuvre du livre, donc son auteur.
+          if (auteurs && !auteursDuLivre(db, edition)) corrigerLeLivre(db, edition, { auteurs });
+        }
         editions.set(s.ouvrage, edition);
       }
       const texte = issue === "preserve" ? vue!.local! : s.texte;
@@ -263,7 +357,7 @@ export function ecrireSurlignages(
     // « nouvelle » d'une édition qui existe.
     for (const [ouv, edition] of editions) {
       const vue = libelleDEdition.get(edition) as { label: string; zotero_item_key: string | null } | undefined;
-      if (vue) ligne.get(ouv)!.source = { edition, libelle: String(vue.label), deZotero: vue.zotero_item_key !== null, nouvelle: false };
+      if (vue) ligne.get(ouv)!.source = { edition, libelle: String(vue.label), auteurs: auteursDuLivre(db, edition), deZotero: vue.zotero_item_key !== null, nouvelle: false };
     }
     transaction?.valider();
   } catch (e) {

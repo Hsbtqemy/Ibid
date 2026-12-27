@@ -120,6 +120,20 @@ describe("importer des annotations", () => {
     assert.equal(annonce.csl, 0);
   });
 
+  test("ce qu'on laisse n'entre pas, et la lecture rapide suivante le repropose", async (ctx) => {
+    const { db, client } = await monter(ctx);
+    const vu = await importer(db, client, "1");
+    assert.deepEqual(vu.parOuvrage.map((o) => [o.cle, o.nouvelles, o.extraits.length]).sort(), [["", 1, 1], ["LIVRE", 2, 2]]);
+    const r = await importer(db, client, "1", { ecrire: true, laisser: { "": true, LIVRE: ["A2"] } });
+    assert.equal(r.citations.creees, 1);
+    assert.equal(r.citations.laissees, 2);
+    const livre = r.parOuvrage.find((o) => o.cle === "LIVRE")!;
+    assert.equal(livre.edition, db.prepare("SELECT id FROM edition").get()!.id);
+    // Le compteur n'a pas avancé : sans quoi `--rapide` ne reverrait jamais ce qu'on a laissé.
+    const rapide = await importer(db, client, "1", { rapide: true, ecrire: true });
+    assert.equal(rapide.citations.creees, 2);
+  });
+
   test("une réimportation ne crée aucun doublon", async (ctx) => {
     const { db, client } = await monter(ctx);
     await importer(db, client, "1", { ecrire: true });

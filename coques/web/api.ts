@@ -20,7 +20,7 @@ import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
 import { accepter, marquerAVerifier } from "../../noyau/modele/ocr.ts";
 import {
-  etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot,
+  etatDuLot, classerLot, declasserLot, rangerLot, sortirLot, travailLot, aVerifierLot, supprimerLot, corrigerLot,
   type Cochee,
 } from "../../noyau/modele/lot.ts";
 import { aModifier, modifier, type ModifVersion } from "../../noyau/modele/modifier.ts";
@@ -79,6 +79,7 @@ import {
   lire as lireLaPage, passageRetenu, joindre, type Attente,
 } from "../../noyau/modele/oceriser.ts";
 import { lireDesOctets, lireAppleBooks, recueillir, type Lecture } from "../../noyau/import/recueil.ts";
+import type { ChoixDuRecueil } from "../../noyau/import/liseuse.ts";
 import { AppleBooksProtege } from "../../noyau/import/apple-books.ts";
 import { ouvrirLeReglage, quiLit } from "./acces.ts";
 import { suggererGraphie } from "../../noyau/recherche/graphie.ts";
@@ -177,6 +178,49 @@ function tableDeChaines(brut: string, nom: string): Record<string, string> {
   for (const [k, v] of Object.entries(lu))
     if (typeof v !== "string") throw new Refus(`« ${nom} » : la valeur de « ${k} » n'est pas une chaîne.`);
   return lu as Record<string, string>;
+}
+
+/** Ce qu'on n'importe pas : « tout l'ouvrage », ou une liste de clés. */
+function laisserDit(v: unknown): Record<string, true | string[]> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Refus("« laisser » attend un objet, ouvrage par ouvrage.");
+  for (const [k, x] of Object.entries(v))
+    if (x !== true && !(Array.isArray(x) && x.every((c) => typeof c === "string")))
+      throw new Refus(`« laisser » : « ${k} » vaut true, ou une liste de clés.`);
+  return v as Record<string, true | string[]>;
+}
+
+/** Les choix de l'annonce, en tête du corps de `/api/recueillir`.
+ *
+ *  Ils n'ont pas de borne — un livre porte des centaines de surlignages —, et une adresse en
+ *  a une. Le corps est donc « les choix, puis le fichier », et `choix` dit combien d'octets
+ *  prennent les premiers. */
+function choixEtFichier(octets: Uint8Array, longueur: string | null): { choix: ChoixDuRecueil; fichier: Uint8Array } {
+  if (longueur === null) return { choix: {}, fichier: octets };
+  const n = Number(longueur);
+  if (!Number.isInteger(n) || n <= 0 || n > octets.length) throw new Refus("« choix » dit une longueur que le corps n'a pas.");
+  let lu: unknown;
+  try { lu = JSON.parse(Buffer.from(octets.subarray(0, n)).toString("utf8")); }
+  catch { throw new Refus("les choix, en tête du corps, ne sont pas du JSON lisible."); }
+  const dit = seulement(lu, ["laisser", "corriger"]);
+  const corriger: Record<string, { titre?: string; auteurs?: string }> = {};
+  if (dit.corriger !== undefined) {
+    if (!dit.corriger || typeof dit.corriger !== "object" || Array.isArray(dit.corriger))
+      throw new Refus("« corriger » attend un objet, ouvrage par ouvrage.");
+    for (const [k, v] of Object.entries(dit.corriger)) corriger[k] = titreEtAuteursDits(seulement(v, ["titre", "auteurs"]));
+  }
+  return { choix: { ...(dit.laisser !== undefined ? { laisser: laisserDit(dit.laisser) } : {}), corriger },
+           fichier: octets.subarray(n) };
+}
+
+/** Le titre et les auteurs d'un livre, tels qu'un écran les envoie : absents, ou des textes. */
+function titreEtAuteursDits(d: Record<string, unknown>): { titre?: string; auteurs?: string } {
+  const r: { titre?: string; auteurs?: string } = {};
+  for (const n of ["titre", "auteurs"] as const) {
+    if (d[n] === undefined) continue;
+    if (typeof d[n] !== "string") throw new Refus(`« ${n} » est un texte`);
+    r[n] = d[n];
+  }
+  return r;
 }
 
 /** Ce que la couture sait rendre lisible : tout refus que le noyau NOMME.
@@ -550,7 +594,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       const champs: Record<string, string[]> = {
         etat: [], classer: ["tag"], declasser: ["tag"], ranger: ["dossier"], sortir: ["dossier"],
         travail: ["travail", "claim"], "a-verifier": ["oui"], supprimer: ["ecrire"],
-        apprendre: ["modes", "ecrire"],
+        apprendre: ["modes", "ecrire"], corriger: ["livre", "titre", "auteurs", "publication", "langue"],
       };
       if (!(geste in champs)) return { statut: 404, corps: { erreur: `aucun geste en lot « ${geste} »` } };
       const dit = seulement(r.corps, ["versions", ...champs[geste]!]);
@@ -580,6 +624,13 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
             corps = apprendreLot(db, cochees.map((c) => c.version), modes as Mode[], { ecrire: oui(dit, "ecrire") });
             break;
           }
+          case "corriger":
+            corps = corrigerLot(db, cochees, {
+              ...titreEtAuteursDits(dit),
+              ...(dit.publication !== undefined ? { publication: publicationDite(dit.publication) } : {}),
+              ...(mot("livre") ? { livre: mot("livre") } : {}), ...(mot("langue") ? { langue: mot("langue") } : {}),
+            });
+            break;
           case "supprimer": corps = supprimerLot(db, cochees, { ecrire: oui(dit, "ecrire") }); break;
         }
         return { statut: 200, corps };
@@ -596,7 +647,11 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       try {
         const c = aModifier(db, designer(db, { version: p.get("version") ?? "" }).version, p.get("langue") || "fr");
         return { statut: 200, corps: {
-          ...c, origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
+          ...c,
+          // Un livre de Zotero n'a pas d'auteur à nous : la notice en donne, et l'écran ne doit
+          // pas le montrer sans auteur quand la Bibliothèque en montre un.
+          auteurs: c.auteurs.length ? c.auteurs : champsDe(db, [c.version]).get(c.version)?.auteur?.split(" ; ") ?? [],
+          origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
         } };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
@@ -614,28 +669,30 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
       if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
       const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
-        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "page", "a-verifier", "fige"]);
+        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "page", "livre", "a-verifier", "fige"]);
         if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
         const mot = (n: string) => {
           if (v[n] === undefined) return undefined;
           if (typeof v[n] !== "string") throw new Refus(`« ${n} » est un texte`);
           return v[n] as string;
         };
-        const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page");
+        const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page"), livre = mot("livre");
         return {
           version: v.version,
           ...(texte !== undefined ? { texte } : {}),
           ...(v.marques !== undefined ? { marques: marquesDites(v.marques)! } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
           ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
+          ...(livre !== undefined ? { livre } : {}),
           ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
         };
       });
       if (dit.livres !== undefined && !Array.isArray(dit.livres)) throw new Refus("« livres » est une liste");
       const livres = ((dit.livres ?? []) as unknown[]).map((x) => {
-        const l = seulement(x, ["edition", "publication"]);
+        const l = seulement(x, ["edition", "titre", "auteurs", "publication"]);
         if (typeof l.edition !== "string") throw new Refus("chaque livre se désigne par « edition »");
-        return { edition: l.edition, publication: publicationDite(l.publication) };
+        return { edition: l.edition, ...titreEtAuteursDits(l),
+                 ...(l.publication !== undefined ? { publication: publicationDite(l.publication) } : {}) };
       });
       if (dit.note !== undefined && dit.note !== null && typeof dit.note !== "string") throw new Refus("« note » est un texte");
       try {
@@ -1932,7 +1989,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
 
     if (r.methode === "POST" && chemin === "/api/zotero/importer") {
-      const dit = seulement(r.corps ?? {}, ["ecrire"]);
+      const dit = seulement(r.corps ?? {}, ["ecrire", "laisser"]);
+      const laisser = dit.laisser === undefined ? {} : laisserDit(dit.laisser);
       const ecrire = oui(dit, "ecrire");
       const bibliotheque = ctx.zotero?.bibliotheque ?? bibliothequeDeLaBase(db);
       if (!bibliotheque)
@@ -1949,7 +2007,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
         ...(ctx.zotero?.baseLocale ? { baseLocale: ctx.zotero.baseLocale } : {}),
       });
       try {
-        const rapport = await importer(db, client, bibliotheque, { ecrire });
+        const rapport = await importer(db, client, bibliotheque, { ecrire, laisser });
         return { statut: 200, corps: {
           bibliotheque, source: await client.source(), rapport,
           anciennes: autresBibliotheques(db, bibliotheque),
@@ -1985,7 +2043,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
 
     if (r.methode === "POST" && chemin === "/api/recueillir") {
-      const lus = ["nom", "langue", "ecrire", "source", "langues", "rattacher", "extraits"];
+      const lus = ["nom", "langue", "ecrire", "source", "langues", "rattacher", "extraits", "choix"];
       const hors = [...new Set(p.keys())].filter((k) => !lus.includes(k));
       if (hors.length)
         throw new Refus(`champ inconnu : ${hors.join(", ")}\n` +
@@ -1999,14 +2057,15 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       const source = p.get("source");
       if (source !== null && source !== "apple-books")
         throw new Refus(`« source » se dit « apple-books » ou ne se dit pas, et vaut « ${source} ».`);
-      const octets = r.corps;
-      if (source === null && (!(octets instanceof Uint8Array) || octets.length === 0))
+      const { choix, fichier: octets } = choixEtFichier(r.corps instanceof Uint8Array ? r.corps : new Uint8Array(0), p.get("choix"));
+      if (source === null && octets.length === 0)
         throw new Refus("aucun fichier reçu : le corps de la requête est vide.");
       try {
         const lu: Lecture = source === "apple-books"
           ? await lireAppleBooks(ctx.appleBooks)
-          : await lireDesOctets(octets as Uint8Array);
+          : await lireDesOctets(octets);
         const fait = recueillir(db, lu, {
+          ...choix,
           ...(p.get("nom")?.trim() ? { nom: p.get("nom")!.trim() } : {}),
           ...(p.get("langue") !== null ? { langue: p.get("langue")! } : {}),
           ...(p.get("langues") !== null ? { langues: tableDeChaines(p.get("langues")!, "langues") } : {}),

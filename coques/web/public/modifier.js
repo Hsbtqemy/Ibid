@@ -11,7 +11,7 @@
 import {
   SEPARATEUR, enteteDeVersion, nomDeLangue, nomDOrigine, difference, phraseDesCartes,
   changementsDeLaModif, phraseDesChangements, phraseDeLaSuppressionEnLot, ligneDUsage,
-  libelleDuRole, provenanceLisible, formeChangee, phraseDesMarquesPerdues,
+  libelleDuRole, provenanceLisible, formeChangee, livreChange, phraseDesMarquesPerdues,
 } from "/vue.js";
 import { appeler, demande } from "/appel.js";
 import { poserLEditeur } from "/editeur.js";
@@ -85,12 +85,15 @@ function courant() {
         version: v.version,
         texte: champ("texte").value, marques: champ("texte").marques, langue: champ("langue").value.trim(), role: champ("role").value,
         formeOubliee: formesOubliees.has(v.version),
+        livre: document.querySelector(`[data-livre-de="${v.version}"]`)?.value ?? v.source ?? "",
         page: page && !page.disabled ? page.value.trim() || null : v.page,
         aVerifier: champ("a-verifier").checked, fige: champ("fige").checked,
       };
     }),
     livres: [...document.querySelectorAll("[data-livre]")].map((b) => ({
       edition: b.dataset.livre,
+      titre: b.querySelector('[data-livre-champ="titre"]').value,
+      auteurs: b.querySelector('[data-livre-champ="auteurs"]').value,
       publication: Object.fromEntries([...b.querySelectorAll("[data-info]")].map((i) => [i.dataset.info, i.value])),
     })),
     tags, dossiers: [...dossiers], note: $("note").value.trim() || null,
@@ -175,14 +178,24 @@ function dessinerLeLieu(c) {
     ...ligne("endroit", c.adresses.map((a) => a.libelle).join(" ; ") || "aucun"));
   // Ce qu'on sait du livre vaut pour toutes ses citations. Celui de Zotero s'y corrige.
   $("livres").replaceChildren(...c.livres.map((l) => l.deZotero
-    ? element("p", { classe: "discret", texte: `${l.libelle} · notice Zotero` })
+    ? element("p", { classe: "discret", texte: `${l.libelle} · notice Zotero : son titre et son auteur se corrigent dans Zotero` })
     : element("div", { "data-livre": l.edition },
-      element("p", { classe: "sous-titre", texte: l.libelle }),
-      element("div", { classe: "grille-champs" }, ...INFOS.map(([champ, libelle]) =>
+      element("p", { classe: "sous-titre", texte: "le livre" }),
+      l.citations > 1 ? element("p", { classe: "discret", texte: `ce qu'on corrige ici vaut pour ses ${l.citations} citations` }) : null,
+      element("div", { classe: "grille-champs" },
+        element("label", { classe: "large" }, "titre ", element("input", { "data-livre-champ": "titre", value: l.libelle })),
+        element("label", { classe: "large" }, "auteur ", element("input", { "data-livre-champ": "auteurs", value: l.auteurs,
+          placeholder: "Nom, Prénom ; Nom, Prénom" })),
+        ...INFOS.map(([champ, libelle]) =>
         element("label", {}, `${libelle} `, element("input", { "data-info": champ, value: l.publication[champ] ?? "" })))))));
   // La page est celle de CHAQUE livre : une ligne par version (invariant 3).
   $("pages").replaceChildren(...c.versions.map((v) => element("label", { classe: "page-de-version" },
-    element("span", { texte: `${nomDeLangue(v.langue)} — ${v.source ?? "source non identifiée"}` }),
+    element("span", { texte: nomDeLangue(v.langue) }),
+    element("input", { classe: "livre-de-version", "data-livre-de": v.version, list: "livres-connus", value: v.source ?? "",
+      placeholder: "sans livre", disabled: v.livreModifiable ? null : true,
+      title: v.livreModifiable ? "un livre d'ibid, ou un nouveau titre" : "le livre d'une annotation est celui de Zotero",
+      "aria-label": `livre, ${nomDeLangue(v.langue)}` }),
+    element("span", { classe: "discret", texte: "p." }),
     element("input", { size: "7", "data-page": v.version, value: v.page ?? "",
       disabled: v.pageModifiable ? null : true,
       title: v.pageModifiable ? null : "ce lieu n'est pas une page (position EPUB, emplacement Kindle)",
@@ -281,10 +294,12 @@ $("modifier").addEventListener("submit", async (ev) => {
           ...(v.texte.trim() !== v0.texte || formeChangee(v0, v) ? { marques: v.marques } : {}),
           role: v.role,
           "a-verifier": v.aVerifier, fige: v.fige,
+          ...(v.livre.trim() && v.livre.trim() !== (v0.source ?? "") ? { livre: v.livre.trim() } : {}),
           ...(v0.pageModifiable ? { page: v.page ?? "" } : {}),
         };
       }),
-      livres: etat.livres,
+      // Seulement ceux qu'on a touchés : un livre renvoyé tel quel n'a rien à redire.
+      livres: etat.livres.filter((l) => livreChange(charge.livres.find((x) => x.edition === l.edition), l)),
       "tags-ajoutes": etat.tags.filter((t) => !t.id || !avant.has(t.id)).map((t) => t.label),
       "tags-retires": [...avant].filter((id) => !apres.has(id)),
       "dossiers-ajoutes": etat.dossiers.filter((d) => !dAvant.has(d)),
@@ -341,6 +356,7 @@ $("supprimer").addEventListener("click", async () => {
   try {
     const [quoi, concepts, arbre] = await Promise.all([appeler("/api/saisie"), appeler("/api/concepts"), appeler("/api/dossiers")]);
     roles = quoi.roles;
+    $("livres-connus").replaceChildren(...quoi.editions.map((e) => new Option(e.libelle)));
     $("tags-connus").replaceChildren(...concepts.map((c) => new Option(c.label)));
     dossiersConnus = arbre.dossiers;
     await charger();

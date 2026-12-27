@@ -136,7 +136,7 @@ export function lireEnTete(entete: string): { sorte: ReturnType<typeof sorteDe>;
 
 // ─── l'assemblage commun aux deux formes ─────────────────────────────────────
 
-type Ligne = { rang: number; ouvrage: string; entete: string; sorte: string; position: string; texte: string };
+type Ligne = { rang: number; ouvrage: string; auteur: string | null; entete: string; sorte: string; position: string; texte: string };
 
 function assembler(lignes: Ligne[], format: LectureCarnet["format"], encodage: string): LectureCarnet {
   const r: LectureCarnet = {
@@ -176,7 +176,7 @@ function assembler(lignes: Ligne[], format: LectureCarnet["format"], encodage: s
     }
     const debut = pos.debut ?? (pos.page ? `p${pos.page}` : "");
     const s: Surlignage = {
-      cle: cleKindle(l.ouvrage, debut, l.texte), ouvrage: l.ouvrage, texte: l.texte, note: null,
+      cle: cleKindle(l.ouvrage, debut, l.texte), ouvrage: l.ouvrage, auteur: l.auteur, texte: l.texte, note: null,
       langue: null, page: pos.page, emplacement: pos.debut, position: null, ajouteLe: null,
     };
     // Le même surlignage deux fois dans un fichier : le dernier l'emporte, comme Kindle.
@@ -226,7 +226,7 @@ function lireHtml(texte: string, encodage: string): LectureCarnet {
   function pousser(corps: string) {
     const { champs } = lireEnTete(entete!);
     const i = finDeSorte(entete!);
-    lignes.push({ rang, ouvrage: nommer(titre || "(sans titre)", auteurs), entete: entete!,
+    lignes.push({ rang, ouvrage: nommer(titre || "(sans titre)", auteurs), auteur: auteurs || null, entete: entete!,
                   sorte: i < 0 ? entete! : entete!.slice(0, i), position: champs, texte: corps });
     entete = null;
   }
@@ -284,7 +284,7 @@ function lireCsv(texte: string, encodage: string): LectureCarnet {
     toutes.slice(iEntete + 1).forEach((l, n) => {
       if (l.every((c) => !c.trim())) return;
       const [sorte = "", pos = "", , texteCite = ""] = l;
-      lignes.push({ rang: n + 1, ouvrage, entete: `${sorte} | ${pos}`, sorte,
+      lignes.push({ rang: n + 1, ouvrage, auteur: auteurs || null, entete: `${sorte} | ${pos}`, sorte,
                     position: pos.split(/[·|]/).join(" | "), texte: texteCite.trim() });
     });
   }

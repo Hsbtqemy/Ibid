@@ -15,7 +15,7 @@ import { ouvrirKobo, ouvrirCopieKobo, lireSurlignagesKobo, BaseKoboIllisible } f
 import { lireCarnetKindle, formeDuCarnet, type LectureCarnet } from "./carnet-kindle.ts";
 import { lireAppleBooksDuDisque, estAppleBooks, type LectureAppleBooks } from "./apple-books.ts";
 import { lireOctets } from "./clippings.ts";
-import { ecrireSurlignages, dejaEnBase, portee, type Surlignage, type Appareil, type RapportLiseuse }
+import { ecrireSurlignages, dejaEnBase, portee, type Surlignage, type Appareil, type RapportLiseuse, type ChoixDuRecueil }
   from "./liseuse.ts";
 import { Refusable } from "../refus.ts";
 import { plainteDeLangue } from "../typo/langue.ts";
@@ -186,7 +186,7 @@ export function recueillir(
     rattacher?: Readonly<Record<string, string>>;
     /** L'ouvrage dont on veut voir les surlignages avant d'écrire. */
     extraits?: string;
-  },
+  } & ChoixDuRecueil,
 ): Recueil {
   // La langue « und », non déterminée, est le défaut honnête : un Kindle ne la dit jamais,
   // et en mettre une au hasard ferait plier le texte selon des règles qui ne sont pas
@@ -209,11 +209,15 @@ export function recueillir(
     if (!ouvrages.has(ouv)) throw new RecueilRefuse(`aucun ouvrage « ${ouv} » dans ce fichier.`);
     if (!existe.get(e)) throw new RecueilRefuse(`aucune édition ${e} dans cette base, pour « ${ouv} ».`);
   }
+  for (const ouv of [...Object.keys(o.laisser ?? {}), ...Object.keys(o.corriger ?? {})])
+    if (!ouvrages.has(ouv)) throw new RecueilRefuse(`aucun ouvrage « ${ouv} » dans ce fichier.`);
   if (o.extraits !== undefined && !ouvrages.has(o.extraits))
     throw new RecueilRefuse(`aucun ouvrage « ${o.extraits} » dans ce fichier.`);
   const laPortee = portee(lu.appareil, o.nom ?? lu.appareil);
   const rapport = ecrireSurlignages(db, lu.appareil, laPortee, lu.surlignages, {
     ecrire: o.ecrire, langueParDefaut: langue, langues,
+    ...(o.laisser ? { laisser: o.laisser } : {}),
+    ...(o.corriger ? { corriger: o.corriger } : {}),
     ...(o.rattacher ? { rattacher: o.rattacher } : {}),
     ...(o.extraits !== undefined ? { extraits: o.extraits } : {}),
   });

@@ -19,7 +19,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   const { baseOuSortirNommee, lecteur, drapeau, refuserLesInconnues, OPTIONS_DE_LA_PORTE } =
     await import("../modele/entree.ts");
   const args = process.argv.slice(2);
-  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "clippings", "kobo", "carnet", "apple-books", "appareil", "langue", "ecrire"],
+  refuserLesInconnues(args, [...OPTIONS_DE_LA_PORTE, "clippings", "kobo", "carnet", "apple-books", "appareil", "langue", "seulement", "ecrire"],
     "le recueil aurait porté sur un autre fichier, ou n'aurait rien écrit.");
   const arg = lecteur(args);
   const clippings = arg("clippings"), kobo = arg("kobo"), carnet = arg("carnet");
@@ -45,6 +45,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       "  --appareil NOM   distingue deux appareils du même genre. Le même surlignage\n" +
       "                   recueilli sous deux noms donne deux citations. Défaut : kindle\n" +
       "                   (carnet compris), kobo ou apple_books\n" +
+      "  --seulement TITRE  ne prend que les ouvrages dont le nom contient TITRE. Le reste\n" +
+      "                   n'est pas écarté : un recueil suivant le proposera de nouveau\n" +
       "  --langue ÉTIQ.   la langue des textes quand le fichier ne la dit pas — un\n" +
       "                   Kindle ne la dit jamais. Défaut : und, « non déterminée »\n\n" +
       "  Un fichier se recueille autant de fois qu'on veut : rien n'est doublé, rien\n" +
@@ -138,10 +140,19 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
       apres.push("", `Colonnes absentes de cette version de Kobo, donc non gardées : ${lu.absentes.join(", ")}`);
   }
 
+  const seulement = arg("seulement")?.trim().toLocaleLowerCase();
+  const nommes = [...new Set(lu.surlignages.map((s) => s.ouvrage))];
+  const laisses = seulement ? nommes.filter((n) => !n.toLocaleLowerCase().includes(seulement)) : [];
+  if (seulement && laisses.length === nommes.length) {
+    console.error(`aucun ouvrage ne contient « ${arg("seulement")} ». Ceux de cette source :\n` + nommes.map((n) => `  ${n}`).join("\n"));
+    process.exit(1);
+  }
+
   const db = baseOuSortirNommee(arg("base"));
   migrer(db);
   const { portee: laPortee, rapport: r, anciens } =
-    recueillir(db, lu, { nom: arg("appareil") ?? lu.appareil, langue, ecrire });
+    recueillir(db, lu, { nom: arg("appareil") ?? lu.appareil, langue, ecrire,
+                          laisser: Object.fromEntries(laisses.map((n) => [n, true as const])) });
   db.close();
 
   console.log([
@@ -151,11 +162,13 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     `  surlignages        ${r.surlignages}` +
       `   (${r.nouveaux} nouveau(x), ${r.inchanges} déjà là, ${r.majes} à jour` +
       (r.preserves ? `, ${r.preserves} corrigé(s) ici, laissé(s) tel(s)` : "") +
-      (r.ecartes ? `, ${r.ecartes} supprimé(s) ici, écarté(s)` : "") + ")",
+      (r.ecartes ? `, ${r.ecartes} supprimé(s) ici, écarté(s)` : "") +
+      (r.laisses ? `, ${r.laisses} laissé(s) de côté` : "") + ")",
     `  dont notés         ${r.notes}   — la note du lecteur est gardée à côté, jamais dans le texte`,
     ...apres,
     "",
     `  ouvrages           ${r.ouvrages.total}   (${r.ouvrages.nouveaux.length} nouvelle(s) édition(s), nommée(s) par leur titre)`,
+    ...(r.completes ? [`  auteurs            ${r.completes} livre(s) déjà là, sans auteur, reçoivent celui de l'appareil`] : []),
     ...(r.connusDeZotero.length ? [
       "",
       "Ouvrages qui ressemblent à une notice de Zotero — signalés, jamais rapprochés :",

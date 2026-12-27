@@ -18,6 +18,9 @@ import { marquerAVerifier, aVerifier as estAVerifier } from "./ocr.ts";
 import { supprimer } from "./supprimer.ts";
 import { Refusable } from "../refus.ts";
 import { trier } from "../typo/collation.ts";
+import { plainteDeLangue, LangueMalformee } from "../typo/langue.ts";
+import { publicationDe, type Publication } from "./publication.ts";
+import { auteursDuLivre, changerDeLivre, corrigerLeLivre, editionDeLibelle, nommerEdition, type CorrectionDeLivre } from "./editions.ts";
 
 export class LotVide extends Refusable {}
 export class LotBloque extends Refusable {}
@@ -30,6 +33,17 @@ export type EtatDuLot = {
   tags: Array<{ id: string; label: string; n: number }>;
   dossiers: Array<{ id: string; chemin: string[]; n: number }>;
   aVerifier: number;
+  /** Les livres des citations cochées. `citations` compte TOUTES celles du livre : le
+   *  corriger les touche toutes, cochées ou non, et l'écran le dit. */
+  livres: LivreDuLot[];
+  sansLivre: number;
+  /** Les langues des versions cochées, les plus nombreuses d'abord. */
+  langues: Array<{ langue: string; n: number }>;
+};
+
+export type LivreDuLot = {
+  edition: string; libelle: string; deZotero: boolean; cochees: number; citations: number;
+  auteurs: string; publication: Publication;
 };
 
 function sansDoublon(cochees: readonly Cochee[]): Cochee[] {
@@ -51,6 +65,25 @@ function enLot<T>(db: DatabaseSync, geste: () => T): T {
   }
 }
 
+/** Les livres des versions cochées, et combien n'en ont pas. */
+function livresDuLot(db: DatabaseSync, liste: readonly Cochee[]): { livres: LivreDuLot[]; sansLivre: number } {
+  const deLaVersion = db.prepare("SELECT edition_id AS e FROM text_version WHERE id = ?");
+  const parLivre = new Map<string, number>();
+  let sansLivre = 0;
+  for (const c of liste) {
+    const e = (deLaVersion.get(c.version) as { e: string | null }).e;
+    if (e === null) sansLivre++; else parLivre.set(e, (parLivre.get(e) ?? 0) + 1);
+  }
+  const lire = db.prepare(`SELECT label, zotero_item_key AS cle,
+      (SELECT count(DISTINCT passage_id) FROM text_version WHERE edition_id = edition.id) AS n FROM edition WHERE id = ?`);
+  const livres = [...parLivre].map(([edition, cochees]) => {
+    const l = lire.get(edition) as { label: string; cle: string | null; n: number };
+    return { edition, libelle: String(l.label), deZotero: l.cle !== null, cochees, citations: Number(l.n),
+             auteurs: l.cle === null ? auteursDuLivre(db, edition) : "", publication: publicationDe(db, edition) };
+  });
+  return { livres: livres.sort((a, b) => b.cochees - a.cochees), sansLivre };
+}
+
 export function etatDuLot(db: DatabaseSync, cochees: readonly Cochee[], langue = "fr"): EtatDuLot {
   const liste = sansDoublon(cochees);
   const tags = new Map<string, { id: string; label: string; tri: string; n: number }>();
@@ -68,7 +101,15 @@ export function etatDuLot(db: DatabaseSync, cochees: readonly Cochee[], langue =
     }
   }
   const aVerifier = liste.filter((c) => estAVerifier(db, c.version)).length;
+  const langueDe = db.prepare("SELECT language AS l FROM text_version WHERE id = ?");
+  const langues = new Map<string, number>();
+  for (const c of liste) {
+    const l = String((langueDe.get(c.version) as { l: string }).l);
+    langues.set(l, (langues.get(l) ?? 0) + 1);
+  }
   return {
+    ...livresDuLot(db, liste),
+    langues: [...langues].map(([l, n]) => ({ langue: l, n })).sort((a, b) => b.n - a.n),
     citations: liste.length,
     // Les plus partagés d'abord, puis dans l'ordre de leur forme à trier.
     tags: trier([...tags.values()], langue, (t) => t.tri).sort((a, b) => b.n - a.n)
@@ -132,6 +173,53 @@ export function travailLot(
 export function aVerifierLot(db: DatabaseSync, cochees: readonly Cochee[], oui: boolean): number {
   const liste = sansDoublon(cochees);
   return enLot(db, () => liste.filter((x) => marquerAVerifier(db, x.version, oui)).length);
+}
+
+export type CorrectionDuLot = CorrectionDeLivre & {
+  /** Le livre où ranger les citations cochées : un livre de la base, ou un nom neuf. */
+  livre?: string;
+  /** La langue des versions cochées. */
+  langue?: string;
+};
+
+/** Corrige les métadonnées des citations cochées, tout ou rien.
+ *
+ *  Deux portées, et c'est le compte rendu qui les distingue : `livre` et `langue` ne touchent
+ *  que les citations cochées ; le titre, les auteurs et l'adresse sont ceux du LIVRE, et le
+ *  corriger touche toutes ses citations. Le changement de livre passe d'abord : ce qu'on
+ *  corrige ensuite est le livre où elles viennent d'arriver. */
+export function corrigerLot(
+  db: DatabaseSync, cochees: readonly Cochee[], c: CorrectionDuLot,
+): { deplacees: number; livres: number; langue: number; sansLivre: number } {
+  const liste = sansDoublon(cochees);
+  return enLot(db, () => {
+    let deplacees = 0, corriges = 0, langue = 0;
+    if (c.livre?.trim()) {
+      const nom = c.livre.trim();
+      const edition = editionDeLibelle(db, nom)?.id ?? nommerEdition(db, nom);
+      for (const x of liste) if (changerDeLivre(db, x.version, edition)) deplacees++;
+    }
+    const { livres, sansLivre } = livresDuLot(db, liste);
+    const duLivre = c.titre !== undefined || c.auteurs !== undefined || Object.keys(c.publication ?? {}).length > 0;
+    if (duLivre) {
+      if (!livres.length) throw new LotBloque(
+        "aucune des citations cochées n'a de livre : leur en donner un d'abord, l'auteur et le reste s'y attachent.");
+      if (c.titre !== undefined && livres.length > 1) throw new LotBloque(
+        `les citations cochées viennent de ${livres.length} livres : un titre se corrige un livre à la fois.`);
+      const zotero = livres.filter((l) => l.deZotero);
+      if (zotero.length) throw new LotBloque(
+        `${zotero.map((l) => `« ${l.libelle} »`).slice(0, 3).join(", ")}${zotero.length > 3 ? "…" : ""} : ` +
+        "Zotero fait foi pour ce livre. Le corriger dans Zotero, ou décocher ses citations. Rien n'a été changé.");
+      for (const l of livres) if (corrigerLeLivre(db, l.edition, c)) corriges++;
+    }
+    if (c.langue !== undefined) {
+      const plainte = plainteDeLangue(c.langue);
+      if (plainte) throw new LangueMalformee(plainte);
+      const poser = db.prepare("UPDATE text_version SET language = ? WHERE id = ? AND language <> ?");
+      for (const x of liste) langue += Number(poser.run(c.langue, x.version, c.langue).changes);
+    }
+    return { deplacees, livres: corriges, langue, sansLivre };
+  });
 }
 
 /** Ce que la suppression des citations cochées emporterait — toutes leurs versions —, ou

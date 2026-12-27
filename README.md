@@ -175,6 +175,7 @@ notice ne couvre. Elle se nomme ici, et les deux portes de saisie la prennent.
 npm run editions                                       # celles qu'on a
 npm run editions -- --nommer "Photocopie, salle Labrouste" --de "La République"
 npm run editions -- --decrire "Mille plateaux" --lieu Paris --editeur Minuit --date 1980
+npm run editions -- --decrire "Mille plateaux" --auteurs "Deleuze, Gilles ; Guattari, Félix"
 npm run citer -- --edition "Photocopie, salle Labrouste" --langue grc --texte "…"
 npm run versionner -- --trouve "…" --edition "Photocopie" --texte "…" --langue fr
 ```
@@ -448,6 +449,7 @@ l'ancien dans le fichier ; s'il était déjà en base, l'ancien est signalé, ja
 ```
 npm run recueillir -- --carnet "Notebook - La République.html" --langue fr
 npm run recueillir -- --apple-books --ecrire
+npm run recueillir -- --apple-books --seulement "La République" --ecrire
 ```
 
 **L'appli Kindle** (téléphone, tablette, ordinateur) n'écrit pas de `My Clippings.txt`. Dans

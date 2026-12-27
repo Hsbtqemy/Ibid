@@ -89,8 +89,8 @@ export function libelleSansSource(combien: number): string;
 
 export type OuvrageDuRecueil = {
   ouvrage: string; surlignages: number; nouveaux: number; inchanges: number; majes: number;
-  preserves: number; ecartes: number; notes: number; langue: string;
-  source: { edition: string | null; libelle: string; deZotero: boolean; nouvelle: boolean };
+  preserves: number; ecartes: number; laisses: number; notes: number; langue: string; aCompleter: string | null;
+  source: { edition: string | null; libelle: string; auteurs: string; deZotero: boolean; nouvelle: boolean };
   suggestion: { edition: string; libelle: string } | null;
 };
 
@@ -100,11 +100,11 @@ export type Recueil = {
   anciens: number;
   rapport: {
     surlignages: number; nouveaux: number; inchanges: number; majes: number; preserves: number;
-    ecartes?: number;
+    ecartes?: number; laisses?: number; completes?: number;
     notes: number; ouvrages: { total: number; nouveaux: string[] };
     connusDeZotero: Array<{ ouvrage: string; notice: string; edition: string }>;
     parOuvrage: OuvrageDuRecueil[];
-    extraits: Array<{ texte: string; note: string | null; lieu: string | null;
+    extraits: Array<{ cle: string; laisse: boolean; texte: string; note: string | null; lieu: string | null;
                       issue: "nouveau" | "inchange" | "maj" | "preserve" | "ecarte" }> | null;
     ecrit: boolean;
   };
@@ -175,12 +175,16 @@ export function difference(avant: string, apres: string): Array<{ genre: "meme" 
 export function phraseDesCartes(n: number): string;
 export type EtatDeModif = {
   versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean;
-    marques?: readonly Marque[]; formeOubliee?: boolean }>;
+    marques?: readonly Marque[]; formeOubliee?: boolean; source?: string | null; livre?: string }>;
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];
   note: string | null;
-  livres?: Array<{ edition: string; libelle?: string; publication: Record<string, string | null> }>;
+  livres?: Array<{ edition: string; libelle?: string; titre?: string; auteurs?: string; publication: Record<string, string | null> }>;
 };
+export function livreChange(
+  avant: { libelle?: string; auteurs?: string; publication: Record<string, string | null> },
+  l: { titre?: string; auteurs?: string; publication: Record<string, string> },
+): boolean;
 export function formeChangee(avant: { marques?: readonly Marque[] }, courant: { marques?: readonly Marque[]; formeOubliee?: boolean }): boolean;
 export function phraseDesMarquesPerdues(perdues: ReadonlyArray<{ kind: string; mots: string }>): string;
 export function changementsDeLaModif(charge: EtatDeModif, courant: EtatDeModif): string[];
@@ -247,7 +251,24 @@ export function compteDeLAnnonce(rap: Recueil["rapport"]): string;
 export function entreraientDeLOuvrage(o: OuvrageDuRecueil): string;
 export function piedDeLAnnonce(rap: Recueil["rapport"]): string[];
 export function sourceDeLOuvrage(o: OuvrageDuRecueil): string;
-export function libelleDeLEcriture(nouveaux: number, majes: number): string;
+export function libelleDeLEcriture(nouveaux: number, majes: number, completes?: number): string;
+export type Laisse = true | ReadonlySet<string> | undefined;
+type AChoisir = { cle: string; issue: string };
+export function apresLesChoix(o: { nouveaux: number; majes: number }, laisse: Laisse, extraits?: readonly AChoisir[]):
+  { nouveaux: number; majes: number; laisses: number };
+export function seChoisit(x: AChoisir): boolean;
+export function basculerUn(laisse: Laisse, extraits: readonly AChoisir[], cle: string, pris: boolean): true | Set<string> | undefined;
+export function nomDeLOuvrage(o: Pick<OuvrageDuRecueil, "source" | "ouvrage">): string;
+export function auteurDeLOuvrage(o: Pick<OuvrageDuRecueil, "source" | "aCompleter">): { texte: string; manque: boolean } | null;
+export type LotACorriger = {
+  livres: ReadonlyArray<{ libelle: string; cochees: number; citations: number; auteurs: string; publication: Record<string, string | null> }>;
+  sansLivre: number; langues: ReadonlyArray<{ langue: string; n: number }>;
+};
+type ChampDuLot = { valeur: string; differe: boolean };
+export function champsDuLot(etat: LotACorriger):
+  { titre: ChampDuLot | null; auteurs: ChampDuLot; editeur: ChampDuLot; lieu: ChampDuLot; date: ChampDuLot; langue: ChampDuLot };
+export function porteeDuLot(etat: LotACorriger): string;
+export function phraseDeLaCorrection(r: { deplacees: number; livres: number; langue: number }): string;
 export function issueDuSurlignage(issue: string): string;
 export type RelectureZotero = {
   bibliotheque: string; source: string; anciennes?: string[];
@@ -256,7 +277,7 @@ export type RelectureZotero = {
     aConfirmer: number; formesAConfirmer: string[]; orphelines: number; sources: number;
     couleurs: Record<string, number>; disparues: Array<{ citations: number }>; divergentes: string[];
     disparitionsNonComparees: string | null;
-    citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number };
+    citations: { total: number; creees: number; majes: number; preservees: number; dejaLa: number; laissees?: number };
   };
 };
 export function lignesDeZotero(r: RelectureZotero): Array<[string, string]>;

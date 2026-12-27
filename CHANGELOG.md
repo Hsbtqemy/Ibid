@@ -11,6 +11,21 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Choisir ce qu'on importe, corriger ce qui est entré
+
+- **Tout import se choisit** — Apple Books, Kindle, Kobo, Zotero : on décoche un livre entier,
+  ou quelques-uns de ses surlignages, avant d'écrire. Ce qu'on laisse n'entre pas, et sera
+  proposé de nouveau à l'import suivant.
+- **L'auteur que donne la liseuse devient celui du livre.** Il restait collé au titre — « La
+  République (Platon) » —, et la Bibliothèque montrait des livres sans auteur. Refaire un
+  import complète les livres déjà entrés, sans toucher aux citations.
+- Avant d'écrire, « corriger » change le titre et l'auteur d'un livre qui va entrer.
+- **Plusieurs citations cochées se corrigent ensemble** dans la Bibliothèque : auteur, éditeur,
+  lieu, date, langue, ou le livre lui-même. L'écran dit combien de citations sont touchées :
+  le titre et l'auteur sont au livre, donc à toutes les siennes.
+- **« Modifier »** corrige aussi le titre et l'auteur du livre, et peut en changer. Un livre de
+  Zotero se corrige toujours dans Zotero.
+
 ### « Travaux » s'appelle « Chantiers »
 
 - L'écran **Travaux** devient **Chantiers**, partout où le mot se lit : la barre, la

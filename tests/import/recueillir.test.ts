@@ -159,7 +159,7 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
     assert.equal(v.locator, "4102-4104");
     assert.equal(v.locator_kind, "kindle_location", "un emplacement ne sort jamais en fausse page");
     assert.equal(v.language, "fr");
-    assert.equal(v.label, LIVRE);
+    assert.equal(v.label, "La République", "l'auteur n'est plus collé au titre");
     assert.equal(chercher(db, { texte: "à relire" }).total, 0, "la note n'est pas cherchée comme texte cité");
   });
 
@@ -310,7 +310,7 @@ describe("Kobo : une copie, l'identifiant donné, et la note à côté", () => {
                             JOIN edition e ON e.id = v.edition_id WHERE v.origin_key = 'aaaa-2'`).get() as Record<string, unknown>;
     assert.equal(v.language, "fr");
     assert.equal(v.note, "Socrate ironise ?");
-    assert.equal(v.label, "Ion (Platon)");
+    assert.equal(v.label, "Ion");
     assert.equal(v.locator, null, "Kobo ne donne pas de page, et on n'en invente pas");
     assert.match(String(v.position_json), /kobo/);
     const t = db.prepare("SELECT text_raw FROM text_version WHERE origin_key = 'aaaa-1'").get() as { text_raw: string };
@@ -459,7 +459,7 @@ describe("l'annonce, ouvrage par ouvrage (écran 2)", () => {
     await poster(db, { langue: "fr", rattacher: JSON.stringify({ [LIVRE]: "E1" }), ecrire: "oui" });
     assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version WHERE edition_id = 'E1'").get() as { n: number }).n), 1);
     const apres = (await poster(db, { langue: "fr" })).corps as Recueil;
-    assert.deepEqual(apres.rapport.parOuvrage[0]!.source, { edition: "E1", libelle: "Platon, La République, GF, 2002", deZotero: true, nouvelle: false });
+    assert.deepEqual(apres.rapport.parOuvrage[0]!.source, { edition: "E1", libelle: "Platon, La République, GF, 2002", auteurs: "", deZotero: true, nouvelle: false });
     assert.equal(apres.rapport.parOuvrage[0]!.suggestion, null, "déjà rattaché : plus rien à suggérer");
   });
 
