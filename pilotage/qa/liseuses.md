@@ -47,6 +47,15 @@ forme telle que le compte rendu la donne : c'est ce qu'il faut ajouter.
 - [ ] Une annotation supprimée dans Apple Books n'entre pas
 - [ ] Apple Books ouvert pendant la lecture : rien ne casse, et l'appli ne signale rien
 
+### Choisir et corriger
+
+- [ ] Relire Apple Books : les livres déjà importés annoncent « recevra son auteur », et l'ont après l'écriture
+- [ ] Décocher un livre et quelques surlignages : ils n'entrent pas, et reviennent à la lecture suivante
+- [ ] « corriger » sur un livre neuf : le titre et l'auteur saisis sont ceux de la Bibliothèque
+- [ ] « voir et corriger ses citations », après l'écriture, ouvre la Bibliothèque sur ce livre seul
+- [ ] Cocher les citations de deux livres, corriger l'auteur : toutes changent, et l'écran l'avait dit
+- [ ] Zotero : décocher un document ou une annotation, écrire, relire : elle est proposée de nouveau
+
 ### Suppression
 
 - [ ] Supprimer une citation recueillie, puis recueillir à nouveau le même fichier : elle ne revient pas, et le compte rendu la compte « écartée »
