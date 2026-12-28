@@ -35,6 +35,9 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Une citation Kindle peut porter une page à côté de son emplacement.** La page est alors
   celle que la référence cite ; l'emplacement reste dans la fiche, garde sa place dans l'ordre
   du livre, et se corrige aussi. Refaire un import ne touche ni à l'un ni à l'autre.
+- **La page que donne le fichier Kindle entre avec l'emplacement**, au lieu d'être ignorée.
+  Refaire l'import la donne aussi aux citations déjà là qui n'en ont pas ; une page corrigée
+  ou retirée dans Ibid ne change plus.
 - Dans un chantier, un emplacement Kindle s'affichait comme une page (« p. 4102 ») : il se dit
   « empl. 4102 ».
 

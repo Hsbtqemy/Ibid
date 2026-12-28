@@ -26,6 +26,7 @@ import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { commencer } from "../modele/transaction.ts";
 import { lieuxDe, poserLesLieux } from "../modele/lieux.ts";
 import { auteursDuLivre, corrigerLeLivre, editionDeLibelle, nommerEdition } from "../modele/editions.ts";
+import { annoncerLocator } from "../rendu/formes.ts";
 import { Refusable } from "../refus.ts";
 import { plainteDeLangue } from "../typo/langue.ts";
 
@@ -63,6 +64,8 @@ export type RapportLiseuse = {
   laisses: number;
   /** Les livres déjà là, sans auteur, qui reçoivent celui que l'appareil donne. */
   completes: number;
+  /** Les citations déjà là, sans page, qui reçoivent celle que le fichier donne. */
+  pages: number;
   notes: number;
   ouvrages: { total: number; nouveaux: string[] };
   /** Les ouvrages dont le titre ressemble à une notice venue de Zotero. Signalés, jamais
@@ -97,6 +100,8 @@ export type OuvrageDuRecueil = {
   source: { edition: string | null; libelle: string; auteurs: string; deZotero: boolean; nouvelle: boolean };
   /** L'auteur que recevrait un livre déjà là qui n'en a pas. */
   aCompleter: string | null;
+  /** Ses citations déjà là qui reçoivent une page. */
+  pages: number;
   /** Une notice venue de Zotero dont le libellé contient le titre : APPROCHANT, jamais
    *  appliqué seul (invariant 7). `rattacher` le fait, sur demande. */
   suggestion: { edition: string; libelle: string } | null;
@@ -173,7 +178,7 @@ export function ecrireSurlignages(
 ): RapportLiseuse {
   const r: RapportLiseuse = {
     surlignages: liste.length, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0,
-    laisses: 0, completes: 0, notes: 0,
+    laisses: 0, completes: 0, pages: 0, notes: 0,
     ouvrages: { total: 0, nouveaux: [] }, connusDeZotero: [], parOuvrage: [],
     extraits: o.extraits === undefined ? null : [], ecrit: o.ecrire,
   };
@@ -232,7 +237,7 @@ export function ecrireSurlignages(
     if (enCompte && notice && notice.id !== edition)
       r.connusDeZotero.push({ ouvrage: ouv, notice: notice.label, edition: notice.id });
     ligne.set(ouv, {
-      ouvrage: ouv, surlignages: 0, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, laisses: 0, notes: 0,
+      ouvrage: ouv, surlignages: 0, nouveaux: 0, inchanges: 0, majes: 0, preserves: 0, ecartes: 0, laisses: 0, pages: 0, notes: 0,
       langue: o.langueParDefaut,
       source: vue
         ? { edition, libelle: String(vue.label), auteurs: auteursConnus, deZotero: vue.zotero_item_key !== null, nouvelle: false }
@@ -273,7 +278,8 @@ export function ecrireSurlignages(
       const extrait = o.extraits === s.ouvrage
         ? (issue: ExtraitDuRecueil["issue"]) => r.extraits!.push({
             cle: s.cle, texte: s.texte, note: s.note, laisse: estLaisse(s),
-            lieu: s.page ? `p. ${s.page}` : s.emplacement ? `empl. ${s.emplacement}` : null, issue })
+            lieu: [s.page ? annoncerLocator(s.page, "page") : null,
+                   s.emplacement ? annoncerLocator(s.emplacement, "kindle_location") : null].filter(Boolean).join(" · ") || null, issue })
         : () => {};
       // Supprimé ici exprès : on ne le recrée pas. Compté, pour que l'annonce dise
       // pourquoi le fichier porte plus de surlignages que la base n'en reçoit.
@@ -291,6 +297,12 @@ export function ecrireSurlignages(
       r[champ]++;
       l[champ]++;
       extrait(issue);
+      // Le livre laissé de côté reste comme il est : ses citations ne reçoivent pas de page.
+      const pageLue = vue?.id && laisses.get(s.ouvrage) === true ? null : s.page;
+      if (vue?.id && !laisse && pageLue && lieuxDe(db, vue.id).page === null && importesDe(db, vue.id).page === null) {
+        r.pages++;
+        l.pages++;
+      }
       if (!o.ecrire || laisse) continue;
 
       let edition = editions.get(s.ouvrage);
@@ -305,18 +317,16 @@ export function ecrireSurlignages(
         editions.set(s.ouvrage, edition);
       }
       const texte = issue === "preserve" ? vue!.local! : s.texte;
-      const locator = appareil === "kindle" ? (s.emplacement ?? s.page) : s.page;
-      const kind = !locator ? null : appareil === "kindle" && s.emplacement ? "kindle_location" : "page";
 
       let version: string;
-      let lieuImporte = locator;
+      let importes: LieuxDuFichier = { page: pageLue, emplacement: s.emplacement };
       if (vue?.id) {
         version = vue.id;
         // Une lecture qui ne dit pas la position ne l'efface pas : le carnet de l'appli
         // Kindle et le `My Clippings.txt` décrivent le même surlignage, et l'un peut ne
         // porter que ce que l'autre tait.
         db.prepare("UPDATE text_version SET text_raw = ? WHERE id = ?").run(texte, version);
-        if (locator) lieuImporte = relireLeLieu(db, version, locator, kind!);
+        importes = relireLesLieux(db, version, importes);
       } else {
         version = ulid();
         const passage = ulid();
@@ -324,11 +334,14 @@ export function ecrireSurlignages(
           .run(passage, edition);
         db.prepare(`INSERT INTO text_version
                     (id, passage_id, role, language, text_raw, authority, origin, origin_key,
-                     origin_scope, edition_id, locator, locator_kind, is_base)
-                    VALUES (?,?,'original',?,?,'published','file_import',?,?,?,?,?,1)`)
+                     origin_scope, edition_id, is_base)
+                    VALUES (?,?,'original',?,?,'published','file_import',?,?,?,1)`)
           .run(version, passage, langueDe(s),
                texte, s.cle, laPortee,
-               edition, locator, kind);
+               edition);
+        // La page se cite, l'emplacement reste à côté : `lieux.ts` range l'une et l'autre.
+        poserLesLieux(db, version, { page: s.page,
+          lecture: s.emplacement ? { type: "kindle_location", valeur: s.emplacement } : null });
       }
       db.prepare(`INSERT INTO text_version_fold (version_id, fold_key, rule_version) VALUES (?,?,?)
                   ON CONFLICT (version_id) DO UPDATE SET fold_key = excluded.fold_key,
@@ -343,16 +356,17 @@ export function ecrireSurlignages(
       // `My Clippings.txt` a les dates, et pas toujours les notes. Recueillir l'un puis
       // l'autre effaçait ce que le premier avait apporté — rien ne se retire par un import.
       db.prepare(`INSERT INTO reader_highlight
-                  (version_id, device, ouvrage, texte_importe, note, position_json, ajoute_le, imported_locator)
-                  VALUES (?,?,?,?,?,?,?,?)
+                  (version_id, device, ouvrage, texte_importe, note, position_json, ajoute_le, imported_locator, imported_page)
+                  VALUES (?,?,?,?,?,?,?,?,?)
                   ON CONFLICT (version_id) DO UPDATE SET ouvrage = excluded.ouvrage,
                     texte_importe = excluded.texte_importe,
                     note = COALESCE(excluded.note, note),
                     position_json = COALESCE(excluded.position_json, position_json),
                     ajoute_le = COALESCE(excluded.ajoute_le, ajoute_le),
-                    imported_locator = COALESCE(excluded.imported_locator, imported_locator)`)
+                    imported_locator = COALESCE(excluded.imported_locator, imported_locator),
+                    imported_page = COALESCE(excluded.imported_page, imported_page)`)
         .run(version, appareil, s.ouvrage, issue === "preserve" ? vue!.base! : s.texte,
-             s.note, s.position, s.ajouteLe, lieuImporte);
+             s.note, s.position, s.ajouteLe, importes.emplacement, importes.page);
     }
     // Ce que l'écriture a fait naître : la table relue après coup ne doit plus dire
     // « nouvelle » d'une édition qui existe.
@@ -368,19 +382,30 @@ export function ecrireSurlignages(
   return r;
 }
 
-/** Le lieu d'un surlignage déjà là, relu : il suit le fichier tant qu'on ne l'a pas corrigé
- *  ici, et une page ajoutée à la main reste à côté. Rend le lieu à retenir comme importé. */
-function relireLeLieu(db: DatabaseSync, version: string, lu: string, genre: "page" | "kindle_location"): string {
+/** Le lieu d'un surlignage déjà là, relu : la page et l'emplacement suivent chacun le fichier
+ *  tant qu'on ne les a pas corrigés ici. Rend ce qui est à retenir comme importé. */
+function relireLesLieux(db: DatabaseSync, version: string, lu: LieuxDuFichier): LieuxDuFichier {
   const lieux = lieuxDe(db, version);
-  const ici = (genre === "page" ? lieux.page : lieux.lecture?.valeur) ?? null;
-  const avant = (db.prepare("SELECT imported_locator AS l FROM reader_highlight WHERE version_id = ?")
-    .get(version) as { l: string | null } | undefined)?.l ?? null;
+  const avant = importesDe(db, version);
+  const suit = (ici: string | null, base: string | null) => (base === null ? ici === null : ici === base);
   // Le carnet de l'appli Kindle ne donne que le début, « 4102 » ; le `My Clippings.txt` va
   // jusqu'à la fin. Le plus court ne remplace pas l'autre.
-  if (avant?.startsWith(`${lu}-`)) return avant;
-  if (avant === null ? ici === null : ici === avant)
-    poserLesLieux(db, version, genre === "page" ? { ...lieux, page: lu } : { ...lieux, lecture: { type: genre, valeur: lu } });
-  return lu;
+  const emplacement = lu.emplacement && avant.emplacement?.startsWith(`${lu.emplacement}-`) ? avant.emplacement : lu.emplacement;
+  poserLesLieux(db, version, {
+    page: lu.page && suit(lieux.page, avant.page) ? lu.page : lieux.page,
+    lecture: emplacement && suit(lieux.lecture?.valeur ?? null, avant.emplacement)
+      ? { type: "kindle_location", valeur: emplacement } : lieux.lecture,
+  });
+  return { page: lu.page, emplacement };
+}
+
+type LieuxDuFichier = { page: string | null; emplacement: string | null };
+
+/** La page et l'emplacement qu'un import a déjà donnés à cette citation. */
+function importesDe(db: DatabaseSync, version: string): LieuxDuFichier {
+  const l = db.prepare(`SELECT imported_locator AS lieu, imported_page AS page FROM reader_highlight WHERE version_id = ?`)
+    .get(version) as { lieu: string | null; page: string | null } | undefined;
+  return { page: l?.page ?? null, emplacement: l?.lieu ?? null };
 }
 
 /** Les citations déjà en base sous une clé que ce fichier dit remplacée. */

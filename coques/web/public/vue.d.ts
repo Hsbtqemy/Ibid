@@ -89,7 +89,7 @@ export function libelleSansSource(combien: number): string;
 
 export type OuvrageDuRecueil = {
   ouvrage: string; surlignages: number; nouveaux: number; inchanges: number; majes: number;
-  preserves: number; ecartes: number; laisses: number; notes: number; langue: string; aCompleter: string | null;
+  preserves: number; ecartes: number; laisses: number; notes: number; langue: string; aCompleter: string | null; pages?: number;
   source: { edition: string | null; libelle: string; auteurs: string; deZotero: boolean; nouvelle: boolean };
   suggestion: { edition: string; libelle: string } | null;
 };
@@ -100,7 +100,7 @@ export type Recueil = {
   anciens: number;
   rapport: {
     surlignages: number; nouveaux: number; inchanges: number; majes: number; preserves: number;
-    ecartes?: number; laisses?: number; completes?: number;
+    ecartes?: number; laisses?: number; completes?: number; pages?: number;
     notes: number; ouvrages: { total: number; nouveaux: string[] };
     connusDeZotero: Array<{ ouvrage: string; notice: string; edition: string }>;
     parOuvrage: OuvrageDuRecueil[];
@@ -255,7 +255,7 @@ export function compteDeLAnnonce(rap: Recueil["rapport"]): string;
 export function entreraientDeLOuvrage(o: OuvrageDuRecueil): string;
 export function piedDeLAnnonce(rap: Recueil["rapport"]): string[];
 export function sourceDeLOuvrage(o: OuvrageDuRecueil): string;
-export function libelleDeLEcriture(nouveaux: number, majes: number, completes?: number): string;
+export function libelleDeLEcriture(nouveaux: number, majes: number, completes?: number, pages?: number): string;
 export type Laisse = true | ReadonlySet<string> | undefined;
 type AChoisir = { cle: string; issue: string };
 export function apresLesChoix(o: { nouveaux: number; majes: number }, laisse: Laisse, extraits?: readonly AChoisir[]):

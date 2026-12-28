@@ -337,6 +337,9 @@ export function avisDuRecueil(r) {
   if (r.rapport.completes && !r.rapport.ecrit)
     avis.push(`${r.rapport.completes > 1 ? `${r.rapport.completes} livres déjà là n'ont` : "Un livre déjà là n'a"} pas d'auteur ` +
       "dans Ibid, alors que la source le donne : écrire l'ajoutera, sans toucher aux citations.");
+  if (r.rapport.pages && !r.rapport.ecrit)
+    avis.push(`${r.rapport.pages > 1 ? `${r.rapport.pages} citations déjà là n'ont` : "Une citation déjà là n'a"} pas de page, ` +
+      "alors que le fichier la donne : écrire l'ajoutera, et la référence citera cette page. L'emplacement Kindle reste à côté.");
   if (r.anciens)
     avis.push(`${r.anciens} citation(s) déjà en base sont l'ancienne forme d'un surlignage étendu depuis. Elles restent.`);
   return avis;
@@ -388,7 +391,9 @@ export function sourceDeLOuvrage(o) {
 }
 
 /** Le bouton de la barre collée : ce qu'il fera, en nombre. */
-export function libelleDeLEcriture(nouveaux, majes, completes = 0) {
+export function libelleDeLEcriture(nouveaux, majes, completes = 0, pages = 0) {
+  if (!nouveaux && !majes && completes && pages) return "Ajouter les auteurs et les pages";
+  if (!nouveaux && !majes && pages) return `Ajouter la page à ${accorde(pages, "citation")}`;
   if (!nouveaux && !majes && completes)
     return completes > 1 ? `Donner leur auteur à ${completes} livres` : "Donner son auteur au livre";
   if (nouveaux && majes) return `Faire entrer ${accorde(nouveaux, "citation")}, en mettre ${majes} à jour`;
