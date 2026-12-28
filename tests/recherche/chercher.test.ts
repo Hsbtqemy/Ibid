@@ -11,6 +11,7 @@ import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible } fr
 import { ManqueInconnu, TexteIndicible, normaliser, lire } from "../../noyau/recherche/predicat.ts";
 import { nommerEdition, auteurDuLivre } from "../../noyau/modele/editions.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
+import { auteursCites } from "../../noyau/recherche/auteurs.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
@@ -85,6 +86,61 @@ describe("chercher ce que rien ne renseigne", () => {
     const db = monter(ctx);
     assert.deepEqual(lire(JSON.stringify(normaliser({ sans: ["tag", "auteur", "tag"] }))), { sans: ["auteur", "tag"] });
     assert.throws(() => chercher(db, { sans: ["page"] }), ManqueInconnu);
+  });
+});
+
+describe("les auteurs des notices Zotero se parcourent comme les nôtres", () => {
+  const notice = (db: ReturnType<typeof ouvrir>, cle: string, title: string, noms: Array<[string, string, string?]>) =>
+    rapatrier(db, "1", "local", { key: cle, version: 1, data: { key: cle, itemType: "book", title,
+      creators: noms.map(([lastName, firstName, creatorType = "author"]) => ({ creatorType, firstName, lastName })) } });
+  const comptes = (db: ReturnType<typeof ouvrir>) => auteursCites(db).map((a) => [a.tri, a.citations]);
+
+  test("la liste les donne, et chaque compte est celui que le clic rend", (ctx) => {
+    const db = monter(ctx);
+    const figures = notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"], ["Untel", "Jean", "translator"]]).edition;
+    const plateaux = notice(db, "BBBB2222", "Mille plateaux", [["Deleuze", "Gilles"], ["Guattari", "Félix"]]).edition;
+    notice(db, "CCCC3333", "Jamais cité", [["Absent", "Paul"]]);
+    saisir(db, { texte: "un", langue: "fr", edition: figures });
+    saisir(db, { texte: "deux", langue: "fr", edition: figures });
+    saisir(db, { texte: "trois", langue: "fr", edition: plateaux });
+    assert.deepEqual(comptes(db), [["Deleuze, Gilles", 1], ["Genette, Gérard", 2], ["Guattari, Félix", 1]]);
+    for (const a of auteursCites(db)) {
+      const r = chercher(db, { auteurs: [a.id] });
+      assert.equal(r.total, a.citations, a.nom);
+      assert.equal(r.avertissement, null);
+    }
+    assert.equal(manques(db).auteur, 0);
+  });
+
+  test("le même nom chez nous et chez Zotero fait un seul auteur, et une recherche enregistrée le suit", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "un", langue: "fr", edition: notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"]]).edition });
+    const avant = auteursCites(db)[0]!.id;
+    const seuils = nommerEdition(db, "Seuils");
+    auteurDuLivre(db, seuils, [{ nom: "Gérard Genette", tri: "Genette, Gérard" }]);
+    saisir(db, { texte: "deux", langue: "fr", edition: seuils });
+    assert.deepEqual(comptes(db), [["Genette, Gérard", 2]]);
+    assert.equal(chercher(db, { auteurs: [auteursCites(db)[0]!.id] }).total, 2);
+    assert.equal(chercher(db, { auteurs: [avant] }).total, 2);
+  });
+
+  test("l'auteur donné chez nous l'emporte sur la notice, comme dans la colonne", (ctx) => {
+    const db = monter(ctx);
+    const n = notice(db, "AAAA1111", "Platon, œuvres", [["Robin", "Léon"]]);
+    auteurDeNom(db, n.work, "Platon");
+    saisir(db, { texte: "un", langue: "fr", edition: n.edition });
+    assert.deepEqual(comptes(db), [["Platon", 1]]);
+  });
+
+  test("un auteur corrigé dans Zotero change ici, et l'ancien s'annonce perdu", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "un", langue: "fr", edition: notice(db, "AAAA1111", "Figures III", [["Genete", "Gérard"]]).edition });
+    const ancien = auteursCites(db)[0]!.id;
+    notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"]]);
+    assert.deepEqual(comptes(db), [["Genette, Gérard", 1]]);
+    const r = chercher(db, { auteurs: [ancien] });
+    assert.equal(r.total, 0);
+    assert.match(r.avertissement ?? "", /auteur/);
   });
 });
 
