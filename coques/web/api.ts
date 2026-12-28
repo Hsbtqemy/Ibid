@@ -651,7 +651,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           // Un livre de Zotero n'a pas d'auteur à nous : la notice en donne, et l'écran ne doit
           // pas le montrer sans auteur quand la Bibliothèque en montre un.
           auteurs: c.auteurs.length ? c.auteurs : champsDe(db, [c.version]).get(c.version)?.auteur?.split(" ; ") ?? [],
-          origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr" })),
+          origine: voir(db, c.version).origine.de, versions: c.versions.map((v) => ({ ...v, sens: estDroiteAGauche(v.langue) ? "rtl" : "ltr",
+            lecture: v.lecture ? { ...v.lecture, annonce: annoncerLocator(v.lecture.valeur, v.lecture.type) } : null })),
         } };
       } catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
@@ -669,7 +670,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
       if (dit.versions !== undefined && !Array.isArray(dit.versions)) throw new Refus("« versions » est une liste");
       const versions = ((dit.versions ?? []) as unknown[]).map((x): ModifVersion => {
-        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "traducteur", "page", "livre", "a-verifier", "fige"]);
+        const v = seulement(x, ["version", "texte", "marques", "langue", "role", "traducteur", "page", "emplacement", "livre", "a-verifier", "fige"]);
         if (typeof v.version !== "string") throw new Refus("chaque version se désigne par « version »");
         const mot = (n: string) => {
           if (v[n] === undefined) return undefined;
@@ -677,12 +678,13 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           return v[n] as string;
         };
         const texte = mot("texte"), langue = mot("langue"), role = mot("role"), page = mot("page"), livre = mot("livre"),
-          traducteur = mot("traducteur");
+          traducteur = mot("traducteur"), emplacement = mot("emplacement");
         return {
           version: v.version,
           ...(texte !== undefined ? { texte } : {}),
           ...(v.marques !== undefined ? { marques: marquesDites(v.marques)! } : {}), ...(langue !== undefined ? { langue: langue.trim() } : {}),
           ...(role !== undefined ? { role } : {}), ...(page !== undefined ? { page } : {}),
+          ...(emplacement !== undefined ? { emplacement } : {}),
           ...(livre !== undefined ? { livre } : {}), ...(traducteur !== undefined ? { traducteur } : {}),
           ...(v["a-verifier"] !== undefined ? { aVerifier: oui(v, "a-verifier") } : {}),
           ...(v.fige !== undefined ? { fige: oui(v, "fige") } : {}),
@@ -742,6 +744,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
                 texte: x.texte, marques: t.marques, traducteurs: x.traducteurs, source: t.source,
                 publication: t.publication,
                 annonce: t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
+                lecture: t.lecture ? annoncerLocator(t.lecture.locator, t.lecture.type) : null,
                 aVerifier: t.aVerifier,
               };
             }),
@@ -1116,7 +1119,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
               version: t?.version ?? null, texte: t?.texte ?? null, marques: t?.marques ?? [], langue: t?.langue ?? null,
               sens: t && estDroiteAGauche(t.langue) ? "rtl" : "ltr",
               source: t?.source ?? null, oeuvre: t?.titreOeuvre ?? null, adresse: t?.adresse ?? null,
-              page: t?.locator ?? null, aVerifier: t?.aVerifier ?? false,
+              annonce: t?.locator ? annoncerLocator(t.locator, t.typeLocator) : null, aVerifier: t?.aVerifier ?? false,
               versions: u.versions.length,
             };
           });

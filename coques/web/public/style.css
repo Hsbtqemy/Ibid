@@ -788,6 +788,7 @@ body.coque {
 .page-de-version .livre-de-version { flex: 1 1 12rem; min-width: 0; }
 .page-de-version .page-du-livre { white-space: nowrap; }
 .page-de-version input[data-page] { width: 6rem; }
+.page-de-version input[data-emplacement] { width: 8rem; }
 .repere .outils { margin: 0; }
 .grille-champs .repere-montre { display: inline; }
 .grille-champs .repere-montre input { width: auto; }

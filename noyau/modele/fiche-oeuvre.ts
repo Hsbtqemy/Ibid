@@ -126,12 +126,13 @@ export function ficheDOeuvre(db: DatabaseSync, oeuvre: string): FicheDOeuvre {
   const ailleurs = lignes.filter((l) => l.cle !== null && l.systeme !== systemeId);
   // Le livre et la page, de la même version (invariant 3), le texte de base d'abord.
   const pages = new Map((db.prepare(`
-    SELECT v.passage_id AS passage, e.id AS edition, e.label AS livre, v.locator, v.locator_kind AS type
+    SELECT v.passage_id AS passage, e.id AS edition, e.label AS livre, v.locator, v.locator_kind AS type,
+           v.reading_locator AS lecture, v.reading_locator_kind AS type_lecture
       FROM text_version v JOIN passage p ON p.id = v.passage_id JOIN edition e ON e.id = v.edition_id
      WHERE p.work_id = ? AND v.locator IS NOT NULL
      ORDER BY v.is_base, v.id DESC`).all(oeuvre) as
-    Array<{ passage: string; edition: string; livre: string; locator: string; type: string | null }>)
-    .map((x) => [x.passage, { ...x, cle: cleDePage(x.locator, x.type) }]));
+    Array<{ passage: string; edition: string; livre: string; locator: string; type: string | null; lecture: string | null; type_lecture: string | null }>)
+    .map((x) => [x.passage, { ...x, cle: cleDePage(x.lecture, x.type_lecture) ?? cleDePage(x.locator, x.type) }]));
   const comparer = comparateur("fr");
   const nues = lignes.filter((l) => l.cle === null);
   const sansAdresse = nues.filter((l) => !pages.has(l.passage)).map((l) => l.passage);

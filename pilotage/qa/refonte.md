@@ -155,6 +155,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Ajouter et Modifier : « Référence » et « Classement » sont écrits en haut de leur cadre, pas sur sa bordure
 
 ### Modifier une citation
+- [ ] Sur une citation Kindle, ajouter une page : la référence copiée la cite, la fiche montre « p. … · empl. … »
+- [ ] Vider cette page : la citation revient à son emplacement
+- [ ] Corriger l'emplacement, puis refaire l'import : ni lui ni la page ne bougent
 - [ ] Corriger un repère (« 514 a » en « 515 b ») : son écriture suit, et la citation change de place dans l'ordre du texte
 - [ ] Ajouter un second repère, choisir celui qu'on affiche, retirer l'autre
 - [ ] Changer le traducteur d'une traduction : la Bibliothèque et la référence copiée le montrent

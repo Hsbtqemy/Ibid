@@ -647,14 +647,15 @@ const ROLES = {
 };
 
 /** L'en-tête d'une version dans la fiche, en deux morceaux : ce qu'elle est à gauche,
- *  où elle se trouve à droite — SON livre et SA page (invariant 3). */
+ *  où elle se trouve à droite — SON livre, SA page (invariant 3), et l'emplacement de la
+ *  liseuse quand il est à côté d'une page. */
 export function enteteDeVersion(v) {
   const gauche = [
     nomDeLangue(v.langue),
     [ROLES[v.role] ?? v.role, v.base ? "texte de base" : null,
      v.traducteurs?.length ? `trad. ${v.traducteurs.join(", ")}` : null].filter(Boolean).join(", "),
   ].join(" · ");
-  const droite = [v.source ?? "source non identifiée", v.publication, v.annonce].filter(Boolean).join(" · ");
+  const droite = [v.source ?? "source non identifiée", v.publication, v.annonce, v.lecture].filter(Boolean).join(" · ");
   return { gauche, droite };
 }
 
@@ -1033,6 +1034,7 @@ export function changementsDeLaModif(charge, courant) {
     if (v.traducteur !== undefined && v.traducteur.trim() !== avant.traducteur) dits.push(`le traducteur${de}`);
     if (v.livre !== undefined && v.livre.trim() && v.livre.trim() !== (avant.source ?? "")) dits.push(`le livre${de}`);
     if ((v.page ?? "").trim() !== (avant.page ?? "")) dits.push(`la page${de}`);
+    if ((v.emplacement ?? "").trim() !== (avant.emplacement ?? "")) dits.push(`l'emplacement Kindle${de}`);
     if (v.aVerifier !== avant.aVerifier) dits.push(`« à vérifier »${de}`);
     if (v.fige !== avant.fige) dits.push(`la typographie${de}`);
   }

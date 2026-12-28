@@ -152,7 +152,7 @@ export function sourceEnLigne(
 export function tagsDeLaLigne(tags: readonly string[] | undefined, place?: number): { montres: string[]; reste: number };
 export function nomDeLangue(etiquette: string): string;
 export function enteteDeVersion(v: {
-  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; publication?: string | null; annonce: string | null;
+  langue: string; role: string; base: boolean; traducteurs?: string[]; source: string | null; publication?: string | null; annonce: string | null; lecture?: string | null;
 }): { gauche: string; droite: string };
 export function lignesVisibles<T extends { profondeur: number }>(items: readonly T[], ouvert: (item: T) => boolean):
   Array<{ item: T; enfants: boolean; ouvert: boolean }>;
@@ -177,7 +177,7 @@ export type Repere = { id?: string; systeme: string; de: string; a: string; libe
 export function ecritureDuRepere(libelle: string, avant: string, apres: string): string;
 export function phraseDeZoteroCorrige(z: { page?: string | null; langue?: string }): string;
 export type EtatDeModif = {
-  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; aVerifier: boolean; fige: boolean;
+  versions: Array<{ version: string; langue: string; texte: string; role: string; page: string | null; emplacement?: string | null; aVerifier: boolean; fige: boolean;
     marques?: readonly Marque[]; formeOubliee?: boolean; source?: string | null; livre?: string; traducteur?: string }>;
   tags: Array<{ id?: string; label: string }>;
   dossiers: string[];

@@ -24,6 +24,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ulid } from "../modele/id.ts";
 import { plier, REGLE_VERSION } from "../typo/regles.ts";
 import { commencer } from "../modele/transaction.ts";
+import { lieuxDe, poserLesLieux } from "../modele/lieux.ts";
 import { auteursDuLivre, corrigerLeLivre, editionDeLibelle, nommerEdition } from "../modele/editions.ts";
 import { Refusable } from "../refus.ts";
 import { plainteDeLangue } from "../typo/langue.ts";
@@ -308,15 +309,14 @@ export function ecrireSurlignages(
       const kind = !locator ? null : appareil === "kindle" && s.emplacement ? "kindle_location" : "page";
 
       let version: string;
+      let lieuImporte = locator;
       if (vue?.id) {
         version = vue.id;
         // Une lecture qui ne dit pas la position ne l'efface pas : le carnet de l'appli
         // Kindle et le `My Clippings.txt` décrivent le même surlignage, et l'un peut ne
         // porter que ce que l'autre tait.
-        db.prepare(`UPDATE text_version SET text_raw = ?,
-                       locator = COALESCE(?, locator),
-                       locator_kind = CASE WHEN ? IS NULL THEN locator_kind ELSE ? END
-                     WHERE id = ?`).run(texte, locator, locator, kind, version);
+        db.prepare("UPDATE text_version SET text_raw = ? WHERE id = ?").run(texte, version);
+        if (locator) lieuImporte = relireLeLieu(db, version, locator, kind!);
       } else {
         version = ulid();
         const passage = ulid();
@@ -343,15 +343,16 @@ export function ecrireSurlignages(
       // `My Clippings.txt` a les dates, et pas toujours les notes. Recueillir l'un puis
       // l'autre effaçait ce que le premier avait apporté — rien ne se retire par un import.
       db.prepare(`INSERT INTO reader_highlight
-                  (version_id, device, ouvrage, texte_importe, note, position_json, ajoute_le)
-                  VALUES (?,?,?,?,?,?,?)
+                  (version_id, device, ouvrage, texte_importe, note, position_json, ajoute_le, imported_locator)
+                  VALUES (?,?,?,?,?,?,?,?)
                   ON CONFLICT (version_id) DO UPDATE SET ouvrage = excluded.ouvrage,
                     texte_importe = excluded.texte_importe,
                     note = COALESCE(excluded.note, note),
                     position_json = COALESCE(excluded.position_json, position_json),
-                    ajoute_le = COALESCE(excluded.ajoute_le, ajoute_le)`)
+                    ajoute_le = COALESCE(excluded.ajoute_le, ajoute_le),
+                    imported_locator = COALESCE(excluded.imported_locator, imported_locator)`)
         .run(version, appareil, s.ouvrage, issue === "preserve" ? vue!.base! : s.texte,
-             s.note, s.position, s.ajouteLe);
+             s.note, s.position, s.ajouteLe, lieuImporte);
     }
     // Ce que l'écriture a fait naître : la table relue après coup ne doit plus dire
     // « nouvelle » d'une édition qui existe.
@@ -365,6 +366,21 @@ export function ecrireSurlignages(
     throw e;
   }
   return r;
+}
+
+/** Le lieu d'un surlignage déjà là, relu : il suit le fichier tant qu'on ne l'a pas corrigé
+ *  ici, et une page ajoutée à la main reste à côté. Rend le lieu à retenir comme importé. */
+function relireLeLieu(db: DatabaseSync, version: string, lu: string, genre: "page" | "kindle_location"): string {
+  const lieux = lieuxDe(db, version);
+  const ici = (genre === "page" ? lieux.page : lieux.lecture?.valeur) ?? null;
+  const avant = (db.prepare("SELECT imported_locator AS l FROM reader_highlight WHERE version_id = ?")
+    .get(version) as { l: string | null } | undefined)?.l ?? null;
+  // Le carnet de l'appli Kindle ne donne que le début, « 4102 » ; le `My Clippings.txt` va
+  // jusqu'à la fin. Le plus court ne remplace pas l'autre.
+  if (avant?.startsWith(`${lu}-`)) return avant;
+  if (avant === null ? ici === null : ici === avant)
+    poserLesLieux(db, version, genre === "page" ? { ...lieux, page: lu } : { ...lieux, lecture: { type: genre, valeur: lu } });
+  return lu;
 }
 
 /** Les citations déjà en base sous une clé que ce fichier dit remplacée. */

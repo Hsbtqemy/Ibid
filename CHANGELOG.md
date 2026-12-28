@@ -32,6 +32,11 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   retire, et change le **traducteur** d'une traduction déjà enregistrée.
 - **Relire Zotero n'écrase plus une page ou une langue corrigée dans Ibid.** « Modifier »
   montre ce que Zotero donne, et un bouton y revient.
+- **Une citation Kindle peut porter une page à côté de son emplacement.** La page est alors
+  celle que la référence cite ; l'emplacement reste dans la fiche, garde sa place dans l'ordre
+  du livre, et se corrige aussi. Refaire un import ne touche ni à l'un ni à l'autre.
+- Dans un chantier, un emplacement Kindle s'affichait comme une page (« p. 4102 ») : il se dit
+  « empl. 4102 ».
 
 ### « Travaux » s'appelle « Chantiers »
 
