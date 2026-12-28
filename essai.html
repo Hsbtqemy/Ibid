@@ -24,6 +24,7 @@ li{margin:.5rem 0}a.b{display:inline-block;margin-top:1.2rem;padding:12px 18px;b
 <li>« Modifier » une citation : le titre et l'auteur du livre se corrigent, et on peut choisir un autre livre.</li>
 <li>« Modifier » : le repère dans l'œuvre (« Rép. 514a ») se corrige, s'ajoute et se retire, et le traducteur d'une traduction se change. Au téléphone, le champ « p. » reste dans l'écran.</li>
 <li>« Modifier » une citation Kindle : deux champs, « p. » et « empl. ». Avec une page, la référence copiée cite la page ; la fiche montre les deux. Importer un fichier « My Clippings.txt » pour l'essayer.</li>
+<li>Importer un « My Clippings.txt » qui donne des pages : la page et l'emplacement entrent. Reprendre un fichier déjà importé : Ibid dit combien de citations recevront leur page.</li>
 <li>Ajouter, Importer, « Choisir un fichier » : un « My Clippings.txt » de Kindle. Décoche un livre ou un surlignage : il n'entre pas, et revient à l'import suivant. (Apple Books et Zotero ne se lisent que dans l'appli sur ordinateur.)</li>
 <li>Au téléphone, Bibliothèque : les citations se lisent en liste, sans rien qui défile de côté.</li>
 <li>Au téléphone : touche une citation, puis reviens par « Retour à la liste », et une autre fois par le geste « précédent ». Tu retrouves la même place.</li>
@@ -43,7 +44,7 @@ const accueil = navigator.standalone === true || matchMedia("(display-mode: stan
 dire("Ouvert depuis", accueil ? "l'écran d'accueil" : "le navigateur");
 dire("Réseau", "…"); dire("Fichiers gardés", "…"); dire("Base", "…"); dire("Citations", "…"); dire("Stockage protégé", "…");
 dire("Écran", innerWidth + " × " + innerHeight); addEventListener("resize", () => dire("Écran", innerWidth + " × " + innerHeight));
-dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "6dc2ae02");
+dire("Navigateur", navigator.userAgent.replace(/^Mozilla\/5\.0 /, "")); dire("Version de l'essai", "9dbb2c53");
 const reseau = () => dire("Réseau", navigator.onLine ? "oui" : "non, hors ligne"); reseau(); addEventListener("online", reseau); addEventListener("offline", reseau);
 fetch("/__pret").then(async (r) => { const p = await r.json(); if (!r.ok) throw new Error(p.erreur);
   dire("Base", (p.neuve ? "créée à l'instant" : "retrouvée") + " en " + p.ms + " ms" + (p.refus.length ? " ; refus : " + JSON.stringify(p.refus) : ""), !p.refus.length); dire("Citations", String(p.citations)); })
