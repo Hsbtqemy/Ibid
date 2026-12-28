@@ -27,6 +27,7 @@ import { affecter, retirer, creer as creerConcept, conceptsDe } from "./concepts
 import { ranger, sortir, dossiersDe } from "./dossiers.ts";
 import { usagesDe, collection } from "./collections.ts";
 import { parVersion, verifierVocabulaire, LocatorEtiquete } from "./saisie.ts";
+import { lieuxDe, poserLesLieux, type LieuDeLecture } from "./lieux.ts";
 import { versionsDe } from "./versionner.ts";
 import { adressesDe, poserLesAdresses, type AdresseVoulue } from "./adresser.ts";
 import { accorderLesTraducteurs, poserLesTraducteurs, traducteursDUnTrait } from "./oeuvres.ts";
@@ -48,13 +49,14 @@ export type VersionAModifier = {
   texte: string;
   /** D'un trait : « Robin, Léon ; Moreau, Joseph ». */
   traducteur: string;
-  /** Le livre de CETTE version, et sa page (invariant 3). `pageModifiable` est faux quand
-   *  le lieu n'est pas une page — une position EPUB ne se retape pas en page. */
+  /** Le livre de CETTE version, et sa page (invariant 3). */
   source: string | null;
   /** Faux pour une annotation Zotero : son livre est la notice où elle a été surlignée. */
   livreModifiable: boolean;
   page: string | null;
-  pageModifiable: boolean;
+  /** L'endroit de la liseuse, à côté de la page ou à sa place. Seul un emplacement Kindle se
+   *  corrige : une position EPUB ne se retape pas. */
+  lecture: LieuDeLecture | null;
   /** Posée à la main (migration 027). */
   aVerifier: boolean;
   /** Une lecture de machine non relue : la case ne la lève pas. */
@@ -146,8 +148,7 @@ export function aModifier(db: DatabaseSync, version: string, langue = "fr"): Cit
       marques: posees, marquesPerdues: perdues,
       version: v.id, base: v.base, role: v.role, langue: v.langue, texte: v.texte,
       traducteur: traducteursDUnTrait(db, v.id), source: t.source, livreModifiable: l.origin !== "zotero_annotation",
-      page: t.typeLocator === "page" ? t.locator : null,
-      pageModifiable: t.typeLocator === null || t.typeLocator === "page",
+      ...lieuxDe(db, v.id),
       aVerifier: l.main !== null, lectureNonRelue: l.ocr === 1, fige: l.fige === 1,
       importe: importe && importe.texte !== v.texte ? importe : null,
       zotero: Object.keys(zotero).length ? zotero : null,
@@ -179,8 +180,10 @@ export type ModifVersion = {
   role?: string;
   /** Tous les traducteurs, d'un trait. Vide : elle n'en a plus. */
   traducteur?: string;
-  /** Vide : la page est retirée. */
+  /** Vide : la page est retirée, et l'emplacement de la liseuse redevient le lieu cité. */
   page?: string;
+  /** L'emplacement Kindle, sans « empl. ». Vide : il est retiré. */
+  emplacement?: string;
   /** Le livre où la ranger : l'identifiant ou le libellé d'un livre de la base, ou un nom neuf. */
   livre?: string;
   aVerifier?: boolean;
@@ -205,7 +208,7 @@ export type Modification = {
 
 /** Un changement fait, pour que l'écran — et la commande — le disent. */
 export type Changement =
-  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "traducteur" | "livre-de" | "page" | "a-verifier" | "fige"; version: string; langue: string }
+  | { genre: "texte" | "mise-en-forme" | "langue" | "role" | "traducteur" | "livre-de" | "page" | "emplacement" | "a-verifier" | "fige"; version: string; langue: string }
   | { genre: "livre" | "repere" | "tag" | "dossier" | "note"; n: number };
 
 /** Applique une modification, en UNE transaction : tout ou rien. Rend ce qui a vraiment
@@ -226,9 +229,9 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
     for (const mv of m.versions ?? []) {
       if (passageDe(db, mv.version) !== passage)
         throw new VersionEtrangere(`la version ${mv.version} n'appartient pas à cette citation`);
-      const avant = db.prepare("SELECT language, role, text_raw, locator, locator_kind FROM text_version WHERE id = ?")
-        .get(mv.version) as { language: string; role: string; text_raw: string; locator: string | null; locator_kind: string | null };
-      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "traducteur" | "livre-de" | "page" | "a-verifier" | "fige") =>
+      const avant = db.prepare("SELECT language, role, text_raw FROM text_version WHERE id = ?")
+        .get(mv.version) as { language: string; role: string; text_raw: string };
+      const dire = (genre: "texte" | "mise-en-forme" | "langue" | "role" | "traducteur" | "livre-de" | "page" | "emplacement" | "a-verifier" | "fige") =>
         faits.push({ genre, version: mv.version, langue: mv.langue ?? avant.language });
 
       if (mv.langue !== undefined && mv.langue !== avant.language) {
@@ -254,18 +257,24 @@ export function modifier(db: DatabaseSync, version: string, m: Modification): { 
         dire("mise-en-forme");
       if (mv.livre?.trim() && changerDeLivre(db, mv.version, editionDeLibelle(db, mv.livre.trim())?.id ?? nommerEdition(db, mv.livre)))
         dire("livre-de");
-      if (mv.page !== undefined) {
-        const page = mv.page.trim();
-        const actuelle = avant.locator_kind === "page" ? avant.locator : null;
-        if (page !== (actuelle ?? "")) {
-          if (avant.locator_kind !== null && avant.locator_kind !== "page")
-            throw new LocatorEtiquete("ce lieu n'est pas une page : il ne se retape pas ici");
-          const plainte = page ? plainteDuLocator(page, "page") : null;
-          if (plainte) throw new LocatorEtiquete(plainte);
-          db.prepare("UPDATE text_version SET locator = ?, locator_kind = ? WHERE id = ?")
-            .run(page || null, page ? "page" : null, mv.version);
-          dire("page");
-        }
+      const lieux = lieuxDe(db, mv.version);
+      const page = mv.page?.trim() ?? lieux.page ?? "";
+      const emplacement = mv.emplacement?.trim();
+      const pageChange = page !== (lieux.page ?? "");
+      const emplacementChange = emplacement !== undefined &&
+        emplacement !== (lieux.lecture?.type === "kindle_location" ? lieux.lecture.valeur : "");
+      if (pageChange || emplacementChange) {
+        const plainte = (pageChange && page ? plainteDuLocator(page, "page") : null) ??
+          (emplacementChange && emplacement ? plainteDuLocator(emplacement, "kindle_location") : null);
+        if (plainte) throw new LocatorEtiquete(plainte);
+        if (emplacementChange && lieux.lecture && lieux.lecture.type !== "kindle_location")
+          throw new LocatorEtiquete("le lieu de lecture de cette version n'est pas un emplacement Kindle");
+        if (emplacementChange && emplacement && !/^\d+(\s*[-–]\s*\d+)?$/.test(emplacement))
+          throw new LocatorEtiquete(`un emplacement Kindle est un nombre, ou deux : « 4102 », « 4102-4104 » — pas « ${emplacement} »`);
+        poserLesLieux(db, mv.version, { page: page || null,
+          lecture: !emplacementChange ? lieux.lecture : emplacement ? { type: "kindle_location", valeur: emplacement } : null });
+        if (pageChange) dire("page");
+        if (emplacementChange) dire("emplacement");
       }
       if (mv.aVerifier !== undefined && marquerAVerifier(db, mv.version, mv.aVerifier)) dire("a-verifier");
       if (mv.fige !== undefined && figer(db, mv.version, mv.fige)) dire("fige");

@@ -20,6 +20,8 @@ import { ouvrirCopieKobo, lireSurlignagesKobo, SchemaKoboInattendu } from "../..
 import {
   ecrireSurlignages, dejaEnBase, portee, reprendreSurlignage, listerSurlignagesEcartes, type Surlignage,
 } from "../../noyau/import/liseuse.ts";
+import { modifier } from "../../noyau/modele/modifier.ts";
+import { lieuxDe } from "../../noyau/modele/lieux.ts";
 import { supprimer } from "../../noyau/modele/supprimer.ts";
 import { chercher } from "../../noyau/recherche/chercher.ts";
 import { traiter } from "../../coques/web/api.ts";
@@ -171,6 +173,24 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
     const r = ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
     assert.equal(r.preserves, 1);
     assert.ok(db.prepare("SELECT 1 FROM text_version WHERE text_raw LIKE 'Compare%'").get());
+  });
+
+  test("un emplacement corrigé et une page ajoutée survivent à un nouvel import", (ctx) => {
+    const db = monter(ctx);
+    const liste = versSurlignages(lireKindle(fichier));
+    const importer = () => ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
+    importer();
+    const { id } = db.prepare("SELECT id FROM text_version WHERE text_raw = ?").get(PASSAGE) as { id: string };
+    modifier(db, id, { versions: [{ version: id, page: "273" }] });
+    importer();
+    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: { type: "kindle_location", valeur: "4102-4104" } });
+    modifier(db, id, { versions: [{ version: id, emplacement: "4100-4104" }] });
+    importer();
+    importer();
+    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: { type: "kindle_location", valeur: "4100-4104" } });
+    modifier(db, id, { versions: [{ version: id, emplacement: "" }] });
+    importer();
+    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: null }, "retiré ici, il ne revient pas");
   });
 
   test("un surlignage disparu du fichier laisse sa citation en place", (ctx) => {

@@ -4,7 +4,9 @@
 import { test, describe, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
-import { saisir } from "../../noyau/modele/saisie.ts";
+import { lieuxDe } from "../../noyau/modele/lieux.ts";
+import { chercher } from "../../noyau/recherche/chercher.ts";
+import { parVersion, saisir } from "../../noyau/modele/saisie.ts";
 import { versionner } from "../../noyau/modele/versionner.ts";
 import { creer as creerTag, affecter, conceptsDe } from "../../noyau/modele/concepts.ts";
 import { creer as creerDossier, dossiersDe } from "../../noyau/modele/dossiers.ts";
@@ -173,5 +175,58 @@ describe("le repère et le traducteur, corrigés", () => {
     assert.deepEqual(aModifier(db, s.version).adresses.map((a) => [a.de, a.libelle]), [["517 a", "517 a"]]);
     for (const x of [[{ composantes: "1" }], [{}], [{ systeme: "stephanus", rangs: "1" }], "x"])
       assert.equal((await poster(x)).statut, 400, JSON.stringify(x));
+  });
+});
+
+describe("une page à côté de l'emplacement de la liseuse", () => {
+  const kindle = (db: ReturnType<typeof ouvrir>, texte: string, locator: string, edition?: string) =>
+    saisir(db, { texte, langue: "fr", locator, typeLocator: "kindle_location", ...(edition ? { edition } : {}) });
+
+  test("la page devient le lieu cité, l'emplacement reste ; la page retirée, il revient", (ctx) => {
+    const db = monter(ctx);
+    const { version } = kindle(db, "le soleil", "4102-4104");
+    const poser = (v: object) => modifier(db, version, { versions: [{ version, ...v }] }).changements.map((c) => c.genre);
+    assert.deepEqual(aModifier(db, version).versions[0]!.lecture, { type: "kindle_location", valeur: "4102-4104" });
+    assert.deepEqual(poser({ page: "273" }), ["page"]);
+    const t = parVersion(db, version)!;
+    assert.deepEqual([t.locator, t.typeLocator, t.lecture], ["273", "page", { locator: "4102-4104", type: "kindle_location" }]);
+    assert.deepEqual(poser({ page: "273", emplacement: "4102-4104" }), []);
+    assert.deepEqual(poser({ page: "274", emplacement: "4110" }), ["page", "emplacement"]);
+    assert.deepEqual(poser({ page: "" }), ["page"]);
+    assert.deepEqual(lieuxDe(db, version), { page: null, lecture: { type: "kindle_location", valeur: "4110" } });
+    assert.equal(parVersion(db, version)!.locator, "4110");
+    assert.deepEqual(poser({ emplacement: "" }), ["emplacement"]);
+    assert.deepEqual(lieuxDe(db, version), { page: null, lecture: null });
+  });
+
+  test("un emplacement mal écrit est refusé, et une position EPUB ne se retape pas", (ctx) => {
+    const db = monter(ctx);
+    const { version } = kindle(db, "le soleil", "4102");
+    for (const emplacement of ["empl. 4102", "chapitre 3"])
+      assert.throws(() => modifier(db, version, { versions: [{ version, page: "9", emplacement }] }));
+    assert.deepEqual(lieuxDe(db, version), { page: null, lecture: { type: "kindle_location", valeur: "4102" } });
+    const epub = saisir(db, { texte: "la lune", langue: "fr", locator: "epubcfi(/6/14)", typeLocator: "epub_cfi" }).version;
+    modifier(db, epub, { versions: [{ version: epub, page: "12" }] });
+    assert.deepEqual(lieuxDe(db, epub), { page: "12", lecture: { type: "epub_cfi", valeur: "epubcfi(/6/14)" } });
+    assert.throws(() => modifier(db, epub, { versions: [{ version: epub, emplacement: "12" }] }), /Kindle/);
+  });
+
+  test("dans un livre où une seule citation a sa page, l'ordre reste celui du livre", (ctx) => {
+    const db = monter(ctx);
+    db.prepare("INSERT INTO edition (id, label) VALUES ('E', 'La République')").run();
+    const loin = kindle(db, "loin", "4102", "E"), pres = kindle(db, "près", "500", "E");
+    modifier(db, loin.version, { versions: [{ version: loin.version, page: "273" }] });
+    assert.deepEqual(chercher(db, { editions: ["E"] }, { ordre: "texte" }).trouvailles.map((t) => t.version), [pres.version, loin.version]);
+  });
+
+  test("par la couture : l'écran reçoit l'emplacement annoncé, la fiche montre les deux", async (ctx) => {
+    const db = monter(ctx);
+    const { version } = kindle(db, "le soleil", "4102");
+    const appeler = async (methode: "GET" | "POST", chemin: string, corps?: unknown) =>
+      (await traiter(db, { methode, chemin, parametres: new URLSearchParams({ version }), corps })) as { statut: number; corps: any };
+    assert.equal((await appeler("POST", "/api/modifier", { version, versions: [{ version, page: "273", emplacement: "4103" }] })).statut, 200);
+    assert.equal((await appeler("GET", "/api/modifier")).corps.versions[0].lecture.annonce, "empl. 4103");
+    const v = (await appeler("GET", "/api/fiche")).corps.versions[0];
+    assert.deepEqual([v.annonce, v.lecture], ["p. 273", "empl. 4103"]);
   });
 });

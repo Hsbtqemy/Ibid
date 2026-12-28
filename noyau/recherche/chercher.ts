@@ -250,7 +250,9 @@ function clesDuTexte(db: DatabaseSync, adresse: Cle | null, editions: readonly s
               ORDER BY is_preferred DESC, sort_start LIMIT 1)`, valeurs: [] },
     laPage("ibid_plier(e.label)"),
     laPage("vp.edition_id"),
-    laPage("ibid_page(vp.locator, vp.locator_kind)"),
+    // L'emplacement d'abord : dans un livre Kindle dont quelques citations seulement ont une
+    // page, « 273 » se rangerait avant « 500 » alors qu'il est à l'emplacement 4102.
+    laPage("coalesce(ibid_page(vp.reading_locator, vp.reading_locator_kind), ibid_page(vp.locator, vp.locator_kind))"),
   ];
 }
 

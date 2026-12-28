@@ -193,7 +193,8 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
   // existe — sauf les usages et les cartes, dont l'absence se dit, parce que c'est
   // elle qu'on vient souvent vérifier avant de supprimer.
   const situation = [t.traducteurs.length ? `trad. ${t.traducteurs.join(", ")}` : null,
-                     t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null]
+                     t.adresse, t.locator ? annoncerLocator(t.locator, t.typeLocator) : null,
+                     t.lecture ? annoncerLocator(t.lecture.locator, t.lecture.type) : null]
     .filter(Boolean).join(", ");
   const marque = t.aVerifier ? ` · à vérifier${t.moteur ? ` (${t.moteur})` : ""}` : "";
   const lignes = [

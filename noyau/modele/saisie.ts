@@ -357,6 +357,9 @@ export type Trouvee = {
   /** Ce que le locator EST. Sans lui, le rendu l'annonçait « p. » quoi qu'il arrive,
    *  et une position EPUB sortait en fausse page. */
   typeLocator: string | null;
+  /** L'endroit de la liseuse quand une page est citée à sa place. Il se montre, il ne se
+   *  cite pas. Seul, il est dans `locator`. */
+  lecture: { locator: string; type: string } | null;
   /** Le passage dont cette version est une version : deux citations du MÊME lieu
    *  textuel partagent une entrée d'index. */
   passage: string;
@@ -426,7 +429,8 @@ export type Trouvee = {
  *  qui divergent — on l'a payé six fois cette semaine. */
 const COLONNES = `
     SELECT v.id AS version, v.text_raw AS texte, v.language AS langue, v.locator AS locator,
-           v.locator_kind AS type_locator, v.typography_frozen AS figee,
+           v.locator_kind AS type_locator, v.reading_locator AS lecture,
+           v.reading_locator_kind AS type_lecture, v.typography_frozen AS figee,
            v.passage_id AS passage,
            (SELECT label FROM locus l WHERE l.passage_id = v.passage_id
              ORDER BY l.is_preferred DESC LIMIT 1) AS adresse,
@@ -476,6 +480,7 @@ const enTrouvee = (l: Record<string, unknown>): Trouvee => ({
   version: String(l.version), texte: String(l.texte), langue: String(l.langue),
   locator: l.locator as string | null,
   typeLocator: l.type_locator as string | null,
+  lecture: l.lecture ? { locator: String(l.lecture), type: String(l.type_lecture) } : null,
   passage: String(l.passage),
   adresse: abreger(l.adresse as string | null, l.abreviation as string | null),
   adresseNue: l.adresse as string | null,
