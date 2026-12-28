@@ -7,8 +7,12 @@ import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
-import { chercher, conceptsPortes, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
-import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
+import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
+import { ManqueInconnu, TexteIndicible, normaliser, lire } from "../../noyau/recherche/predicat.ts";
+import { nommerEdition, auteurDuLivre } from "../../noyau/modele/editions.ts";
+import { rapatrier } from "../../noyau/zotero/cache.ts";
+import { auteursCites } from "../../noyau/recherche/auteurs.ts";
+import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
 const monter = (ctx: TestContext) => {
@@ -31,6 +35,114 @@ const versionner = (
     .run(id, plier(texte), REGLE_VERSION);
   return id;
 };
+
+describe("chercher ce que rien ne renseigne", () => {
+  const corpus = (db: ReturnType<typeof ouvrir>) => {
+    const swann = nommerEdition(db, "Du côté de chez Swann");
+    auteurDuLivre(db, swann, [{ nom: "Marcel Proust", tri: "Proust, Marcel" }]);
+    const notice = rapatrier(db, "1", "local", { key: "AAAA1111", version: 1, data: {
+      key: "AAAA1111", itemType: "book", title: "Figures III",
+      creators: [{ creatorType: "author", firstName: "Gérard", lastName: "Genette" }] } });
+    return {
+      complete: saisir(db, { texte: "longtemps", langue: "fr", edition: swann }),
+      zotero: saisir(db, { texte: "le roman du roman", langue: "fr", edition: notice.edition }),
+      sansAuteur: saisir(db, { texte: "un proverbe", langue: "fr", edition: nommerEdition(db, "Recueil anonyme") }),
+      nue: saisir(db, { texte: "une phrase notée au vol", langue: "fr" }),
+    };
+  };
+  const passages = (r: { trouvailles: Array<{ passage: string }> }) => r.trouvailles.map((t) => t.passage).sort();
+
+  test("« sans auteur » rend les lignes dont la case est vide, notice Zotero comprise", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const r = chercher(db, { sans: ["auteur"] });
+    assert.deepEqual(passages(r), [c.sansAuteur.passage, c.nue.passage].sort());
+    const vides = [...champsDe(db, Object.values(c).map((x) => x.version))].filter(([, l]) => !l.auteur).map(([v]) => v);
+    assert.deepEqual(r.trouvailles.map((t) => t.version).sort(), vides.sort());
+    assert.deepEqual(passages(chercher(db, { sans: ["titre"] })), [c.nue.passage]);
+    assert.deepEqual(manques(db), { auteur: 2, titre: 1 });
+  });
+
+  test("une traduction dont le livre a un auteur suffit : la citation n'en manque pas", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const swann = nommerEdition(db, "Du côté de chez Swann");
+    const v = versionner(db, c.nue.passage, "a sentence", "en");
+    db.prepare("UPDATE text_version SET edition_id = ? WHERE id = ?").run(swann, v);
+    assert.deepEqual(manques(db), { auteur: 1, titre: 0 });
+  });
+
+  test("« sans tag », et les manques s'exigent ensemble", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const tag = creer(db, "oral");
+    promouvoir(db, tag.id);
+    affecter(db, c.nue.passage, tag.id);
+    assert.equal(chercher(db, { sans: ["tag"] }).total, 3);
+    assert.deepEqual(passages(chercher(db, { sans: ["tag", "auteur"] })), [c.sansAuteur.passage]);
+  });
+
+  test("le manque s'enregistre, et un mot inventé est refusé", (ctx) => {
+    const db = monter(ctx);
+    assert.deepEqual(lire(JSON.stringify(normaliser({ sans: ["tag", "auteur", "tag"] }))), { sans: ["auteur", "tag"] });
+    assert.throws(() => chercher(db, { sans: ["page"] }), ManqueInconnu);
+  });
+});
+
+describe("les auteurs des notices Zotero se parcourent comme les nôtres", () => {
+  const notice = (db: ReturnType<typeof ouvrir>, cle: string, title: string, noms: Array<[string, string, string?]>) =>
+    rapatrier(db, "1", "local", { key: cle, version: 1, data: { key: cle, itemType: "book", title,
+      creators: noms.map(([lastName, firstName, creatorType = "author"]) => ({ creatorType, firstName, lastName })) } });
+  const comptes = (db: ReturnType<typeof ouvrir>) => auteursCites(db).map((a) => [a.tri, a.citations]);
+
+  test("la liste les donne, et chaque compte est celui que le clic rend", (ctx) => {
+    const db = monter(ctx);
+    const figures = notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"], ["Untel", "Jean", "translator"]]).edition;
+    const plateaux = notice(db, "BBBB2222", "Mille plateaux", [["Deleuze", "Gilles"], ["Guattari", "Félix"]]).edition;
+    notice(db, "CCCC3333", "Jamais cité", [["Absent", "Paul"]]);
+    saisir(db, { texte: "un", langue: "fr", edition: figures });
+    saisir(db, { texte: "deux", langue: "fr", edition: figures });
+    saisir(db, { texte: "trois", langue: "fr", edition: plateaux });
+    assert.deepEqual(comptes(db), [["Deleuze, Gilles", 1], ["Genette, Gérard", 2], ["Guattari, Félix", 1]]);
+    for (const a of auteursCites(db)) {
+      const r = chercher(db, { auteurs: [a.id] });
+      assert.equal(r.total, a.citations, a.nom);
+      assert.equal(r.avertissement, null);
+    }
+    assert.equal(manques(db).auteur, 0);
+  });
+
+  test("le même nom chez nous et chez Zotero fait un seul auteur, et une recherche enregistrée le suit", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "un", langue: "fr", edition: notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"]]).edition });
+    const avant = auteursCites(db)[0]!.id;
+    const seuils = nommerEdition(db, "Seuils");
+    auteurDuLivre(db, seuils, [{ nom: "Gérard Genette", tri: "Genette, Gérard" }]);
+    saisir(db, { texte: "deux", langue: "fr", edition: seuils });
+    assert.deepEqual(comptes(db), [["Genette, Gérard", 2]]);
+    assert.equal(chercher(db, { auteurs: [auteursCites(db)[0]!.id] }).total, 2);
+    assert.equal(chercher(db, { auteurs: [avant] }).total, 2);
+  });
+
+  test("l'auteur donné chez nous l'emporte sur la notice, comme dans la colonne", (ctx) => {
+    const db = monter(ctx);
+    const n = notice(db, "AAAA1111", "Platon, œuvres", [["Robin", "Léon"]]);
+    auteurDeNom(db, n.work, "Platon");
+    saisir(db, { texte: "un", langue: "fr", edition: n.edition });
+    assert.deepEqual(comptes(db), [["Platon", 1]]);
+  });
+
+  test("un auteur corrigé dans Zotero change ici, et l'ancien s'annonce perdu", (ctx) => {
+    const db = monter(ctx);
+    saisir(db, { texte: "un", langue: "fr", edition: notice(db, "AAAA1111", "Figures III", [["Genete", "Gérard"]]).edition });
+    const ancien = auteursCites(db)[0]!.id;
+    notice(db, "AAAA1111", "Figures III", [["Genette", "Gérard"]]);
+    assert.deepEqual(comptes(db), [["Genette, Gérard", 1]]);
+    const r = chercher(db, { auteurs: [ancien] });
+    assert.equal(r.total, 0);
+    assert.match(r.avertissement ?? "", /auteur/);
+  });
+});
 
 describe("chercher, accents exacts", () => {
   // Tranché le 13 décembre : le repli par défaut, la forme exacte au choix. Un helléniste

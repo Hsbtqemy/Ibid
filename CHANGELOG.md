@@ -19,6 +19,15 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - Elle vérifie aussi au lancement, une fois par jour au plus. Rien ne s'installe sans un oui, et
   « Vérifier au lancement » se décoche dans le même menu.
 
+### Retrouver ce qui n'est pas renseigné
+
+- Dans le volet de la Bibliothèque, **Auteurs** s'ouvre sur « Sans auteur », et **Œuvres** sur
+  « Sans œuvre ni livre », avec leur compte. « Non classées » reste ce qui n'est dans aucun dossier.
+- Parmi les tags, **« sans tag »** montre les citations du lieu qui n'en portent aucun.
+- Ces entrées ne paraissent que s'il y a quelque chose dedans.
+- La liste **Auteurs** donne aussi les auteurs des livres de Zotero. Le même nom, chez Zotero et
+  dans Ibid, fait une seule entrée ; corrigé dans Zotero, il change ici à la relecture.
+
 ### Choisir ce qu'on importe, corriger ce qui est entré
 
 - **Tout import se choisit** — Apple Books, Kindle, Kobo, Zotero : on décoche un livre entier,

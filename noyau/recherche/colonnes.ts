@@ -76,6 +76,12 @@ export const COLONNES_TRIABLES: readonly string[] = Object.keys(CLES);
 export const cleDeColonne = (colonne: string): string | null =>
   Object.hasOwn(CLES, colonne) ? CLES[colonne]! : null;
 
+/** Aucune version du passage de `v` n'a ce champ. Le détour par `passage` sépare le `v` du
+ *  dehors de celui des expressions, qui porte le même nom. */
+export const sansChamp = (champ: Champ): string =>
+  `EXISTS (SELECT 1 FROM passage sc WHERE sc.id = v.passage_id AND NOT EXISTS (
+     SELECT 1 FROM text_version v WHERE v.passage_id = sc.id AND ${VALEURS[champ]} IS NOT NULL))`;
+
 const lire = <T>(json: unknown, sinon: T): T => {
   if (typeof json !== "string") return sinon;
   try { return JSON.parse(json) as T; } catch { return sinon; }
@@ -93,6 +99,9 @@ function lesNoms(notres: unknown, fiche: unknown, role: string): Nom[] {
     return { nom: [prenom, nom].filter(Boolean).join(" "), tri: [nom, prenom].filter(Boolean).join(", ") };
   }).filter((n) => n.nom);
 }
+
+/** Les auteurs qu'une notice donne, lus comme la colonne les lit. */
+export const auteursDeNotice = (fiche: string): Nom[] => lesNoms(null, fiche, "author");
 
 /** L'année qui range une date : « vers 1932 » et « 1932-1935 » à 1932, « s. d. » nulle part. */
 export const cleDeDate = (date: string): string | null => /\d{4}/.exec(date)?.[0] ?? null;

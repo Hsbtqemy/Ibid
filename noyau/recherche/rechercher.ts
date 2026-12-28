@@ -13,7 +13,8 @@ import { oeuvreDeLibelle, personneDeLibelle } from "../modele/oeuvres.ts";
 import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
 import { chercher, RechercheVide, AdresseIndicible, ORDRES, type Reponse, type Sens } from "./chercher.ts";
 import { COLONNES_TRIABLES } from "./colonnes.ts";
-import { TexteIndicible, type Predicat } from "./predicat.ts";
+import { ManqueInconnu, TexteIndicible, type Predicat } from "./predicat.ts";
+import { auteurDeLibelle } from "./auteurs.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 import {
   enregistrer, recherches, parLibelle as rechercheParLibelle, rejouer, supprimerRecherche,
@@ -37,7 +38,7 @@ const AVEC_VALEUR = new Set([
   "tag", "dans", "langue", "page", "depuis", "sauver", "note", "rejouer", "oublier",
   "base", "texte", "oeuvre", "auteur", "traducteur",
   "systeme", "composantes", "jusqu-a", "libelle", "moteur", "claim", "role", "autorite",
-  "trier", "sens",
+  "trier", "sens", "sans",
 ]);
 
 // UNE OPTION MAL TAPÉE ENTRAIT DANS LA REQUÊTE. `chercher --lange fr "Chante"` cherchait
@@ -65,7 +66,7 @@ if (drapeau(args, "help") || args.length === 0) {
     "usage : chercher \"des mots\" [--tag LIBELLÉ] [--dans COLLECTION] [--langue fr]\n" +
     "                 [--oeuvre TITRE] [--auteur NOM] [--traducteur NOM]\n" +
     "                 [--systeme ID --composantes \"7\" [--jusqu-a \"7 541\"]]\n" +
-    "                 [--a-verifier] [--moteur NOM] [--claim \"mots\"]\n" +
+    "                 [--sans auteur|titre|tag] [--a-verifier] [--moteur NOM] [--claim \"mots\"]\n" +
     "                 [--role translation] [--autorite own]\n" +
     "        chercher --sauver \"mes citations sur la mimèsis\"\n" +
     "        chercher --recherches               |  --rejouer LIBELLÉ\n\n" +
@@ -87,6 +88,8 @@ if (drapeau(args, "help") || args.length === 0) {
     "                          --jusqu-a \"517 a\" — les mêmes rangs qu'à la saisie. La\n" +
     "                          liste sort alors DANS L'ORDRE DU TEXTE. Une cote (papyrus)\n" +
     "                          se cherche par --libelle, à l'identique\n" +
+    "  --sans CHAMP            auteur, titre ou tag : les citations où rien n'est noté ;\n" +
+    "                          répétable, et alors tous manquent à la fois\n" +
     "  --a-verifier            ce qu'une machine a lu et que personne n'a relu\n" +
     "  --moteur NOM            ce que ce moteur a lu, relu ou non — tesseract, …\n" +
     "  --claim \"mots\"          dans ce que les usages servent à établir ; casse\n" +
@@ -154,7 +157,7 @@ const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "aute
           try { return designerCollection(db, l); } catch { return null; }
         })()
       : quoi === "oeuvre" ? oeuvreDeLibelle(db, l)
-      : personneDeLibelle(db, l);
+      : (quoi === "auteur" ? auteurDeLibelle(db, l) : null) ?? personneDeLibelle(db, l);
     if (!trouve) {
       console.error({ tag: `Aucun tag « ${l} ».`, collection: `Aucune collection « ${l} ».`,
                       oeuvre: `Aucune œuvre « ${l} ». Les lister : npm run oeuvres`,
@@ -216,6 +219,7 @@ const libelle = (p: Predicat, texte?: string) => [
   tous("oeuvre").length ? `œuvre ${tous("oeuvre").join(" ou ")}` : null,
   tous("auteur").length ? `auteur ${tous("auteur").join(" ou ")}` : null,
   tous("traducteur").length ? `traduction de ${tous("traducteur").join(" ou ")}` : null,
+  p.sans?.length ? p.sans.map((m) => `sans ${m}`).join(" et ") : null,
   p.adresse ? `en ${p.adresse.systeme} ${p.adresse.libelle ?? (p.adresse.debut ?? []).join(" ")}` +
               `${p.adresse.fin ? `–${p.adresse.fin.join(" ")}` : ""}` : null,
   p.aVerifier ? "à vérifier" : null,
@@ -241,6 +245,7 @@ if (drapeau(args, "recherches")) {
       p.oeuvres?.length ? `${p.oeuvres.length} œuvre(s)` : null,
       p.auteurs?.length ? `${p.auteurs.length} auteur(s)` : null,
       p.traducteurs?.length ? `${p.traducteurs.length} traducteur(s)` : null,
+      p.sans?.length ? p.sans.map((m) => `sans ${m}`).join(", ") : null,
       p.adresse ? `en ${p.adresse.systeme}` : null,
       p.aVerifier ? "à vérifier" : null,
       p.moteur ? `lu par ${p.moteur}` : null,
@@ -306,6 +311,7 @@ const predicat: Predicat = {
   oeuvres: idsDe(tous("oeuvre"), "oeuvre"),
   auteurs: idsDe(tous("auteur"), "auteur"),
   traducteurs: idsDe(tous("traducteur"), "traducteur"),
+  sans: tous("sans"),
   ...(drapeau(args, "a-verifier") ? { aVerifier: true } : {}),
   ...(arg("moteur") ? { moteur: arg("moteur") } : {}),
   ...(arg("claim") ? { claim: arg("claim") } : {}),
@@ -337,12 +343,12 @@ let reponse: Reponse;
 try {
   reponse = chercher(db, predicat, { page: borne("page", 20), depuis, ...tri });
 } catch (e) {
-  if (e instanceof TexteIndicible || e instanceof AdresseIndicible
+  if (e instanceof TexteIndicible || e instanceof AdresseIndicible || e instanceof ManqueInconnu
       || e instanceof RoleInconnue || e instanceof AutoriteInconnue) { console.error(e.message); fin(2); }
   if (!(e instanceof RechercheVide)) throw e;
   console.error("Une recherche sans aucun critère n'en est pas une : donner des mots,");
   console.error("un --tag, une --dans, une --langue, une --oeuvre, un --auteur, un --traducteur,");
-  console.error("une adresse, --a-verifier, un --moteur, un --claim, un --role ou une --autorite.");
+  console.error("une adresse, un --sans, --a-verifier, un --moteur, un --claim, un --role ou une --autorite.");
   fin(2);
 }
 

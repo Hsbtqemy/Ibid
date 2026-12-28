@@ -137,8 +137,10 @@ export function phraseDesDossiers(dossiers: readonly unknown[]): string;
 export function libelleDeLaBase(ouverte: { nom: string }): [string, string];
 export function ligneDeBaseRecente(b: { nom: string; existe: boolean }): string;
 
+export const SANS: { auteur: string; titre: string; tag: string };
 export type Lieu =
   | { type: "tout" } | { type: "nonClassees" } | { type: "aVerifier"; libelle?: string }
+  | { type: "sansAuteur" } | { type: "sansTitre" }
   | { type: "dossier"; id: string; chemin: string[] }
   | { type: "travail" | "tag" | "auteur" | "oeuvre" | "recherche"; id: string; libelle: string };
 export function phraseDuCompteDuLieu(total: number, montrees: number, ordre?: string): string;

@@ -57,6 +57,9 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Supprimer un dossier non vide : l'annonce dit combien de citations perdent ce rangement ; après, les citations sont toujours dans « Toute la base »
 - [ ] Un dossier qui porte un sous-dossier ne se supprime pas d'un geste
 - [ ] « Auteurs » (« Proust, Marcel ») et « Œuvres » listent avec un compte ; un clic sur une œuvre ouvre sa page
+- [ ] « Sans auteur », en tête d'« Auteurs », et « Sans œuvre ni livre », en tête d'« Œuvres », ouvrent les citations où la case est vide, et disparaissent quand il n'y en a plus
+- [ ] « Auteurs » liste aussi les auteurs des livres de Zotero, une seule fois par nom, et un clic rend leurs citations
+- [ ] « sans tag », en tête des tags, ne garde que les citations du lieu qui n'en ont aucun
 - [ ] Au pied du volet, les tags sont ceux des citations de la liste ; un clic resserre la liste, un deuxième tag la resserre encore, la croix au-dessus de la table l'enlève
 - [ ] « filtrer les tags » réduit les tags affichés ; le crayon à côté mène à la page des tags
 - [ ] « Chantiers » liste les chantiers avec leur compte ; un clic filtre la liste sur ce chantier

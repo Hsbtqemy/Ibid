@@ -14,7 +14,8 @@
 
 import { reporter, type Marque } from "../../noyau/modele/mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
+import { auteursCites } from "../../noyau/recherche/auteurs.ts";
+import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
@@ -71,7 +72,7 @@ import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
   oeuvreDeTitre, auteurDeNom, nomEtPrenom, nomDeListe, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
-  citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
+  citationsParOeuvre, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
@@ -302,6 +303,7 @@ function predicat(p: URLSearchParams): Predicat {
     dossiers: p.getAll("dossier"),
     dossiersStricts: p.get("sous-dossiers") === "0",
     nonClasses: p.get("non-classees") === "1",
+    sans: p.getAll("sans"),
     // « Toute la base », demandée en toutes lettres : la Bibliothèque s'ouvre dessus.
     tout: p.get("tout") === "1",
     langues: p.getAll("langue"),
@@ -559,9 +561,16 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
 
     // Les tags du lieu : ceux que portent les citations de la liste, toutes pages
-    // confondues. Les mêmes paramètres que la liste, donc le même prédicat.
+    // confondues. Les mêmes paramètres que la liste, donc le même prédicat. Et combien n'en
+    // portent aucun : sans ce compte, rien ne dirait qu'il en reste à classer.
     if (r.methode === "GET" && chemin === "/api/tags-du-lieu") {
-      try { return { statut: 200, corps: conceptsPortes(db, predicat(p)) }; }
+      try {
+        const lieu = predicat(p);
+        return { statut: 200, corps: {
+          tags: conceptsPortes(db, lieu),
+          sansTag: chercher(db, { ...lieu, sans: [...(lieu.sans ?? []), "tag"] }, { page: 1 }).total,
+        } };
+      }
       catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
@@ -883,16 +892,17 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
     }
     if (r.methode === "GET" && chemin === "/api/auteurs") {
-      // Les personnes qui sont AUTEURS d'au moins une œuvre citée : un traducteur seul
-      // n'a rien à filtrer ici, et une facette qui ne rend rien est une facette qui ment.
-      const comptes = citationsParAuteur(db);
+      // Les personnes qui sont AUTEURS d'au moins une œuvre citée, notices Zotero comprises :
+      // un traducteur seul n'a rien à filtrer ici, et une facette qui ne rend rien est une
+      // facette qui ment.
       return {
         statut: 200,
-        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
-          .filter((x) => comptes.has(x.id))
-          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri), citations: comptes.get(x.id)! })),
+        corps: auteursCites(db, p.get("langue") || "fr")
+          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri) })),
       };
     }
+    // Ce qui n'est sous aucun auteur, ni sous aucun titre : la première ligne de ces listes.
+    if (r.methode === "GET" && chemin === "/api/manques") return { statut: 200, corps: manques(db) };
     if (r.methode === "GET" && chemin === "/api/traducteurs") {
       // Les personnes qui ont FAIT une version : la même liste de personnes, un autre
       // rôle, une autre question — et la version qui répond est la leur.

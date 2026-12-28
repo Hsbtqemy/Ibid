@@ -692,11 +692,16 @@ export function lignesVisibles(items, ouvert) {
   return lignes;
 }
 
+/** Ce que rien ne renseigne, nommé pareil dans l'arbre, le fil d'Ariane et les tags. */
+export const SANS = { auteur: "Sans auteur", titre: "Sans œuvre ni livre", tag: "sans tag" };
+
 /** Le fil d'Ariane du lieu choisi, en segments. */
 export function arianeDuLieu(lieu) {
   if (!lieu || lieu.type === "tout") return ["Toute la base"];
   if (lieu.type === "nonClassees") return ["Non classées"];
   if (lieu.type === "aVerifier") return ["À vérifier"];
+  if (lieu.type === "sansAuteur") return ["Auteurs", SANS.auteur];
+  if (lieu.type === "sansTitre") return ["Œuvres", SANS.titre];
   if (lieu.type === "dossier") return [...lieu.chemin];
   const rubrique = {
     travail: "Chantiers", tag: "Tags", auteur: "Auteurs", oeuvre: "Œuvres", recherche: "Recherches enregistrées",
@@ -711,6 +716,8 @@ export function phraseDuLieuVide(lieu) {
       "par « Ranger dans un dossier ».";
   if (lieu?.type === "nonClassees") return "Toutes les citations sont rangées dans un dossier.";
   if (lieu?.type === "aVerifier") return "Rien à vérifier : tout ce qu'une machine a lu a été relu.";
+  if (lieu?.type === "sansAuteur") return "Toutes les citations ont un auteur.";
+  if (lieu?.type === "sansTitre") return "Toutes les citations ont une œuvre ou un livre.";
   if (!lieu || lieu.type === "tout") return "La base est vide. « + Ajouter » en fait entrer une.";
   return "Aucune citation.";
 }
