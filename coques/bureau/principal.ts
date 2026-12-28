@@ -11,13 +11,15 @@
 
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, Menu, session, shell } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { demarrer, type Service } from "../web/service.ts";
 import { registre } from "../web/bases.ts";
 import { messageSansTerminal } from "../web/gestes.ts";
 import { ouvrirLaBase } from "../../noyau/modele/entree.ts";
 import { migrer } from "../../noyau/modele/migrer.ts";
+import { appliInstallee, chercher, nettoyer, PAGE, remplacer, telecharger, type Version } from "./mise-a-jour.ts";
 
 const EXTENSIONS = [{ name: "Bases Ibid", extensions: ["db", "sqlite"] }];
 
@@ -109,9 +111,12 @@ const RACCOURCI = "CommandOrControl+Shift+Y";
 const COPIE_MAX = 10_000;
 
 const fichierDeReglages = () => join(app.getPath("userData"), "reglages.json");
-function raccourciVoulu(): boolean {
-  try { return (JSON.parse(readFileSync(fichierDeReglages(), "utf8")) as { raccourci?: boolean }).raccourci !== false; }
-  catch { return true; }
+type Reglages = { raccourci?: boolean; verifier?: boolean; verifieLe?: number };
+function reglages(): Reglages {
+  try { return JSON.parse(readFileSync(fichierDeReglages(), "utf8")) as Reglages; } catch { return {}; }
+}
+function regler(change: Reglages): void {
+  try { writeFileSync(fichierDeReglages(), JSON.stringify({ ...reglages(), ...change })); } catch { /* le choix vaut pour cette fois */ }
 }
 
 /** Prend ou rend le raccourci. Rend faux si un autre logiciel le tient déjà. */
@@ -124,7 +129,7 @@ function changerLeRaccourci(oui: boolean): void {
   const pris = poserLeRaccourci(oui);
   if (!pris) dialog.showErrorBox("Ce raccourci est déjà pris",
     "Un autre logiciel se sert de cette combinaison. « Saisie rapide » reste dans le menu Fichier.");
-  try { writeFileSync(fichierDeReglages(), JSON.stringify({ raccourci: oui && pris })); } catch { /* le choix vaut pour cette fois */ }
+  regler({ raccourci: oui && pris });
   Menu.setApplicationMenu(menus());
 }
 
@@ -153,6 +158,114 @@ async function saisieRapide(): Promise<void> {
     `window.dispatchEvent(new CustomEvent("ibid:texte", { detail: ${JSON.stringify(texte)} }))`);
 }
 
+// ─── les mises à jour ─────────────────────────────────────────────────────────
+//
+// Une question à GitHub par jour au plus, au lancement, et rien d'autre n'y part que la
+// question. Sans réseau, elle se tait. Rien ne se télécharge ni ne s'installe sans un oui.
+
+const UN_JOUR = 24 * 60 * 60 * 1000;
+let miseAJourEnCours = false;
+/** Chez soi et non dans le dossier temporaire, que d'autres comptes partagent sous Linux. */
+const telecharges = () => join(app.getPath("userData"), "mise-a-jour");
+
+const dire = (options: Electron.MessageBoxOptions) => {
+  const o = { noLink: true, ...options };
+  return fenetre ? dialog.showMessageBox(fenetre, o) : dialog.showMessageBox(o);
+};
+
+async function verifierLesMisesAJour(demandee: boolean): Promise<void> {
+  if (miseAJourEnCours) return;
+  miseAJourEnCours = true;
+  try {
+    let version: Version | null;
+    try {
+      version = await chercher(app.getVersion(), process.platform, process.arch);
+      regler({ verifieLe: Date.now() });
+    } catch {
+      if (demandee) await dire({ type: "warning", message: "Impossible de vérifier les mises à jour",
+        detail: "GitHub ne répond pas. Vérifiez la connexion à Internet, puis recommencez." });
+      return;
+    }
+    if (version) await proposer(version, demandee);
+    else if (demandee) await dire({ type: "info", message: "Ibid est à jour",
+      detail: `Vous avez la version ${app.getVersion()}, la dernière publiée.` });
+  } finally {
+    miseAJourEnCours = false;
+    fenetre?.setProgressBar(-1);
+  }
+}
+
+async function proposer({ numero, fichier }: Version, demandee: boolean): Promise<void> {
+  // Publiée sans installeur pour cette machine : le lancement n'en dérange personne.
+  if (!fichier && !demandee) return;
+  const { response } = await dire({
+    type: "info", message: `Ibid ${numero} est disponible`,
+    detail: `Vous avez la version ${app.getVersion()}.` +
+      (fichier ? ` Le téléchargement fait ${Math.round(fichier.taille / 1e6)} Mo ; vous pouvez continuer à travailler pendant ce temps.`
+               : " Elle n'a pas d'installeur pour cet ordinateur."),
+    buttons: [...(fichier ? ["Mettre à jour"] : []), "Voir les nouveautés", "Plus tard"],
+    defaultId: 0, cancelId: fichier ? 2 : 1,
+  });
+  const choix = fichier ? response : response + 1;
+  if (choix === 1) void shell.openExternal(PAGE);
+  if (choix !== 0 || !fichier) return;
+  let installeur: string;
+  try {
+    installeur = await telecharger(fichier, telecharges(), (part) => fenetre?.setProgressBar(part));
+  } catch (e) {
+    const { response } = await dire({ type: "warning", message: "La mise à jour n'a pas pu être téléchargée",
+      detail: (e as Error).message, buttons: ["Ouvrir la page de téléchargement", "Fermer"], cancelId: 1 });
+    if (response === 0) void shell.openExternal(PAGE);
+    return;
+  }
+  fenetre?.setProgressBar(-1);
+  await installer(installeur, numero);
+}
+
+async function installer(installeur: string, numero: string): Promise<void> {
+  const mac = process.platform === "darwin";
+  const appli = mac ? appliInstallee(process.execPath) : null;
+  // Sous Linux, poser un paquet demande un mot de passe : le système s'en charge.
+  if (process.platform === "linux" || (mac && !appli)) return await installerALaMain(installeur, numero);
+  const { response } = await dire({
+    type: "info", message: `Ibid ${numero} est prête`,
+    detail: "Ibid va se fermer, se mettre à jour et se rouvrir. Enregistrez d'abord la citation en cours, s'il y en a une.",
+    buttons: ["Installer et rouvrir", "Plus tard"], defaultId: 0, cancelId: 1,
+  });
+  if (response !== 0) return;
+  if (appli) {
+    try { remplacer(appli, installeur, numero); }
+    catch { return await installerALaMain(installeur, numero); }
+    rmSync(installeur, { force: true });
+    app.relaunch();
+  } else {
+    // Les options d'electron-builder : sans question, attendre la fermeture, rouvrir.
+    const enfant = spawn(installeur, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" });
+    const parti = await new Promise<boolean>((ok) => { enfant.once("spawn", () => ok(true)); enfant.once("error", () => ok(false)); });
+    if (!parti) return await installerALaMain(installeur, numero);
+    enfant.unref();
+  }
+  app.quit();
+}
+
+/** Le repli : l'installeur s'ouvre, et la personne fait le dernier geste. */
+async function installerALaMain(installeur: string, numero: string): Promise<void> {
+  const { response } = await dire({
+    type: "info", message: `Ibid ${numero} est téléchargée`,
+    detail: process.platform === "darwin"
+      ? "Ibid ne peut pas se remplacer elle-même ici. Ouvrez le disque, quittez Ibid, puis glissez la nouvelle version dans Applications."
+      : "Ouvrez l'installeur pour finir, puis relancez Ibid.",
+    buttons: ["Ouvrir", "Plus tard"], defaultId: 0, cancelId: 1,
+  });
+  if (response === 0 && await shell.openPath(installeur)) shell.showItemInFolder(installeur);
+}
+
+const menuDesMisesAJour = (): MenuItemConstructorOptions[] => [
+  { id: "mises-a-jour", label: "Vérifier les mises à jour…", click: () => { void verifierLesMisesAJour(true); } },
+  { label: "Vérifier au lancement", type: "checkbox", checked: reglages().verifier !== false,
+    click: (c) => regler({ verifier: c.checked }) },
+];
+
 const allerA = (page: string) => {
   if (service && fenetre) void fenetre.loadURL(`http://127.0.0.1:${service.port}${page}?jeton=${service.jeton}`);
 };
@@ -171,7 +284,7 @@ function menus(): Menu {
     ...(mac ? [{
       label: "Ibid",
       submenu: [
-        { role: "about", label: "À propos d'Ibid" }, { type: "separator" },
+        { role: "about", label: "À propos d'Ibid" }, ...menuDesMisesAJour(), { type: "separator" },
         { role: "hide", label: "Masquer Ibid" },
         { role: "hideOthers", label: "Masquer les autres" },
         { role: "unhide", label: "Tout afficher" }, { type: "separator" },
@@ -219,6 +332,7 @@ function menus(): Menu {
         { role: "togglefullscreen", label: "Plein écran" },
       ],
     },
+    ...(mac ? [] : [{ label: "Aide", submenu: menuDesMisesAJour() }]),
   ];
   return Menu.buildFromTemplate(modele);
 }
@@ -271,8 +385,15 @@ async function lancer(): Promise<void> {
   ouvrirLaFenetre(service);
   // Pris par un autre logiciel, le raccourci manque sans arrêter l'appli : la case du menu
   // se montre décochée, et « Saisie rapide » s'y ouvre quand même.
-  poserLeRaccourci(raccourciVoulu());
+  poserLeRaccourci(reglages().raccourci !== false);
   Menu.setApplicationMenu(menus());
+  const appli = process.platform === "darwin" ? appliInstallee(process.execPath) : null;
+  if (appli) nettoyer(appli);
+  try { rmSync(telecharges(), { recursive: true, force: true }); } catch { /* l'installeur le tient encore : au prochain lancement */ }
+  const { verifier, verifieLe = 0 } = reglages();
+  // `--base` est un essai : il ne doit dépendre ni du réseau ni d'une version publiée.
+  if (app.isPackaged && !demandee() && verifier !== false && Date.now() - verifieLe > UN_JOUR)
+    void verifierLesMisesAJour(false);
 }
 
 // Une seule appli à la fois : la seconde montrerait un refus de verrou à qui a seulement

@@ -3,6 +3,10 @@
 # Pas à chaque poussée : sur un dépôt privé, une minute de Mac en compte dix et une minute
 # de Windows deux : un seul passage peut en compter une centaine. À la demande, donc, et sur
 # la branche d'essai quand l'appli elle-même change.
+#
+# Et sur une étiquette `vX.Y.Z` : les trois installeurs vont alors dans un BROUILLON de
+# version. L'appli ne propose une version qu'une fois le brouillon publié, à la main, sur la
+# page des versions. Si une machine manque, « Re-run failed jobs » reprend où ça s'est arrêté.
 name: appli
 
 on:
@@ -10,6 +14,7 @@ on:
   push:
     branches: [essai-appli-bureau]
     paths: ["coques/bureau/**", ".github/workflows/appli.yml"]
+    tags: ["v*.*.*"]
 
 permissions:
   contents: read
@@ -34,6 +39,11 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      # L'appli compare SON numéro à celui de l'étiquette : s'ils diffèrent, elle proposerait
+      # la même mise à jour à chaque lancement.
+      - name: l'étiquette et package.json portent le même numéro
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: npm run appli -- --installeur
 
@@ -58,6 +68,17 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q xdotool xclip xvfb ./construit/*.deb
           xvfb-run -a -s "-screen 0 1400x1000x24" node coques/bureau/eprouver.ts /opt/Ibid/Ibid ecran.png
 
+      # L'appli installée se met à jour toute seule, avec l'installeur qu'on vient de faire.
+      - name: mettre à jour (Mac)
+        if: matrix.nom == 'mac'
+        run: node coques/bureau/eprouver-maj.ts /Applications/Ibid.app/Contents/MacOS/Ibid construit/*.dmg
+      - name: mettre à jour (Windows)
+        if: matrix.nom == 'windows'
+        run: node coques/bureau/eprouver-maj.ts "$(cygpath -w "$LOCALAPPDATA/Programs/Ibid/Ibid.exe")" construit/Ibid-*-windows-*.exe
+      - name: mettre à jour (Linux)
+        if: matrix.nom == 'linux'
+        run: xvfb-run -a -s "-screen 0 1400x1000x24" node coques/bureau/eprouver-maj.ts /opt/Ibid/Ibid construit/*.deb
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -66,3 +87,23 @@ jobs:
             construit/${{ matrix.installeur }}
             ecran*.png
           retention-days: 30
+
+  brouillon:
+    needs: appli
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: installeurs
+          merge-multiple: true
+      - name: déposer les installeurs dans un brouillon
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Ibid ${GITHUB_REF_NAME#v}" --notes "À écrire d'après CHANGELOG.md."
+          gh release upload "$GITHUB_REF_NAME" --clobber installeurs/Ibid-*
