@@ -31,7 +31,7 @@ const RACINE = join(ICI, "..", "..");
 /** Ce qui part dans l'appli. Une liste de ce qui entre, et non de ce qui sort : un dossier
  *  neuf du dépôt ne doit pas voyager par oubli. */
 export const EMBARQUE = [
-  "noyau", "coques/web", "coques/bureau/principal.ts", "outils/ocr/atelier.ts",
+  "noyau", "coques/web", "coques/bureau/principal.ts", "coques/bureau/mise-a-jour.ts", "outils/ocr/atelier.ts",
   "outils/ocr/contrat.ts", "outils/ocr/invoquer.ts", "node_modules/citeproc", "LICENSE", "TIERS.md",
 ];
 

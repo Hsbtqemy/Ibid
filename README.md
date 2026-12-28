@@ -410,6 +410,19 @@ première fois : Réglages Système → Confidentialité et sécurité → « Ou
 appli Mac s'assemble sur un Mac, ou ailleurs avec `rcodesign` désigné par la variable
 `RCODESIGN`.
 
+**Les mises à jour.** « Vérifier les mises à jour… » est dans le menu Ibid sur Mac, dans le
+menu Aide ailleurs. L'appli le fait aussi au lancement, une fois par jour au plus ; « Vérifier
+au lancement » le coupe. Elle demande à GitHub quelle est la dernière version publiée, et
+n'envoie rien d'autre. Après un oui, elle télécharge l'installeur, vérifie son empreinte, se
+remplace et se rouvre. Sous Linux, elle ouvre le paquet : l'installer demande un mot de passe.
+Si un Mac refuse le remplacement, elle ouvre le disque, et il reste à glisser l'appli.
+
+**Publier une version** : monter le numéro dans `package.json`, puis pousser l'étiquette
+`vX.Y.Z`. GitHub fabrique et essaie les trois installeurs, et les dépose dans un brouillon de
+version. Personne ne se la voit proposer avant que le brouillon soit publié. Quand
+GitHub n'a pas de Mac libre, le `.dmg` manque au brouillon : le fabriquer sur un Mac avec
+`npm run appli -- --installeur` et l'y ajouter avant de publier, sans changer son nom.
+
 ## Les surlignages d'une liseuse
 
 ```
