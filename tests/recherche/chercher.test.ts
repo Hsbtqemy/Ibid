@@ -482,11 +482,15 @@ describe("chercher", () => {
     db.exec("COMMIT");
 
     chercher(db, { texte: "aiguille dans la botte" });   // le premier tir chauffe
-    const t0 = performance.now();
-    const r = chercher(db, { texte: "aiguille dans la botte" });
-    const ms = performance.now() - t0;
-
-    assert.equal(r.total, 1);
+    // Le plus court de cinq tirs : sur une machine partagée, un tir seul mesure aussi ce que
+    // les autres essais lui prennent. Une recherche devenue lente l'est aux cinq.
+    let ms = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      const r = chercher(db, { texte: "aiguille dans la botte" });
+      ms = Math.min(ms, performance.now() - t0);
+      assert.equal(r.total, 1);
+    }
     // Le seuil du cadrage : au-delà, une recherche cesse d'être un geste et devient une
     // attente. La mesure du 19 septembre donnait 4 ms sur disque ; la marge est là pour
     // une machine chargée, pas pour couvrir une régression d'un ordre de grandeur.
