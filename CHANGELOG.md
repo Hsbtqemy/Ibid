@@ -11,6 +11,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+## 1.1.0 — 29 décembre 2026
+
 ### L'appli se met à jour
 
 - **« Vérifier les mises à jour… »**, dans le menu Ibid sur Mac et le menu Aide ailleurs. Ibid
