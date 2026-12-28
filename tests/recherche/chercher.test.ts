@@ -7,8 +7,11 @@ import { creer, promouvoir, affecter } from "../../noyau/modele/concepts.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { oeuvreDeTitre, auteurDeNom } from "../../noyau/modele/oeuvres.ts";
 import { versionner as ajouterVersion } from "../../noyau/modele/versionner.ts";
-import { chercher, conceptsPortes, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
-import { TexteIndicible } from "../../noyau/recherche/predicat.ts";
+import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible } from "../../noyau/recherche/chercher.ts";
+import { ManqueInconnu, TexteIndicible, normaliser, lire } from "../../noyau/recherche/predicat.ts";
+import { nommerEdition, auteurDuLivre } from "../../noyau/modele/editions.ts";
+import { rapatrier } from "../../noyau/zotero/cache.ts";
+import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { plier, REGLE_VERSION } from "../../noyau/typo/regles.ts";
 
 const monter = (ctx: TestContext) => {
@@ -31,6 +34,59 @@ const versionner = (
     .run(id, plier(texte), REGLE_VERSION);
   return id;
 };
+
+describe("chercher ce que rien ne renseigne", () => {
+  const corpus = (db: ReturnType<typeof ouvrir>) => {
+    const swann = nommerEdition(db, "Du côté de chez Swann");
+    auteurDuLivre(db, swann, [{ nom: "Marcel Proust", tri: "Proust, Marcel" }]);
+    const notice = rapatrier(db, "1", "local", { key: "AAAA1111", version: 1, data: {
+      key: "AAAA1111", itemType: "book", title: "Figures III",
+      creators: [{ creatorType: "author", firstName: "Gérard", lastName: "Genette" }] } });
+    return {
+      complete: saisir(db, { texte: "longtemps", langue: "fr", edition: swann }),
+      zotero: saisir(db, { texte: "le roman du roman", langue: "fr", edition: notice.edition }),
+      sansAuteur: saisir(db, { texte: "un proverbe", langue: "fr", edition: nommerEdition(db, "Recueil anonyme") }),
+      nue: saisir(db, { texte: "une phrase notée au vol", langue: "fr" }),
+    };
+  };
+  const passages = (r: { trouvailles: Array<{ passage: string }> }) => r.trouvailles.map((t) => t.passage).sort();
+
+  test("« sans auteur » rend les lignes dont la case est vide, notice Zotero comprise", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const r = chercher(db, { sans: ["auteur"] });
+    assert.deepEqual(passages(r), [c.sansAuteur.passage, c.nue.passage].sort());
+    const vides = [...champsDe(db, Object.values(c).map((x) => x.version))].filter(([, l]) => !l.auteur).map(([v]) => v);
+    assert.deepEqual(r.trouvailles.map((t) => t.version).sort(), vides.sort());
+    assert.deepEqual(passages(chercher(db, { sans: ["titre"] })), [c.nue.passage]);
+    assert.deepEqual(manques(db), { auteur: 2, titre: 1 });
+  });
+
+  test("une traduction dont le livre a un auteur suffit : la citation n'en manque pas", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const swann = nommerEdition(db, "Du côté de chez Swann");
+    const v = versionner(db, c.nue.passage, "a sentence", "en");
+    db.prepare("UPDATE text_version SET edition_id = ? WHERE id = ?").run(swann, v);
+    assert.deepEqual(manques(db), { auteur: 1, titre: 0 });
+  });
+
+  test("« sans tag », et les manques s'exigent ensemble", (ctx) => {
+    const db = monter(ctx);
+    const c = corpus(db);
+    const tag = creer(db, "oral");
+    promouvoir(db, tag.id);
+    affecter(db, c.nue.passage, tag.id);
+    assert.equal(chercher(db, { sans: ["tag"] }).total, 3);
+    assert.deepEqual(passages(chercher(db, { sans: ["tag", "auteur"] })), [c.sansAuteur.passage]);
+  });
+
+  test("le manque s'enregistre, et un mot inventé est refusé", (ctx) => {
+    const db = monter(ctx);
+    assert.deepEqual(lire(JSON.stringify(normaliser({ sans: ["tag", "auteur", "tag"] }))), { sans: ["auteur", "tag"] });
+    assert.throws(() => chercher(db, { sans: ["page"] }), ManqueInconnu);
+  });
+});
 
 describe("chercher, accents exacts", () => {
   // Tranché le 13 décembre : le repli par défaut, la forme exacte au choix. Un helléniste

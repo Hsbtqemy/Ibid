@@ -77,6 +77,12 @@ export type Predicat = {
    *  avec `dossiers` — la question n'aurait aucune réponse, et une liste vide passerait
    *  pour un fait. */
   nonClasses?: boolean;
+  /** Ce que RIEN ne renseigne : aucune version de la citation n'a d'auteur, de titre — ni
+   *  œuvre ni livre —, ou aucun tag n'y est posé. C'est le complément des listes qu'on
+   *  parcourt : sans lui, une citation sans auteur n'est sous aucun auteur, et rien n'y
+   *  mène. Contrairement aux autres axes, plusieurs manques s'EXIGENT ensemble : « sans
+   *  auteur et sans tag » est une question, « l'un ou l'autre » un fourre-tout. */
+  sans?: readonly string[];
   /** Toute la base, DEMANDÉE. Le seul critère qui n'en est pas un, et qui se dit en
    *  toutes lettres : la Bibliothèque ouvre sur « Toute la base » et la liste par pages,
    *  avec son total. Un prédicat qui n'a RIEN reste refusé — c'est l'oubli d'un critère,
@@ -121,6 +127,16 @@ export type Predicat = {
   autorites?: readonly string[];
 };
 
+export const MANQUES = ["auteur", "titre", "tag"] as const;
+export type Manque = (typeof MANQUES)[number];
+export class ManqueInconnu extends Refusable {}
+/** Un mot inventé est refusé, nommément : il rendrait sinon une liste plus longue que demandée. */
+export function verifierManque(m: string): Manque {
+  if (!(MANQUES as readonly string[]).includes(m))
+    throw new ManqueInconnu(`« sans ${m} » ne se cherche pas. Ce qui peut manquer : ${MANQUES.join(", ")}.`);
+  return m as Manque;
+}
+
 export class PredicatVide extends Refusable {}
 export class TexteIndicible extends Refusable {}
 
@@ -151,7 +167,7 @@ export function cleDeTexte(texte: string): string {
  *  Ce n'est pas une recherche, et le dire vaut mieux que de sortir dix mille lignes. */
 export function vide(p: Predicat): boolean {
   return !p.tout && !p.texte?.trim() && !p.concepts?.length && !p.collections?.length
-      && !p.dossiers?.length && !p.nonClasses
+      && !p.dossiers?.length && !p.nonClasses && !p.sans?.length
       && !p.langues?.length && !p.editions?.length && !p.oeuvres?.length && !p.auteurs?.length
       && !p.traducteurs?.length && !p.adresse?.systeme?.trim()
       && !p.aVerifier && !p.moteur?.trim() && !p.claim?.trim()
@@ -188,6 +204,8 @@ export function normaliser(p: Predicat): Predicat {
     if (p.dossiersStricts) n.dossiersStricts = true;
   }
   if (p.nonClasses) n.nonClasses = true;
+  const sans = liste(p.sans);
+  if (sans) n.sans = sans;
   const langues = liste(p.langues?.map((l) => l.toLowerCase()));
   if (langues) n.langues = langues;
   const editions = liste(p.editions);
@@ -283,6 +301,7 @@ export function lire(json: string): Predicat {
     dossiers: chaines(o.dossiers, "dossiers"),
     dossiersStricts: o.dossiersStricts as boolean | undefined,
     nonClasses: o.nonClasses as boolean | undefined,
+    sans: chaines(o.sans, "sans"),
     tout: o.tout as boolean | undefined,
     langues: chaines(o.langues, "langues"),
     editions: chaines(o.editions, "editions"),

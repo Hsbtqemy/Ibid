@@ -1303,6 +1303,15 @@ describe("les dossiers, depuis l'écran", () => {
     assert.deepEqual([sortie.retire, sortie.change, (sortie.dossiers as unknown[]).length], [true, true, 0]);
   });
 
+  test("ce que rien ne renseigne se compte et s'ouvre", async (ctx) => {
+    const db = neuve(ctx);
+    saisir(db, { texte: "une phrase nue", langue: "fr" });
+    assert.deepEqual(lu(await traiter(db, q("/api/manques"))), { auteur: 1, titre: 1 });
+    assert.equal(lu(await traiter(db, q("/api/chercher", "sans=auteur"))).total, 1);
+    assert.deepEqual(lu(await traiter(db, q("/api/tags-du-lieu", "tout=1"))), { tags: [], sansTag: 1 });
+    assert.equal((await traiter(db, q("/api/chercher", "sans=page"))).statut, 400);
+  });
+
   test("supprimer annonce d'abord, puis écrit ; renommer et déplacer répondent", async (ctx) => {
     const db = neuve(ctx);
     const a = saisir(db, { texte: "une citation", langue: "fr" });

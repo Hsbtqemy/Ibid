@@ -11,6 +11,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+### Retrouver ce qui n'est pas renseigné
+
+- Dans le volet de la Bibliothèque, **Auteurs** s'ouvre sur « Sans auteur », et **Œuvres** sur
+  « Sans œuvre ni livre », avec leur compte. « Non classées » reste ce qui n'est dans aucun dossier.
+- Parmi les tags, **« sans tag »** montre les citations du lieu qui n'en portent aucun.
+- Ces entrées ne paraissent que s'il y a quelque chose dedans.
+
 ### Choisir ce qu'on importe, corriger ce qui est entré
 
 - **Tout import se choisit** — Apple Books, Kindle, Kobo, Zotero : on décoche un livre entier,
