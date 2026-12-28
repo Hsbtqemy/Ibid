@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — « Sans auteur », « Sans œuvre ni livre » et « sans tag » dans le volet de la Bibliothèque (demande de Hugo),
+**Arrêté sur** — les auteurs des notices Zotero dans la liste « Auteurs » (accord de Hugo), commit `fc90e61`,
+28 décembre. Avant eux, « Sans auteur », « Sans œuvre ni livre » et « sans tag » dans le volet de la Bibliothèque (demande de Hugo),
 commit `d6b9204`, 28 décembre ; la passe de Hugo reste à faire (zone « Bibliothèque, barre latérale et dossiers » de `qa/refonte.md`). Avant eux, page et emplacement Kindle côte à côte dans « Modifier », commit `7a27fd1`, 28 décembre. Avant eux, le repère et le traducteur dans « Modifier », commit `642e97a`, 27 décembre. Avant eux, corriger titre, auteur, adresse, langue et livre, une à une dans « Modifier » et en lot
 dans la Bibliothèque (demande de Hugo), commit `c6e01f2`, 27 décembre ; la passe de Hugo reste à faire (zone
 « Choisir et corriger » de `qa/liseuses.md`). Avant lui, l'écran Travaux renommé « Chantiers », dans les libellés seulement (décision de Hugo), commit
@@ -142,7 +143,7 @@ voir dans le vrai, section « Un groupe » de `qa/greffon.md`.
 - [x] La Bibliothèque : barre latérale, fiche, bascules « texte entier » et « en regard » — premier tour, ce qui manque est ci-dessous
 - [ ] Bibliothèque, Parcourir : « Livres et éditions » groupés par œuvre, et « Provenance »
 - [x] Bibliothèque, Parcourir : ce qui n'a ni auteur, ni œuvre ni livre, ni tag
-- [ ] Bibliothèque, Parcourir : « Auteurs » ignore les auteurs des notices Zotero, que la colonne « auteur » montre
+- [x] Bibliothèque, Parcourir : « Auteurs » donne aussi les auteurs des notices Zotero, que la colonne « auteur » montrait seule
 - [ ] Bibliothèque, Vues : Sans source, À réunir, Entrées cette semaine
 - [ ] Bibliothèque, fiche : « et la ranger dans le travail en cours » et « Apprendre » — le travail en cours est à écrire, Apprendre attend MEM
 - [ ] Les intitulés de la barre latérale en petites capitales, comme la maquette — trancher contre `style.test.ts`, qui interdit à la feuille de toucher à la casse
