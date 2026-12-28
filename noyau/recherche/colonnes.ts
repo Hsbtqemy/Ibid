@@ -100,6 +100,9 @@ function lesNoms(notres: unknown, fiche: unknown, role: string): Nom[] {
   }).filter((n) => n.nom);
 }
 
+/** Les auteurs qu'une notice donne, lus comme la colonne les lit. */
+export const auteursDeNotice = (fiche: string): Nom[] => lesNoms(null, fiche, "author");
+
 /** L'année qui range une date : « vers 1932 » et « 1932-1935 » à 1932, « s. d. » nulle part. */
 export const cleDeDate = (date: string): string | null => /\d{4}/.exec(date)?.[0] ?? null;
 

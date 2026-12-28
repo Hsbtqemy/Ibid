@@ -17,6 +17,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
   « Sans œuvre ni livre », avec leur compte. « Non classées » reste ce qui n'est dans aucun dossier.
 - Parmi les tags, **« sans tag »** montre les citations du lieu qui n'en portent aucun.
 - Ces entrées ne paraissent que s'il y a quelque chose dedans.
+- La liste **Auteurs** donne aussi les auteurs des livres de Zotero. Le même nom, chez Zotero et
+  dans Ibid, fait une seule entrée ; corrigé dans Zotero, il change ici à la relecture.
 
 ### Choisir ce qu'on importe, corriger ce qui est entré
 

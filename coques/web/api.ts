@@ -14,6 +14,7 @@
 
 import { reporter, type Marque } from "../../noyau/modele/mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
+import { auteursCites } from "../../noyau/recherche/auteurs.ts";
 import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
@@ -71,7 +72,7 @@ import { Refusable } from "../../noyau/refus.ts";
 import { commencer } from "../../noyau/modele/transaction.ts";
 import {
   oeuvreDeTitre, auteurDeNom, nomEtPrenom, nomDeListe, reconnaitreLAuteur, oeuvres as toutesLesOeuvres, personnes as toutesLesPersonnes,
-  citationsParOeuvre, citationsParAuteur, citationsParTraducteur,
+  citationsParOeuvre, citationsParTraducteur,
 } from "../../noyau/modele/oeuvres.ts";
 import { adresseDemandee, OPTIONS_DE_L_ADRESSE, rangs }
   from "../../noyau/modele/entree.ts";
@@ -891,14 +892,13 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       };
     }
     if (r.methode === "GET" && chemin === "/api/auteurs") {
-      // Les personnes qui sont AUTEURS d'au moins une œuvre citée : un traducteur seul
-      // n'a rien à filtrer ici, et une facette qui ne rend rien est une facette qui ment.
-      const comptes = citationsParAuteur(db);
+      // Les personnes qui sont AUTEURS d'au moins une œuvre citée, notices Zotero comprises :
+      // un traducteur seul n'a rien à filtrer ici, et une facette qui ne rend rien est une
+      // facette qui ment.
       return {
         statut: 200,
-        corps: toutesLesPersonnes(db, p.get("langue") || "fr")
-          .filter((x) => comptes.has(x.id))
-          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri), citations: comptes.get(x.id)! })),
+        corps: auteursCites(db, p.get("langue") || "fr")
+          .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri) })),
       };
     }
     // Ce qui n'est sous aucun auteur, ni sous aucun titre : la première ligne de ces listes.

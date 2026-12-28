@@ -50,6 +50,7 @@ import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.t
 import { Refusable } from "../refus.ts";
 import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
 import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes, sansChamp } from "./colonnes.ts";
+import { auteursPerdus, sqlDesAuteurs } from "./auteurs.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
@@ -162,7 +163,7 @@ export function manquants(db: DatabaseSync, p: Predicat): string[] {
     ...absents(p.dossiers, "folder").map((i) => `dossier ${i}`),
     ...absents(p.editions, "edition").map((i) => `édition ${i}`),
     ...absents(p.oeuvres, "work").map((i) => `œuvre ${i}`),
-    ...absents(p.auteurs, "person").map((i) => `auteur ${i}`),
+    ...auteursPerdus(db, p.auteurs ?? []).map((i) => `auteur ${i}`),
     ...absents(p.traducteurs, "person").map((i) => `traducteur ${i}`),
   ];
 }
@@ -410,13 +411,9 @@ function clause(db: DatabaseSync, p: Predicat):
   }
 
   if (p.auteurs?.length) {
-    // Par l'œuvre, et pour le rôle d'AUTEUR seulement : un éditeur scientifique n'est pas
-    // l'auteur du texte cité, et le traducteur pend de la version, pas de l'œuvre.
-    ou.push(`v.passage_id IN (SELECT p.id FROM passage p
-                                JOIN work_creator wc ON wc.work_id = p.work_id
-                               WHERE wc.role = 'author'
-                                 AND wc.person_id IN (${p.auteurs.map(() => "?").join(", ")}))`);
-    valeurs.push(...p.auteurs);
+    const a = sqlDesAuteurs(db, p.auteurs);
+    ou.push(a.sql);
+    valeurs.push(...a.valeurs);
   }
 
   if (p.adresse?.systeme?.trim()) {

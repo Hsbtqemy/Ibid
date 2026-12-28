@@ -14,6 +14,7 @@ import { RoleInconnue, AutoriteInconnue } from "../modele/saisie.ts";
 import { chercher, RechercheVide, AdresseIndicible, ORDRES, type Reponse, type Sens } from "./chercher.ts";
 import { COLONNES_TRIABLES } from "./colonnes.ts";
 import { ManqueInconnu, TexteIndicible, type Predicat } from "./predicat.ts";
+import { auteurDeLibelle } from "./auteurs.ts";
 import { annoncerLocator } from "../rendu/formes.ts";
 import {
   enregistrer, recherches, parLibelle as rechercheParLibelle, rejouer, supprimerRecherche,
@@ -156,7 +157,7 @@ const idsDe = (libelles: string[], quoi: "tag" | "collection" | "oeuvre" | "aute
           try { return designerCollection(db, l); } catch { return null; }
         })()
       : quoi === "oeuvre" ? oeuvreDeLibelle(db, l)
-      : personneDeLibelle(db, l);
+      : (quoi === "auteur" ? auteurDeLibelle(db, l) : null) ?? personneDeLibelle(db, l);
     if (!trouve) {
       console.error({ tag: `Aucun tag « ${l} ».`, collection: `Aucune collection « ${l} ».`,
                       oeuvre: `Aucune œuvre « ${l} ». Les lister : npm run oeuvres`,
