@@ -5,7 +5,8 @@ statut: interrompu
 
 # IMP-1 — les surlignages venus d'ailleurs
 
-**Arrêté sur** — l'emplacement corrigé ici gardé à la réimportation, commit `7a27fd1`, 28 décembre. Avant lui, le choix de ce qu'on importe et l'auteur des livres (demande de Hugo, après son
+**Arrêté sur** — la page que donne Kindle gardée avec l'emplacement (décision de Hugo, migration 040),
+commit `f77cd45`, 28 décembre ; la passe de Hugo reste à faire, sur un vrai fichier. Avant elle, l'emplacement corrigé ici gardé à la réimportation, commit `7a27fd1`, 28 décembre. Avant lui, le choix de ce qu'on importe et l'auteur des livres (demande de Hugo, après son
 premier import d'Apple Books), commit `c6e01f2`, 27 décembre : on décoche un livre ou un
 surlignage, ce qu'on laisse revient à l'import suivant, et l'auteur que donne la source devient
 celui du livre au lieu de rester collé au titre. Vérifié dans un navigateur sans tête, sur une base
@@ -59,8 +60,8 @@ Avant lui, le cadrage du 19 septembre.
 - [x] Les trois sortes — surlignage, note, signet — sont distinguées, et seule la première produit une citation
 - [x] Une note de lecture est conservée sans jamais devenir un `text_raw` — quand un surlignage la porte ; une note seule est comptée, pas gardée
 - [x] Un emplacement Kindle s'enregistre comme tel, et ne sort jamais en fausse page
-- [x] Une page annoncée par Kindle s'enregistre comme page, quand il y en a une — sans emplacement seulement : l'emplacement passe devant
-- [ ] Quand Kindle donne la page ET l'emplacement, garder les deux — la base le permet depuis la migration 039 ; à décider par Hugo, parce que la référence citerait alors la page
+- [x] Une page annoncée par Kindle s'enregistre comme page, quand il y en a une
+- [x] Quand Kindle donne la page ET l'emplacement, les deux entrent, et la page se cite ; un nouvel import la donne aussi aux citations déjà là
 - [x] Une réimportation du même fichier ne crée aucun doublon
 - [ ] Un surlignage étendu depuis la dernière lecture met à jour le précédent au lieu d'en créer un second
 - [x] Un surlignage tronqué par Kindle est signalé, et jamais donné pour entier — la limite de l'éditeur ; une troncature silencieuse ne se voit pas

@@ -49,6 +49,7 @@ forme telle que le compte rendu la donne : c'est ce qu'il faut ajouter.
 
 ### Choisir et corriger
 
+- [ ] Reprendre un « My Clippings.txt » déjà importé qui porte des pages : l'annonce dit combien de citations la recevront, et « p. … · empl. … » se lit ensuite dans leur fiche
 - [ ] Relire Apple Books : les livres déjà importés annoncent « recevra son auteur », et l'ont après l'écriture
 - [ ] Décocher un livre et quelques surlignages : ils n'entrent pas, et reviennent à la lecture suivante
 - [ ] « corriger » sur un livre neuf : le titre et l'auteur saisis sont ceux de la Bibliothèque
