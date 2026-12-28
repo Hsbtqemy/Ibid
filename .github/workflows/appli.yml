@@ -114,6 +114,8 @@ jobs:
           merge-multiple: true
       - name: déposer les installeurs dans un brouillon
         run: |
+          mapfile -t fichiers < <(find installeurs -type f -name 'Ibid-*')
+          test "${#fichiers[@]}" -gt 0
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Ibid ${GITHUB_REF_NAME#v}" --notes "À écrire d'après CHANGELOG.md."
-          gh release upload "$GITHUB_REF_NAME" --clobber installeurs/Ibid-*
+          gh release upload "$GITHUB_REF_NAME" --clobber "${fichiers[@]}"
