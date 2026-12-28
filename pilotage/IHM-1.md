@@ -5,7 +5,7 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le repère et le traducteur dans « Modifier », commit `642e97a`, 27 décembre. Avant eux, corriger titre, auteur, adresse, langue et livre, une à une dans « Modifier » et en lot
+**Arrêté sur** — page et emplacement Kindle côte à côte dans « Modifier », commit `7a27fd1`, 28 décembre. Avant eux, le repère et le traducteur dans « Modifier », commit `642e97a`, 27 décembre. Avant eux, corriger titre, auteur, adresse, langue et livre, une à une dans « Modifier » et en lot
 dans la Bibliothèque (demande de Hugo), commit `c6e01f2`, 27 décembre ; la passe de Hugo reste à faire (zone
 « Choisir et corriger » de `qa/liseuses.md`). Avant lui, l'écran Travaux renommé « Chantiers », dans les libellés seulement (décision de Hugo), commit
 `314fb9c`, 27 décembre ; les adresses, l'API et le schéma gardent « travail ». Avant lui, un seul écran « Ajouter » pour écrire, scanner et importer, sans onglet Importer ni

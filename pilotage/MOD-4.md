@@ -5,7 +5,8 @@ statut: interrompu
 
 # MOD-4 — les portes d'entrée qui manquaient
 
-**Arrêté sur** — le repère et le traducteur corrigés depuis « Modifier » (demande de Hugo), commit
+**Arrêté sur** — une page à côté de l'emplacement Kindle (demande de Hugo, migration 039), commit
+`7a27fd1`, 28 décembre ; la passe de Hugo reste à faire. Avant elle, le repère et le traducteur corrigés depuis « Modifier » (demande de Hugo), commit
 `642e97a`, 27 décembre ; la passe de Hugo reste à faire (zone « Modifier une citation » de
 `qa/refonte.md`). Avant eux, la porte du traducteur, commit `9583f93`, 22 septembre : `text_version_creator`
 était dans le schéma depuis la première migration et rien ne l'écrivait, pas même le jeu
@@ -36,6 +37,7 @@ l'hébreu est le 50 de la Vulgate —, et `--preferee` déplace celle que les re
 - [x] Deux signets d'un même document n'ont jamais le même identifiant, mesuré sur 20 000
 
 ### La porte des versions
+- [x] Une version porte une page à côté du lieu de la liseuse ; la page est ce qu'on cite — `lieux.ts`
 - [x] Une traduction s'ajoute à un passage déjà saisi, sans passer par le SQL
 - [x] La page de la traduction est la SIENNE, et ne touche pas à celle de l'original — invariant 3
 - [x] Un passage d'accueil introuvable ou ambigu se dit, et n'entre rien
