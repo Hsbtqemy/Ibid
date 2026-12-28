@@ -6,7 +6,8 @@
 #
 # Et sur une étiquette `vX.Y.Z` : les trois installeurs vont alors dans un BROUILLON de
 # version. L'appli ne propose une version qu'une fois le brouillon publié, à la main, sur la
-# page des versions. Si une machine manque, « Re-run failed jobs » reprend où ça s'est arrêté.
+# page des versions. GitHub manque souvent de Mac : le brouillon se fait quand même, avec les
+# installeurs dont l'essai a réussi, et le `.dmg` s'y ajoute à la main, fabriqué chez soi.
 name: appli
 
 on:
@@ -80,9 +81,17 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1400x1000x24" node coques/bureau/eprouver-maj.ts /opt/Ibid/Ibid construit/*.deb
 
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
           name: Ibid-${{ matrix.nom }}
+          path: |
+            construit/${{ matrix.installeur }}
+            ecran*.png
+          retention-days: 30
+      # À part, pour qu'un installeur qui a raté son essai n'entre jamais dans une version.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rate-${{ matrix.nom }}
           path: |
             construit/${{ matrix.installeur }}
             ecran*.png
@@ -90,7 +99,7 @@ jobs:
 
   brouillon:
     needs: appli
-    if: github.ref_type == 'tag'
+    if: always() && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,6 +109,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
+          pattern: Ibid-*
           path: installeurs
           merge-multiple: true
       - name: déposer les installeurs dans un brouillon

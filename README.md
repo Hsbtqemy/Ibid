@@ -419,8 +419,9 @@ Si un Mac refuse le remplacement, elle ouvre le disque, et il reste à glisser l
 
 **Publier une version** : monter le numéro dans `package.json`, puis pousser l'étiquette
 `vX.Y.Z`. GitHub fabrique et essaie les trois installeurs, et les dépose dans un brouillon de
-version. Personne ne se la voit proposer avant que le brouillon soit publié. Un installeur
-fabriqué chez soi peut s'y ajouter, sous le nom que `npm run appli` lui donne.
+version. Personne ne se la voit proposer avant que le brouillon soit publié. Quand
+GitHub n'a pas de Mac libre, le `.dmg` manque au brouillon : le fabriquer sur un Mac avec
+`npm run appli -- --installeur` et l'y ajouter avant de publier, sans changer son nom.
 
 ## Les surlignages d'une liseuse
 
