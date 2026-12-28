@@ -153,13 +153,13 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
     const db = monter(ctx);
     ecrireSurlignages(db, "kindle", P, versSurlignages(lireKindle(fichier)), { ecrire: true, langueParDefaut: "fr" });
     assert.equal(chercher(db, { texte: "eclairee par l'education" }).total, 1);
-    const v = db.prepare(`SELECT v.text_raw, v.locator, v.locator_kind, v.language, rh.note, e.label
+    const v = db.prepare(`SELECT v.id, v.text_raw, v.language, rh.note, e.label
                             FROM text_version v JOIN reader_highlight rh ON rh.version_id = v.id
                             JOIN edition e ON e.id = v.edition_id WHERE rh.note IS NOT NULL`).get() as Record<string, unknown>;
     assert.equal(v.text_raw, PASSAGE);
     assert.equal(v.note, "à relire");
-    assert.equal(v.locator, "4102-4104");
-    assert.equal(v.locator_kind, "kindle_location", "un emplacement ne sort jamais en fausse page");
+    assert.deepEqual(lieuxDe(db, String(v.id)), { page: "273", lecture: { type: "kindle_location", valeur: "4102-4104" } },
+      "la page se cite, et l'emplacement ne sort jamais en fausse page");
     assert.equal(v.language, "fr");
     assert.equal(v.label, "La République", "l'auteur n'est plus collé au titre");
     assert.equal(chercher(db, { texte: "à relire" }).total, 0, "la note n'est pas cherchée comme texte cité");
@@ -181,16 +181,37 @@ describe("l'écriture : ce que l'import n'a pas le droit de faire", () => {
     const importer = () => ecrireSurlignages(db, "kindle", P, liste, { ecrire: true, langueParDefaut: "fr" });
     importer();
     const { id } = db.prepare("SELECT id FROM text_version WHERE text_raw = ?").get(PASSAGE) as { id: string };
-    modifier(db, id, { versions: [{ version: id, page: "273" }] });
-    importer();
-    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: { type: "kindle_location", valeur: "4102-4104" } });
+    modifier(db, id, { versions: [{ version: id, page: "275" }] });
+    assert.equal(importer().pages, 0);
+    assert.deepEqual(lieuxDe(db, id), { page: "275", lecture: { type: "kindle_location", valeur: "4102-4104" } });
     modifier(db, id, { versions: [{ version: id, emplacement: "4100-4104" }] });
     importer();
     importer();
-    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: { type: "kindle_location", valeur: "4100-4104" } });
+    assert.deepEqual(lieuxDe(db, id), { page: "275", lecture: { type: "kindle_location", valeur: "4100-4104" } });
     modifier(db, id, { versions: [{ version: id, emplacement: "" }] });
     importer();
-    assert.deepEqual(lieuxDe(db, id), { page: "273", lecture: null }, "retiré ici, il ne revient pas");
+    assert.deepEqual(lieuxDe(db, id), { page: "275", lecture: null }, "retiré ici, il ne revient pas");
+    modifier(db, id, { versions: [{ version: id, page: "" }] });
+    assert.equal(importer().pages, 0);
+    assert.equal(lieuxDe(db, id).page, null, "la page non plus");
+  });
+
+  test("une citation entrée sans sa page la reçoit à l'import suivant, sauf si on laisse le livre", (ctx) => {
+    const db = monter(ctx);
+    const liste = versSurlignages(lireKindle(fichier));
+    const importer = (l: Surlignage[], o = {}) => ecrireSurlignages(db, "kindle", P, l, { ecrire: true, langueParDefaut: "fr", ...o });
+    // L'état d'avant : la page du fichier était ignorée.
+    importer(liste.map((s) => ({ ...s, page: null })));
+    const { id } = db.prepare("SELECT id FROM text_version WHERE text_raw = ?").get(PASSAGE) as { id: string };
+    const seul = { page: null, lecture: { type: "kindle_location", valeur: "4102-4104" } };
+    assert.deepEqual(lieuxDe(db, id), seul);
+    const annonce = importer(liste, { ecrire: false });
+    assert.deepEqual([annonce.pages, annonce.parOuvrage[0]!.pages, annonce.nouveaux], [2, 1, 0]);
+    assert.equal(importer(liste, { laisser: { [LIVRE]: true } }).pages, 1);
+    assert.deepEqual(lieuxDe(db, id), seul, "l'annonce et le livre laissé n'écrivent rien");
+    importer(liste);
+    assert.deepEqual(lieuxDe(db, id), { ...seul, page: "273" });
+    assert.equal(importer(liste).pages, 0, "une fois suffit");
   });
 
   test("un surlignage disparu du fichier laisse sa citation en place", (ctx) => {
@@ -486,7 +507,7 @@ describe("l'annonce, ouvrage par ouvrage (écran 2)", () => {
   test("les surlignages d'un seul ouvrage, sur demande, et rien d'écrit", async (ctx) => {
     const db = monter(ctx);
     const r = (await poster(db, { extraits: AUTRE })).corps as Recueil;
-    assert.deepEqual(r.rapport.extraits!.map((e) => [e.issue, e.lieu]), [["nouveau", "p. 273"], ["nouveau", "p. 273"]]);
+    assert.deepEqual(r.rapport.extraits!.map((e) => [e.issue, e.lieu]), [["nouveau", "p. 273 · empl. 10-12"], ["nouveau", "p. 273 · empl. 20-22"]]);
     assert.match(r.rapport.extraits![1]!.texte, /roseau/);
     assert.equal(Number((db.prepare("SELECT count(*) AS n FROM text_version").get() as { n: number }).n), 0);
   });

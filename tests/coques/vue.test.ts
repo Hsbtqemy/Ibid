@@ -833,6 +833,8 @@ describe("choisir et corriger ce qu'on importe", async () => {
     assert.equal(v.nomDeLOuvrage({ ouvrage: "La République (Platon)", source: la }), "La République");
     assert.equal(v.nomDeLOuvrage({ ouvrage: "scan_12", source: la }), "scan_12");
     assert.equal(v.libelleDeLEcriture(0, 0, 2), "Donner leur auteur à 2 livres");
+    assert.equal(v.libelleDeLEcriture(0, 0, 0, 3), "Ajouter la page à 3 citations");
+    assert.equal(v.libelleDeLEcriture(0, 0, 1, 3), "Ajouter les auteurs et les pages");
   });
 
   const livre = (l: string, auteurs: string, cochees: number, citations: number) =>

@@ -160,14 +160,14 @@ describe("le carnet de l'appli Kindle, en HTML", () => {
     recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
     recueillir(db, lireCarnet(carnetHtml), { langue: "fr", ecrire: true });
     recueillir(db, lireClippings(clippings), { langue: "fr", ecrire: true });
-    const l = db.prepare(`SELECT rh.note, rh.ajoute_le, v.locator, v.id FROM reader_highlight rh
+    const l = db.prepare(`SELECT rh.note, rh.ajoute_le, v.locator, v.reading_locator, v.id FROM reader_highlight rh
                             JOIN text_version v ON v.id = rh.version_id WHERE v.text_raw = ?`)
-      .get(PASSAGE) as { note: string | null; ajoute_le: string | null; locator: string | null; id: string };
+      .get(PASSAGE) as { note: string | null; ajoute_le: string | null; locator: string | null; reading_locator: string | null; id: string };
     assert.equal(l.note, "la caverne\n— à relire", "la note du carnet reste après le My Clippings");
     // Et elle se VOIT : gardée, elle n'était montrée nulle part.
     assert.equal(voir(db, l.id).note, "la caverne\n— à relire");
     assert.match(l.ajoute_le ?? "", /14:22:31/, "la date du My Clippings reste après le carnet");
-    assert.equal(l.locator, "4102-4104");
+    assert.deepEqual([l.locator, l.reading_locator], ["273", "4102-4104"]);
   });
 
   test("supprimé ici, un surlignage du carnet ne revient pas", (ctx) => {

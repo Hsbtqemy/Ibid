@@ -86,10 +86,10 @@ function montrerEtat(e, action) {
   $("etat").hidden = false;
 }
 
-function barre(nouveaux, majes, ecrit, completes = 0) {
-  $("ecrire").textContent = libelleDeLEcriture(nouveaux, majes, completes);
+function barre(nouveaux, majes, ecrit, completes = 0, pages = 0) {
+  $("ecrire").textContent = libelleDeLEcriture(nouveaux, majes, completes, pages);
   // Écrire n'a de sens que s'il y a quelque chose à écrire, et une seule fois.
-  $("ecrire").hidden = ecrit || !(nouveaux || majes || completes);
+  $("ecrire").hidden = ecrit || !(nouveaux || majes || completes || pages);
   $("import-annuler").textContent = ecrit ? "Fermer" : "Annuler";
   $("barre").hidden = false;
 }
@@ -228,7 +228,7 @@ function ligneDOuvrage(o, ecrit) {
 }
 
 /** Un ouvrage se prend ou se laisse s'il a quelque chose à écrire. */
-const sePrend = (o) => o.nouveaux + o.majes > 0 || Boolean(o.aCompleter);
+const sePrend = (o) => o.nouveaux + o.majes > 0 || Boolean(o.aCompleter) || o.pages > 0;
 const redessiner = () => sansPerdreLeFoyer(() => montrerRecueil(dernier));
 
 function basculerExtraits(ouvrage) {
@@ -261,7 +261,8 @@ function montrerRecueil(r) {
   const restes = rap.parOuvrage.map((o) => apresLesChoix(o, rap.ecrit ? undefined : laisser.get(o.ouvrage), extraits.get(o.ouvrage)));
   const somme = (c) => restes.reduce((n, x) => n + x[c], 0);
   const vu = rap.ecrit ? rap : { ...rap, nouveaux: somme("nouveaux"), majes: somme("majes"), laisses: somme("laisses"),
-    completes: rap.parOuvrage.filter((o) => o.aCompleter && laisser.get(o.ouvrage) !== true).length };
+    completes: rap.parOuvrage.filter((o) => o.aCompleter && laisser.get(o.ouvrage) !== true).length,
+    pages: rap.parOuvrage.reduce((n, o) => n + (laisser.get(o.ouvrage) === true ? 0 : o.pages), 0) };
   $("annonce-compte").textContent = compteDeLAnnonce(vu);
   caseDeTete("tout-prendre", rap.parOuvrage.filter(sePrend).map((o) => o.ouvrage), rap.ecrit, redessiner);
   $("col-entreraient").textContent = rap.ecrit ? "Entrées" : "Entreraient";
@@ -278,13 +279,13 @@ function montrerRecueil(r) {
     element("td", { class: "nombre", texte: surlignages }),
     element("td", { class: "nombre", texte: entreraient }),
     element("td", { colspan: "2", class: "discret", texte: notes ?? "" }));
-  $("avis").replaceChildren(...avisDuRecueil(r).map((a) => element("p", { class: "alerte", texte: a })));
+  $("avis").replaceChildren(...avisDuRecueil({ ...r, rapport: vu }).map((a) => element("p", { class: "alerte", texte: a })));
   $("lignes").replaceChildren(...lignesDuRecueil(r).flatMap(([k, v]) =>
     [element("dt", { texte: k }), element("dd", { texte: v })]));
   $("etat").hidden = true;
   $("annonce-zotero").hidden = true;
   $("annonce").hidden = false;
-  barre(vu.nouveaux, vu.majes, rap.ecrit, vu.completes);
+  barre(vu.nouveaux, vu.majes, rap.ecrit, vu.completes, vu.pages);
 }
 
 async function annoncer() {

@@ -169,6 +169,7 @@ if (process.argv[1] && import.meta.filename === (await import("node:path")).reso
     "",
     `  ouvrages           ${r.ouvrages.total}   (${r.ouvrages.nouveaux.length} nouvelle(s) édition(s), nommée(s) par leur titre)`,
     ...(r.completes ? [`  auteurs            ${r.completes} livre(s) déjà là, sans auteur, reçoivent celui de l'appareil`] : []),
+    ...(r.pages ? [`  pages              ${r.pages} citation(s) déjà là reçoivent la page que le fichier donne ; l'emplacement reste`] : []),
     ...(r.connusDeZotero.length ? [
       "",
       "Ouvrages qui ressemblent à une notice de Zotero — signalés, jamais rapprochés :",
