@@ -89,7 +89,8 @@ function courant() {
         traducteur: champ("traducteur").disabled ? (v.role === "original" ? v.traducteur : "") : champ("traducteur").value,
         formeOubliee: formesOubliees.has(v.version),
         livre: document.querySelector(`[data-livre-de="${v.version}"]`)?.value ?? v.source ?? "",
-        page: page && !page.disabled ? page.value.trim() || null : v.page,
+        page: page.value.trim() || null,
+        emplacement: document.querySelector(`[data-emplacement="${v.version}"]`)?.value.trim() || null,
         aVerifier: champ("a-verifier").checked, fige: champ("fige").checked,
       };
     }),
@@ -152,8 +153,14 @@ function deZoteroCorrige(v) {
     } }));
 }
 
+/** Le lieu cité, et celui de la liseuse quand une page est citée à sa place. */
+function annoncesDuLieu(v) {
+  const lecture = v.lecture?.annonce ?? null;
+  return v.page ? { annonce: `p. ${v.page}`, lecture } : { annonce: lecture, lecture: null };
+}
+
 function sectionDeVersion(v, ouverte) {
-  const { gauche, droite } = enteteDeVersion({ ...v, annonce: v.page ? `p. ${v.page}` : null });
+  const { gauche, droite } = enteteDeVersion({ ...v, ...annoncesDuLieu(v) });
   const origine = element("textarea", { classe: "texte-saisi", "data-champ": "texte", lang: v.langue, dir: v.sens,
     spellcheck: "false", "aria-label": `texte, ${gauche}` });
   const cadreDuTexte = element("div", {}, origine);
@@ -266,9 +273,14 @@ function dessinerLeLieu(c) {
       title: v.livreModifiable ? "un livre d'ibid, ou un nouveau titre" : "le livre d'une annotation est celui de Zotero",
       "aria-label": `livre, ${nomDeLangue(v.langue)}` }),
     element("span", { classe: "page-du-livre discret" }, "p. ", element("input", { size: "7", "data-page": v.version, value: v.page ?? "",
-      disabled: v.pageModifiable ? null : true,
-      title: v.pageModifiable ? null : "ce lieu n'est pas une page (position EPUB, emplacement Kindle)",
-      "aria-label": `page, ${nomDeLangue(v.langue)}` })))));
+      "aria-label": `page, ${nomDeLangue(v.langue)}` })),
+    v.emplacement !== null ? element("span", { classe: "page-du-livre discret" }, "empl. ",
+      element("input", { size: "11", "data-emplacement": v.version, value: v.emplacement,
+        "aria-label": `emplacement Kindle, ${nomDeLangue(v.langue)}` })) : null,
+    v.lecture && v.emplacement === null ? element("span", { classe: "discret", texte: v.lecture.annonce }) : null)),
+    // Où va chacun des deux, là où on les remplit.
+    ...(c.versions.some((v) => v.lecture) ? [element("p", { classe: "discret",
+      texte: "Avec une page, c'est elle que la référence cite ; l'emplacement de la liseuse reste dans la fiche." })] : []));
 }
 
 // ─── classer ──────────────────────────────────────────────────────────────────
@@ -318,11 +330,12 @@ async function charger(ouverte = version) {
   // premier, et ce n'est pas un changement.
   const montre = Math.max(c.adresses.findIndex((a) => a.preferee), 0);
   c.adresses = c.adresses.map((a, i) => ({ ...a, preferee: i === montre }));
+  c.versions = c.versions.map((v) => ({ ...v, emplacement: v.lecture?.type === "kindle_location" ? v.lecture.valeur : null }));
   charge = { ...c, dossiers: c.dossiers.map((d) => d.id), dossiersDetail: c.dossiers };
   const base = c.versions.find((v) => v.base) ?? c.versions[0];
   const { titre: livre, place } = provenanceLisible({ ...c, source: base?.source,
     adresse: c.adresses.find((a) => a.preferee)?.libelle ?? c.adresses[0]?.libelle ?? null,
-    annonce: base?.page ? `p. ${base.page}` : null });
+    annonce: base ? annoncesDuLieu(base).annonce : null });
   const titre = [livre, place].filter(Boolean).join(", ") || null;
   $("titre").textContent = titre ?? "une citation sans livre ni page";
   $("titre").className = titre ? "loc" : "loc absent";
@@ -369,7 +382,8 @@ $("modifier").addEventListener("submit", async (ev) => {
           "a-verifier": v.aVerifier, fige: v.fige,
           ...(v.traducteur.trim() !== v0.traducteur ? { traducteur: v.traducteur } : {}),
           ...(v.livre.trim() && v.livre.trim() !== (v0.source ?? "") ? { livre: v.livre.trim() } : {}),
-          ...(v0.pageModifiable ? { page: v.page ?? "" } : {}),
+          page: v.page ?? "",
+          ...(v.emplacement !== v0.emplacement ? { emplacement: v.emplacement ?? "" } : {}),
         };
       }),
       // Seulement ceux qu'on a touchés : un livre renvoyé tel quel n'a rien à redire.
