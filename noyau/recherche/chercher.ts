@@ -43,13 +43,13 @@ import { descendants } from "../modele/concepts.ts";
 import { descendants as sousDossiers } from "../modele/dossiers.ts";
 import { avertirIndex } from "../modele/indexer.ts";
 import { sqlAVerifier } from "../modele/ocr.ts";
-import { cleDeTexte, vide, type Predicat } from "./predicat.ts";
+import { cleDeTexte, verifierManque, vide, type Predicat } from "./predicat.ts";
 import { encoderIntervalle } from "../modele/locus.ts";
 import { verifierVocabulaire } from "../modele/saisie.ts";
 import { sqlMarques, trierMarques, type Marque } from "../modele/mise-en-forme.ts";
 import { Refusable } from "../refus.ts";
 import { abreger, sqlAbreviation } from "../modele/oeuvres.ts";
-import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes } from "./colonnes.ts";
+import { COLONNES_TRIABLES, cleDeColonne, fonctionsDesColonnes, sansChamp } from "./colonnes.ts";
 
 /** Une adresse qu'on ne peut pas comparer : un système inconnu, des rangs sur une cote,
  *  ou une cote sans libellé. Dit AVANT la requête, avec la manœuvre. */
@@ -379,6 +379,16 @@ function clause(db: DatabaseSync, p: Predicat):
   if (p.nonClasses)
     ou.push("NOT EXISTS (SELECT 1 FROM folder_passage WHERE passage_id = v.passage_id)");
 
+  // CE QUE RIEN NE RENSEIGNE. L'auteur et le titre se lisent par l'expression de la colonne :
+  // « sans auteur » rend exactement les lignes dont la case est vide, notice Zotero comprise.
+  for (const m of new Set(p.sans ?? [])) {
+    const manque = verifierManque(m);
+    if (manque !== "tag") fonctionsDesColonnes(db);
+    ou.push(manque === "tag"
+      ? "NOT EXISTS (SELECT 1 FROM passage_concept WHERE passage_id = v.passage_id)"
+      : sansChamp(manque));
+  }
+
   if (p.claim?.trim()) {
     // Dans les mots du CLAIM, tous travaux confondus : ce que la citation a servi à
     // établir, quelque part. Casse indifférente ; les accents tels quels, parce qu'un
@@ -553,6 +563,14 @@ export function chercher(
     tronquee: depuis + trouvailles.length < total,
     avertissement: dits.length ? dits.join("\n\n") : null,
   };
+}
+
+/** Combien de citations n'ont ni auteur, ni titre : les entrées « Sans auteur » et « Sans
+ *  œuvre ni livre » de la barre latérale. Par la recherche, donc le compte est celui de la
+ *  liste qu'un clic ouvre. */
+export function manques(db: DatabaseSync): { auteur: number; titre: number } {
+  const compte = (m: string) => chercher(db, { sans: [m] }, { page: 1 }).total;
+  return { auteur: compte("auteur"), titre: compte("titre") };
 }
 
 /** Les tags que portent les passages d'une recherche, et combien de ces passages chacun

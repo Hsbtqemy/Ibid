@@ -318,6 +318,9 @@ describe("la Bibliothèque, en phrases", () => {
     assert.deepEqual(arianeDuLieu({ type: "aVerifier" }), ["À vérifier"]);
     assert.deepEqual(arianeDuLieu({ type: "recherche", id: "x", libelle: "mimèsis" }), ["Recherches enregistrées", "mimèsis"]);
     assert.match(phraseDuLieuVide({ type: "nonClassees" }), /rangées/);
+    assert.deepEqual(arianeDuLieu({ type: "sansAuteur" }), ["Auteurs", "Sans auteur"]);
+    assert.match(phraseDuLieuVide({ type: "sansAuteur" }), /ont un auteur/);
+    assert.match(phraseDuLieuVide({ type: "sansTitre" }), /une œuvre ou un livre/);
   });
 });
 

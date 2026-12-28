@@ -9,7 +9,7 @@ import {
   presseCitation, phraseDesMuettes, phraseDuRetrait, ligneDUsage,
   SEPARATEUR, compteDuDossier, phraseDeLaSuppression, phraseDesDossiers,
   phraseDuCompteDuLieu, libelleDeLaSuite, lesLangues, tagsDeLaLigne, sourceEnLigne, enteteDeVersion,
-  lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
+  SANS, lignesVisibles, tagCorrespond, arianeDuLieu, phraseDuLieuVide, etatDeLaListeVide, etatDeLIndex, avertissementSansIndex, suivante, nomDOrigine, precisionDuDossier,
   phraseDeLaSelection, titreDuLot, partDuLot, phraseDeLaSuppressionEnLot, phraseDuGesteEnLot,
   phraseDuLotDeCartes, champsDuLot, porteeDuLot, phraseDeLaCorrection, provenanceLisible, phraseDeLOeuvre, phraseDeLaFrise, etendueDuGroupe, libelleDuProfil, libelleDuRole, libelleDeLAutorite,
 } from "/vue.js";
@@ -135,6 +135,8 @@ let arbre = { total: 0, nonClasses: 0, dossiers: [] };
 let lieu = retenu("lieu", { type: "tout" });
 /** Les tags cliqués, qui resserrent la liste du lieu : `[{ id, libelle }]`. */
 let tagsChoisis = retenu("tags", []);
+/** « sans tag », parmi les tags du lieu : choisi, il l'est seul. */
+const SANS_TAG = { id: "sans", libelle: SANS.tag };
 // La page des tags renvoie ici par « voir les citations » : le tag, dans toute la base.
 if (lieu.type === "tag") {
   tagsChoisis = [{ id: lieu.id, libelle: lieu.libelle }];
@@ -143,7 +145,7 @@ if (lieu.type === "tag") {
   retenir("tags", tagsChoisis);
 }
 /** Les listes de la barre latérale, gardées pour retrouver un libellé. */
-const listes = { auteurs: [], oeuvres: [], livres: [], tags: [], travaux: [], vues: [] };
+const listes = { manques: { auteur: 0, titre: 0 }, auteurs: [], oeuvres: [], livres: [], tags: [], travaux: [], vues: [] };
 
 const avecSous = () => $("sous-dossiers").checked;
 const noeud = (id) => arbre.dossiers.find((n) => n.id === id) ?? null;
@@ -159,10 +161,10 @@ function reposer(id, options) {
 }
 
 async function poserLesFacettes() {
-  const [etat, concepts, cols, oeuvres, auteurs, traducteurs, saisie, vues] = await Promise.all([
+  const [etat, concepts, cols, oeuvres, auteurs, traducteurs, saisie, vues, manques] = await Promise.all([
     appeler("/api/etat"), appeler("/api/concepts"), appeler("/api/collections"),
     appeler("/api/oeuvres"), appeler("/api/auteurs"), appeler("/api/traducteurs"),
-    appeler("/api/saisie"), appeler("/api/recherches"),
+    appeler("/api/saisie"), appeler("/api/recherches"), appeler("/api/manques"),
   ]);
 
   // Visible à l'écran, et pas seulement en console : une liste incomplète donnée pour
@@ -179,6 +181,7 @@ async function poserLesFacettes() {
   reposer("role", saisie.roles.map((r) => new Option(libelleDuRole(r), r)));
   reposer("autorite", saisie.autorites.map((a) => new Option(libelleDeLAutorite(a), a)));
 
+  listes.manques = manques;
   listes.auteurs = auteurs.map((a) => ({ id: a.id, libelle: a.enListe, nom: a.nom, compte: a.citations }));
   listes.oeuvres = oeuvres.map((o) => ({ id: o.id, libelle: o.titre, compte: o.citations }));
   listes.livres = saisie.editions.map((e) => e.libelle);
@@ -190,7 +193,7 @@ async function poserLesFacettes() {
   listes.vues = vues.map((v) => ({ id: v.id, libelle: v.label }));
   dessinerLArbre();
   // Un tag choisi puis fusionné ou supprimé ailleurs ne filtre plus rien.
-  const restants = tagsChoisis.filter((t) => listes.tags.some((c) => c.id === t.id));
+  const restants = tagsChoisis.filter((t) => t.id === SANS_TAG.id || listes.tags.some((c) => c.id === t.id));
   if (restants.length < tagsChoisis.length) choisirLesTags(restants);
   else void poserLesTagsDuLieu();
   return etat;
@@ -275,20 +278,27 @@ function dessinerLArbre() {
       entree({ cle: "aVerifier", dessin: "aVerifier", libelle: "À vérifier", niveau: 1,
         choisi: lieu.type === "aVerifier", quand: () => choisir({ type: "aVerifier", libelle: "À vérifier" }) }));
   }
-  const rubrique = (cle, libelle, type, items) => {
+  // `sans` : ce qui n'est sous aucune entrée de la rubrique, en tête pour ne pas le chercher
+  // après deux cents noms. Il paraît quand il y en a, et reste tant qu'on y est.
+  const rubrique = (cle, libelle, type, items, sans = null) => {
+    const manque = sans && (sans.compte || lieu.type === sans.type) ? sans : null;
     // Une rubrique sans rien dedans n'apprend rien : elle paraît avec sa première entrée.
-    if (!items.length) return;
+    if (!items.length && !manque) return;
     const ouverte = estOuvert(cle);
     lignes.push(entree({ cle, dessin: type, libelle, niveau: 0, branche: ouverte }));
     if (!ouverte) return;
+    if (manque) lignes.push(entree({ cle: manque.type, dessin: "nonClassees", libelle: manque.libelle, compte: manque.compte,
+      niveau: 1, choisi: lieu.type === manque.type, quand: () => choisir({ type: manque.type }) }));
     for (const { item: x, enfants, ouvert } of lignesVisibles(items.map((y) => ({ profondeur: 0, ...y })), (y) => estOuvert(`${type}:${y.id}`)))
       lignes.push(entree({ cle: `${type}:${x.id}`, dessin: type, libelle: x.libelle, compte: x.compte, niveau: 1 + x.profondeur,
         choisi: est(type, x.id), branche: enfants ? ouvert : null,
         quand: () => choisir({ type, id: x.id, libelle: x.nom ?? x.libelle }) }));
   };
   rubrique("travaux", "Chantiers", "travail", listes.travaux);
-  rubrique("auteurs", "Auteurs", "auteur", listes.auteurs);
-  rubrique("oeuvres", "Œuvres", "oeuvre", listes.oeuvres);
+  rubrique("auteurs", "Auteurs", "auteur", listes.auteurs,
+    { type: "sansAuteur", libelle: SANS.auteur, compte: listes.manques.auteur });
+  rubrique("oeuvres", "Œuvres", "oeuvre", listes.oeuvres,
+    { type: "sansTitre", libelle: SANS.titre, compte: listes.manques.titre });
   rubrique("recherches", "Recherches enregistrées", "recherche", listes.vues);
 
   // L'arbre se redessine à chaque geste : le clavier reste où il était.
@@ -309,6 +319,7 @@ function montrerLeDossier(id) {
 
 /** Les tags que portent les citations de la liste, avec leur compte. */
 let tagsDIci = [];
+let sansTagIci = 0;
 
 function dessinerLesTags() {
   // Une recherche enregistrée se rejoue telle quelle : aucun filtre n'y entre.
@@ -317,9 +328,11 @@ function dessinerLesTags() {
   const requete = $("filtrer-tags").value;
   const ici = listes.tags.filter((t) => choisi(t.id) || tagsDIci.some((x) => x.id === t.id));
   const vus = ici.filter((t) => tagCorrespond(t.libelle, requete));
+  if ((sansTagIci || choisi(SANS_TAG.id)) && tagCorrespond(SANS_TAG.libelle, requete)) vus.unshift(SANS_TAG);
   $("nuage").replaceChildren(...vus.map((t) => {
-    const n = tagsDIci.find((x) => x.id === t.id)?.passages ?? 0;
-    return element("button", { type: "button", "aria-pressed": String(choisi(t.id)), texte: t.libelle,
+    const n = t === SANS_TAG ? sansTagIci : tagsDIci.find((x) => x.id === t.id)?.passages ?? 0;
+    return element("button", { type: "button", classe: t === SANS_TAG ? "sans-tag" : null,
+      "aria-pressed": String(choisi(t.id)), texte: t.libelle,
       title: `${n} ${n > 1 ? "citations" : "citation"}`, onclick: () => basculerLeTag(t) });
   }));
   dire("nuage-vide", vus.length ? null : ici.length ? "aucun tag de ce nom ici" : "aucun tag ici");
@@ -336,11 +349,13 @@ async function poserLesTagsDuLieu() {
   try {
     const r = await appeler(`/api/tags-du-lieu?${parametres()}`);
     if (moi !== numeroDesTags) return;
-    tagsDIci = r;
+    tagsDIci = r.tags;
+    sansTagIci = r.sansTag;
   } catch {
     // La liste a la même question et dit déjà le refus.
     if (moi !== numeroDesTags) return;
     tagsDIci = [];
+    sansTagIci = 0;
   }
   dessinerLesTags();
 }
@@ -356,8 +371,9 @@ function choisirLesTags(tags) {
 function basculerLeTag(t) {
   // Depuis une recherche enregistrée, le tag se cherche dans toute la base.
   if (lieu.type === "recherche") return choisir({ type: "tout" }, [{ id: t.id, libelle: t.libelle }]);
-  choisirLesTags(tagsChoisis.some((x) => x.id === t.id)
-    ? tagsChoisis.filter((x) => x.id !== t.id) : [...tagsChoisis, { id: t.id, libelle: t.libelle }]);
+  choisirLesTags(tagsChoisis.some((x) => x.id === t.id) ? tagsChoisis.filter((x) => x.id !== t.id)
+    : t.id === SANS_TAG.id ? [SANS_TAG]
+    : [...tagsChoisis.filter((x) => x.id !== SANS_TAG.id), { id: t.id, libelle: t.libelle }]);
 }
 $("filtrer-tags").addEventListener("input", dessinerLesTags);
 
@@ -540,6 +556,8 @@ function parametresDuLieu() {
     case "auteur": return { auteur: lieu.id };
     case "oeuvre": return { oeuvre: lieu.id };
     case "aVerifier": return { "a-verifier": "1" };
+    case "sansAuteur": return { sans: "auteur" };
+    case "sansTitre": return { sans: "titre" };
     case "recherche": return { recherche: lieu.id };
     default: return { tout: "1" };
   }
@@ -556,7 +574,7 @@ function parametres() {
   if (avecFiltres)
     for (const [k, v] of Object.entries(criteres())) if (v && !(q.get(k) === v)) q.append(k, v);
   if (avecFiltres && tagsChoisis.length) {
-    for (const t of tagsChoisis) q.append("tag", t.id);
+    for (const t of tagsChoisis) t.id === SANS_TAG.id ? q.append("sans", "tag") : q.append("tag", t.id);
     q.set("tous-les-tags", "1");
   }
   // Un critère posé sur « Toute la base » en fait une recherche : `tout` n'ajoute rien.

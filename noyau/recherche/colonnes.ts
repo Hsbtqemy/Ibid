@@ -76,6 +76,12 @@ export const COLONNES_TRIABLES: readonly string[] = Object.keys(CLES);
 export const cleDeColonne = (colonne: string): string | null =>
   Object.hasOwn(CLES, colonne) ? CLES[colonne]! : null;
 
+/** Aucune version du passage de `v` n'a ce champ. Le détour par `passage` sépare le `v` du
+ *  dehors de celui des expressions, qui porte le même nom. */
+export const sansChamp = (champ: Champ): string =>
+  `EXISTS (SELECT 1 FROM passage sc WHERE sc.id = v.passage_id AND NOT EXISTS (
+     SELECT 1 FROM text_version v WHERE v.passage_id = sc.id AND ${VALEURS[champ]} IS NOT NULL))`;
+
 const lire = <T>(json: unknown, sinon: T): T => {
   if (typeof json !== "string") return sinon;
   try { return JSON.parse(json) as T; } catch { return sinon; }

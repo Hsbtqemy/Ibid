@@ -14,7 +14,7 @@
 
 import { reporter, type Marque } from "../../noyau/modele/mise-en-forme.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { chercher, conceptsPortes, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
+import { chercher, conceptsPortes, manques, RechercheVide, AdresseIndicible, type Sens } from "../../noyau/recherche/chercher.ts";
 import { champsDe } from "../../noyau/recherche/colonnes.ts";
 import { apercus, livreAPreciser } from "../../noyau/recherche/apercu.ts";
 import { voir } from "../../noyau/modele/voir.ts";
@@ -302,6 +302,7 @@ function predicat(p: URLSearchParams): Predicat {
     dossiers: p.getAll("dossier"),
     dossiersStricts: p.get("sous-dossiers") === "0",
     nonClasses: p.get("non-classees") === "1",
+    sans: p.getAll("sans"),
     // « Toute la base », demandée en toutes lettres : la Bibliothèque s'ouvre dessus.
     tout: p.get("tout") === "1",
     langues: p.getAll("langue"),
@@ -559,9 +560,16 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     }
 
     // Les tags du lieu : ceux que portent les citations de la liste, toutes pages
-    // confondues. Les mêmes paramètres que la liste, donc le même prédicat.
+    // confondues. Les mêmes paramètres que la liste, donc le même prédicat. Et combien n'en
+    // portent aucun : sans ce compte, rien ne dirait qu'il en reste à classer.
     if (r.methode === "GET" && chemin === "/api/tags-du-lieu") {
-      try { return { statut: 200, corps: conceptsPortes(db, predicat(p)) }; }
+      try {
+        const lieu = predicat(p);
+        return { statut: 200, corps: {
+          tags: conceptsPortes(db, lieu),
+          sansTag: chercher(db, { ...lieu, sans: [...(lieu.sans ?? []), "tag"] }, { page: 1 }).total,
+        } };
+      }
       catch (e) {
         if (estUnRefus(e)) throw new Refus((e as Error).message);
         throw e;
@@ -893,6 +901,8 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
           .map((x) => ({ ...x, enListe: nomDeListe(x.nom, x.tri), citations: comptes.get(x.id)! })),
       };
     }
+    // Ce qui n'est sous aucun auteur, ni sous aucun titre : la première ligne de ces listes.
+    if (r.methode === "GET" && chemin === "/api/manques") return { statut: 200, corps: manques(db) };
     if (r.methode === "GET" && chemin === "/api/traducteurs") {
       // Les personnes qui ont FAIT une version : la même liste de personnes, un autre
       // rôle, une autre question — et la version qui répond est la leur.
