@@ -194,6 +194,8 @@ function placer(m) {
   if (!menu) return;
   menu.style.translate = menu.style.maxHeight = "";
   const place = placeAutour(menu);
+  // Un menu plus large que son volet ne se décale pas : il rétrécit.
+  menu.style.maxWidth = `${Math.floor(place.droite - place.gauche - 2 * MARGE)}px`;
   const r = menu.getBoundingClientRect();
   // La gauche l'emporte si la place manque des deux côtés : c'est là que les lignes commencent.
   const decalage = Math.max(place.gauche + MARGE - r.left, Math.min(0, place.droite - MARGE - r.right));
