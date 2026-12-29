@@ -19,7 +19,6 @@ installée ; le raccourci y est pressé pour de bon sous Windows et Linux, pas s
 - [x] L'appli Windows s'ouvre sur un vrai Windows — celui de l'intégration continue
 - [ ] L'installeur Windows passe SmartScreen sur la machine de l'auteur
 - [ ] Sur Mac, Cmd+Maj+Y ouvre la saisie rapide par-dessus un autre logiciel, et la fermer y ramène
-
 - [ ] Sur le Mac de l'auteur, une mise à jour se pose et Ibid se rouvre ; sinon macOS bloque le remplacement et l'appli ouvre le disque
 
 ### Arbitrages
@@ -38,7 +37,8 @@ installée ; le raccourci y est pressé pour de bon sous Windows et Linux, pas s
 La mise à jour (commit `d9c1b10`) est écrite à la main : `electron-updater` exige sur Mac une
 signature Apple. Le fichier vient des versions publiées du dépôt, et son empreinte est celle que
 GitHub donne. macOS peut refuser qu'une appli non signée se remplace : d'où le repli, qui ouvre
-le disque.
+le disque. Une version trouvée se dit dans un bandeau (`1c251e6`), que la page lit par
+`/api/mise-a-jour` : elle n'a toujours aucun accès à Node.
 
 Le noyau et la coque partent sans changement ni compilation : Electron 45 porte Node 24, qui
 retire les types. La page n'a aucun accès à Node, et le service garde ses quatre gardes.
