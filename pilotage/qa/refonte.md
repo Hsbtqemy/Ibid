@@ -76,6 +76,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Un clic sur un en-tête (auteur, date…) range la liste, un second la renverse ; le chevron le dit, et les cases vides restent à la fin
 - [ ] « Affichage », texte entier : coupé par défaut (deux lignes pour l'original, une pour la traduction), entier une fois activé ; recharger la page garde le choix
 - [ ] « Affichage », colonnes : en cocher et en décocher change la table ; colonnes et tri tiennent après avoir fermé et rouvert Ibid
+- [ ] « Affichage » ouvert à toutes les largeurs de fenêtre : le menu se lit en entier, rien ne passe sous le volet de gauche
 - [ ] Une citation en hébreu s'affiche de droite à gauche dans sa cellule, la ligne restant de gauche à droite
 - [ ] Des vers saisis sur plusieurs lignes gardent leurs lignes dans la liste
 - [ ] « à vérifier » s'affiche en ambre sous le texte concerné
