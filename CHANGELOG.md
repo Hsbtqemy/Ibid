@@ -11,6 +11,8 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+## 1.1.1 — 29 décembre 2026
+
 - Dans la Bibliothèque, le menu **Affichage** (les colonnes) ne passe plus sous le volet de gauche :
   il reste entier à toutes les largeurs de fenêtre, et défile quand la fenêtre est basse.
 
