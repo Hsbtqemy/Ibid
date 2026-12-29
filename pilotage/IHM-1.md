@@ -5,7 +5,8 @@ statut: interrompu
 
 # IHM-1 — la première coque
 
-**Arrêté sur** — le menu des bases, par noms et non plus par chemins (demande de Hugo), commit `84649be`, 29 décembre ;
+**Arrêté sur** — l'écran « Base » renommé « Réglages », une roue dentée dans le bandeau (demande de Hugo), commit `28ab9fa`,
+29 décembre. Avant lui, le menu des bases, par noms et non plus par chemins (demande de Hugo), commit `84649be`, 29 décembre ;
 la passe de Hugo reste à faire (zone « Changer de base » de `qa/refonte.md`). Avant lui, les auteurs des notices Zotero dans la liste « Auteurs » (accord de Hugo), commit `fc90e61`,
 28 décembre. Avant eux, « Sans auteur », « Sans œuvre ni livre » et « sans tag » dans le volet de la Bibliothèque (demande de Hugo),
 commit `d6b9204`, 28 décembre ; la passe de Hugo reste à faire (zone « Bibliothèque, barre latérale et dossiers » de `qa/refonte.md`). Avant eux, page et emplacement Kindle côte à côte dans « Modifier », commit `7a27fd1`, 28 décembre. Avant eux, le repère et le traducteur dans « Modifier », commit `642e97a`, 27 décembre. Avant eux, corriger titre, auteur, adresse, langue et livre, une à une dans « Modifier » et en lot
