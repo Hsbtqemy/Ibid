@@ -126,11 +126,42 @@ document.addEventListener("click", (ev) => {
   for (const m of document.querySelectorAll(MENUS))
     if (!m.contains(/** @type {Node} */ (ev.target))) m.removeAttribute("open");
 }, true);
+/** Ce qui peut couper un menu : la fenêtre, et chaque zone qui défile autour de lui. */
+function placeAutour(menu) {
+  const place = { gauche: 0, droite: document.documentElement.clientWidth, bas: window.innerHeight };
+  for (let z = menu.parentElement; z && z !== document.body; z = z.parentElement) {
+    if (getComputedStyle(z).overflowX === "visible") continue;
+    const r = z.getBoundingClientRect();
+    place.gauche = Math.max(place.gauche, r.left);
+    place.droite = Math.min(place.droite, r.left + z.clientLeft + z.clientWidth);
+    place.bas = Math.min(place.bas, r.bottom);
+  }
+  return place;
+}
+
+// Le menu est accroché à son bouton, et le bouton change de place avec la largeur : passé à
+// gauche de la liste, son menu s'ouvrait sous le volet. On le décale de ce qui dépasse, et
+// celui de l'affichage prend la hauteur qui reste sous le bouton.
+const MARGE = 8;
+function placer(m) {
+  const menu = /** @type {HTMLElement | null} */ (m.querySelector(".menu"));
+  if (!menu) return;
+  menu.style.translate = menu.style.maxHeight = "";
+  const place = placeAutour(menu);
+  const r = menu.getBoundingClientRect();
+  // La gauche l'emporte si la place manque des deux côtés : c'est là que les lignes commencent.
+  const decalage = Math.max(place.gauche + MARGE - r.left, Math.min(0, place.droite - MARGE - r.right));
+  if (decalage) menu.style.translate = `${Math.round(decalage)}px`;
+  if (m.matches(".colonnes")) menu.style.maxHeight = `${Math.max(224, Math.floor(place.bas - MARGE - r.top))}px`;
+}
 // Ouvert au bas de l'écran, il s'ouvrait dessous : on l'amène. (`toggle` ne remonte pas.)
 document.addEventListener("toggle", (ev) => {
   const m = /** @type {Element} */ (ev.target);
-  if (m.matches(MENUS)) m.querySelector(".menu")?.scrollIntoView({ block: "nearest" });
+  if (!m.matches(MENUS)) return;
+  placer(m);
+  m.querySelector(".menu")?.scrollIntoView({ block: "nearest" });
 }, true);
+window.addEventListener("resize", () => { for (const m of document.querySelectorAll(MENUS)) placer(m); });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape") return;
   const m = document.querySelector(MENUS);
