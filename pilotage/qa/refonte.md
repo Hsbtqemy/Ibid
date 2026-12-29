@@ -35,10 +35,12 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 
 ### Changer de base
 
-- [ ] Le bouton « base … » ouvre la liste : la base ouverte en tête avec son chemin, puis « Ouvrir une autre base… » et « Nouvelle base… »
+- [ ] Le bouton « base … » ouvre la liste : la base ouverte en tête, cochée, sans chemin, puis « Nouvelle base… » et « Ouvrir une base… »
 - [ ] « Nouvelle base… » avec un nom crée une base vide et l'ouvre sur place ; la Bibliothèque affiche 0
 - [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
-- [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
+- [ ] Dans l'appli, « Ouvrir une base… » ouvre la fenêtre du système, et l'annuler ne change rien
+- [ ] Dans l'appli, « Montrer le fichier de la base » le montre dans le Finder ou l'Explorateur
+- [ ] La croix d'une base récente la retire de la liste sans toucher au fichier
 - [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
 - [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « Affichage » et le menu de copie
 
