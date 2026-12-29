@@ -885,3 +885,22 @@ describe("« Modifier » : le repère, le traducteur, et ce que Zotero donne", a
                  "Zotero donne page 273, langue : grec ancien. Votre correction est gardée quand on le relit.");
   });
 });
+
+describe("le bandeau d'une mise à jour", async () => {
+  const { bandeauDeMiseAJour } = await import("../../coques/web/public/vue.js");
+  const gestes = (etape: string) => bandeauDeMiseAJour({ etape, numero: "1.2.0" })?.gestes.map(([g]: string[]) => g);
+  test("chaque étape offre ses gestes, et rien pendant qu'elle travaille", () => {
+    assert.deepEqual(gestes("proposee"), ["telecharger", "nouveautes", "plus-tard"]);
+    assert.deepEqual(gestes("sans-installeur"), ["nouveautes", "plus-tard"]);
+    assert.deepEqual(gestes("telechargement"), []);
+    assert.deepEqual(gestes("prete"), ["installer", "plus-tard"]);
+    assert.deepEqual(gestes("installation"), []);
+    assert.deepEqual(gestes("a-la-main"), ["ouvrir", "plus-tard"]);
+    assert.deepEqual(gestes("echec"), ["telecharger", "nouveautes", "plus-tard"]);
+    assert.equal(bandeauDeMiseAJour({ etape: "inconnue", numero: "1.2.0" }), null);
+  });
+  test("la phrase dit la taille et l'avance", () => {
+    assert.match(bandeauDeMiseAJour({ etape: "proposee", numero: "1.2.0", taille: 116_000_000 })!.phrase, /1\.2\.0 est disponible \(116 Mo\)/);
+    assert.match(bandeauDeMiseAJour({ etape: "telechargement", numero: "1.2.0", part: 0.426 })!.phrase, /42 %/);
+  });
+});

@@ -413,7 +413,8 @@ appli Mac s'assemble sur un Mac, ou ailleurs avec `rcodesign` désigné par la v
 **Les mises à jour.** « Vérifier les mises à jour… » est dans le menu Ibid sur Mac, dans le
 menu Aide ailleurs. L'appli le fait aussi au lancement, une fois par jour au plus ; « Vérifier
 au lancement » le coupe. Elle demande à GitHub quelle est la dernière version publiée, et
-n'envoie rien d'autre. Après un oui, elle télécharge l'installeur, vérifie son empreinte, se
+n'envoie rien d'autre. Un bandeau en haut de la fenêtre annonce la nouvelle version ; après un
+oui, elle télécharge l'installeur, vérifie son empreinte, se
 remplace et se rouvre. Sous Linux, elle ouvre le paquet : l'installer demande un mot de passe.
 Si un Mac refuse le remplacement, elle ouvre le disque, et il reste à glisser l'appli.
 

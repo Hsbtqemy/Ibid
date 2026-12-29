@@ -1479,3 +1479,31 @@ export function phraseDuLotDeCartes(r) {
   const t = dits.join(" ; ");
   return `${t[0].toUpperCase()}${t.slice(1)}.`;
 }
+
+// ─── les mises à jour de l'appli ─────────────────────────────────────────────
+
+/** Ce que le bandeau dit d'une mise à jour, et ses boutons : [geste, libellé]. Le premier
+ *  est celui qui avance. */
+export function bandeauDeMiseAJour({ etape, numero, taille, part, message }) {
+  const plusTard = ["plus-tard", "Plus tard"], nouveautes = ["nouveautes", "Voir les nouveautés"];
+  switch (etape) {
+    case "proposee": return {
+      phrase: `Ibid ${numero} est disponible (${Math.round((taille ?? 0) / 1e6)} Mo).`,
+      gestes: [["telecharger", "Mettre à jour"], nouveautes, plusTard] };
+    case "sans-installeur": return {
+      phrase: `Ibid ${numero} est disponible, mais sans installeur pour cet ordinateur.`,
+      gestes: [nouveautes, plusTard] };
+    case "telechargement": return {
+      phrase: `Téléchargement d'Ibid ${numero}… ${Math.floor((part ?? 0) * 100)} %`, gestes: [] };
+    case "prete": return {
+      phrase: `Ibid ${numero} est prête. Enregistrez la citation en cours : Ibid va se fermer et se rouvrir.`,
+      gestes: [["installer", "Installer et rouvrir"], plusTard] };
+    case "installation": return { phrase: `Installation d'Ibid ${numero}… Ibid va se rouvrir.`, gestes: [] };
+    case "a-la-main": return {
+      phrase: message ?? "", gestes: [["ouvrir", "Ouvrir l'installeur"], plusTard] };
+    case "echec": return {
+      phrase: `La mise à jour n'a pas pu être téléchargée. ${message ?? ""}`.trim(),
+      gestes: [["telecharger", "Réessayer"], ["nouveautes", "Ouvrir la page de téléchargement"], plusTard] };
+    default: return null;
+  }
+}

@@ -27,6 +27,9 @@ export type Fichier = { nom: string; adresse: string; empreinte: string; taille:
 /** `fichier` manque quand la version n'a pas d'installeur pour cette machine. */
 export type Version = { numero: string; fichier: Fichier | null };
 
+/** Une raison qu'on peut montrer telle quelle ; les autres pannes viennent du réseau. */
+export class MiseAJourRefusee extends Error {}
+
 /** « v1.2.3 » → [1, 2, 3]. Un numéro d'essai (« 1.2.3-rc1 ») n'est jamais proposé. */
 function lireNumero(texte: string): [number, number, number] | null {
   const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(texte);
@@ -77,7 +80,7 @@ export async function telecharger(f: Fichier, dossier: string, avance: (part: nu
   mkdirSync(dossier, { recursive: true });
   const vers = join(dossier, basename(f.nom));
   const r = await fetch(f.adresse);
-  if (!r.ok || !r.body) throw new Error(`Le téléchargement a échoué (${r.status}).`);
+  if (!r.ok || !r.body) throw new MiseAJourRefusee(`GitHub a répondu ${r.status}.`);
   const somme = createHash("sha256");
   const sortie = await open(vers, "w");
   let recu = 0;
@@ -96,7 +99,7 @@ export async function telecharger(f: Fichier, dossier: string, avance: (part: nu
   await sortie.close();
   if (somme.digest("hex") !== f.empreinte) {
     rmSync(vers, { force: true });
-    throw new Error("Le fichier reçu n'est pas celui qui a été publié. Il a été effacé.");
+    throw new MiseAJourRefusee("Le fichier reçu n'est pas celui qui a été publié. Il a été effacé.");
   }
   return vers;
 }

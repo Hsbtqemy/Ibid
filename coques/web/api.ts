@@ -130,10 +130,23 @@ export type Reponse = { statut: number; corps: unknown };
  *
  *  Un paramètre et non un module d'état : la couture reste une fonction de ses entrées,
  *  et les essais peuvent lui donner un exécutant de leur fabrication. */
+/** Où en est une mise à jour de l'appli de bureau. Le bandeau la dit sur chaque écran. */
+export type MiseAJour = {
+  etape: "proposee" | "sans-installeur" | "telechargement" | "prete" | "installation" | "a-la-main" | "echec";
+  numero: string; actuelle: string;
+  /** Le téléchargement, en octets, et la part déjà reçue, de 0 à 1. */
+  taille?: number; part?: number;
+  message?: string;
+};
+export const GESTES_DE_MISE_A_JOUR = ["telecharger", "installer", "ouvrir", "nouveautes", "plus-tard"] as const;
+export type GesteDeMiseAJour = typeof GESTES_DE_MISE_A_JOUR[number];
+
 export type Contexte = {
   executant?: Executant | null; attente?: Attente;
   /** Vrai dans l'appli de bureau, qui ne se relance pas avec un moteur d'océrisation. */
   appli?: boolean;
+  /** Les mises à jour, que seule l'appli de bureau sait trouver et installer. */
+  miseAJour?: { etat(): MiseAJour | null; faire(geste: GesteDeMiseAJour): void };
   /** Le dossier `Documents` d'Apple Books. Absent : celui du Mac où tourne le service. */
   appleBooks?: string;
   /** Ouvre « Accès complet au disque ». Absent : le vrai réglage de ce Mac. */
@@ -1076,6 +1089,17 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
     // Tranché le 15 décembre : le service change de base sur place. La couture ne fait
     // que transmettre ; le verrou, l'ouverture et la migration se font dans le service,
     // qui seul sait quelle base il tient.
+
+    if (chemin === "/api/mise-a-jour") {
+      if (r.methode === "GET") return { statut: 200, corps: { etat: ctx.miseAJour?.etat() ?? null } };
+      if (r.methode === "POST") {
+        const { geste } = seulement(r.corps, ["geste"]);
+        const connu = GESTES_DE_MISE_A_JOUR.find((g) => g === geste);
+        if (!ctx.miseAJour || !connu) throw new Refus("Ce geste n'existe que dans l'appli.");
+        ctx.miseAJour.faire(connu);
+        return { statut: 200, corps: { etat: ctx.miseAJour.etat() } };
+      }
+    }
 
     if (chemin === "/api/bases" || chemin.startsWith("/api/bases/")) {
       const b = ctx.bases;

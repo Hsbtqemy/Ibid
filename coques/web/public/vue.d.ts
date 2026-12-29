@@ -324,3 +324,5 @@ export function exercicePropose(exercices: readonly ExerciceVu[]): string | null
 export function boutonApprendre(n: number): string;
 export function phraseDesCartesCreees(r: { creees: number; deja: number; refaites: number }): string;
 export function phraseDuLotDeCartes(r: { aPoser: number; deja: number; horsSujet: number; ecrit: boolean }): string;
+export function bandeauDeMiseAJour(e: { etape: string; numero: string; taille?: number; part?: number; message?: string }):
+  { phrase: string; gestes: [string, string][] } | null;

@@ -88,16 +88,22 @@ try {
     };
     electron.Menu.getApplicationMenu().getMenuItemById("mises-a-jour").click();
   })()`);
+  /** Le bandeau, tel que la page l'affiche, et un clic sur un de ses boutons. */
+  const presser = (geste: string) => attendre(`le bouton « ${geste} »`, () => dans(`electron.BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+    '(() => { const b = document.querySelector(".mise-a-jour [data-geste=${geste}]"); const dit = b && b.closest(".mise-a-jour").innerText; b?.click(); return dit; })()')`));
+  assert.match(String(await presser("telecharger")), new RegExp(`Ibid ${numero.replaceAll(".", "\\.")} est disponible`));
 
   if (process.platform === "linux") {
+    await presser("ouvrir");
     const vu = await attendre("l'ouverture du paquet", async () => {
       const v = await dans("globalThis.__vu") as string[];
       return v.some((m) => m.startsWith("ouvert : ")) && v;
     });
-    assert.deepEqual(vu.slice(0, 2), [`Ibid ${numero} est disponible`, `Ibid ${numero} est téléchargée`]);
+    assert.equal(vu.length, 1, `une boîte de dialogue s'est ouverte : ${vu.join(" ; ")}`);
     await dans("void setTimeout(() => electron.app.quit(), 100)");
     assert.equal(await fini, 0);
   } else {
+    await presser("installer");
     let vu: unknown = [];
     const suivre = setInterval(() => { void dans("globalThis.__vu").then((v) => { if (Array.isArray(v)) vu = v; }, () => {}); }, 300);
     const code = await Promise.race([fini, dormir(90_000).then(() => "encore ouverte")]);
