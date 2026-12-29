@@ -16,10 +16,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { demarrer, type Service } from "../web/service.ts";
 import { registre } from "../web/bases.ts";
+import type { GesteDeMiseAJour, MiseAJour } from "../web/api.ts";
 import { messageSansTerminal } from "../web/gestes.ts";
 import { ouvrirLaBase } from "../../noyau/modele/entree.ts";
 import { migrer } from "../../noyau/modele/migrer.ts";
-import { appliInstallee, chercher, nettoyer, PAGE, remplacer, telecharger, type Version } from "./mise-a-jour.ts";
+import { appliInstallee, chercher, MiseAJourRefusee, nettoyer, PAGE, remplacer, telecharger, type Version } from "./mise-a-jour.ts";
 
 const EXTENSIONS = [{ name: "Bases Ibid", extensions: ["db", "sqlite"] }];
 
@@ -44,7 +45,8 @@ async function servir(chemin: string): Promise<Service> {
   const { db } = ouvrirLaBase(chemin);
   try {
     migrer(db);
-    return await demarrer(db, { base: chemin, registre: recentes(), appli: true });
+    return await demarrer(db, { base: chemin, registre: recentes(), appli: true,
+      miseAJour: { etat: () => etatMaj, faire: faireLaMiseAJour } });
   } catch (e) {
     db.close();
     throw e;
@@ -162,9 +164,16 @@ async function saisieRapide(): Promise<void> {
 //
 // Une question à GitHub par jour au plus, au lancement, et rien d'autre n'y part que la
 // question. Sans réseau, elle se tait. Rien ne se télécharge ni ne s'installe sans un oui.
+//
+// Une version trouvée se dit dans un bandeau de la fenêtre, qui n'arrête personne (Hugo,
+// 29 décembre). La page n'a pas accès à Node : elle lit l'état et demande un geste par le
+// service. Seules les réponses au MENU qui n'ouvrent sur rien restent des boîtes.
 
 const UN_JOUR = 24 * 60 * 60 * 1000;
-let miseAJourEnCours = false;
+let verifie = false;
+let trouvee: Version | null = null;
+let etatMaj: MiseAJour | null = null;
+let installeur: string | null = null;
 /** Chez soi et non dans le dossier temporaire, que d'autres comptes partagent sous Linux. */
 const telecharges = () => join(app.getPath("userData"), "mise-a-jour");
 
@@ -173,92 +182,106 @@ const dire = (options: Electron.MessageBoxOptions) => {
   return fenetre ? dialog.showMessageBox(fenetre, o) : dialog.showMessageBox(o);
 };
 
+/** Change l'état et le dit à la page ouverte. La suivante le lira en se chargeant. */
+async function annoncer(etat: MiseAJour | null): Promise<void> {
+  etatMaj = etat;
+  fenetre?.setProgressBar(etat?.etape === "telechargement" ? etat.part ?? 0 : -1);
+  await fenetre?.webContents.executeJavaScript(
+    `window.dispatchEvent(new CustomEvent("ibid:mise-a-jour", { detail: ${JSON.stringify(etat)} })); 0`).catch(() => {});
+}
+
 async function verifierLesMisesAJour(demandee: boolean): Promise<void> {
-  if (miseAJourEnCours) return;
-  miseAJourEnCours = true;
+  // Déjà dans le bandeau : revérifier effacerait un téléchargement en cours.
+  if (etatMaj) { fenetre?.show(); return; }
+  if (verifie) return;
+  verifie = true;
   try {
-    let version: Version | null;
+    const actuelle = app.getVersion();
     try {
-      version = await chercher(app.getVersion(), process.platform, process.arch);
+      trouvee = await chercher(actuelle, process.platform, process.arch);
       regler({ verifieLe: Date.now() });
     } catch {
       if (demandee) await dire({ type: "warning", message: "Impossible de vérifier les mises à jour",
         detail: "GitHub ne répond pas. Vérifiez la connexion à Internet, puis recommencez." });
       return;
     }
-    if (version) await proposer(version, demandee);
-    else if (demandee) await dire({ type: "info", message: "Ibid est à jour",
-      detail: `Vous avez la version ${app.getVersion()}, la dernière publiée.` });
-  } finally {
-    miseAJourEnCours = false;
-    fenetre?.setProgressBar(-1);
+    if (!trouvee) {
+      if (demandee) await dire({ type: "info", message: "Ibid est à jour",
+        detail: `Vous avez la version ${actuelle}, la dernière publiée.` });
+      return;
+    }
+    const { numero, fichier } = trouvee;
+    if (fichier) await annoncer({ etape: "proposee", numero, actuelle, taille: fichier.taille });
+    // Publiée sans installeur pour cette machine : le lancement n'en dérange personne.
+    else if (demandee) await annoncer({ etape: "sans-installeur", numero, actuelle });
+  } finally { verifie = false; }
+}
+
+/** Ce que le bandeau demande. Un geste qui ne va pas avec l'étape — un double clic, une
+ *  page restée en arrière — ne fait rien. */
+function faireLaMiseAJour(geste: GesteDeMiseAJour): void {
+  const etape = etatMaj?.etape;
+  if (geste === "nouveautes") void shell.openExternal(PAGE);
+  else if (geste === "plus-tard" && etape !== "telechargement" && etape !== "installation") void annoncer(null);
+  else if (geste === "telecharger" && (etape === "proposee" || etape === "echec")) void prendreLaMiseAJour();
+  else if (geste === "installer" && etape === "prete") void installer();
+  else if (geste === "ouvrir" && etape === "a-la-main" && installeur) {
+    const fichier = installeur;
+    void shell.openPath(fichier).then((erreur) => { if (erreur) shell.showItemInFolder(fichier); });
   }
 }
 
-async function proposer({ numero, fichier }: Version, demandee: boolean): Promise<void> {
-  // Publiée sans installeur pour cette machine : le lancement n'en dérange personne.
-  if (!fichier && !demandee) return;
-  const { response } = await dire({
-    type: "info", message: `Ibid ${numero} est disponible`,
-    detail: `Vous avez la version ${app.getVersion()}.` +
-      (fichier ? ` Le téléchargement fait ${Math.round(fichier.taille / 1e6)} Mo ; vous pouvez continuer à travailler pendant ce temps.`
-               : " Elle n'a pas d'installeur pour cet ordinateur."),
-    buttons: [...(fichier ? ["Mettre à jour"] : []), "Voir les nouveautés", "Plus tard"],
-    defaultId: 0, cancelId: fichier ? 2 : 1,
-  });
-  const choix = fichier ? response : response + 1;
-  if (choix === 1) void shell.openExternal(PAGE);
-  if (choix !== 0 || !fichier) return;
-  let installeur: string;
+async function prendreLaMiseAJour(): Promise<void> {
+  if (!trouvee?.fichier) return;
+  const { numero, fichier } = trouvee, actuelle = app.getVersion();
+  let dite = 0;
+  void annoncer({ etape: "telechargement", numero, actuelle, part: 0 });
   try {
-    installeur = await telecharger(fichier, telecharges(), (part) => fenetre?.setProgressBar(part));
+    installeur = await telecharger(fichier, telecharges(), (part) => {
+      // Un pour cent à la fois : le téléchargement arrive en milliers de morceaux.
+      if (part - dite < 0.01) return;
+      dite = part;
+      void annoncer({ etape: "telechargement", numero, actuelle, part });
+    });
   } catch (e) {
-    const { response } = await dire({ type: "warning", message: "La mise à jour n'a pas pu être téléchargée",
-      detail: (e as Error).message, buttons: ["Ouvrir la page de téléchargement", "Fermer"], cancelId: 1 });
-    if (response === 0) void shell.openExternal(PAGE);
+    console.error(e);
+    await annoncer({ etape: "echec", numero, actuelle, message: e instanceof MiseAJourRefusee ? e.message : "Vérifiez la connexion à Internet." });
     return;
   }
-  fenetre?.setProgressBar(-1);
-  await installer(installeur, numero);
+  // Sous Linux, poser un paquet demande un mot de passe : le système s'en charge.
+  const seule = process.platform === "win32" || (process.platform === "darwin" && appliInstallee(process.execPath));
+  if (seule) await annoncer({ etape: "prete", numero, actuelle });
+  else await laisserLaMain(numero);
 }
 
-async function installer(installeur: string, numero: string): Promise<void> {
-  const mac = process.platform === "darwin";
-  const appli = mac ? appliInstallee(process.execPath) : null;
-  // Sous Linux, poser un paquet demande un mot de passe : le système s'en charge.
-  if (process.platform === "linux" || (mac && !appli)) return await installerALaMain(installeur, numero);
-  const { response } = await dire({
-    type: "info", message: `Ibid ${numero} est prête`,
-    detail: "Ibid va se fermer, se mettre à jour et se rouvrir. Enregistrez d'abord la citation en cours, s'il y en a une.",
-    buttons: ["Installer et rouvrir", "Plus tard"], defaultId: 0, cancelId: 1,
-  });
-  if (response !== 0) return;
-  if (appli) {
-    try { remplacer(appli, installeur, numero); }
-    catch { return await installerALaMain(installeur, numero); }
-    rmSync(installeur, { force: true });
+async function installer(): Promise<void> {
+  if (!trouvee || !installeur) return;
+  const { numero } = trouvee, fichier = installeur;
+  await annoncer({ etape: "installation", numero, actuelle: app.getVersion() });
+  if (process.platform === "darwin") {
+    // Le remplacement fige l'appli quelques secondes : la page doit l'avoir dit avant.
+    await new Promise((ok) => setTimeout(ok, 200));
+    try { remplacer(appliInstallee(process.execPath)!, fichier, numero); }
+    catch (e) { console.error(e); return await laisserLaMain(numero); }
+    rmSync(fichier, { force: true });
     app.relaunch();
   } else {
     // Les options d'electron-builder : sans question, attendre la fermeture, rouvrir.
-    const enfant = spawn(installeur, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" });
+    const enfant = spawn(fichier, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" });
     const parti = await new Promise<boolean>((ok) => { enfant.once("spawn", () => ok(true)); enfant.once("error", () => ok(false)); });
-    if (!parti) return await installerALaMain(installeur, numero);
+    if (!parti) return await laisserLaMain(numero);
     enfant.unref();
   }
   app.quit();
 }
 
-/** Le repli : l'installeur s'ouvre, et la personne fait le dernier geste. */
-async function installerALaMain(installeur: string, numero: string): Promise<void> {
-  const { response } = await dire({
-    type: "info", message: `Ibid ${numero} est téléchargée`,
-    detail: process.platform === "darwin"
-      ? "Ibid ne peut pas se remplacer elle-même ici. Ouvrez le disque, quittez Ibid, puis glissez la nouvelle version dans Applications."
-      : "Ouvrez l'installeur pour finir, puis relancez Ibid.",
-    buttons: ["Ouvrir", "Plus tard"], defaultId: 0, cancelId: 1,
-  });
-  if (response === 0 && await shell.openPath(installeur)) shell.showItemInFolder(installeur);
-}
+/** Le repli : l'installeur est là, et la personne fait le dernier geste. */
+const laisserLaMain = (numero: string) => annoncer({
+  etape: "a-la-main", numero, actuelle: app.getVersion(),
+  message: process.platform === "darwin"
+    ? `Ibid ${numero} est téléchargée. Ouvrez le disque, quittez Ibid, puis glissez la nouvelle version dans Applications.`
+    : `Ibid ${numero} est téléchargée. Ouvrez l'installeur pour finir, puis relancez Ibid.`,
+});
 
 const menuDesMisesAJour = (): MenuItemConstructorOptions[] => [
   { id: "mises-a-jour", label: "Vérifier les mises à jour…", click: () => { void verifierLesMisesAJour(true); } },

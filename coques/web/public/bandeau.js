@@ -9,7 +9,7 @@
 // base » prend un chemin écrit ou collé, et les bases récentes évitent de le retaper.
 
 import { appeler } from "/appel.js";
-import { libelleDeLaBase, ligneDeBaseRecente, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "/vue.js";
+import { bandeauDeMiseAJour, libelleDeLaBase, ligneDeBaseRecente, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "/vue.js";
 
 const place = document.getElementById("choix-base");
 
@@ -85,6 +85,39 @@ async function poser() {
 }
 
 void poser();
+
+// ─── une mise à jour de l'appli ──────────────────────────────────────────────
+//
+// L'appli prévient la page quand l'état change ; la page suivante le relit au chargement,
+// parce qu'un téléchargement continue pendant qu'on passe d'un écran à l'autre.
+
+const entete = document.querySelector("body.coque > header.bandeau");
+let ligne = null;
+
+function direLaMiseAJour(etat) {
+  const dit = etat && bandeauDeMiseAJour(etat);
+  if (!entete || !dit) { ligne?.remove(); ligne = null; return; }
+  if (!ligne) {
+    ligne = element("div", { class: "mise-a-jour" }, element("p", { role: "status" }), element("div", { class: "gestes" }));
+    entete.prepend(ligne);
+  }
+  const [phrase, gestes] = ligne.children;
+  // Le pourcentage bouge sans cesse : un lecteur d'écran ne doit pas le lire à chaque fois.
+  phrase.setAttribute("aria-live", etat.etape === "telechargement" ? "off" : "polite");
+  phrase.textContent = dit.phrase;
+  if (ligne.dataset.etape === etat.etape) return;
+  ligne.dataset.etape = etat.etape;
+  gestes.replaceChildren(...dit.gestes.map(([geste, texte], i) => element("button", {
+    type: "button", class: i === 0 && geste !== "nouveautes" ? "plein" : "lien", "data-geste": geste, texte,
+    onclick: async () => {
+      try { direLaMiseAJour((await appeler("/api/mise-a-jour", {}, { geste })).etat); }
+      catch (e) { phrase.textContent = e.message; }
+    },
+  })));
+}
+
+window.addEventListener("ibid:mise-a-jour", (ev) => direLaMiseAJour(/** @type {CustomEvent} */ (ev).detail));
+if (entete) appeler("/api/mise-a-jour").then(({ etat }) => { if (etat) direLaMiseAJour(etat); }, () => {});
 
 // Un menu déplié se ferme comme on s'y attend : Échap, ou un clic ailleurs. En CAPTURE,
 // et Échap s'arrête là : sans quoi il fermerait du même coup la fiche ou la sélection.

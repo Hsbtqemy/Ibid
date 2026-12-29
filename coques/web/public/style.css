@@ -203,6 +203,14 @@ body.coque {
 .coque .navigation a[aria-current="page"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
 .coque .bandeau .bouton { margin-left: auto; padding: .4rem .8rem; border-radius: 6px; text-decoration: none;
   font-weight: 600; white-space: nowrap; }
+/* Une mise à jour de l'appli : une rangée au-dessus, DANS le bandeau, pour que la grille des
+   écrans n'ait pas de rangée de plus à connaître. */
+.coque > .bandeau:has(> .mise-a-jour) { flex-wrap: wrap; row-gap: .55rem; padding-top: 0; }
+.coque .mise-a-jour { flex: 0 0 calc(100% + 2.4rem); box-sizing: border-box; margin: 0 -1.2rem; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: .3rem 1rem; padding: calc(.4rem + env(safe-area-inset-top)) 1.2rem .4rem;
+  background: var(--choisi); color: var(--texte-1); font-size: 13px; }
+.coque .mise-a-jour p { margin: 0; }
+.coque .mise-a-jour .gestes { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; }
 
 /* ─── la barre latérale ─── */
 .coque > .laterale { grid-column: 1; margin: 0; width: 250px; overflow-y: auto; background: var(--lateral);

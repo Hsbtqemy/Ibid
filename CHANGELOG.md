@@ -11,12 +11,15 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+## 1.1.0 — 29 décembre 2026
+
 ### L'appli se met à jour
 
 - **« Vérifier les mises à jour… »**, dans le menu Ibid sur Mac et le menu Aide ailleurs. Ibid
   télécharge la nouvelle version, se remplace et se rouvre ; sous Linux, elle ouvre le paquet
   à installer.
-- Elle vérifie aussi au lancement, une fois par jour au plus. Rien ne s'installe sans un oui, et
+- Elle vérifie aussi au lancement, une fois par jour au plus, et l'annonce par un bandeau en
+  haut de la fenêtre. « Plus tard » le ferme jusqu'à un prochain lancement. Rien ne s'installe sans un oui, et
   « Vérifier au lancement » se décoche dans le même menu.
 
 ### Retrouver ce qui n'est pas renseigné

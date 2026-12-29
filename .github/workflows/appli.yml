@@ -4,18 +4,22 @@
 # de Windows deux : un seul passage peut en compter une centaine. À la demande, donc, et sur
 # la branche d'essai quand l'appli elle-même change.
 #
-# Et sur une étiquette `vX.Y.Z` : les trois installeurs vont alors dans un BROUILLON de
-# version. L'appli ne propose une version qu'une fois le brouillon publié, à la main, sur la
-# page des versions. GitHub manque souvent de Mac : le brouillon se fait quand même, avec les
+# Avec la case « brouillon », les installeurs vont dans un BROUILLON de version, au numéro de
+# package.json. Son étiquette naît quand on le publie, et pas avant. L'appli ne propose
+# une version qu'une fois le brouillon publié, à la main, sur la page des versions. GitHub manque souvent de Mac : le brouillon se fait quand même, avec les
 # installeurs dont l'essai a réussi, et le `.dmg` s'y ajoute à la main, fabriqué chez soi.
 name: appli
 
 on:
   workflow_dispatch:
+    inputs:
+      brouillon:
+        description: "Déposer les installeurs dans un brouillon de version"
+        type: boolean
+        default: false
   push:
     branches: [essai-appli-bureau]
     paths: ["coques/bureau/**", ".github/workflows/appli.yml"]
-    tags: ["v*.*.*"]
 
 permissions:
   contents: read
@@ -40,11 +44,6 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      # L'appli compare SON numéro à celui de l'étiquette : s'ils diffèrent, elle proposerait
-      # la même mise à jour à chaque lancement.
-      - name: l'étiquette et package.json portent le même numéro
-        if: github.ref_type == 'tag'
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: npm run appli -- --installeur
 
@@ -99,7 +98,7 @@ jobs:
 
   brouillon:
     needs: appli
-    if: always() && github.ref_type == 'tag'
+    if: always() && inputs.brouillon
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -107,6 +106,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
           pattern: Ibid-*
@@ -114,8 +114,16 @@ jobs:
           merge-multiple: true
       - name: déposer les installeurs dans un brouillon
         run: |
-          mapfile -t fichiers < <(find installeurs -type f -name 'Ibid-*')
+          numero=$(node -p "require('./package.json').version")
+          mapfile -t fichiers < <(find installeurs -type f -name "Ibid-$numero-*")
           test "${#fichiers[@]}" -gt 0
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Ibid ${GITHUB_REF_NAME#v}" --notes "À écrire d'après CHANGELOG.md."
-          gh release upload "$GITHUB_REF_NAME" --clobber "${fichiers[@]}"
+          # Une version publiée ne se retouche pas : l'appli en a peut-être déjà lu l'empreinte.
+          etat=$(gh release view "v$numero" --json isDraft --jq .isDraft 2> /dev/null || echo aucune)
+          test "$etat" != false
+          awk -v n="$numero" '/^## /{dedans = ($2 == n); next} dedans' CHANGELOG.md > nouveautes.md
+          if [ "$etat" = aucune ]; then
+            gh release create "v$numero" --draft --target "$GITHUB_SHA" --title "Ibid $numero" --notes-file nouveautes.md
+          else
+            gh release edit "v$numero" --draft --target "$GITHUB_SHA"
+          fi
+          gh release upload "v$numero" --clobber "${fichiers[@]}"
