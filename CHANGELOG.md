@@ -11,6 +11,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+- **Le menu des bases**, en haut à gauche, parle de noms et non plus de chemins : on choisit parmi ses
+  bases, on en crée une en donnant juste un nom, et dans l'appli « Ouvrir une base… » passe par la
+  fenêtre du système. Le chemin complet reste sur l'écran « Base ».
+
 ## 1.1.1 — 29 décembre 2026
 
 - Dans la Bibliothèque, le menu **Affichage** (les colonnes) ne passe plus sous le volet de gauche :

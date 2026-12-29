@@ -576,9 +576,12 @@ export function libelleDeLaBase(ouverte) {
   return ["base ", ouverte.nom];
 }
 
-/** Une base récente, telle que le menu la montre : son nom, et ce qui empêche de l'ouvrir. */
-export function ligneDeBaseRecente(b) {
-  return b.existe ? b.nom : `${b.nom} — introuvable à cet endroit`;
+/** Ce que le menu écrit sous le nom d'une base : rien, sauf si elle ne s'ouvre plus, ou si
+ *  une autre porte le même nom — le dossier est alors ce qui les distingue. */
+export function precisionDeBase(b, toutes) {
+  if (b.existe === false) return "fichier introuvable";
+  return toutes.some((x) => x.chemin !== b.chemin && x.nom === b.nom)
+    ? b.chemin.replace(/[\\/][^\\/]*$/, "") : "";
 }
 
 // ─── la Bibliothèque ──────────────────────────────────────────────────────────
