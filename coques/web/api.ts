@@ -95,7 +95,7 @@ import {
   reglages, poserBibliothequeZotero, dossierDeSauvegarde, sauvegardesFaites, sauvegarderMaintenant,
   restaurerDansUneBaseNeuve, comptesDeLaBase,
 } from "../../noyau/modele/reglages.ts";
-import { cheminDemande } from "./bases.ts";
+import { cheminDemande, fichierPourLeNom } from "./bases.ts";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
@@ -158,7 +158,13 @@ export type Contexte = {
     recentes(): Array<{ chemin: string; nom: string; ouverteLe: string; existe: boolean }>;
     changer(chemin: string, creer: boolean): void;
     oublier(chemin: string): void;
+    /** Vrai quand il n'y en a qu'une et qu'il n'y en aura pas d'autre : l'essai en ligne.
+     *  Le bandeau la nomme alors sans ouvrir de menu. */
+    seule?: boolean;
   };
+  /** Ce que seule l'appli de bureau sait faire : la fenêtre « Ouvrir » du système, et
+   *  montrer la base ouverte dans le Finder ou l'Explorateur. */
+  bureau?: { choisirUneBase(): Promise<string | null>; montrerLaBase(): void };
   /** Où joindre Zotero pour la recherche de notice. Absent : l'API locale à son adresse
    *  ordinaire, et la bibliothèque que la base connaît. Les essais y mettent un faux. */
   zotero?: { baseLocale?: string; bibliotheque?: string | null };
@@ -1113,20 +1119,39 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
             // La base ouverte n'est pas répétée dans la liste : elle est en tête du menu,
             // à part.
             recentes: b.recentes().filter((x) => x.chemin !== ouverte.chemin),
+            seule: !!b.seule, bureau: !!ctx.bureau,
           },
         };
       }
       if (r.methode === "POST" && ["/api/bases/ouvrir", "/api/bases/creer", "/api/bases/oublier"].includes(chemin)) {
-        const dit = seulement(r.corps, ["chemin"]);
+        const creer = chemin === "/api/bases/creer";
+        const dit = seulement(r.corps, creer ? ["nom", "chemin"] : ["chemin"]);
         const demande = typeof dit.chemin === "string" ? dit.chemin : "";
         try {
           if (chemin === "/api/bases/oublier") b.oublier(demande);
-          else b.changer(demande, chemin === "/api/bases/creer");
+          // L'écran donne un nom ; le menu de l'appli, un chemin choisi dans la fenêtre du système.
+          else b.changer(typeof dit.nom === "string" ? fichierPourLeNom(dit.nom) : demande, creer);
           return { statut: 200, corps: { ouverte: b.ouverte() } };
         } catch (e) {
           if (estUnRefus(e)) throw new Refus((e as Error).message);
           throw e;
         }
+      }
+      if (r.methode === "POST" && ["/api/bases/choisir", "/api/bases/montrer"].includes(chemin)) {
+        seulement(r.corps, []);
+        if (!ctx.bureau) throw new Refus("Ce geste n'existe que dans l'appli.");
+        if (chemin === "/api/bases/montrer") {
+          ctx.bureau.montrerLaBase();
+          return { statut: 200, corps: {} };
+        }
+        const choisie = await ctx.bureau.choisirUneBase();
+        if (!choisie) return { statut: 200, corps: { annule: true } };
+        try { b.changer(choisie, false); }
+        catch (e) {
+          if (estUnRefus(e)) throw new Refus((e as Error).message);
+          throw e;
+        }
+        return { statut: 200, corps: { ouverte: b.ouverte() } };
       }
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }
@@ -1295,7 +1320,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }
 
-    // ─── l'écran Base et sauvegarde (spécification des écrans, §9) ─────────────
+    // ─── l'écran Réglages (spécification des écrans, §9) ─────────────
     //
     // Des gestes qui existaient au terminal — sauvegarder, restaurer, réindexer — et ce
     // qu'il faut voir pour s'y fier : où est la base, quand elle a été sauvegardée pour la
@@ -2041,7 +2066,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       const bibliotheque = ctx.zotero?.bibliotheque ?? bibliothequeDeLaBase(db);
       if (!bibliotheque)
         throw new Refus("cette base ne connaît pas encore sa bibliothèque Zotero : " +
-                        "son numéro se pose à l'écran Base, carte Zotero.");
+                        "son numéro se pose à l'écran Réglages, carte Zotero.");
       const { ClientZotero, cleZotero, CleAbsente } = await import("../../noyau/zotero/client.ts");
       const { importer, autresBibliotheques } = await import("../../noyau/zotero/importer.ts");
       const { lirePortee } = await import("../../noyau/zotero/cache.ts");

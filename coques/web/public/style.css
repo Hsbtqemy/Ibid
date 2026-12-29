@@ -105,17 +105,29 @@ blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid; }
 #choix-base { margin-left: auto; position: relative; }
 .choix-base summary { cursor: pointer; font-size: .9em; padding: .2rem .5rem; border: 1px solid;
                       border-radius: .3rem; list-style: none; }
-.choix-base .menu { position: absolute; right: 0; z-index: 2; width: 28rem; max-width: 90vw;
-                    background: Canvas; color: CanvasText; border: 1px solid; border-radius: .3rem;
-                    padding: .5rem .8rem; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .15); }
-.choix-base .ouverte { margin: 0 0 .4rem; font-size: .9em; overflow-wrap: anywhere; }
-.recentes { list-style: none; padding: 0; margin: .2rem 0 .5rem; }
-.recentes li { margin: 0; display: flex; gap: .3rem; }
-.recentes button { background: none; border: 0; color: inherit; cursor: pointer; text-align: left; padding: .15rem .3rem; }
-.recentes button:first-child { flex: 1; }
-.recentes button:disabled { opacity: .5; cursor: default; }
-.choix-base .geste input { flex: 1; min-width: 0; }
-.choix-base .fait { white-space: pre-wrap; }
+.choix-base .menu { position: absolute; right: 0; z-index: 2; width: 19rem; max-width: 90vw;
+                    background: Canvas; color: CanvasText; border: 1px solid; border-radius: 8px;
+                    margin-top: .3rem; padding: .3rem; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .15); }
+.choix-base .bases { list-style: none; padding: 0; margin: 0; }
+.choix-base .bases li { position: relative; margin: 0; }
+.choix-base .ligne { display: flex; align-items: center; gap: .5rem; width: 100%; box-sizing: border-box; min-height: 34px;
+                     padding: .3rem .5rem; border: 0; border-radius: 6px; background: none; color: inherit;
+                     font: inherit; font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer; }
+.choix-base .bases li:not(:first-child) .ligne { padding-right: 2.4rem; }
+.choix-base .ligne[aria-current] { font-weight: 600; }
+.choix-base .ligne:disabled { cursor: default; }
+.choix-base .signe { flex: 0 0 16px; height: 16px; }
+.choix-base .signe svg { display: block; width: 16px; height: 16px; }
+.choix-base .nom { min-width: 0; overflow-wrap: anywhere; }
+.choix-base .nom small { display: block; font-size: 12px; font-weight: 400; }
+.choix-base .oublier { position: absolute; right: .2rem; top: 50%; translate: 0 -50%; width: 28px; min-height: 28px; padding: 0;
+                       border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.choix-base .gestes-base { border-top: 1px solid; margin-top: .3rem; padding-top: .3rem; }
+.choix-base form { display: flex; gap: .4rem; margin: .1rem .5rem .5rem 2rem; }
+.choix-base form[hidden] { display: none; }
+.choix-base form input { flex: 1; min-width: 0; }
+.choix-base .fait { white-space: pre-wrap; overflow-wrap: anywhere; }
+.coque .choix-base .menu .fait:not(:empty) { margin: .2rem .5rem .5rem 2rem; }
 
 /* ═══ LA COQUE : la Bibliothèque (spécification des écrans, §3, §4 et §16) ═══════════════
    Portée par `body.coque` : les autres écrans gardent leur mise en page jusqu'à leur
@@ -144,7 +156,7 @@ body.coque {
   scrollbar-color: var(--filet-lateral) transparent;
 }
 /* Le sombre : les mêmes noms, d'autres valeurs, et rien d'autre dans la feuille n'en sait
-   rien. `apparence.js` pose `data-theme`, d'après le système ou le choix de l'écran Base.
+   rien. `apparence.js` pose `data-theme`, d'après le système ou le choix de l'écran Réglages.
    L'encre s'éclaircit, donc ce qui s'écrit dessus s'assombrit. */
 :root[data-theme="sombre"] { color-scheme: dark; }
 :root[data-theme="sombre"] body.coque {
@@ -197,8 +209,17 @@ body.coque {
   padding: calc(.3rem - 1px) .6rem; min-height: 0; }
 .coque .choix-base .menu { background: var(--surface); color: var(--texte-1); left: 0; right: auto; z-index: 7; border-color: var(--filet);
   max-height: calc(100dvh - 9rem); overflow-y: auto; box-sizing: border-box; }
+.coque .choix-base .ligne { color: var(--texte-1); }
+.coque .choix-base .ligne:hover:not(:disabled), .coque .choix-base .oublier:hover { background: var(--teinte); }
+.coque .choix-base .ligne[aria-current] { background: var(--choisi); color: var(--encre); }
+.coque .choix-base .ligne:disabled, .coque .choix-base small, .coque .choix-base .oublier,
+.coque .choix-base .gestes-base .signe { color: var(--texte-3); opacity: 1; }
+.coque .choix-base .gestes-base { border-color: var(--filet); }
+.coque .base-seule { color: var(--texte-2); font-size: 14px; }
+.coque .base-seule strong { color: var(--texte-1); }
 .coque .navigation { display: flex; gap: .2rem; margin: 0; font-size: 14px; }
 .coque .navigation a { color: var(--texte-2); text-decoration: none; padding: .3rem .6rem; border-radius: 6px; }
+.coque .navigation .reglages { display: inline-flex; align-items: center; }
 .coque .navigation a:hover { background: var(--teinte); }
 .coque .navigation a[aria-current="page"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
 .coque .bandeau .bouton { margin-left: auto; padding: .4rem .8rem; border-radius: 6px; text-decoration: none;
@@ -853,7 +874,7 @@ body.coque {
 .lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
 .lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; justify-self: start; }
 
-/* ─── Base et sauvegarde (§9) ─── */
+/* ─── Réglages (§9) ─── */
 .page-base { max-width: 1220px; padding-bottom: 2rem; }
 .page-base .cadre { margin-bottom: 0; }
 .page-base .chemin-base { margin: 0 0 .3rem; overflow-wrap: anywhere; }
@@ -1147,7 +1168,8 @@ body.coque {
   .coque button, .coque select, .coque a.bouton, .coque label.fichier,
   .coque input:not([type=checkbox], [type=radio], [type=file]) { min-height: 44px; box-sizing: border-box; }
   .coque input:not([type=checkbox], [type=radio]), .coque select, .coque textarea { font-size: 16px; }
-  .coque .choix-base summary, .coque .colonnes summary, .coque .menu-copie summary { min-height: 44px; box-sizing: border-box; }
+  .coque .choix-base summary, .coque .colonnes summary, .coque .menu-copie summary, .coque .choix-base .ligne { min-height: 44px; box-sizing: border-box; }
+  .coque .choix-base .oublier { width: 44px; right: 0; }
   .coque summary { padding-block: .6rem; }
   .coque .bouton-icone { width: 44px; height: 44px; }
   .coque .recherche input { padding-left: 2.4rem; }

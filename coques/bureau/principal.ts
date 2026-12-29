@@ -46,19 +46,29 @@ async function servir(chemin: string): Promise<Service> {
   try {
     migrer(db);
     return await demarrer(db, { base: chemin, registre: recentes(), appli: true,
-      miseAJour: { etat: () => etatMaj, faire: faireLaMiseAJour } });
+      miseAJour: { etat: () => etatMaj, faire: faireLaMiseAJour },
+      bureau: { choisirUneBase, montrerLaBase } });
   } catch (e) {
     db.close();
     throw e;
   }
 }
 
+let choix: Promise<string | null> | null = null;
+
+/** La fenêtre « Ouvrir » du système, posée sur la nôtre. Une seule à la fois : l'écran et
+ *  le menu la demandent tous les deux, et un second clic n'en empile pas une autre. */
 async function choisirUneBase(): Promise<string | null> {
-  const { canceled, filePaths } = await dialog.showOpenDialog({
+  if (choix) return null;
+  const options: Electron.OpenDialogOptions = {
     title: "Ouvrir une base", buttonLabel: "Ouvrir", properties: ["openFile"], filters: EXTENSIONS,
-  });
-  return canceled ? null : filePaths[0] ?? null;
+  };
+  choix = (fenetre ? dialog.showOpenDialog(fenetre, options) : dialog.showOpenDialog(options))
+    .then(({ canceled, filePaths }) => canceled ? null : filePaths[0] ?? null);
+  try { return await choix; } finally { choix = null; }
 }
+
+const montrerLaBase = (): void => { if (service) shell.showItemInFolder(service.base().chemin); };
 
 /** La base du lancement : celle qu'on nomme, sinon la dernière, sinon on demande. */
 async function premiereBase(): Promise<string | null> {
@@ -326,9 +336,7 @@ function menus(): Menu {
         { label: "Ouvrir une base…", accelerator: "CmdOrCtrl+O", click: () => {
           void choisirUneBase().then((c) => c ? changer("ouvrir", c) : undefined);
         } },
-        { label: "Montrer le fichier de la base", click: () => {
-          if (service) shell.showItemInFolder(service.base().chemin);
-        } },
+        { label: "Montrer le fichier de la base", click: montrerLaBase },
         ...(mac ? [] : [{ type: "separator" }, { role: "quit", label: "Quitter" }] satisfies MenuItemConstructorOptions[]),
       ],
     },

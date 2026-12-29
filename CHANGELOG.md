@@ -11,6 +11,12 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+- **Le menu des bases**, en haut à gauche, parle de noms et non plus de chemins : on choisit parmi ses
+  bases, on en crée une en donnant juste un nom, et dans l'appli « Ouvrir une base… » passe par la
+  fenêtre du système. Le chemin complet reste sur l'écran « Réglages ».
+- L'écran **« Base » s'appelle « Réglages »** : sauvegarde, recherche, Zotero et apparence y restent, à la
+  même place. Une roue dentée l'ouvre dans le bandeau, et il ne se confond plus avec le
+  bouton « base ».
 - **Plus rien ne sort de son volet.** Le menu de « Copier pour citer », coupé à droite quand un style de
   Zotero avait un nom long, tient dans la fiche. De même pour les filtres, « en regard », « Modifier »,
   « Ajouter », les chantiers et les tags : une longue liste rétrécit, une adresse sans espace se coupe.

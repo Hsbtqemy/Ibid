@@ -95,7 +95,7 @@ describe("restaurer dans une base neuve", () => {
   });
 });
 
-describe("l'écran Base, par la couture", () => {
+describe("l'écran Réglages, par la couture", () => {
   const avecService = (ctx: TestContext) => {
     const d = dossierTemporaire("ibid-ecran-base-");
     const { db, chemin } = dansUnFichier(ctx, d);

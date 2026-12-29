@@ -5,11 +5,13 @@
 // service. Une fois la base changée, la page se recharge : tout ce qu'elle affichait
 // appartenait à l'autre base, et la recharger est la seule façon sûre de n'en rien garder.
 //
-// Un navigateur ne donne pas le chemin d'un fichier qu'on choisit : « Ouvrir une autre
-// base » prend un chemin écrit ou collé, et les bases récentes évitent de le retaper.
+// Le menu parle de bases par leur NOM : on en choisit une, on en nomme une neuve. Le chemin
+// est au survol et sur l'écran « Réglages ». « Ouvrir une base… » ouvre la fenêtre du système
+// dans l'appli ; un navigateur ne donne pas le chemin d'un fichier qu'on y choisit, et lui
+// seul demande encore de l'écrire.
 
 import { appeler } from "/appel.js";
-import { bandeauDeMiseAJour, libelleDeLaBase, ligneDeBaseRecente, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "/vue.js";
+import { bandeauDeMiseAJour, libelleDeLaBase, precisionDeBase, ongletDeLaPage, pastilleDesDues, libelleDeReviser } from "/vue.js";
 
 const place = document.getElementById("choix-base");
 
@@ -24,10 +26,11 @@ function element(nom, attributs = {}, ...enfants) {
   return e;
 }
 
-async function changer(route, chemin, dit) {
-  dit.textContent = "…";
+async function demander(route, corps, dit) {
+  dit.textContent = "";
   try {
-    await appeler(`/api/bases/${route}`, {}, { chemin });
+    const r = await appeler(`/api/bases/${route}`, {}, corps);
+    if (!r.ouverte) return; // la fenêtre du système refermée sans rien choisir
     // La saisie rapide ouverte à côté tient le livre de l'autre base : elle se ferme.
     new BroadcastChannel("ibid").postMessage("base");
     // L'adresse sans paramètre : une recherche de l'autre base n'a rien à faire ici.
@@ -37,12 +40,65 @@ async function changer(route, chemin, dit) {
   }
 }
 
-function formulaire(invite, bouton, route, dit) {
-  const champ = element("input", { type: "text", size: "34", placeholder: invite, "aria-label": invite });
-  return element("form", {
-    class: "geste",
-    onsubmit: (ev) => { ev.preventDefault(); if (champ.value.trim()) void changer(route, champ.value, dit); },
-  }, champ, element("button", { texte: bouton }));
+/** Dessinées sur 16, comme celles des onglets. */
+const TRACES = {
+  choisie: "M3 8.5l3.2 3.2L13 4.8",
+  nouvelle: "M8 3v10M3 8h10",
+  ouvrir: "M2 12.5v-9h4l1.5 2H14v7z",
+  montrer: "M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6L14 14",
+};
+const signe = (nom) => {
+  const s = element("span", { class: "signe" });
+  if (nom) s.append(icone(nom, TRACES[nom]));
+  return s;
+};
+
+/** Un geste du menu qui se déplie en un champ : une étiquette, un bouton. */
+function gesteAChamp(nom, libelle, etiquette, bouton, dit, valider) {
+  const champ = element("input", { type: "text", "aria-label": etiquette, placeholder: etiquette, autocomplete: "off", spellcheck: "false" });
+  const formulaire = element("form", {
+    onsubmit: (ev) => { ev.preventDefault(); if (champ.value.trim()) { formulaire.after(dit); valider(champ.value); } },
+  }, champ, element("button", { class: "plein", texte: bouton }));
+  formulaire.hidden = true;
+  const ligne = element("button", {
+    type: "button", class: "ligne", "aria-expanded": "false",
+    onclick: () => {
+      formulaire.hidden = !formulaire.hidden;
+      ligne.setAttribute("aria-expanded", String(!formulaire.hidden));
+      if (!formulaire.hidden) champ.focus();
+    },
+  }, signe(nom), libelle);
+  return [ligne, formulaire];
+}
+
+function ligneDeBase(b, toutes, dit) {
+  const precision = precisionDeBase(b, toutes);
+  const ouverte = b === toutes[0];
+  const nom = element("span", { class: "nom" }, element("span", { texte: b.nom }));
+  if (precision) nom.append(element("small", { texte: precision }));
+  const ligne = element("button", {
+    type: "button", class: "ligne", title: b.chemin,
+    onclick: () => {
+      if (ouverte) place.querySelector("details")?.removeAttribute("open");
+      else void demander("ouvrir", { chemin: b.chemin }, dit);
+    },
+  }, signe(ouverte ? "choisie" : ""), nom);
+  const li = element("li", {}, ligne);
+  if (ouverte) { ligne.setAttribute("aria-current", "true"); return li; }
+  ligne.disabled = b.existe === false;
+  li.append(element("button", {
+    type: "button", class: "oublier", texte: "×", title: "Retirer de la liste. Le fichier ne bouge pas.",
+    "aria-label": `Retirer ${b.nom} de la liste`,
+    onclick: async () => {
+      try {
+        await appeler("/api/bases/oublier", {}, { chemin: b.chemin });
+        const voisine = li.previousElementSibling?.querySelector("button");
+        li.remove();
+        voisine?.focus();
+      } catch (e) { dit.textContent = e.message; }
+    },
+  }));
+  return li;
 }
 
 async function poser() {
@@ -50,38 +106,28 @@ async function poser() {
   let etat;
   try { etat = await appeler("/api/bases"); }
   catch { return; } // un service sans changement de base : le bandeau reste muet
+  const libelle = libelleDeLaBase(etat.ouverte).map((m, i) => i === 1 ? element("strong", { texte: m }) : m);
+  // Rien à choisir, rien à créer : le nom suffit, et un menu vide promettrait autre chose.
+  if (etat.seule) { place.replaceChildren(element("span", { class: "base-seule" }, ...libelle)); return; }
+
   const dit = element("p", { class: "fait", role: "status" });
-  const liste = element("ul", { class: "recentes" });
-  for (const b of etat.recentes) {
-    const ouvrir = element("button", {
-      type: "button", texte: ligneDeBaseRecente(b), title: b.chemin,
-      onclick: () => void changer("ouvrir", b.chemin, dit),
-    });
-    if (!b.existe) ouvrir.disabled = true;
-    const oublier = element("button", {
-      type: "button", class: "oublier", texte: "×", title: "la retirer de la liste — le fichier ne bouge pas",
-      "aria-label": `retirer ${b.nom} de la liste`,
-      onclick: async () => {
-        try { await appeler("/api/bases/oublier", {}, { chemin: b.chemin }); li.remove(); }
-        catch (e) { dit.textContent = e.message; }
-      },
-    });
-    const li = element("li", {}, ouvrir, oublier);
-    liste.append(li);
-  }
+  const toutes = [etat.ouverte, ...etat.recentes];
+  const bouton = (nom, texte, geste) =>
+    element("button", { type: "button", class: "ligne", onclick: geste }, signe(nom), texte);
   const menu = element("div", { class: "menu" },
-    element("p", { class: "ouverte", title: etat.ouverte.chemin },
-      element("strong", { texte: etat.ouverte.nom }), ` — ${etat.ouverte.chemin}`),
-    ...(etat.recentes.length ? [element("p", { class: "marge", texte: "Bases récentes" }), liste] : []),
-    element("p", { class: "marge", texte: "Ouvrir une autre base…" }),
-    formulaire("chemin du fichier : ~/Recherche/these.ibid.db", "Ouvrir", "ouvrir", dit),
-    element("p", { class: "marge", texte: "Nouvelle base…" }),
-    formulaire("nom ou chemin : cours-2027", "Créer", "creer", dit),
+    element("ul", { class: "bases", "aria-label": "Mes bases" }, ...toutes.map((b) => ligneDeBase(b, toutes, dit))),
+    element("div", { class: "gestes-base" },
+      ...gesteAChamp("nouvelle", "Nouvelle base…", "Nom de la base", "Créer", dit,
+        (nom) => void demander("creer", { nom }, dit)),
+      ...(etat.bureau
+        ? [bouton("ouvrir", "Ouvrir une base…", () => void demander("choisir", {}, dit)),
+           bouton("montrer", "Montrer le fichier de la base", async () => {
+             try { await appeler("/api/bases/montrer", {}, {}); } catch (e) { dit.textContent = e.message; }
+           })]
+        : gesteAChamp("ouvrir", "Ouvrir une base…", "Chemin du fichier", "Ouvrir", dit,
+          (chemin) => void demander("ouvrir", { chemin }, dit)))),
     dit);
-  place.replaceChildren(element("details", { class: "choix-base" },
-    element("summary", {}, ...libelleDeLaBase(etat.ouverte).map((m, i) =>
-      i === 1 ? element("strong", { texte: m }) : m)),
-    menu));
+  place.replaceChildren(element("details", { class: "choix-base" }, element("summary", {}, ...libelle), menu));
 }
 
 void poser();
@@ -185,7 +231,7 @@ document.addEventListener("keydown", (ev) => {
 
 const PLUS = [
   ["/tags.html", "Tags"],
-  ["/base.html", "Base et sauvegarde"],
+  ["/base.html", "Réglages"],
 ];
 
 /** Dessinées, jamais un glyphe (§16). Le nom reste écrit dessous. */

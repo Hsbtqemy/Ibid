@@ -1,4 +1,4 @@
-// IHM-1 — l'écran « Base et sauvegarde » (spécification des écrans, §9).
+// IHM-1 — l'écran « Réglages » (spécification des écrans, §9).
 //
 // L'écran ne décide de rien : la sauvegarde, la restauration dans une base neuve, le
 // réindexage et le contrôle du numéro de bibliothèque sont dans le noyau, par les mêmes

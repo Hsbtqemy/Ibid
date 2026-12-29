@@ -135,7 +135,8 @@ export function phraseDeLaSuppression(s: SuppressionDeDossier): string;
 export function phraseDesDossiers(dossiers: readonly unknown[]): string;
 
 export function libelleDeLaBase(ouverte: { nom: string }): [string, string];
-export function ligneDeBaseRecente(b: { nom: string; existe: boolean }): string;
+type BaseDuMenu = { nom: string; chemin: string; existe?: boolean };
+export function precisionDeBase(b: BaseDuMenu, toutes: BaseDuMenu[]): string;
 
 export const SANS: { auteur: string; titre: string; tag: string };
 export type Lieu =

@@ -28,17 +28,19 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Ouvrir et bandeau
 
 - [ ] `npm start` imprime une adresse avec un jeton ; l'ouvrir donne la Bibliothèque sur « Toute la base », avec son total
-- [ ] Le bandeau est le même sur tous les écrans : logo, bouton de base, Bibliothèque · Chantiers · Réviser · Base, « + Ajouter » à droite
+- [ ] Le bandeau est le même sur tous les écrans : logo, bouton de base, Bibliothèque · Chantiers · Réviser · une roue dentée (« Réglages » au survol), « + Ajouter » à droite
 - [ ] L'entrée de l'écran courant est surlignée, et une seule
 - [ ] Le logo « ibid. » ramène à la Bibliothèque depuis n'importe quel écran
 - [ ] Couper le réseau puis recharger : chaque écran s'ouvre, polices comprises
 
 ### Changer de base
 
-- [ ] Le bouton « base … » ouvre la liste : la base ouverte en tête avec son chemin, puis « Ouvrir une autre base… » et « Nouvelle base… »
+- [ ] Le bouton « base … » ouvre la liste : la base ouverte en tête, cochée, sans chemin, puis « Nouvelle base… » et « Ouvrir une base… »
 - [ ] « Nouvelle base… » avec un nom crée une base vide et l'ouvre sur place ; la Bibliothèque affiche 0
 - [ ] Revenir à la première par la liste des bases récentes : ses citations sont là, sans relancer le service
-- [ ] « oublier » une base récente la retire de la liste sans toucher au fichier
+- [ ] Dans l'appli, « Ouvrir une base… » ouvre la fenêtre du système, et l'annuler ne change rien
+- [ ] Dans l'appli, « Montrer le fichier de la base » le montre dans le Finder ou l'Explorateur
+- [ ] La croix d'une base récente la retire de la liste sans toucher au fichier
 - [ ] Un chemin qui n'existe pas est refusé, et le refus dit pourquoi
 - [ ] Échap, puis un clic à côté, ferment ce menu ; de même pour « Affichage » et le menu de copie
 
@@ -217,7 +219,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Sur la thèse, « monter » et « descendre » changent l'ordre des chapitres, à gauche comme dans la liste
 - [ ] Exporter la thèse avec « avec ses sous-chantiers » coché : ses citations d'abord, puis celles de chaque chapitre dans l'ordre ; décoché, seulement les siennes
 
-### Base et sauvegarde
+### Réglages
 
 - [ ] L'écran dit le fichier ouvert et la date de la dernière sauvegarde
 - [ ] « Sauvegarder maintenant » écrit le fichier, et la date se met à jour
@@ -255,7 +257,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 ### Téléphone
 
 - [ ] À 390 px, le bandeau ne garde que le logo et la base ; la barre d'onglets est en bas : Bibliothèque · Chantiers · (+) · Réviser · Plus
-- [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Base et sauvegarde
+- [ ] Le « + » central ouvre Ajouter et ses trois modes ; « Plus » ouvre Tags, Réglages
 - [ ] Barre du bas : chaque onglet a son icône et son nom dessous, en petit ; la pastille des cartes dues ne couvre ni l'un ni l'autre
 - [ ] « + » ouvre un menu Écrire, Scanner, Importer ; un appui ailleurs le ferme
 - [ ] Ajouter : écrire un texte sans enregistrer, puis « + » et Scanner, puis « + » et Écrire : le texte est toujours là

@@ -11,11 +11,12 @@ import { join } from "node:path";
 import { request } from "node:http";
 import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
+import { traiter, type Contexte } from "../../coques/web/api.ts";
 import { demarrer, type Service } from "../../coques/web/service.ts";
 import {
-  registre, cheminDemande, nomDeBase, RECENTES_MAX, CheminRefuse,
+  registre, cheminDemande, fichierPourLeNom, nomDeBase, RECENTES_MAX, CheminRefuse,
 } from "../../coques/web/bases.ts";
-import { libelleDeLaBase, ligneDeBaseRecente } from "../../coques/web/public/vue.js";
+import { libelleDeLaBase, precisionDeBase } from "../../coques/web/public/vue.js";
 import { dossierTemporaire } from "../temporaire.ts";
 
 /** Une base dans un fichier, avec une citation pour la reconnaître. */
@@ -43,10 +44,11 @@ const appel = (s: Service, chemin: string, corps?: unknown): Promise<{ statut: n
     r.end(corps === undefined ? undefined : JSON.stringify(corps));
   });
 
-const lancer = async (ctx: TestContext, base: string, reg = registre(null)) => {
+const lancer = async (ctx: TestContext, base: string, reg = registre(null),
+  bureau?: Contexte["bureau"]) => {
   const db = ouvrir(base);
   migrer(db);
-  const service = await demarrer(db, { base, registre: reg });
+  const service = await demarrer(db, { base, registre: reg, ...(bureau ? { bureau } : {}) });
   ctx.after(async () => { const tenue = service.base().db; await service.arreter(); tenue.close(); });
   return service;
 };
@@ -115,6 +117,47 @@ describe("changer de base sur place", () => {
     assert.deepEqual(await texteDe(s), ["citation a"]);
   });
 
+  test("créer par un nom : la base naît à côté de celle qui est ouverte", async (ctx) => {
+    const d = dossierTemporaire("ibid-bases-");
+    const s = await lancer(ctx, fichier(d, "a.ibid.db", "citation a"));
+    assert.equal((await appel(s, "/api/bases/creer", { nom: "../dehors" })).statut, 400);
+    const deja = await appel(s, "/api/bases/creer", { nom: "a" });
+    assert.equal(deja.statut, 400);
+    assert.match(deja.corps.erreur, /« a » existe déjà/);
+    assert.deepEqual(await texteDe(s), ["citation a"]);
+    const r = await appel(s, "/api/bases/creer", { nom: "Cours 2.0" });
+    assert.equal(r.corps.ouverte?.chemin, join(d, "Cours 2.0.ibid.db"), JSON.stringify(r.corps));
+    assert.equal(r.corps.ouverte.nom, "Cours 2.0");
+  });
+
+  test("dans l'appli, la fenêtre du système choisit ; refermée, rien ne change", async (ctx) => {
+    const d = dossierTemporaire("ibid-bases-");
+    const a = fichier(d, "a.db", "citation a"), b = fichier(d, "b.db", "citation b");
+    let choix: string | null = null, montrees = 0;
+    const s = await lancer(ctx, a, registre(null),
+      { choisirUneBase: async () => choix, montrerLaBase: () => { montrees++; } });
+    assert.equal((await appel(s, "/api/bases")).corps.bureau, true);
+    assert.deepEqual((await appel(s, "/api/bases/choisir", {})).corps, { annule: true });
+    assert.deepEqual(await texteDe(s), ["citation a"]);
+    choix = b;
+    assert.equal((await appel(s, "/api/bases/choisir", {})).corps.ouverte.nom, "b");
+    assert.equal((await appel(s, "/api/bases/montrer", {})).statut, 200);
+    assert.equal(montrees, 1);
+    // Hors de l'appli, ces deux gestes se refusent.
+    const web = await lancer(ctx, a);
+    assert.equal((await appel(web, "/api/bases")).corps.bureau, false);
+    for (const geste of ["choisir", "montrer"]) assert.equal((await appel(web, `/api/bases/${geste}`, {})).statut, 400);
+  });
+
+  test("une coque qui n'a qu'une base le dit", async () => {
+    const seule = { chemin: "/ibid.db", nom: "essai" };
+    const db = ouvrir(":memory:");
+    const r = await traiter(db, { methode: "GET", chemin: "/api/bases", parametres: new URLSearchParams() },
+      { bases: { ouverte: () => seule, recentes: () => [], changer() {}, oublier() {}, seule: true } });
+    assert.equal((r.corps as { seule: boolean }).seule, true);
+    db.close();
+  });
+
   test("un champ inconnu est refusé, comme partout", async (ctx) => {
     const d = dossierTemporaire("ibid-bases-");
     const s = await lancer(ctx, fichier(d, "a.db", "citation a"));
@@ -150,7 +193,22 @@ describe("la liste des bases récentes", () => {
     assert.equal(nomDeBase("/x/ibid.db"), "ibid");
     assert.equal(nomDeBase("/x/cours"), "cours");
     assert.deepEqual(libelleDeLaBase({ nom: "Thèse" }), ["base ", "Thèse"]);
-    assert.match(ligneDeBaseRecente({ nom: "x", existe: false }), /introuvable/);
+  });
+
+  test("sous le nom : rien, sauf un fichier disparu ou deux bases du même nom", () => {
+    const these = { nom: "Thèse", chemin: "/a/Thèse.ibid.db" };
+    const autre = { nom: "Thèse", chemin: "C:\\b\\Thèse.ibid.db", existe: true };
+    const cours = { nom: "Cours", chemin: "/a/Cours.ibid.db", existe: true };
+    const toutes = [these, autre, cours];
+    assert.deepEqual(toutes.map((b) => precisionDeBase(b, toutes)), ["/a", "C:\\b", ""]);
+    assert.match(precisionDeBase({ ...cours, existe: false }, toutes), /introuvable/);
+  });
+
+  test("un nom n'est pas un chemin", () => {
+    assert.equal(fichierPourLeNom("  Cours 2.0 "), "Cours 2.0.ibid.db", "un point dans le nom n'est pas une extension");
+    assert.equal(fichierPourLeNom("these.ibid.db"), "these.ibid.db");
+    for (const n of ["", "  ", "Cours 1/2", "a\\b", "a:b", "..", "~", ".cache", "x".repeat(101)])
+      assert.throws(() => fichierPourLeNom(n), CheminRefuse, n);
   });
 
   test("un chemin vide, entre guillemets ou sous ~ se lit comme on l'a tapé", () => {

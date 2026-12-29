@@ -86,7 +86,7 @@ describe("relire Zotero depuis l'écran Importer", () => {
     ctx.after(() => { if (ancienne !== undefined) process.env.IBID_ZOTERO_BIBLIOTHEQUE = ancienne; });
     const sans = await poster(db, {}, {});
     assert.equal(sans.statut, 400);
-    assert.match((sans.corps as { erreur: string }).erreur, /écran Base/);
+    assert.match((sans.corps as { erreur: string }).erreur, /écran Réglages/);
     const c: Contexte = { zotero: { bibliotheque: "1" } };
     assert.match(((await poster(db, { ecrire: "oui" }, c)).corps as { erreur: string }).erreur, /oui ou par non/);
     assert.match(((await poster(db, { rapide: true }, c)).corps as { erreur: string }).erreur, /champ inconnu : rapide/);

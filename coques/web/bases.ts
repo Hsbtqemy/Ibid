@@ -10,8 +10,8 @@
 // l'utilisateur, hors du dépôt et hors des bases, qui ne contient que des chemins.
 //
 // Un navigateur ne donne pas le chemin d'un fichier qu'on choisit — c'est une protection,
-// pas un oubli. « Ouvrir une autre base… » prend donc un chemin écrit ou collé ; les bases
-// récentes évitent de le retaper.
+// pas un oubli. Dans un navigateur, « Ouvrir une base… » prend donc un chemin écrit ou
+// collé ; l'appli de bureau, elle, ouvre la fenêtre du système (`Contexte.bureau`).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
@@ -111,6 +111,23 @@ export function registre(fichier: string | null) {
 
 export type Registre = ReturnType<typeof registre>;
 
+const NOM_MAX = 100;
+
+/** Le fichier d'une base dont on ne donne que le NOM : `cheminDemande` le pose à côté de la
+ *  base ouverte. Un nom n'est pas un chemin — « Cours 1/2 » chercherait un dossier
+ *  « Cours 1 » — et ces signes sont ceux qu'un des trois systèmes refuse. */
+export function fichierPourLeNom(tape: string): string {
+  const ecrit = tape.trim();
+  if (!ecrit) throw new CheminRefuse("Donner un nom à la base.");
+  if (/[\\/:*?"<>|\u0000-\u001f]/.test(ecrit))
+    throw new CheminRefuse('Le nom d\'une base ne peut pas contenir / \\ : * ? " < > ou |.');
+  // Après le contrôle : `nomDeBase` ne garderait que ce qui suit le dernier « / ».
+  const nom = nomDeBase(ecrit);
+  if (/^[.~]/.test(nom)) throw new CheminRefuse(`Le nom d'une base ne peut pas commencer par « ${nom[0]} ».`);
+  if (nom.length > NOM_MAX) throw new CheminRefuse(`Ce nom est trop long : ${NOM_MAX} caractères au plus.`);
+  return `${nom}.ibid.db`;
+}
+
 /** Le chemin qu'on ouvre, tel qu'on l'a tapé, relu et contrôlé AVANT tout geste.
  *
  *  `creer` : la base ne doit PAS exister — « nouvelle base » qui ouvrirait en silence une
@@ -130,8 +147,8 @@ export function cheminDemande(tape: string, o: { creer: boolean; aCoteDe: string
     if (!extname(chemin)) chemin += ".ibid.db";
     if (existsSync(chemin))
       throw new CheminRefuse(
-        `${chemin} existe déjà. « Nouvelle base » n'ouvre pas une base existante : ` +
-        "l'ouvrir par « Ouvrir une autre base ».");
+        `Une base « ${nomDeBase(chemin)} » existe déjà dans ${dirname(chemin)}.\n` +
+        "Choisir un autre nom, ou l'ouvrir par « Ouvrir une base… ».");
     if (!existsSync(dirname(chemin)))
       throw new CheminRefuse(`le dossier ${dirname(chemin)} n'existe pas.`);
     return chemin;
