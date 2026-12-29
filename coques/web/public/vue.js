@@ -87,7 +87,7 @@ export function alerteDIndex(etat) {
   if (!etat.perimees) return null;
   return `${etat.perimees} citation(s) ont une clé périmée et n'apparaissent dans AUCUN ` +
     "résultat de recherche par le texte. Les listes ci-dessous sont donc incomplètes.\n" +
-    "Les recalculer : écran Base, « Recherche ».";
+    "Les recalculer : écran Réglages, « Recherche ».";
 }
 
 /** Les citations qu'aucun mot ne retrouve, s'il y en a.
@@ -353,7 +353,7 @@ const accorde = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}
 
 /** Ce que la carte Zotero dit d'elle-même, avant qu'on la relise. */
 export function phraseDeZotero(z, maintenant = new Date()) {
-  if (!z.bibliotheque) return "À relier dans Base.";
+  if (!z.bibliotheque) return "À relier dans Réglages.";
   if (!z.derniere) return `Bibliothèque ${z.bibliotheque} · jamais lue depuis cette base`;
   return `Lue ${quandLisible(z.derniere, maintenant).replace(/^(\d)/, "le $1")}` +
     (z.annotations ? ` · ${accorde(z.annotations, "annotation")} en base` : "");

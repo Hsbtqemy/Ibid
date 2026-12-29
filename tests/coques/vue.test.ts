@@ -78,7 +78,7 @@ describe("ce que l'écran dit de la base", () => {
     const a = alerteDIndex({ perimees: 4 });
     assert.match(a!, /4 citation/);
     assert.match(a!, /incomplètes/);
-    assert.match(a!, /écran Base/, "un avertissement sans manœuvre ne s'actionne pas");
+    assert.match(a!, /écran Réglages/, "un avertissement sans manœuvre ne s'actionne pas");
     assert.equal(phraseDeLEtat({ concepts: 3, collections: 2 }), "3 tag(s), 2 chantiers");
     assert.equal(phraseDeLEtat({ concepts: 0, collections: 1 }), "0 tag(s), 1 chantier");
     assert.doesNotMatch(phraseDeLEtat({ concepts: 1, collections: 4 }), /collection/, "le mot du schéma ne passe pas l'écran");
@@ -502,7 +502,7 @@ describe("le livre, à la saisie", () => {
   });
 });
 
-describe("l'écran Base", () => {
+describe("l'écran Réglages", () => {
   const maintenant = new Date(2026, 11, 16, 9, 30);
   test("une date se lit à l'heure du poste, et l'année seulement si elle change", () => {
     assert.equal(quandLisible(new Date(2026, 11, 16, 8, 5).toISOString(), maintenant), "aujourd'hui, 8 h 05");
@@ -762,7 +762,7 @@ describe("l'écran Importer (écran 2)", async () => {
 
   test("la carte Zotero date sa dernière lecture, ou dit qu'il n'y en a pas eu", () => {
     const maintenant = new Date(2026, 11, 16, 18, 0);
-    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /dans Base/);
+    assert.match(v.phraseDeZotero({ bibliotheque: null, derniere: null, annotations: 0 }), /dans Réglages/);
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: null, annotations: 0 }),
                  "Bibliothèque 1 · jamais lue depuis cette base");
     assert.equal(v.phraseDeZotero({ bibliotheque: "1", derniere: new Date(2026, 11, 16, 8, 40).toISOString(), annotations: 3 }, maintenant),

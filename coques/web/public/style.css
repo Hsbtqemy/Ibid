@@ -156,7 +156,7 @@ body.coque {
   scrollbar-color: var(--filet-lateral) transparent;
 }
 /* Le sombre : les mêmes noms, d'autres valeurs, et rien d'autre dans la feuille n'en sait
-   rien. `apparence.js` pose `data-theme`, d'après le système ou le choix de l'écran Base.
+   rien. `apparence.js` pose `data-theme`, d'après le système ou le choix de l'écran Réglages.
    L'encre s'éclaircit, donc ce qui s'écrit dessus s'assombrit. */
 :root[data-theme="sombre"] { color-scheme: dark; }
 :root[data-theme="sombre"] body.coque {
@@ -219,6 +219,7 @@ body.coque {
 .coque .base-seule strong { color: var(--texte-1); }
 .coque .navigation { display: flex; gap: .2rem; margin: 0; font-size: 14px; }
 .coque .navigation a { color: var(--texte-2); text-decoration: none; padding: .3rem .6rem; border-radius: 6px; }
+.coque .navigation .reglages { display: inline-flex; align-items: center; }
 .coque .navigation a:hover { background: var(--teinte); }
 .coque .navigation a[aria-current="page"] { background: var(--choisi); color: var(--encre); font-weight: 600; }
 .coque .bandeau .bouton { margin-left: auto; padding: .4rem .8rem; border-radius: 6px; text-decoration: none;
@@ -873,7 +874,7 @@ body.coque {
 .lignes-en-regard .col-texte .manque { display: block; color: var(--texte-3); font-size: 13px; }
 .lignes-en-regard .col-texte .a-verifier { grid-column: 1 / -1; justify-self: start; }
 
-/* ─── Base et sauvegarde (§9) ─── */
+/* ─── Réglages (§9) ─── */
 .page-base { max-width: 1220px; padding-bottom: 2rem; }
 .page-base .cadre { margin-bottom: 0; }
 .page-base .chemin-base { margin: 0 0 .3rem; overflow-wrap: anywhere; }

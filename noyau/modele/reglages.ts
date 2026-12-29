@@ -1,4 +1,4 @@
-// IHM-1 — les réglages de la base, et ce que l'écran « Base et sauvegarde » en fait.
+// IHM-1 — les réglages de la base, et ce que l'écran « Réglages » en fait.
 //
 // Deux réglages, une ligne (`base_setting`, migration 030), et trois gestes qui
 // existaient déjà en ligne de commande et que l'écran n'avait pas : sauvegarder,
@@ -57,7 +57,7 @@ export function dossierDeSauvegarde(db: DatabaseSync, base: string): { dossier: 
   return { dossier: join(dirname(resolve(base)), "sauvegardes"), parDefaut: true };
 }
 
-/** Ce que l'écran Base compte : les versions, et ce qui vient de Zotero. */
+/** Ce que l'écran Réglages compte : les versions, et ce qui vient de Zotero. */
 export function comptesDeLaBase(db: DatabaseSync): {
   versions: number; editionsZotero: number; annotations: number;
   lectures: Array<{ bibliotheque: string; source: string; le: string }>;

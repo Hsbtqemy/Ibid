@@ -13,7 +13,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 - **Le menu des bases**, en haut à gauche, parle de noms et non plus de chemins : on choisit parmi ses
   bases, on en crée une en donnant juste un nom, et dans l'appli « Ouvrir une base… » passe par la
-  fenêtre du système. Le chemin complet reste sur l'écran « Base ».
+  fenêtre du système. Le chemin complet reste sur l'écran « Réglages ».
+- L'écran **« Base » s'appelle « Réglages »** : sauvegarde, recherche, Zotero et apparence y restent, à la
+  même place. Une roue dentée l'ouvre dans le bandeau, et il ne se confond plus avec le
+  bouton « base ».
 
 ## 1.1.1 — 29 décembre 2026
 

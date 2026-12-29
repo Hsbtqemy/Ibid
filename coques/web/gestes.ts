@@ -9,8 +9,8 @@
 const GESTES: Record<string, string> = {
   importer: "« + Ajouter », « Importer »",
   corriger: "« Modifier… », sur la fiche de la citation",
-  indexer: "écran Base, « Recherche »",
-  sauvegarder: "écran Base, « Sauvegarde »",
+  indexer: "écran Réglages, « Recherche »",
+  sauvegarder: "écran Réglages, « Sauvegarde »",
   supprimer: "« Modifier… », sur la fiche de la citation",
   reviser: "« Apprendre », sur la fiche de la citation",
 };

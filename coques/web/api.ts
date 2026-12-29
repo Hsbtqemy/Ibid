@@ -1320,7 +1320,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       return { statut: 404, corps: { erreur: `rien à cette adresse : ${chemin}` } };
     }
 
-    // ─── l'écran Base et sauvegarde (spécification des écrans, §9) ─────────────
+    // ─── l'écran Réglages (spécification des écrans, §9) ─────────────
     //
     // Des gestes qui existaient au terminal — sauvegarder, restaurer, réindexer — et ce
     // qu'il faut voir pour s'y fier : où est la base, quand elle a été sauvegardée pour la
@@ -2066,7 +2066,7 @@ async function repondreA(db: DatabaseSync, r: Requete, ctx: Contexte): Promise<R
       const bibliotheque = ctx.zotero?.bibliotheque ?? bibliothequeDeLaBase(db);
       if (!bibliotheque)
         throw new Refus("cette base ne connaît pas encore sa bibliothèque Zotero : " +
-                        "son numéro se pose à l'écran Base, carte Zotero.");
+                        "son numéro se pose à l'écran Réglages, carte Zotero.");
       const { ClientZotero, cleZotero, CleAbsente } = await import("../../noyau/zotero/client.ts");
       const { importer, autresBibliotheques } = await import("../../noyau/zotero/importer.ts");
       const { lirePortee } = await import("../../noyau/zotero/cache.ts");

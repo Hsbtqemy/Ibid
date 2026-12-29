@@ -55,7 +55,7 @@ export type RechercheDeNotice =
 export type Provenance = "environnement" | "reglage" | "editions" | "synchronisation";
 
 /** La bibliothèque Zotero de cette base, et d'où on la tient : la variable
- *  d'environnement d'abord, puis le réglage posé à l'écran Base, puis celle d'où viennent
+ *  d'environnement d'abord, puis le réglage posé à l'écran Réglages, puis celle d'où viennent
  *  le plus d'éditions, puis la dernière synchronisée.
  *
  *  L'API locale refuse `0` comme nom (`verifierBibliotheque` dit pourquoi) : il faut le
@@ -107,7 +107,7 @@ export async function chercherNotices(
   if (!bibliotheque)
     return { etat: "inconnue", raison:
       "Ibid ne sait pas encore quelle est ta bibliothèque Zotero : la donner à l'écran " +
-      "Base et sauvegarde (le numéro se lit sur zotero.org/settings/keys), ou faire un " +
+      "Réglages (le numéro se lit sur zotero.org/settings/keys), ou faire un " +
       "premier import." };
   const plainte = verifierBibliotheque(bibliotheque);
   if (plainte) return { etat: "inconnue", raison: plainte };

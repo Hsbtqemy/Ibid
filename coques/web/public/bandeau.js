@@ -6,7 +6,7 @@
 // appartenait à l'autre base, et la recharger est la seule façon sûre de n'en rien garder.
 //
 // Le menu parle de bases par leur NOM : on en choisit une, on en nomme une neuve. Le chemin
-// est au survol et sur l'écran « Base ». « Ouvrir une base… » ouvre la fenêtre du système
+// est au survol et sur l'écran « Réglages ». « Ouvrir une base… » ouvre la fenêtre du système
 // dans l'appli ; un navigateur ne donne pas le chemin d'un fichier qu'on y choisit, et lui
 // seul demande encore de l'écrire.
 
@@ -229,7 +229,7 @@ document.addEventListener("keydown", (ev) => {
 
 const PLUS = [
   ["/tags.html", "Tags"],
-  ["/base.html", "Base et sauvegarde"],
+  ["/base.html", "Réglages"],
 ];
 
 /** Dessinées, jamais un glyphe (§16). Le nom reste écrit dessous. */

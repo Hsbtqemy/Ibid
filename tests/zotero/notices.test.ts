@@ -108,7 +108,7 @@ describe("quelle bibliothèque chercher", () => {
     assert.equal(bibliothequeDeLaBase(db, { [NOM_DE_LA_BIBLIOTHEQUE]: " 42 " }), "42");
     db.prepare("INSERT INTO base_setting (id, zotero_library_id) VALUES ('unique', '777')").run();
     assert.deepEqual(bibliothequeEtProvenance(db, {}), { bibliotheque: "777", provenance: "reglage" },
-      "le réglage de l'écran Base l'emporte sur les éditions");
+      "le réglage de l'écran Réglages l'emporte sur les éditions");
     assert.equal(bibliothequeEtProvenance(db, { [NOM_DE_LA_BIBLIOTHEQUE]: "42" })?.provenance, "environnement");
   });
 
@@ -117,7 +117,7 @@ describe("quelle bibliothèque chercher", () => {
     const z = await fauxZotero(ctx);
     const r = await chercherNotices(db, "république", { bibliotheque: null, baseLocale: z.base });
     assert.equal(r.etat, "inconnue");
-    assert.match((r as { raison: string }).raison, /écran Base et sauvegarde/);
+    assert.match((r as { raison: string }).raison, /écran Réglages/);
     assert.deepEqual(z.vues, []);
   });
 });
