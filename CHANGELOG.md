@@ -11,6 +11,10 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+- **Plus rien ne sort de son volet.** Le menu de « Copier pour citer », coupé à droite quand un style de
+  Zotero avait un nom long, tient dans la fiche. De même pour les filtres, « en regard », « Modifier »,
+  « Ajouter », les chantiers et les tags : une longue liste rétrécit, une adresse sans espace se coupe.
+
 ## 1.1.1 — 29 décembre 2026
 
 - Dans la Bibliothèque, le menu **Affichage** (les colonnes) ne passe plus sous le volet de gauche :

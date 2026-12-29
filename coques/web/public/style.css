@@ -315,7 +315,7 @@ body.coque {
 .outils .colonnes summary::-webkit-details-marker { display: none; }
 .outils .colonnes .menu, .menu-copie .menu { position: absolute; z-index: 3; background: var(--surface);
   border: 1px solid var(--filet); border-radius: 8px; box-shadow: 0 .3rem 1rem var(--ombre);
-  padding: .5rem .8rem; display: grid; gap: .3rem; min-width: 11rem; }
+  padding: .5rem .8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; min-width: 11rem; }
 
 .outils .colonnes .menu { right: 0; margin-top: .3rem; min-width: 13rem; gap: .7rem; padding: .7rem .9rem;
   max-height: 70vh; overflow-y: auto; box-sizing: border-box; }
@@ -373,7 +373,7 @@ body.coque {
 .coque .a-verifier { display: inline-block; background: var(--ambre-fond); color: var(--ambre); font-size: 11.5px;
   border-radius: 4px; padding: 0 .35rem; margin: .3rem 0 0; }
 .coque .pastille { display: inline-flex; align-items: center; gap: .15rem; border: 1px solid var(--filet);
-  background: var(--teinte); color: var(--texte-2); border-radius: 999px; padding: .05rem .5rem; margin: 0 .25rem .25rem 0;
+  background: var(--teinte); color: var(--texte-2); border-radius: 12px; padding: .05rem .5rem; margin: 0 .25rem .25rem 0;
   font-size: 12px; }
 .coque button.pastille:hover { border-color: var(--encre); color: var(--encre); }
 .coque .pastille .icone { padding: 0 0 0 .1rem; }
@@ -384,7 +384,7 @@ body.coque {
 .fiche { width: 340px; box-sizing: border-box; overflow-y: auto; min-height: 0; background: var(--surface);
   border-left: 1px solid var(--filet); padding: 1rem 1.1rem 2rem; }
 .fiche.en-regard { width: 640px; }
-.fiche .tete { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: .1rem .6rem; margin-bottom: .8rem; }
+.fiche .tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .1rem .6rem; margin-bottom: .8rem; }
 .fiche .tete h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
 .fiche .tete .oeuvre { grid-column: 1; margin: 0; color: var(--texte-2); font-size: 13px; }
 .fiche .tete .icone { grid-column: 2; grid-row: 1; }
@@ -395,12 +395,12 @@ body.coque {
 .fiche .entete span:first-child { color: var(--texte-2); font-weight: 600; }
 .fiche .version .original { font-size: 17px; line-height: 1.55; }
 .fiche .version .traduction { font-size: 14.5px; color: var(--texte-2); }
-.fiche.en-regard .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.2rem; }
+.fiche.en-regard .versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
 .fiche.en-regard .version + .version { border-top: 0; border-left: 1px solid var(--filet); padding-left: 1.2rem; }
 .fiche.en-regard .version .traduction { font-size: 17px; line-height: 1.55; color: var(--texte-1); }
 .fiche .sous-versions { display: flex; align-items: center; margin: .2rem 0 .8rem; }
 .fiche .geste-version { display: grid; gap: .4rem; margin: 0 0 .8rem; }
-.fiche .proprietes { grid-template-columns: max-content 1fr; gap: .45rem .8rem; margin: .6rem 0; font-size: 13px; }
+.fiche .proprietes { grid-template-columns: max-content minmax(0, 1fr); gap: .45rem .8rem; margin: .6rem 0; font-size: 13px; }
 .fiche .proprietes dt { color: var(--texte-3); opacity: 1; font-size: 12.5px; }
 .fiche .proprietes select { max-width: 100%; margin-top: .2rem; }
 .fiche .usages { list-style: none; padding: 0; margin: 0; }
@@ -415,7 +415,7 @@ body.coque {
   box-sizing: border-box; padding: .3rem .45rem; border-radius: 0 6px 6px 0; border-left: 1px solid var(--sur-encre-doux);
   display: flex; align-items: center; }
 .menu-copie > summary::-webkit-details-marker { display: none; }
-.menu-copie .menu { left: 0; top: calc(100% + .2rem); min-width: 15rem; }
+.menu-copie .menu { left: 0; top: calc(100% + .2rem); min-width: 15rem; width: max-content; box-sizing: border-box; }
 .menu-copie fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .2rem; }
 .menu-copie legend { padding: 0; color: var(--texte-3); font-size: 12px; opacity: 1; }
 .fiche .en-ligne { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; }
@@ -464,7 +464,7 @@ body.coque {
   body.coque > .onglets { grid-column: 1 / -1; grid-row: 3; }
   body:not(.coque).avec-onglets { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
   body:not(.coque) > .onglets { position: fixed; left: 0; right: 0; bottom: 0; }
-  .onglets .onglet { display: grid; place-items: center; gap: 2px; min-height: 48px; box-sizing: border-box; padding: .3rem .1rem .2rem;
+  .onglets .onglet { display: grid; place-items: center; gap: 2px; min-height: 48px; box-sizing: border-box; padding: .3rem 0 .2rem;
     border: 0; border-radius: 8px; background: none; color: var(--texte-2); text-decoration: none;
     font: inherit; cursor: pointer; position: relative; }
   .onglets .onglet[aria-current="page"] { color: var(--encre); font-weight: 600; background: var(--choisi); }
@@ -1092,6 +1092,17 @@ body.coque {
 .coque .retour a { display: inline-block; line-height: 24px; }
 .coque input[type=checkbox], .coque input[type=radio] { width: 16px; height: 16px; }
 .coque input[type=checkbox], .coque input[type=radio] { vertical-align: -3px; }
+/* Rien ne sort de son volet. Une liste déroulante prend sinon la largeur de sa plus longue
+   entrée — un style de Zotero, un titre —, et un mot sans espace, une adresse, ne se coupe
+   pas. Un bouton et une colonne, eux, ne se réduisent pas à une lettre. */
+:where(.coque select, .coque input, .coque label:has(> select)) { max-width: 100%; }
+/* Avec sa bordure, un champ de la fiche dépassait de 2 px. */
+:where(.fiche input:not([type=checkbox], [type=radio])) { box-sizing: border-box; }
+:where(.coque select) { min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+:where(.coque label:has(> select)) { min-width: 0; }
+.coque :is(.fiche, .laterale, .travaux, .saisie, .centre, dialog) { overflow-wrap: anywhere; }
+.coque :is(button:not(.lien, .pastille), .bouton, .table, .fiche dt) { overflow-wrap: break-word; }
+.coque :is(.lien, .pastille) { max-width: 100%; box-sizing: border-box; text-align: start; }
 /* Sans poids : chaque zone garde la disposition qu'elle donne à ses étiquettes. */
 :where(.coque label:has(> input[type=checkbox]), .coque label:has(> input[type=radio])) {
   display: inline-block; min-height: 24px; }
