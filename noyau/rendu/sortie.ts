@@ -334,10 +334,13 @@ export async function monter(
     if (t.aVerifier)
       avis.push({
         version: t.version,
-        message: `Non relue — ce texte vient de ${t.moteur ?? "une océrisation"} et ` +
-          "personne ne l'a vérifié.\n" +
-          `La relire : npm run corriger -- --version ${t.version} --texte "…"\n` +
-          `L'accepter telle quelle : npm run corriger -- --version ${t.version} --relu`,
+        // Deux raisons d'être à vérifier, et il faut dire la bonne : une machine l'a lue et
+        // personne ne l'a relue, ou quelqu'un a posé la marque à la main.
+        message: t.moteur
+          ? `Non relue — ce texte a été lu par ${t.moteur}, et personne ne l'a vérifié.\n` +
+            `La relire : npm run corriger -- --version ${t.version} --texte "…"\n` +
+            `L'accepter telle quelle : npm run corriger -- --version ${t.version} --relu`
+          : "À vérifier — cette citation est marquée à reprendre au livre.",
       });
 
     rendus.push({

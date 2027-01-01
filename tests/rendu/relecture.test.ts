@@ -11,6 +11,8 @@ import { ouvrir, migrer } from "../../noyau/modele/migrer.ts";
 import { saisir } from "../../noyau/modele/saisie.ts";
 import { creerCollection, citer } from "../../noyau/modele/collections.ts";
 import { rapatrier } from "../../noyau/zotero/cache.ts";
+import { nommerEdition } from "../../noyau/modele/editions.ts";
+import { decrireLeLivre, noticeDuLivre } from "../../noyau/modele/publication.ts";
 import { docx } from "../../noyau/rendu/docx.ts";
 import { codeDeChamp } from "../../noyau/rendu/champ.ts";
 import { relireLeTravail, lieuComparable, garderLaRelecture, relectureGardee, trancherLApprochant } from "../../noyau/rendu/relecture.ts";
@@ -90,6 +92,24 @@ describe("relire le document d'un travail", () => {
       { html: "y", langue: "fr", note: "?", champ: codeDeChamp({ item: { id: 7, type: "book", title: "Sans URI" }, noteIndex: 2, rtf: "", texte: "" }, "c-2") },
     ]));
     assert.deepEqual(r.absentes.map((a) => a.titre), ["Mythe et pensée"]);
+  });
+
+  test("un livre nommé à la main se reconnaît dans le document qu'Ibid a exporté", async (ctx) => {
+    const db = neuve(ctx);
+    const livre = nommerEdition(db, "Du côté de chez Swann", null);
+    decrireLeLivre(db, livre, { editeur: "Gallimard" });
+    const c = creerCollection(db, "Chapitre I");
+    const usage = (texte: string, page: string) => {
+      const s = saisir(db, { texte, langue: "fr", edition: livre, locator: page, typeLocator: "page" });
+      return citer(db, { collection: c.id, passage: s.passage, versions: [s.version] }).id;
+    };
+    const p3 = usage("Longtemps", "3"), p12 = usage("Une heure n'est pas qu'une heure", "12");
+    const item = noticeDuLivre(db, livre)!;
+    const r = relireLeTravail(db, c.id, docx([{ html: "x", langue: "fr", note: "Swann", champ: codeDeChamp({
+      item, locator: "3", label: "page", noteIndex: 1, rtf: "", texte: "" }, "c-1") }]));
+    assert.deepEqual(r.citees, [p3]);
+    assert.deepEqual(r.peutEtre.map((p) => p.usage), [p12]);
+    assert.deepEqual(r.absentes, []);
   });
 
   test("un lieu se compare sans « p. », sans espaces et quel que soit le tiret", () => {

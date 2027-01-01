@@ -390,6 +390,13 @@ export function sourceDeLOuvrage(o) {
   return o.source.deZotero ? `${o.source.libelle} (Zotero)` : o.source.libelle;
 }
 
+/** Le geste d'une relecture de Zotero. Rien de neuf n'est pas rien à faire : un titre, un
+ *  auteur ou un surlignage corrigé dans Zotero n'arrive ici qu'en écrivant, et l'annonce ne
+ *  sait pas le compter — elle ne demande pas les notices. */
+export function libelleDeLaRelecture(nouveaux) {
+  return nouveaux ? libelleDeLEcriture(nouveaux, 0) : "Mettre à jour depuis Zotero";
+}
+
 /** Le bouton de la barre collée : ce qu'il fera, en nombre. */
 export function libelleDeLEcriture(nouveaux, majes, completes = 0, pages = 0) {
   if (!nouveaux && !majes && completes && pages) return "Ajouter les auteurs et les pages";
@@ -639,7 +646,8 @@ export function tagsDeLaLigne(tags, place = 2) {
 export function nomDeLangue(etiquette) {
   // Les langues anciennes que les navigateurs ne nomment pas toujours, et qui sont le
   // cœur de cette base.
-  const anciennes = { grc: "grec ancien", la: "latin", hbo: "hébreu biblique", san: "sanskrit", arc: "araméen" };
+  const anciennes = { grc: "grec ancien", la: "latin", hbo: "hébreu biblique", san: "sanskrit", arc: "araméen",
+                     und: "langue inconnue" };
   if (anciennes[etiquette]) return anciennes[etiquette];
   try {
     const nom = new Intl.DisplayNames(["fr"], { type: "language", fallback: "none" }).of(etiquette);

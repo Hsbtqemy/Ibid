@@ -268,6 +268,13 @@ describe("la marque se voit partout où le texte s'affiche", () => {
     });
   });
 
+  test("marquée à la main, le rendu ne parle pas d'une machine", async (ctx) => {
+    const db = neuve(ctx);
+    const { version } = saisir(db, { texte: "recopié de mémoire", langue: "fr", aVerifier: true });
+    const s = await monter(db, [parVersion(db, version)!], { profil: profil("aucun") });
+    assert.deepEqual(s.avis.map((a) => a.message), ["À vérifier — cette citation est marquée à reprendre au livre."]);
+  });
+
   test("une citation relue ne se fait plus annoncer", (ctx) => {
     const db = neuve(ctx);
     const v = ocerisee(db, "Μετὰ ταῦτα δή");

@@ -66,6 +66,9 @@ test("un conseil du noyau devient un geste, et le texte d'une citation n'est jam
   assert.equal(messageSansTerminal("aucun style « x ». Les lister : npm run styles -- --liste"), "aucun style « x ».");
   assert.deepEqual(sansTerminal({ texte: "npm run importer", avis: [{ message: "a\nb : npm run styles" }] }),
     { texte: "npm run importer", avis: [{ message: "a" }] });
+  // L'export d'un chantier rend ses avis en phrases nues.
+  assert.deepEqual(sansTerminal({ avis: ["La rapatrier : npm run importer -- --ecrire"] }),
+    { avis: ["La rapatrier : « + Ajouter », « Importer »"] });
 });
 
 test("dans l'appli, l'océrisation absente ne conseille pas une commande", async (ctx) => {

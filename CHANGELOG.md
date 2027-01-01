@@ -11,6 +11,14 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 
 ## Non publié
 
+- **Relire Zotero met à jour ce qui est déjà là.** Un titre, un auteur ou un surlignage corrigé dans
+  Zotero n'entrait que s'il y avait aussi une annotation neuve : sans elle, l'écran n'offrait pas
+  d'écrire. Le bouton « Mettre à jour depuis Zotero » est maintenant toujours là.
+- « Relire un .docx… » reconnaît aussi les **livres nommés à la main**, dans un document qu'Ibid a exporté.
+- Copier une citation cochée « à vérifier » ne dit plus qu'elle vient d'une océrisation.
+- Dans un chantier, le titre d'un livre ne s'écrit plus deux fois, et l'export ne conseille plus de
+  commande à taper.
+
 ## 1.1.2 — 29 décembre 2026
 
 - **Le menu des bases**, en haut à gauche, parle de noms et non plus de chemins : on choisit parmi ses

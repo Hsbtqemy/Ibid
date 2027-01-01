@@ -16,7 +16,7 @@
 
 import {
   lignesDuRecueil, avisDuRecueil, phraseDeZotero, compteDeLAnnonce, entreraientDeLOuvrage,
-  piedDeLAnnonce, sourceDeLOuvrage, libelleDeLEcriture, issueDuSurlignage, lignesDeZotero,
+  piedDeLAnnonce, sourceDeLOuvrage, libelleDeLEcriture, libelleDeLaRelecture, issueDuSurlignage, lignesDeZotero,
   apresLesChoix, basculerUn, seChoisit, auteurDeLOuvrage, nomDeLOuvrage,
   avisDeZotero, etatDeZoteroFerme, etatDuFichierRefuse, etatDAppleBooksProtege, nomDeLangue,
 } from "/vue.js";
@@ -370,7 +370,9 @@ function montrerZotero(r) {
   $("annonce").hidden = true;
   $("annonce-zotero").hidden = false;
   const c = rap.citations;
-  barre(rap.ecrit ? c.creees : c.total - c.dejaLa - laissees, rap.ecrit ? c.majes : 0, rap.ecrit);
+  const neuves = c.total - c.dejaLa - laissees;
+  barre(rap.ecrit ? c.creees : neuves, rap.ecrit ? c.majes : 0, rap.ecrit);
+  if (!rap.ecrit && c.dejaLa) { $("ecrire").textContent = libelleDeLaRelecture(neuves); $("ecrire").hidden = false; }
 }
 
 async function relireZotero(ecrire) {
@@ -383,7 +385,7 @@ async function relireZotero(ecrire) {
     source = "zotero";
     montrerLaSource();
     montrerZotero(r);
-    if (ecrire) { dire("ecrit", "Les annotations sont entrées."); chargerZotero(); }
+    if (ecrire) { dire("ecrit", r.rapport.citations.creees ? "Les annotations sont entrées." : "À jour avec Zotero."); chargerZotero(); }
   } catch (e) {
     dire("import-alerte", e.message);
   } finally {

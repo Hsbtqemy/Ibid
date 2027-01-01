@@ -91,7 +91,8 @@ export async function exporterLeTravail(
       : "application/x-tex",
     octets,
     phrase: resumeDuDocument(sortie).phrase,
-    avis: sortie.avis.map((a) => a.message),
+    // Une fois chacun : trois citations d'un même livre diraient trois fois la même phrase.
+    avis: [...new Set(sortie.avis.map((a) => a.message))],
     sansTexte: citees.sansTexte.length,
   };
 }
