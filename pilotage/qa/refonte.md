@@ -207,6 +207,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] « À exploiter » liste les usages avec leur claim ; glisser une carte change l'ordre, et l'ordre tient au rechargement
 - [ ] « Écarter » une carte la fait passer dans « Écartées », avec le compte de chaque onglet
 - [ ] « Relire un .docx… » avec un chapitre aux champs Zotero : « Citées » apparaît avec ce que le document cite
+- [ ] Exporter en .docx un chantier aux livres nommés à la main, puis relire ce fichier : ses citations sont dans « Citées »
 - [ ] Les correspondances incertaines vivent à part, en pointillé, « à confirmer » et hors des comptes ; « C'est elle » la range dans Citées
 - [ ] « absentes d'Ibid » liste les ouvrages cités sans citation ; « en saisir une citation » ouvre la saisie avec le chantier et le livre
 - [ ] Copier une citation depuis sa carte : « copiée le …, pas encore dans le document » s'affiche jusqu'à la relecture suivante
@@ -244,6 +245,7 @@ Une largeur de fenêtre compte : faire la passe à pleine largeur, puis rejouer 
 - [ ] Importer : un ouvrage qui ressemble à une notice Zotero montre la suggestion en pointillé ; « Rattacher » change la source ; écrites, ses citations sont dans ce livre de Zotero
 - [ ] Importer : « voir les N » déplie les surlignages d'un ouvrage, avec leur page et leur note ; rien n'est écrit
 - [ ] Importer, Zotero ouvert : « Relire » annonce, la barre dit « Faire entrer N citations », écrire les fait entrer et la ligne se date
+- [ ] Corriger dans Zotero le titre ou l'auteur d'un livre déjà entré, « Relire » puis « Mettre à jour depuis Zotero » : la Bibliothèque montre la correction
 - [ ] Mettre un mot en italique dans le lecteur de Zotero, relire : le mot arrive en italique, sans balises
 - [ ] Importer, Zotero fermé : « Zotero ne répond pas », avec « Réessayer » ; la Bibliothèque reste lisible
 - [ ] Importer : un fichier qui n'est pas une liseuse (une image renommée en .sqlite) donne un titre, « Rien n'a été écrit dans Ibid » et « Choisir le fichier… »

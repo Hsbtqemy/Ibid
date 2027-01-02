@@ -293,6 +293,7 @@ describe("la Bibliothèque, en phrases", () => {
     assert.deepEqual(tagsDeLaLigne(undefined), { montres: [], reste: 0 });
     assert.equal(nomDeLangue("grc"), "grec ancien");
     assert.equal(nomDeLangue("fr"), "français");
+    assert.equal(nomDeLangue("und"), "langue inconnue");
     assert.equal(nomDOrigine("manual"), "saisie à la main");
     const e = enteteDeVersion({ langue: "fr", role: "translation", base: false, traducteurs: ["Leroux"],
                                 source: "GF", annonce: "p. 273" });
@@ -738,6 +739,8 @@ describe("l'écran Importer (écran 2)", async () => {
     assert.equal(v.libelleDeLEcriture(471, 0), "Faire entrer 471 citations");
     assert.equal(v.libelleDeLEcriture(1, 0), "Faire entrer 1 citation");
     assert.equal(v.libelleDeLEcriture(0, 3), "Mettre à jour 3 citations");
+    assert.equal(v.libelleDeLaRelecture(2), "Faire entrer 2 citations");
+    assert.equal(v.libelleDeLaRelecture(0), "Mettre à jour depuis Zotero", "une correction faite dans Zotero entre aussi");
   });
 
   test("la source d'un ouvrage dit si elle naîtrait, et d'où elle vient", () => {

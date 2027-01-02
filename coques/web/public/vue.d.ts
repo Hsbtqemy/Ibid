@@ -258,6 +258,7 @@ export function compteDeLAnnonce(rap: Recueil["rapport"]): string;
 export function entreraientDeLOuvrage(o: OuvrageDuRecueil): string;
 export function piedDeLAnnonce(rap: Recueil["rapport"]): string[];
 export function sourceDeLOuvrage(o: OuvrageDuRecueil): string;
+export function libelleDeLaRelecture(nouveaux: number): string;
 export function libelleDeLEcriture(nouveaux: number, majes: number, completes?: number, pages?: number): string;
 export type Laisse = true | ReadonlySet<string> | undefined;
 type AChoisir = { cle: string; issue: string };

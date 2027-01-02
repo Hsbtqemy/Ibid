@@ -53,6 +53,9 @@ export function lieuComparable(lieu: string | null | undefined): string {
     .replace(/\s+/g, "");
 }
 
+/** Ce qui commence l'`id` d'un livre à nous, dans le CSL-JSON de nos exports. */
+const A_NOUS = "ibid:";
+
 const cleDe = (u: Uri): string => `${u.type}/${u.bibliotheque}/${u.cle}`;
 
 /** L'identité Zotero d'un item de champ : ses `uris` quand Zotero les a écrites, sinon son
@@ -72,8 +75,10 @@ export function relireLeTravail(db: DatabaseSync, collectionId: string, octets: 
   for (const c of releve.citations)
     for (const i of c.items) {
       const u = uriDeLItem(i);
-      if (!u) continue;
-      const k = cleDe(u);
+      // Un livre nommé à la main n'a pas d'URI : nos exports y mettent son édition
+      // (`noticeDuLivre`), et c'est elle qui le reconnaît.
+      const k = u ? cleDe(u) : typeof i.id === "string" && i.id.startsWith(A_NOUS) ? i.id : null;
+      if (!k) continue;
       if (!lieux.has(k)) { lieux.set(k, new Set()); brutsParNotice.set(k, new Set()); }
       lieux.get(k)!.add(lieuComparable(i.locator));
       if (i.locator) brutsParNotice.get(k)!.add(i.locator);
@@ -84,8 +89,9 @@ export function relireLeTravail(db: DatabaseSync, collectionId: string, octets: 
   for (const u of contenu(db, collectionId)) {
     const v = u.versions[0] ?? versionDeRepli(db, u.passage);
     const t = v ? parVersion(db, v) : null;
-    if (!t?.bibliotheque || !t.cleItem) continue;
-    const k = `${t.typeBibliotheque ?? "users"}/${t.bibliotheque}/${t.cleItem}`;
+    const k = t?.bibliotheque && t.cleItem ? `${t.typeBibliotheque ?? "users"}/${t.bibliotheque}/${t.cleItem}`
+      : t?.edition ? A_NOUS + t.edition : null;
+    if (!t || !k) continue;
     const cites = lieux.get(k);
     if (!cites) continue;
     const page = lieuComparable(t.locator);

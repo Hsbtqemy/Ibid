@@ -138,7 +138,9 @@ function dessinerLeTravail() {
 function carte(u, rang, combien, ordonnable = true, copie = null) {
   const enJeu = !u.ecarteLe && ordonnable;
   const ecartee = !!u.ecarteLe;
-  const lieu = [u.oeuvre, u.adresse, u.annonce].filter(Boolean).join(", ");
+  // Un livre nommé à la main porte le titre de son œuvre : le dire une fois suffit.
+  const oeuvre = u.source?.startsWith(u.oeuvre) ? null : u.oeuvre;
+  const lieu = [oeuvre, u.adresse, u.annonce].filter(Boolean).join(", ");
   const li = element("li", { classe: ecartee ? "carte-usage ecartee" : enJeu ? "carte-usage" : "carte-usage fixe", "data-usage": u.id, draggable: enJeu ? "true" : null },
     enJeu ? element("span", { classe: "poignee", title: "glisser pour déplacer" }, poignee()) : null,
     element("div", { classe: "corps-carte" },

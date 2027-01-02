@@ -43,7 +43,7 @@ export function messageSansTerminal(message: string): string {
 
 /** Les champs où le noyau PARLE. Une liste, et non « toutes les chaînes » : une citation
  *  qui contiendrait « npm run » est un texte, et un texte ne se touche pas (invariant 1). */
-const PAROLES = new Set(["erreur", "message", "raison", "pourquoi"]);
+const PAROLES = new Set(["erreur", "message", "raison", "pourquoi", "avis"]);
 
 export function sansTerminal(corps: unknown, nom = ""): unknown {
   if (typeof corps === "string") return PAROLES.has(nom) ? messageSansTerminal(corps) : corps;
