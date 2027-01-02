@@ -9,17 +9,7 @@ tant que la version majeure est zéro, une version mineure peut casser ce qui pr
 migration de schéma n'est jamais un changement cassant en soi — les migrations
 s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans geste.
 
-## Non publié
-
-- **Relire Zotero met à jour ce qui est déjà là.** Un titre, un auteur ou un surlignage corrigé dans
-  Zotero n'entrait que s'il y avait aussi une annotation neuve : sans elle, l'écran n'offrait pas
-  d'écrire. Le bouton « Mettre à jour depuis Zotero » est maintenant toujours là.
-- « Relire un .docx… » reconnaît aussi les **livres nommés à la main**, dans un document qu'Ibid a exporté.
-- Copier une citation cochée « à vérifier » ne dit plus qu'elle vient d'une océrisation.
-- Dans un chantier, le titre d'un livre ne s'écrit plus deux fois, et l'export ne conseille plus de
-  commande à taper.
-
-## 1.1.2 — 29 décembre 2026
+## 1.1.2 — 2 janvier 2027
 
 - **Le menu des bases**, en haut à gauche, parle de noms et non plus de chemins : on choisit parmi ses
   bases, on en crée une en donnant juste un nom, et dans l'appli « Ouvrir une base… » passe par la
@@ -30,6 +20,13 @@ s'appliquent toutes seules, dans l'ordre, et une base ancienne se rattrape sans 
 - **Plus rien ne sort de son volet.** Le menu de « Copier pour citer », coupé à droite quand un style de
   Zotero avait un nom long, tient dans la fiche. De même pour les filtres, « en regard », « Modifier »,
   « Ajouter », les chantiers et les tags : une longue liste rétrécit, une adresse sans espace se coupe.
+- **Relire Zotero met à jour ce qui est déjà là.** Un titre, un auteur ou un surlignage corrigé dans
+  Zotero n'entrait que s'il y avait aussi une annotation neuve : sans elle, l'écran n'offrait pas
+  d'écrire. Le bouton « Mettre à jour depuis Zotero » est maintenant toujours là.
+- « Relire un .docx… » reconnaît aussi les **livres nommés à la main**, dans un document qu'Ibid a exporté.
+- Copier une citation cochée « à vérifier » ne dit plus qu'elle vient d'une océrisation.
+- Dans un chantier, le titre d'un livre ne s'écrit plus deux fois, et l'export ne conseille plus de
+  commande à taper.
 
 ## 1.1.1 — 29 décembre 2026
 
